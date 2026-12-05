@@ -11,7 +11,13 @@ import (
 
 const (
 	keyEsc    = "esc"
+	keyEnter  = "enter"
 	keyArrows = "↑/↓"
+	keyPages  = "pgup/pgdn"
+
+	descClose  = "close"
+	descScroll = "scroll"
+	descChoose = "choose"
 )
 
 // Hint is one key and what it does.

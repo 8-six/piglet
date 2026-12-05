@@ -20,6 +20,11 @@ const (
 	DefaultThinkingLines = 10
 	DefaultToastSeconds  = 5 // Crush's DefaultStatusTTL
 
+	// DefaultSidebarWidth is the sidebar's width unless set; MinSidebarWidth and MaxSidebarWidth bound it.
+	DefaultSidebarWidth = 40
+	MinSidebarWidth     = 24
+	MaxSidebarWidth     = 60
+
 	maxLines   = 200
 	maxSeconds = 600
 
@@ -35,6 +40,8 @@ type Settings struct {
 	ThinkingLines int `json:"thinkingLines,omitempty"`
 	// Sidebar is "auto" (the sidebar when the terminal is large enough) or "never".
 	Sidebar string `json:"sidebar,omitempty"`
+	// SidebarWidth is the sidebar's width in cells, padding included.
+	SidebarWidth int `json:"sidebarWidth,omitempty"`
 	// GitMarks shows the git status after the branch.
 	GitMarks *bool `json:"gitMarks,omitempty"`
 	// HelpStatus shows extension statuses, such as plan usage, in the help row.
@@ -53,8 +60,12 @@ type Settings struct {
 	UsageStyle string `json:"usageStyle,omitempty"`
 	// ImageBlocks collapses a pasted image's path into one block; on unless the file turns it off.
 	ImageBlocks *bool `json:"imageBlocks,omitempty"`
+	// ThemeSwatches shows a row of each theme's colours in the theme picker; on unless the file turns it off.
+	ThemeSwatches *bool `json:"themeSwatches,omitempty"`
 	// ToolBlocks is "compact" (also "") or "full".
 	ToolBlocks string `json:"toolBlocks,omitempty"`
+	// ContextGrid is "blocks" (also ""), "compact" or "off".
+	ContextGrid string `json:"contextGrid,omitempty"`
 }
 
 // Choices of SidebarContrast and UsageStyle.
@@ -65,10 +76,26 @@ const (
 	UsageCard      = "card"
 	BlocksCompact  = "compact"
 	BlocksFull     = "full"
+	GridBlocks     = "blocks"
+	GridCompact    = "compact"
+	GridOff        = "off"
 )
+
+// Grid is ContextGrid, never empty or unknown.
+func (s Settings) Grid() string {
+	switch s.ContextGrid {
+	case GridCompact, GridOff:
+		return s.ContextGrid
+	default:
+		return GridBlocks
+	}
+}
 
 // ImageChips reports whether a pasted image's path shows as one block.
 func (s Settings) ImageChips() bool { return s.ImageBlocks == nil || *s.ImageBlocks }
+
+// ShowSwatches reports whether the theme picker shows each theme's colours.
+func (s Settings) ShowSwatches() bool { return s.ThemeSwatches == nil || *s.ThemeSwatches }
 
 // Blocks is ToolBlocks, never empty.
 func (s Settings) Blocks() string {
@@ -105,6 +132,15 @@ func (s Settings) ThinkingRows() int { return rows(s.ThinkingLines, DefaultThink
 
 // SidebarAllowed reports whether the sidebar may show.
 func (s Settings) SidebarAllowed() bool { return s.Sidebar != SidebarNever }
+
+// SidebarCells is SidebarWidth within its bounds, or the default.
+func (s Settings) SidebarCells() int {
+	if s.SidebarWidth <= 0 {
+		return DefaultSidebarWidth
+	}
+
+	return min(max(s.SidebarWidth, MinSidebarWidth), MaxSidebarWidth)
+}
 
 // ShowGit reports whether git marks show.
 func (s Settings) ShowGit() bool { return s.GitMarks == nil || *s.GitMarks }

@@ -11,6 +11,7 @@ import (
 	"github.com/8-six/pig-crush/frontend/layout"
 	"github.com/8-six/pig-crush/frontend/settings"
 	"github.com/8-six/pig-crush/frontend/sidebar"
+	"github.com/8-six/pig-crush/frontend/themes"
 )
 
 const livePoll = 500 * time.Millisecond
@@ -23,6 +24,8 @@ type liveState struct {
 
 	cfgReader settings.Reader
 	cfg       settings.Settings
+
+	themeIndex themes.Index
 }
 
 // view is the live state as the settings let the sidebar and header show it.
@@ -35,14 +38,24 @@ func (l *liveState) view() sidebar.Live {
 	return live
 }
 
-// settingsPath is the settings file under the agent directory; "" when the directory is unknown.
-func (l *liveState) settingsPath(getenv func(string) string) string {
+// agentDir is PiG's agent directory, "" when unknown.
+func agentDir(getenv func(string) string) string {
 	dir, err := sdk.AgentDir()
 	if err != nil {
-		dir = getenv("PIG_CODING_AGENT_DIR")
+		return getenv("PIG_CODING_AGENT_DIR")
 	}
 
-	return settings.Path(dir)
+	return dir
+}
+
+// settingsPath is the settings file under the agent directory; "" when the directory is unknown.
+func (l *liveState) settingsPath(getenv func(string) string) string {
+	return settings.Path(agentDir(getenv))
+}
+
+// themeEntries are the themes the crush-base24 extension described, by id.
+func (l *liveState) themeEntries(getenv func(string) string) map[string]themes.Entry {
+	return l.themeIndex.Read(themes.Path(agentDir(getenv)))
 }
 
 // refreshSettings rereads the settings file when it changed and reports whether it did.
@@ -120,7 +133,7 @@ func (s *session) sidebarRows(area layout.Rect, foot fe.Footer) []string {
 		Version: s.env.Version,
 		Now:     time.Now(),
 
-		HoverSkill: s.hoverSkill, HoverSection: s.hoverSection, HoverPick: s.hoverPick,
+		HoverSkill: s.hot.HoverOf(kindSkill), HoverSection: s.hot.HoverOf(kindSection),
 		Dim: s.live.cfg.Contrast() == settings.ContrastDim, Card: s.live.cfg.Usage() == settings.UsageCard,
 	}, area.W, area.H)
 }

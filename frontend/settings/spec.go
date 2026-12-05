@@ -162,6 +162,7 @@ func baseSpecs() []Spec {
 				}
 			},
 		},
+		sidebarWidthSpec(),
 		boolSpec("gitMarks", "Git status marks", Settings.ShowGit, func(s *Settings, v *bool) { s.GitMarks = v }),
 		boolSpec("helpStatus", "Statuses in the help row", Settings.ShowStatuses,
 			func(s *Settings, v *bool) { s.HelpStatus = v }),
@@ -231,7 +232,28 @@ func appearanceSpecs() []Spec {
 				}
 			},
 		},
+		boolSpec("themeSwatches", "Theme swatches", Settings.ShowSwatches,
+			func(s *Settings, v *bool) { s.ThemeSwatches = v }),
+		{
+			ID: "contextGrid", Label: "Context grid", Kind: Enum, Choices: []string{GridBlocks, GridCompact, GridOff},
+			Default: GridBlocks,
+			get:     Settings.Grid,
+			set: func(s *Settings, v string) {
+				s.ContextGrid = ""
+				if v != GridBlocks {
+					s.ContextGrid = v
+				}
+			},
+		},
 	}
+}
+
+func sidebarWidthSpec() Spec {
+	spec := numberSpec("sidebarWidth", "Sidebar width", " cells", DefaultSidebarWidth, MaxSidebarWidth,
+		Settings.SidebarCells, func(s *Settings, n int) { s.SidebarWidth = n })
+	spec.Min, spec.Step = MinSidebarWidth, 2
+
+	return spec
 }
 
 func numberSpec(id, label, unit string, fallback, ceiling int, get func(Settings) int, set func(*Settings, int)) Spec {

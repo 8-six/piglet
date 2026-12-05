@@ -74,14 +74,14 @@ const fixture = {
 };
 
 // The sidebar is the rightmost 31 cells of the terminal less the 1-cell margin.
-const sidebarRows = (columns) => rows().map((row) => row.slice(columns - 32));
+const sidebarRows = (columns) => rows().map((row) => row.slice(columns - 40));
 
 describe('sidebar', () => {
   afterEach(stop);
 
   it('draws the PIG logo, not CRUSH, and no tag', async () => {
     start(140, 40, fixture);
-    await until('the sidebar model line', () => /◇ .*faux-1/.test(screen()), 60_000);
+    await until('the usage block', () => /CONTEXT/.test(screen()), 60_000);
     const side = sidebarRows(140).join('\n');
     assert.ok(side.includes('█▀▀▀▄ ▀█▀ ▄▀▀▀▀'), side);
     assert.ok(!/CRUSH|Crush|Charm|PiG/.test(side), side);
@@ -99,7 +99,7 @@ describe('sidebar', () => {
     for (const hidden of ['avg 56.2', 'peak 125', 'read 23.9M', 'idle']) {
       assert.ok(!side.includes(hidden), `${hidden} shows before the click\n${side}`);
     }
-    assert.ok(side.indexOf('CONTEXT') > side.indexOf('◇'), 'the usage block sits below the model');
+    assert.ok(side.indexOf('CONTEXT') > side.indexOf('work'), 'the usage block sits below the path');
     const click = (text) => {
       const row = rowOf(text);
       const column = rows()[row - 1].indexOf(text) + 1;
@@ -158,7 +158,7 @@ describe('sidebar', () => {
       assert.ok(side.includes(want), `${want} missing\n${side}`);
     }
     assert.ok(!screen().includes('Modified Files'), screen());
-    assert.ok(side.indexOf('LSPs') > side.indexOf('◇'), side);
+    assert.ok(side.indexOf('LSPs') > side.indexOf('CONTEXT'), side);
   });
 
   it('shows the git status after the branch and the directory fish-style', async () => {
@@ -178,17 +178,17 @@ describe('sidebar', () => {
     assert.ok(screen().split('None').length >= 4, screen());
   });
 
-  it('keeps the sidebar within 32 columns of the right edge', async () => {
+  it('keeps the sidebar within 40 columns of the right edge', async () => {
     start(140, 40, fixture);
-    await until('the sidebar model line', () => /◇ .*faux-1/.test(screen()), 60_000);
-    const model = rows().find((row) => /◇ .*faux-1/.test(row.slice(100)));
-    assert.ok(model.indexOf('◇', 100) >= 140 - 32, model);
+    await until('the usage block', () => /CONTEXT/.test(screen()), 60_000);
+    const context = rows().find((row) => /CONTEXT/.test(row.slice(100)));
+    assert.ok(context.indexOf('CONTEXT', 100) >= 140 - 40, context);
     assert.ok(!rows().some((row) => row.slice(0, 100).includes('LSPs')), screen());
   });
 
   it('uses the one-line logo when the sidebar is shorter than 30 rows', async () => {
     start(140, 31, fixture);
-    await until('the sidebar model line', () => /◇ .*faux-1/.test(screen()), 60_000);
+    await until('the usage block', () => /CONTEXT/.test(screen()), 60_000);
     const side = sidebarRows(140).join('\n');
     assert.ok(side.includes('PIG') && !side.includes('╱'), side);
     assert.ok(!side.includes('█▀▀▀▄'), side);
@@ -234,3 +234,48 @@ describe('sidebar', () => {
 });
 
 after(stop);
+
+describe('sidebar scrollbar while resizing', () => {
+  afterEach(stop);
+
+  const many = { ...fixture, skills: Array.from({ length: 60 }, (_, i) => `skill-${String(i).padStart(2, '0')}`) };
+  // The scrollbar cells of the sidebar zone as [row, column] pairs.
+  const barCells = (columns) => {
+    const cells = [];
+    rows().forEach((row, r) => {
+      [...row].forEach((ch, c) => { if (c >= columns - 40 && (ch === '\u2503' || ch === '\u2502')) cells.push([r, c]); });
+    });
+    return cells;
+  };
+  const wheel = (code, column, row) => type(`\x1b[<${code};${column};${row}M`);
+
+  it('keeps the thumb in one column inside the sidebar and the offset clamped at every size', async () => {
+    start(140, 40, many);
+    await until('the skills', () => screen().includes('skill-00'), 60_000);
+    wheel(65, 130, 20);
+    wheel(65, 130, 20);
+    for (let i = 0; i < 40; i += 1) wheel(65, 130, 20);
+    await until('the end of the list', () => screen().includes('skill-59'));
+
+    let previous = 40;
+    for (const [columns, height] of [[140, 30], [160, 45], [130, 33], [121, 44], [140, 40]]) {
+      resize(columns, height);
+      await sleep(800);
+      const cells = barCells(columns).filter(([, c]) => c >= columns - 3);
+      const barColumns = new Set(cells.map(([, c]) => c));
+      const where = `${columns}x${height}\n${screen()}`;
+      assert.ok(barColumns.size === 1, `scrollbar must be one column, got ${[...barColumns]} at ${where}`);
+      assert.ok(cells.every(([r, c]) => r < height && c < columns), `bar cell outside the screen at ${where}`);
+      const track = cells.map(([r]) => r);
+      const thumb = cells.filter(([r]) => rows()[r][[...barColumns][0]] === '\u2503').map(([r]) => r);
+      assert.ok(thumb.length > 0, `no thumb at ${where}`);
+      for (let k = 1; k < track.length; k += 1) assert.equal(track[k], track[k - 1] + 1, `track not contiguous at ${where}`);
+      for (let k = 1; k < thumb.length; k += 1) assert.equal(thumb[k], thumb[k - 1] + 1, `thumb not contiguous at ${where}`);
+      if (height > previous) {
+        assert.ok(sidebarRows(columns).join('\n').includes('skill-59'), `offset not clamped when growing to ${where}`);
+        assert.equal(thumb.at(-1), track.at(-1), `thumb is off the bottom of the track after growing to ${where}`);
+      }
+      previous = height;
+    }
+  });
+});

@@ -132,7 +132,7 @@ describe('mouse', () => {
   });
 
   it('selects in the sidebar and stays out of the chat', async () => {
-    const sidebarStart = 140 - 32;
+    const sidebarStart = 140 - 40;
     const line = rows().findIndex((text) => /\S{4}/.test(text.slice(sidebarStart + 2)) && !text.slice(sidebarStart).includes('█'));
     assert.ok(line >= 0, screen());
     const slice = rows()[line].slice(sidebarStart + 2);

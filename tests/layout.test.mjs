@@ -64,16 +64,16 @@ describe('layout', () => {
   after(stop);
 
   it('keeps the sidebar at 140x40', async () => {
-    await until('the sidebar model line', () => /◇ .*faux-1/.test(screen()));
-    const sidebar = rows().filter((row) => row.length > 100 && /◇/.test(row.slice(100)));
+    await until('the sidebar model line', () => /CONTEXT/.test(screen()));
+    const sidebar = rows().filter((row) => row.length > 100 && /CONTEXT/.test(row.slice(100)));
     assert.ok(sidebar.length > 0, screen());
   });
 
   it('switches to the compact header below 120x30 and back', async () => {
     resize(100, 28);
     await until('the compact header', () => rows().slice(0, 3).some((row) => row.includes('╱')));
-    assert.ok(!rows().some((row) => row.length > 80 && /◇ .*faux-1/.test(row.slice(70))), screen());
+    assert.ok(!rows().some((row) => row.length > 80 && /CONTEXT/.test(row.slice(70))), screen());
     resize(140, 40);
-    await until('the sidebar again', () => rows().some((row) => /◇ .*faux-1/.test(row.slice(100))));
+    await until('the sidebar again', () => rows().some((row) => /CONTEXT/.test(row.slice(100))));
   });
 });

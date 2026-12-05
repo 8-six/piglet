@@ -5,6 +5,7 @@ import (
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
+	"github.com/rivo/uniseg"
 
 	"github.com/8-six/pig-crush/frontend/style"
 )
@@ -47,17 +48,31 @@ func ShortenPath(path, home string, width int) string {
 	}
 
 	joined := strings.Join(parts, "/")
+	cut := ansi.StringWidth(joined) - width + 1
+	tail := ansi.TruncateLeft(joined, cut, "")
 
-	return style.Ellipsis + ansi.TruncateLeft(joined, ansi.StringWidth(joined)-width+1, "")
-}
-
-// initial is the first letter of a directory name, with its dot when it is hidden.
-func initial(dir string) string {
-	runes := []rune(dir)
-
-	if len(runes) > 1 && runes[0] == '.' {
-		return string(runes[:2])
+	// A wide rune cut in half leaves its other half behind, so cut on until the ellipsis and the tail fit.
+	for ansi.StringWidth(tail) > width-1 {
+		cut++
+		tail = ansi.TruncateLeft(joined, cut, "")
 	}
 
-	return string(runes[:min(1, len(runes))])
+	return style.Ellipsis + tail
+}
+
+// initial is the first letter of a directory name, with its dot when it is hidden; a letter is a whole grapheme, so an
+// emoji with modifiers is never cut.
+func initial(dir string) string {
+	if rest, hidden := strings.CutPrefix(dir, "."); hidden && rest != "" {
+		return "." + firstGrapheme(rest)
+	}
+
+	return firstGrapheme(dir)
+}
+
+func firstGrapheme(text string) string {
+	graphemes := uniseg.NewGraphemes(text)
+	graphemes.Next()
+
+	return graphemes.Str()
 }

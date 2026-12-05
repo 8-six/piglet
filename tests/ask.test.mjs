@@ -16,6 +16,13 @@ const type = (text) => tmux('send-keys', '-t', session, '-l', text);
 const enter = () => tmux('send-keys', '-t', session, 'Enter');
 const key = (name) => tmux('send-keys', '-t', session, name);
 const screen = () => tmux('capture-pane', '-p', '-t', session);
+// The dialog's rows only: the chat repeats the tool call's arguments, preview included.
+const dialogText = () => {
+  const lines = screen().split('\n');
+  const top = lines.findIndex((row) => row.includes('╭'));
+  const bottom = lines.findIndex((row) => row.includes('╰'));
+  return top < 0 ? '' : lines.slice(top, bottom + 1).join('\n');
+};
 const rows = () => screen().split('\n');
 const resize = (x, y) => tmux('resize-window', '-t', session, '-x', String(x), '-y', String(y));
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
@@ -117,11 +124,11 @@ describe('ask', () => {
   });
 
   it('shows the preview of the focused option only', async () => {
-    assert.ok(screen().includes('CREATE TABLE users'), screen());
+    assert.ok(dialogText().includes('CREATE TABLE users'), screen());
     key('Down');
-    await until('the preview gone', () => !screen().includes('CREATE TABLE users'));
+    await until('the preview gone', () => !dialogText().includes('CREATE TABLE users'));
     key('Up');
-    await until('the preview back', () => screen().includes('CREATE TABLE users'));
+    await until('the preview back', () => dialogText().includes('CREATE TABLE users'));
   });
 
   it('hands the choice to the model and closes', async () => {

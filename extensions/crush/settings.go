@@ -20,6 +20,7 @@ type settingsFile struct {
 	ToolLines     int    `json:"toolLines,omitempty"`
 	ThinkingLines int    `json:"thinkingLines,omitempty"`
 	Sidebar       string `json:"sidebar,omitempty"`
+	SidebarWidth  int    `json:"sidebarWidth,omitempty"`
 	GitMarks      *bool  `json:"gitMarks,omitempty"`
 	HelpStatus    *bool  `json:"helpStatus,omitempty"`
 	ToastSeconds  int    `json:"toastSeconds,omitempty"`
@@ -31,20 +32,24 @@ type settingsFile struct {
 	SidebarContrast string `json:"sidebarContrast,omitempty"`
 	UsageStyle      string `json:"usageStyle,omitempty"`
 
-	ImageBlocks *bool  `json:"imageBlocks,omitempty"`
-	ToolBlocks  string `json:"toolBlocks,omitempty"`
+	ThemeSwatches *bool  `json:"themeSwatches,omitempty"`
+	ImageBlocks   *bool  `json:"imageBlocks,omitempty"`
+	ToolBlocks    string `json:"toolBlocks,omitempty"`
+	ContextGrid   string `json:"contextGrid,omitempty"`
 }
 
 const (
-	defaultLines  = 10
-	defaultToast  = 5
-	defaultGit    = 3
-	sidebarAuto   = "auto"
-	sidebarNever  = "never"
-	settingsMode  = 0o600
-	boolOn        = "on"
-	boolOff       = "off"
-	settingsTitle = "pig-crush settings"
+	defaultLines        = 10
+	defaultSidebarWidth = 40
+	defaultToast        = 5
+	defaultGit          = 3
+	sidebarAuto         = "auto"
+	sidebarNever        = "never"
+	settingsMode        = 0o600
+	boolOn              = "on"
+	boolOff             = "off"
+	styleCompact        = "compact"
+	settingsTitle       = "Crush settings"
 )
 
 //nolint:gochecknoglobals // the values a setting cycles through
@@ -52,6 +57,7 @@ var (
 	lineChoices  = []int{5, 10, 15, 20, 30}
 	toastChoices = []int{2, 5, 10, 30}
 	gitChoices   = []int{1, 3, 5, 10, 30}
+	widthChoices = []int{24, 28, 32, 36, 40, 44, 50, 60}
 
 	// animationChoices are frontend/working's presets, shimmer (the default) first.
 	animationChoices = []string{"shimmer", "waves", "dna", "cylon", "snake", "dots", "pulse", "none"}
@@ -187,6 +193,10 @@ var settingRows = []setting{
 		},
 	},
 	{
+		"Sidebar width", func(s settingsFile) string { return orDefault(s.SidebarWidth, defaultSidebarWidth) },
+		func(s *settingsFile) { s.SidebarWidth = step(s.SidebarWidth, defaultSidebarWidth, widthChoices) },
+	},
+	{
 		"Git status marks", func(s settingsFile) string { return onOff(s.GitMarks) },
 		func(s *settingsFile) { toggle(&s.GitMarks) },
 	},
@@ -213,9 +223,9 @@ var settingRows = []setting{
 		},
 	},
 	{
-		"Usage style", func(s settingsFile) string { return cmp.Or(s.UsageStyle, "compact") },
+		"Usage style", func(s settingsFile) string { return cmp.Or(s.UsageStyle, styleCompact) },
 		func(s *settingsFile) {
-			s.UsageStyle = nextChoice(cmp.Or(s.UsageStyle, "compact"), []string{"compact", "card"})
+			s.UsageStyle = nextChoice(cmp.Or(s.UsageStyle, styleCompact), []string{styleCompact, "card"})
 		},
 	},
 	{
@@ -223,9 +233,19 @@ var settingRows = []setting{
 		func(s *settingsFile) { toggle(&s.ImageBlocks) },
 	},
 	{
-		"Tool blocks", func(s settingsFile) string { return cmp.Or(s.ToolBlocks, "compact") },
+		"Tool blocks", func(s settingsFile) string { return cmp.Or(s.ToolBlocks, styleCompact) },
 		func(s *settingsFile) {
-			s.ToolBlocks = nextChoice(cmp.Or(s.ToolBlocks, "compact"), []string{"compact", "full"})
+			s.ToolBlocks = nextChoice(cmp.Or(s.ToolBlocks, styleCompact), []string{styleCompact, "full"})
+		},
+	},
+	{
+		"Theme swatches", func(s settingsFile) string { return onOff(s.ThemeSwatches) },
+		func(s *settingsFile) { toggle(&s.ThemeSwatches) },
+	},
+	{
+		"Context grid", func(s settingsFile) string { return cmp.Or(s.ContextGrid, "blocks") },
+		func(s *settingsFile) {
+			s.ContextGrid = nextChoice(cmp.Or(s.ContextGrid, "blocks"), []string{"blocks", styleCompact, boolOff})
 		},
 	},
 }
@@ -287,6 +307,6 @@ var overlayShortcuts = map[string]struct {
 	description string
 	run         sdk.CommandFunc
 }{
-	"ctrl+,":       {"Open the pig-crush settings", settingsCommand},
+	"ctrl+,":       {"Open the Crush settings", settingsCommand},
 	"ctrl+shift+j": {"Open the session list", sessionsCommand},
 }

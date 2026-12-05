@@ -2,8 +2,10 @@
 package layout
 
 const (
-	// SidebarWidth is the sidebar's width in cells, padding included.
-	SidebarWidth = 32
+	// SidebarWidth is the sidebar's default width in cells, padding included.
+	SidebarWidth = 40
+	// MinChatWidth is the narrowest chat column that may share the screen with the sidebar.
+	MinChatWidth = 60
 	// CompactWidth is the narrowest terminal that keeps the sidebar.
 	CompactWidth = 120
 	// CompactHeight is the shortest terminal that keeps the sidebar.
@@ -43,14 +45,18 @@ type Geometry struct {
 
 // Compute lays out a terminal of width x height cells with an editor of editorRows rows.
 func Compute(width, height, editorRows int) Geometry {
-	return ComputeFor(width, height, editorRows, true)
+	return ComputeFor(width, height, editorRows, SidebarWidth)
 }
 
-// ComputeFor is Compute that keeps the compact header at any size when sidebar is false.
-func ComputeFor(width, height, editorRows int, sidebar bool) Geometry {
+// ComputeFor is Compute with a sidebar sidebarWidth cells wide; zero keeps the compact header at any size. The sidebar
+// also gives way when it would leave the chat narrower than MinChatWidth.
+func ComputeFor(width, height, editorRows, sidebarWidth int) Geometry {
 	width, height, editorRows = max(0, width), max(0, height), max(0, editorRows)
 
-	geo := Geometry{Compact: !sidebar || width < CompactWidth || height < CompactHeight}
+	chatLeft := width - margins - sidebarWidth - 1
+
+	tooSmall := width < CompactWidth || height < CompactHeight || chatLeft < MinChatWidth
+	geo := Geometry{Compact: sidebarWidth <= 0 || tooSmall}
 
 	statusY := max(0, height-statusRows)
 	geo.Status = Rect{X: 0, Y: statusY, W: width, H: height - statusY}
@@ -65,7 +71,7 @@ func ComputeFor(width, height, editorRows int, sidebar bool) Geometry {
 		gap := min(1, app.H-geo.Header.H)
 		body = Rect{X: app.X, Y: geo.Header.Bottom() + gap, W: app.W, H: app.H - geo.Header.H - gap}
 	} else {
-		mainWidth := max(0, app.W-SidebarWidth)
+		mainWidth := max(0, app.W-sidebarWidth)
 		body = Rect{X: app.X, Y: app.Y, W: mainWidth, H: app.H}
 		geo.Status.W = min(width, app.X+mainWidth)
 		geo.Sidebar = Rect{X: app.X + mainWidth + 1, Y: app.Y, W: max(0, app.W-mainWidth-1), H: max(0, height-statusRows)}

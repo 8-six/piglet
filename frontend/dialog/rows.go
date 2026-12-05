@@ -12,10 +12,15 @@ import (
 // Row is one list entry.
 type Row struct {
 	Title, Info string
-	// Tag is dim text after the title, such as the owner of a setting; Note is dim text before Info, such as "default".
+	// Tag is dim text after the title, such as the owner of a setting. Note is a marker kept before Info, on the right:
+	// a check for the current choice or a word such as "default". Info is always the last column, so on every row it ends
+	// at the same cell.
 	Tag, Note string
 	// Match are the rune indexes of Title the filter matched.
 	Match []int
+	// Swatch is a run of coloured blocks (style.Swatch) of SwatchCells cells, drawn after Info; the author-like Info is
+	// cut first when the column is narrow, and the swatch is dropped when it cannot fit at all.
+	Swatch string
 	// Hover marks the row under the pointer.
 	Hover bool
 	// Edit, when set, replaces Info with a text input and paints the row in the primary colour.
@@ -58,22 +63,19 @@ func (r Row) paint(palette style.Palette, width int, state rowState) string {
 	}
 
 	title, info := underline(r.Title, r.Match), r.Info
+	info = r.withSwatch(info, width)
 	tag, note := r.Tag, r.Note
 
 	if state != focused {
 		title, info = r.base(palette, title), r.subtle(palette, info)
-		tag, note = palette.Fg(style.FgMostSubtle, tag), palette.Fg(style.FgMostSubtle, note)
+		tag, note = palette.Fg(style.FgMostSubtle, tag), r.subtle(palette, note)
 	}
 
 	if tag != "" {
 		title += " " + tag
 	}
 
-	if note != "" && info != "" {
-		info = note + "  " + info
-	} else if note != "" {
-		info = note
-	}
+	info = joinNote(note, info)
 
 	title, info, gap := split(title, info, width)
 
@@ -82,6 +84,43 @@ func (r Row) paint(palette style.Palette, width int, state rowState) string {
 	}
 
 	return " " + title + strings.Repeat(" ", gap) + info + " "
+}
+
+// joinNote puts the marker before the info: a check and a space, a word and a dot.
+func joinNote(note, info string) string {
+	switch {
+	case note == "" || info == "":
+		return note + info
+	case ansi.Strip(note) == style.Check:
+		return note + " " + info
+	default:
+		return note + " · " + info
+	}
+}
+
+// SwatchCells is the width of a swatch: one block for each of base08 to base0F.
+const SwatchCells = 8
+
+// withSwatch appends the swatch to info, cutting info (never the swatch) to what the info column can hold.
+func (r Row) withSwatch(info string, width int) string {
+	if r.Swatch == "" {
+		return info
+	}
+
+	room := max(0, width-padCells)/halves - padCells - SwatchCells
+	if room < 0 {
+		return info
+	}
+
+	if info == "" {
+		return r.Swatch
+	}
+
+	if room <= 1 {
+		return r.Swatch
+	}
+
+	return ansi.Truncate(info, room-1, style.Ellipsis) + " " + r.Swatch
 }
 
 // paintEdit draws a row whose value is being typed: the title in primary, the input in the right half.
@@ -170,31 +209,10 @@ func (s *Scroll) Follow(total, selected, height int) int {
 	return s.Offset
 }
 
-// Bar is the scrollbar column for a window of height rows over total rows from offset, or nil when everything fits.
-func Bar(palette style.Palette, height, total, offset int) []string {
-	if height <= 0 || total <= height {
-		return nil
-	}
-
-	thumb := max(1, height*height/total)
-	start := min(height-thumb, offset*(height-thumb)/(total-height))
-	bar := make([]string, height)
-
-	for i := range bar {
-		if i >= start && i < start+thumb {
-			bar[i] = palette.Fg(style.FgMoreSubtle, style.ScrollbarThumb)
-		} else {
-			bar[i] = palette.Fg(style.Separator, style.ScrollbarTrack)
-		}
-	}
-
-	return bar
-}
-
 // List paints the rows in a window of height rows at offset, with a scrollbar column when they overflow. Each row is
 // width cells wide.
 func List(palette style.Palette, rows []Row, selected, offset, height, width int) []string {
-	bar := Bar(palette, height, len(rows), offset)
+	bar := style.Scrollbar{Total: len(rows), View: height, Offset: offset}.Cells(palette, false)
 	rowWidth := width
 
 	if bar != nil {

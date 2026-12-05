@@ -87,7 +87,7 @@ const plan = [
 ];
 
 // The sidebar is the rightmost 31 cells of the terminal less the 1-cell margin.
-const sidebar = (columns) => rows().map((row) => row.slice(columns - 32)).join('\n');
+const sidebar = (columns) => rows().map((row) => row.slice(columns - 40)).join('\n');
 
 describe('todo', () => {
   before(async () => {

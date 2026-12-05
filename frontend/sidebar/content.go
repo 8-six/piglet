@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 	"time"
-	"unicode"
 
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
@@ -27,8 +26,6 @@ type Input struct {
 	Now     time.Time
 	// HoverSkill is the name of the skill under the pointer, "" for none.
 	HoverSkill string
-	// HoverPick is PickModel or PickThinking while the pointer is on that row of the model block, else "".
-	HoverPick string
 	// HoverSection is the title of the section header under the pointer, "" for none.
 	HoverSection string
 	// Collapsed holds the titles of the sections folded to their header.
@@ -62,9 +59,6 @@ type built struct {
 	heads    map[string]int // line of each section header, by title
 	spots    []spot         // SPEED and CACHE headers, in content lines
 	skillTop int            // line of the first skill row
-
-	modelTop, modelRows int // first line of the model block and its lines
-	reasoning           int // line of the reasoning row within the block, -1 without one
 }
 
 // build draws the content in p; lit is the palette of what the pointer is over.
@@ -72,13 +66,6 @@ func build(p, lit style.Palette, in Input, width int) built {
 	var out built
 
 	out.lines = append(out.lines, pathLines(p, in.Footer, in.Live.Git, width)...)
-	out.lines = append(out.lines, "")
-	out.modelTop = len(out.lines)
-
-	model, reasoning := pickLines(p, lit, in.Footer, width, in.HoverPick)
-	out.modelRows, out.reasoning = len(model), reasoning
-
-	out.lines = append(out.lines, model...)
 	out.lines = append(out.lines, "")
 
 	rows, spots := usageRows(p, in.Footer, in.Live.Stats, in.Now, width, usageOptions{
@@ -142,80 +129,6 @@ func pathLines(p style.Palette, f fe.Footer, git *Git, width int) []string {
 	}
 
 	return append(lines, p.Fg(style.FgMoreSubtle, ShortenPath(f.Cwd, homeDir(), width)))
-}
-
-func modelLines(p style.Palette, f fe.Footer, width int) []string {
-	lines, _ := pickLines(p, p, f, width, "")
-
-	return lines
-}
-
-// Targets of a click on the model block: the model line (and its provider) or the reasoning line.
-const (
-	PickModel    = "model"
-	PickThinking = "thinking"
-)
-
-// pickLines is the model block with the line of the reasoning row (-1 without one); the row named by hover is drawn
-// in the palette lit.
-func pickLines(p, lit style.Palette, f fe.Footer, width int, hover string) (lines []string, reasoning int) {
-	paint := p
-	if hover == PickModel {
-		paint = lit
-	}
-
-	icon := paint.Fg(style.Secondary, style.ModelIcon)
-	name := paint.Fg(style.FgBase, ansi.Truncate(f.Model, max(0, width-ansi.StringWidth(icon)-1), style.Ellipsis))
-	first := icon + " " + name
-	lines = []string{first}
-	reasoning = -1
-
-	if f.Provider != "" {
-		via := paint.Fg(style.FgMoreSubtle, "via "+f.Provider)
-		if ansi.StringWidth(first)+1+ansi.StringWidth(via) <= width {
-			lines[0] = first + " " + via
-		} else {
-			lines = append(lines, via)
-		}
-	}
-
-	if f.ThinkingLevel != "" {
-		paint = p
-		if hover == PickThinking {
-			paint = lit
-		}
-
-		reasoning = len(lines)
-		lines = append(lines, paint.Fg(style.FgMoreSubtle, "Reasoning "+effort(f.ThinkingLevel)))
-	}
-
-	return append(lines, "  "+contextLine(p, f)), reasoning
-}
-
-// effort capitalises a thinking level the way Crush does.
-func effort(level string) string {
-	if level == "xhigh" {
-		return "X-High"
-	}
-
-	runes := []rune(level)
-	if len(runes) > 0 {
-		runes[0] = unicode.ToUpper(runes[0])
-	}
-
-	return string(runes)
-}
-
-func contextLine(p style.Palette, f fe.Footer) string {
-	usage := f.ContextUsage
-	percent := fmt.Sprintf("%d%%", int(usage.Percent))
-	text := p.Fg(style.FgSubtle, percent) + " " + p.Fg(style.FgMoreSubtle, "("+tokens(usage.Tokens)+")")
-
-	if usage.Percent > warnPercent {
-		text = p.Fg(style.Warning, style.WarningIcon) + " " + text
-	}
-
-	return text + " " + p.Fg(style.FgMoreSubtle, fmt.Sprintf("$%.2f", f.UsageTotals.Cost))
 }
 
 func planRows(p style.Palette, u Usage, now time.Time, width int) []string {

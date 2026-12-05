@@ -5,6 +5,7 @@ import (
 	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 	"time"
@@ -107,7 +108,7 @@ func TestContentSections(t *testing.T) {
 	text := strings.Join(plain(content(palette(), in, 29)), "\n")
 
 	order := []string{
-		"main", "~/work", "◇ faux-1", "Reasoning X-High", "CONTEXT", "SPEED", "CACHE",
+		"main", "~/work", "CONTEXT", "SPEED", "CACHE", "$0.00",
 		"LSPs ─", "gopls", "E2", "MCPs ─", "4 tools", "Skills ─", "▲ commit",
 		"Plan usage ─", "5h", "To-do ─", "✓ Plan", "→ Writing tests", "• Ship",
 	}
@@ -239,28 +240,35 @@ func TestLiveReadsGitFromJSON(t *testing.T) {
 	}
 }
 
-func TestModelLineWrapsProvider(t *testing.T) {
-	f := fe.Footer{Model: "a-rather-long-model", Provider: "anthropic"}
-
-	if got := plain(modelLines(palette(), f, 60)); got[0] != "◇ a-rather-long-model via anthropic" {
-		t.Errorf("wide = %q", got[0])
+func TestUsageBlockAlignsAndEndsWithCost(t *testing.T) {
+	f := fe.Footer{
+		ContextUsage: fe.ContextUsage{Percent: 91, Tokens: 24500, ContextWindow: 128000},
+		UsageTotals:  fe.UsageTotals{Cost: 0.031},
 	}
+	stats := &Stats{Speeds: []float64{10, 19.7}, Peak: 125, CacheRead: 90, NewInput: 10}
 
-	if got := plain(modelLines(palette(), f, 25)); got[1] != "via anthropic" {
-		t.Errorf("narrow = %q", got)
-	}
-}
+	for _, width := range []int{28, 29, 30, 38} {
+		rows, _ := usageRows(palette(), f, stats, time.Unix(0, 0), width, usageOptions{})
+		got := plain(rows)
 
-func TestContextLine(t *testing.T) {
-	f := fe.Footer{ContextUsage: fe.ContextUsage{Percent: 12.4, Tokens: 24500}, UsageTotals: fe.UsageTotals{Cost: 0.031}}
-	if got := ansi.Strip(contextLine(palette(), f)); got != "12% (24.5K) $0.03" {
-		t.Errorf("got %q", got)
-	}
+		if !strings.HasPrefix(got[0], "CONTEXT") || !strings.Contains(got[0], style.WarningIcon+" 91%") {
+			t.Errorf("width %d: context row %q", width, got[0])
+		}
 
-	f.ContextUsage.Percent = 91
+		if last := got[len(got)-1]; last != "$0.03" {
+			t.Errorf("width %d: last row %q, want the cost", width, last)
+		}
 
-	if got := ansi.Strip(contextLine(palette(), f)); !strings.HasPrefix(got, style.WarningIcon+" 91%") {
-		t.Errorf("got %q, want a warning icon", got)
+		for i, row := range got[:len(got)-2] {
+			if ansi.StringWidth(row) > width {
+				t.Errorf("width %d: row %d is %d cells: %q", width, i, ansi.StringWidth(row), row)
+			}
+		}
+
+		bars := got[len(got)-3] // SPEED and CACHE bars share the context bar's right edge
+		if ansi.StringWidth(strings.TrimRight(bars, " ")) != width {
+			t.Errorf("width %d: bars row %q does not span the block", width, bars)
+		}
 	}
 }
 
@@ -316,49 +324,31 @@ func TestRowGivesWayBeforeTitle(t *testing.T) {
 	}
 }
 
-func TestThumb(t *testing.T) {
-	tests := []struct {
-		name                string
-		total, view, offset int
-		wantStart, wantSize int
-	}{
-		{"fits", 10, 10, 0, 0, 0},
-		{"top", 40, 10, 0, 0, 2},
-		{"bottom", 40, 10, 30, 8, 2},
-		{"middle", 40, 10, 15, 4, 2},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			start, size := thumb(tt.total, tt.view, tt.offset)
-			if start != tt.wantStart || size != tt.wantSize {
-				t.Errorf("thumb = (%d, %d), want (%d, %d)", start, size, tt.wantStart, tt.wantSize)
-			}
-		})
-	}
-}
-
-func TestScrollbarAutoHides(t *testing.T) {
+func TestScrollbarQuietAtRest(t *testing.T) {
 	var bar Sidebar
 
 	now := time.Unix(100, 0)
 	in := Input{Now: now, Live: Live{Skills: slices.Repeat([]Skill{{Name: "s"}}, 60)}}
-	count := func(lines []string) int { return strings.Count(strings.Join(lines, ""), style.ScrollbarTrack+"\x1b") }
+	joined := func(lines []string) string { return strings.Join(lines, "") }
 
 	bar.Render(palette(), in, 31, 30)
 	bar.Scroll(5, now)
 
 	in.Now = now.Add(time.Second)
 
-	if lines := bar.Render(palette(), in, 31, 30); !strings.Contains(strings.Join(lines, ""), style.ScrollbarThumb) {
-		t.Error("scrollbar hidden right after scrolling")
+	if !strings.Contains(joined(bar.Render(palette(), in, 31, 30)), style.ScrollbarTrack) {
+		t.Error("track not shown right after scrolling")
 	}
 
 	in.Now = now.Add(scrollbarHold + time.Millisecond)
 
 	lines := bar.Render(palette(), in, 31, 30)
-	if strings.Contains(strings.Join(lines, ""), style.ScrollbarThumb) || count(lines) != 0 {
-		t.Error("scrollbar still shown after the hold")
+	if strings.Contains(joined(lines), style.ScrollbarTrack) {
+		t.Error("track still shown after the hold")
+	}
+
+	if !strings.Contains(joined(lines), style.ScrollbarThumb) {
+		t.Error("resting thumb missing")
 	}
 }
 
@@ -649,28 +639,134 @@ func TestLiveDecodesModels(t *testing.T) {
 	}
 }
 
-func TestPickAtFindsTheModelAndReasoningRows(t *testing.T) {
-	var bar Sidebar
+func TestShortenPathWideRunes(t *testing.T) {
+	//nolint:gosmopolitan // wide runes are the point
+	for _, path := range []string{"/home/用户/项目/代码/应用", "/home/🎉party/🎉🎉/deep/leaf", "/data/ア/イ/ウ/エ"} {
+		for width := 2; width <= 40; width++ {
+			if got := ShortenPath(path, "", width); ansi.StringWidth(got) > width {
+				t.Fatalf("ShortenPath(%q, %d) = %q is %d cells", path, width, got, ansi.StringWidth(got))
+			}
+		}
+	}
+}
 
-	f := fe.Footer{Model: "opus", ThinkingLevel: "high"}
-	bar.Render(palette(), Input{Footer: f, Now: time.Now()}, 40, 60)
+func TestInitialKeepsGraphemes(t *testing.T) {
+	//nolint:gosmopolitan // wide runes are the point
+	for dir, want := range map[string]string{"projects": "p", ".config": ".c", "👨‍👩‍👧home": "👨‍👩‍👧", "用户": "用", ".": "."} {
+		if got := initial(dir); got != want {
+			t.Errorf("initial(%q) = %q, want %q", dir, got, want)
+		}
+	}
+}
 
-	tests := []struct {
-		name string
-		row  int
-		want string
-	}{
-		{name: "above", row: 0, want: ""},
-		{name: "model", row: bar.head + bar.modelTop, want: PickModel},
-		{name: "reasoning", row: bar.head + bar.modelTop + 1, want: PickThinking},
-		{name: "context line", row: bar.head + bar.modelTop + 2, want: ""},
+func hitsByName(t *testing.T, bar *Sidebar, rows int) map[string][]Hit {
+	t.Helper()
+
+	got := map[string][]Hit{}
+
+	for _, h := range bar.Hits() {
+		got[h.Section+h.Skill] = append(got[h.Section+h.Skill], h)
+
+		if h.To > 40 || h.From >= h.To || h.Row < 0 || h.Row >= rows {
+			t.Errorf("hit %+v lies outside the pane", h)
+		}
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := bar.PickAt(tt.row); got != tt.want {
-				t.Errorf("PickAt(%d) = %q, want %q", tt.row, got, tt.want)
+	return got
+}
+
+func TestHitsListSkillRowsAndHeadersOnTheirRows(t *testing.T) {
+	var bar Sidebar
+
+	live := Live{
+		Skills: []Skill{{Name: "a"}, {Name: "b"}}, MCPs: []MCP{{Name: "fs", Tools: 2}},
+		Stats: &Stats{Speeds: []float64{5}, Avg: 4, CacheRead: 9, NewInput: 1},
+	}
+	lines := plain(bar.Render(palette(), Input{Now: time.Now(), Live: live}, 40, 60))
+	got := hitsByName(t, &bar, len(lines))
+
+	for _, name := range []string{"a", "b"} {
+		hit := got[name]
+		if len(hit) != 1 || !strings.Contains(lines[hit[0].Row], "▲ "+name) {
+			t.Errorf("skill %s hit = %+v", name, hit)
+		}
+	}
+
+	speed, cache := got["SPEED"], got["CACHE"]
+	if len(speed) != 1 || len(cache) != 1 || speed[0].Row != cache[0].Row || speed[0].To > cache[0].From {
+		t.Errorf("SPEED %+v and CACHE %+v should share a row side by side", speed, cache)
+	}
+
+	context := got[TitleContext]
+	if len(context) != 1 || !strings.HasPrefix(lines[context[0].Row], "CONTEXT") {
+		t.Errorf("CONTEXT hit = %+v", context)
+	}
+
+	if len(got["MCPs"]) != 1 || !strings.HasPrefix(lines[got["MCPs"][0].Row], "MCPs") {
+		t.Errorf("MCPs hit = %+v", got["MCPs"])
+	}
+}
+
+func TestHitsStayInTheScrollingArea(t *testing.T) {
+	var bar Sidebar
+
+	live := Live{Skills: []Skill{{Name: "a"}, {Name: "b"}, {Name: "c"}, {Name: "d"}}}
+	in := Input{Now: time.Now(), Live: live}
+
+	bar.Render(palette(), in, 40, 60)
+	bar.Scroll(1000, time.Now())
+	bar.Render(palette(), in, 40, 12)
+
+	for _, h := range bar.Hits() {
+		if h.Row < bar.head || h.Row >= bar.head+bar.view {
+			t.Errorf("scrolled hit %+v is outside the scrolling area", h)
+		}
+	}
+}
+
+func TestResizeWhileScrolledClampsAndKeepsTheBarInside(t *testing.T) {
+	var bar Sidebar
+
+	skills := make([]Skill, 80)
+	for i := range skills {
+		skills[i] = Skill{Name: "skill-" + strconv.Itoa(i)}
+	}
+
+	in := Input{Now: time.Now(), Live: Live{Skills: skills}}
+
+	for _, size := range []struct{ width, height int }{{40, 30}, {60, 45}, {48, 33}, {55, 90}, {40, 35}} {
+		bar.Scroll(1000, time.Now())
+
+		lines := bar.Render(style.Palette{}, in, size.width, size.height)
+
+		if len(lines) != size.height {
+			t.Fatalf("%dx%d drew %d rows", size.width, size.height, len(lines))
+		}
+
+		for i, line := range plain(lines) {
+			if ansi.StringWidth(line) > size.width {
+				t.Fatalf("%dx%d row %d is %d cells wide", size.width, size.height, i, ansi.StringWidth(line))
 			}
-		})
+		}
+
+		if bar.offset > max(0, bar.total-bar.view) {
+			t.Errorf("%dx%d: offset %d beyond %d", size.width, size.height, bar.offset, bar.total-bar.view)
+		}
+	}
+
+	bar.Render(style.Palette{}, in, 40, 200) // taller than the content: nothing to scroll
+
+	if bar.offset != 0 {
+		t.Errorf("offset = %d after growing past the content, want 0", bar.offset)
+	}
+}
+
+func TestToggleLeavesContextAlone(t *testing.T) {
+	var bar Sidebar
+
+	bar.Toggle(TitleContext)
+
+	if len(bar.Collapsed()) != 0 || len(bar.open) != 0 {
+		t.Errorf("CONTEXT folded: %v %v", bar.Collapsed(), bar.open)
 	}
 }

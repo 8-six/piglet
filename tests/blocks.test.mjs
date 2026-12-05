@@ -145,6 +145,10 @@ describe('tool blocks', () => {
     await until('pig-crush rows', has('Tool card lines'));
     csi('\x1b[1;1:1F');
     await sleep(300);
+    csi('\x1b[1;1:1A');
+    await sleep(300);
+    csi('\x1b[1;1:1A');
+    await sleep(300);
     csi('\x1b[1;1:1C');
     await until('the look flips', () => rows().some((row) => row.includes('Tool blocks') && row.includes('full')));
     assert.match(readFileSync(storedSettings(), 'utf8'), /"toolBlocks": "full"/);
@@ -169,20 +173,20 @@ describe('model overlay', () => {
     },
   };
 
-  it('opens from the sidebar model line, filters, marks the current model and closes on esc', async () => {
+  it('opens from the model in the help row, filters, marks the current model and closes on esc', async () => {
     await open({ live: models });
-    click('◇ faux-1');
+    click('faux-1');
     await until('the overlay', has('Switch Model'));
-    assert.ok(screen().includes('✓ faux-1') && screen().includes('Zeta Big'), screen());
+    assert.ok(/faux-1 .*✓ test-faux/.test(screen()) && screen().includes('Zeta Big'), screen());
     type('zeta');
-    await until('the filter', () => !screen().includes('✓ faux-1') && screen().includes('Zeta Big'));
+    await until('the filter', () => !/✓ test-faux/.test(screen()) && screen().includes('Zeta Big'));
     csi('\x1b[27;1:1u');
     await until('esc closes', () => !screen().includes('Switch Model'), 5_000);
   });
 
   it('applies a choice with a silent command that opens nothing and leaves the composer usable', async () => {
     await open({ live: models });
-    click('◇ faux-1');
+    click('faux-1');
     await until('the overlay', has('Switch Model'));
     key('Enter');
     await until('the overlay closes', () => !screen().includes('Switch Model'), 10_000);

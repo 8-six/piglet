@@ -18,10 +18,10 @@ func TestComputeSizes(t *testing.T) {
 		{
 			name: "full at the breakpoint", width: 120, height: 30,
 			want: Geometry{
-				Chat:    Rect{1, 1, 85, 22},
-				Sidebar: Rect{88, 1, 31, 28},
-				Editor:  Rect{1, 24, 85, 4},
-				Status:  Rect{0, 28, 87, 2},
+				Chat:    Rect{1, 1, 77, 22},
+				Sidebar: Rect{80, 1, 39, 28},
+				Editor:  Rect{1, 24, 77, 4},
+				Status:  Rect{0, 28, 79, 2},
 			},
 		},
 		{
@@ -37,10 +37,10 @@ func TestComputeSizes(t *testing.T) {
 		{
 			name: "full when wide", width: 200, height: 50,
 			want: Geometry{
-				Chat:    Rect{1, 1, 165, 42},
-				Sidebar: Rect{168, 1, 31, 48},
-				Editor:  Rect{1, 44, 165, 4},
-				Status:  Rect{0, 48, 167, 2},
+				Chat:    Rect{1, 1, 157, 42},
+				Sidebar: Rect{160, 1, 39, 48},
+				Editor:  Rect{1, 44, 157, 4},
+				Status:  Rect{0, 48, 159, 2},
 			},
 		},
 	}
@@ -55,13 +55,13 @@ func TestComputeSizes(t *testing.T) {
 }
 
 func TestComputeForWithoutSidebar(t *testing.T) {
-	geo := ComputeFor(200, 50, EditorRows, false)
+	geo := ComputeFor(200, 50, EditorRows, 0)
 
 	if !geo.Compact || geo.Sidebar.W != 0 || geo.Chat.W != 197 {
 		t.Errorf("200x50 without a sidebar = %+v, want the compact header over the full width", geo)
 	}
 
-	if got := ComputeFor(200, 50, EditorRows, true); got != Compute(200, 50, EditorRows) {
+	if got := ComputeFor(200, 50, EditorRows, SidebarWidth); got != Compute(200, 50, EditorRows) {
 		t.Errorf("ComputeFor(true) = %+v, want Compute's", got)
 	}
 }
@@ -164,5 +164,31 @@ func TestClipPopupKeepsCounter(t *testing.T) {
 
 	if short := ClipPopup(lines[:3]); len(short) != 3 {
 		t.Errorf("short list changed: %v", short)
+	}
+}
+
+func TestSidebarWidthDrivesGeometry(t *testing.T) {
+	tests := []struct {
+		name          string
+		width, sidebr int
+		compact       bool
+		chat, sidebar int
+	}{
+		{"default", 200, 40, false, 200 - 2 - 40 - 1, 40 - 1},
+		{"wide sidebar", 200, 60, false, 200 - 2 - 60 - 1, 60 - 1},
+		{"narrow sidebar", 130, 24, false, 130 - 2 - 24 - 1, 24 - 1},
+		{"chat would be under 60", 120, 60, true, 120 - 2 - 1, 0},
+		{"below the compact width", 119, 24, true, 119 - 2 - 1, 0},
+		{"none", 200, 0, true, 200 - 2 - 1, 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			geo := ComputeFor(tt.width, 50, EditorRows, tt.sidebr)
+			if geo.Compact != tt.compact || geo.Chat.W != tt.chat || geo.Sidebar.W != tt.sidebar {
+				t.Errorf("compact %v chat %d sidebar %d, want %v %d %d", geo.Compact, geo.Chat.W, geo.Sidebar.W,
+					tt.compact, tt.chat, tt.sidebar)
+			}
+		})
 	}
 }

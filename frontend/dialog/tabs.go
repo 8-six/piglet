@@ -20,6 +20,9 @@ type Tabs struct {
 	// Filter is the filter row, nil for none.
 	Filter *Input
 	Status string // a line under the tabs, such as a validation error; "" for none
+	// OnTabs gives the keys to the tab strip: the open tab is filled and the rows recede with no selected row. Otherwise
+	// the open tab is only underlined and the selected row is filled.
+	OnTabs bool
 	Hints  []Hint
 }
 
@@ -31,12 +34,14 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, columns, rows int
 		ids[i] = strconv.Itoa(i)
 	}
 
-	strip, spans := tabStrip(palette, t.Names, t.Current)
+	strip, spans := tabStrip(palette, t.Names, t.Current, t.OnTabs)
 	heading := []string{strip}
 
 	if t.Status != "" {
 		heading = append(heading, palette.Fg(style.Warning, " "+t.Status))
 	}
+
+	heading = append(heading, "")
 
 	query := ""
 	m.Query = t.Filter
@@ -54,6 +59,7 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, columns, rows int
 		rows:       t.Rows,
 		selected:   t.Selected,
 		hints:      t.Hints,
+		dim:        t.OnTabs,
 	}, columns, rows)
 
 	// The strip follows the top border, the title and a blank row, then the filter row and a blank row when there is one.
@@ -76,9 +82,9 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, columns, rows int
 	return block
 }
 
-// tabStrip paints the tab labels, the current one filled, and returns the cell range [from, to) of each inside the
-// dialog's inner width.
-func tabStrip(palette style.Palette, names []string, current int) (string, [][2]int) {
+// tabStrip paints the tab labels, the current one filled while the strip has the keys and underlined otherwise, and
+// returns the cell range [from, to) of each inside the dialog's inner width.
+func tabStrip(palette style.Palette, names []string, current int, focused bool) (string, [][2]int) {
 	var out strings.Builder
 
 	_, _ = out.WriteString(" ")
@@ -90,9 +96,12 @@ func tabStrip(palette style.Palette, names []string, current int) (string, [][2]
 		label := " " + name + " "
 		width := ansi.StringWidth(label)
 
-		if i == current {
+		switch {
+		case i == current && focused:
 			_, _ = out.WriteString(palette.Fill(style.Primary, style.OnPrimary, label))
-		} else {
+		case i == current:
+			_, _ = out.WriteString("\x1b[4m" + palette.Fg(style.Primary, label) + "\x1b[24m")
+		default:
 			_, _ = out.WriteString(palette.Fg(style.FgSubtle, label))
 		}
 

@@ -10,16 +10,12 @@ import (
 	"github.com/8-six/pig-crush/frontend/keys"
 	"github.com/8-six/pig-crush/frontend/models"
 	"github.com/8-six/pig-crush/frontend/mouse"
-	"github.com/8-six/pig-crush/frontend/sidebar"
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
 // Commands the extension registers to switch the model and the thinking level without opening anything.
-// chosenPad is the width of the check mark column of a row that is not the current one.
 // hintEsc is the key name of the close hint.
 const hintEsc = "esc"
-
-const chosenPad = "  "
 
 const (
 	modelCommand    = "/crush-model "
@@ -30,7 +26,7 @@ const (
 // chooser is the overlay that lists the models or the thinking levels, opened from the sidebar.
 type chooser struct {
 	open     bool
-	kind     string // sidebar.PickModel or sidebar.PickThinking
+	kind     string // models.PickModel or models.PickThinking
 	filter   editor.Field
 	selected int // index into the filtered entries
 }
@@ -38,7 +34,7 @@ type chooser struct {
 // entries are the rows of the open overlay for the filter text.
 func (s *session) entries() []models.Entry {
 	list := s.chooseList()
-	if s.choose.kind == sidebar.PickThinking {
+	if s.choose.kind == models.PickThinking {
 		return list.LevelEntries(s.choose.filter.String())
 	}
 
@@ -74,7 +70,7 @@ func (s *session) openChooser(kind string) {
 	}
 
 	s.mouse.clearSelection()
-	s.hoverPick = ""
+	s.clearHover()
 }
 
 // chooserBlock draws the open overlay.
@@ -84,18 +80,14 @@ func (s *session) chooserBlock() dialog.Block {
 	query := s.choose.filter.String()
 
 	for i, e := range entries {
-		title := chosenPad + e.Title
+		rows[i] = dialog.Row{Title: e.Title, Info: e.Detail, Tag: e.Tag, Match: dialog.Matches(e.Title, query)}
 		if e.Current {
-			title = style.ToolSuccess + " " + e.Title
-		}
-
-		rows[i] = dialog.Row{
-			Title: title, Info: e.Detail, Tag: e.Tag, Match: shifted(dialog.Matches(e.Title, query), len(chosenPad)),
+			rows[i].Note = style.Check
 		}
 	}
 
 	title := "Switch Model"
-	if s.choose.kind == sidebar.PickThinking {
+	if s.choose.kind == models.PickThinking {
 		title = "Reasoning Effort"
 	}
 
@@ -108,18 +100,9 @@ func (s *session) chooserBlock() dialog.Block {
 	}, s.columns, s.rows)
 }
 
-// shifted moves rune indexes right by n, past a prefix the row title gained.
-func shifted(indexes []int, n int) []int {
-	for i := range indexes {
-		indexes[i] += n
-	}
-
-	return indexes
-}
-
 // overlayInput hands a key to the skill viewer or the model overlay, whichever is open.
 func (s *session) overlayInput(input string) bool {
-	if s.skillOpen {
+	if s.viewerOpen() {
 		return s.skillInput(input)
 	}
 
@@ -178,26 +161,8 @@ func (s *session) chooserFilter(key keys.Key) bool {
 }
 
 func (s *session) chooserMove(cmd dialog.Command, total int) {
-	if total == 0 {
-		return
-	}
-
-	ids := make([]string, total)
-	for i := range ids {
-		ids[i] = strconv.Itoa(i)
-	}
-
-	current := strconv.Itoa(s.choose.selected)
-
-	switch cmd { //nolint:exhaustive // only the moving commands reach here
-	case dialog.CmdUp:
-		s.choose.selected = stepIndex(ids, current, -1)
-	case dialog.CmdDown:
-		s.choose.selected = stepIndex(ids, current, 1)
-	case dialog.CmdPageUp:
-		s.choose.selected = stepIndex(ids, current, -pageRows)
-	default:
-		s.choose.selected = stepIndex(ids, current, pageRows)
+	if at := dialog.Step(total, s.choose.selected, cmd); at >= 0 {
+		s.choose.selected = at
 	}
 }
 
@@ -210,7 +175,7 @@ func (s *session) applyChoice(entries []models.Entry) {
 	}
 
 	command := modelCommand
-	if s.choose.kind == sidebar.PickThinking {
+	if s.choose.kind == models.PickThinking {
 		command = thinkingCommand
 	}
 
@@ -225,19 +190,9 @@ func (s *session) applyChoice(entries []models.Entry) {
 	s.env.Send(command + entries[at].Value)
 }
 
-// chooserClick moves the selection to the clicked row, and a second click picks it.
-func (s *session) chooserClick(p pane, at int, count int) bool {
-	block := s.mouse.blocks[p.id.index]
-	if block.List == nil {
-		return false
-	}
-
-	row := at - block.Y - block.List.Top
-	if row < 0 || row >= len(block.List.Rows) {
-		return false
-	}
-
-	index, err := strconv.Atoi(block.List.Rows[row])
+// chooserClick moves the selection to the clicked row, id being its index, and a second click picks it.
+func (s *session) chooserClick(id string, count int) bool {
+	index, err := strconv.Atoi(id)
 	if err != nil {
 		return false
 	}
@@ -255,6 +210,7 @@ func (s *session) chooserClick(p pane, at int, count int) bool {
 func (s *session) closeChooser() bool {
 	was := s.choose.open
 	s.choose = chooser{}
+	s.clearHover()
 
 	return was
 }
@@ -272,10 +228,14 @@ func chooserWheelCommand(delta int) dialog.Command {
 // whether the screen changed.
 func (s *session) ownClick(p pane, at mouse.Point, count int) (handled, changed bool) {
 	switch {
+	case s.ctxOpen && p.id.kind != paneModal:
+		return true, s.closeSkill()
+	case s.ctxOpen:
+		return true, s.contextClick(at)
 	case s.choose.open && p.id.kind != paneModal:
 		return true, s.closeChooser()
 	case s.choose.open:
-		return true, s.chooserClick(p, at.Row, count)
+		return true, s.chooserClick(s.hotName(at, kindRow), count)
 	case p.id.kind == paneEditor:
 		clicked := s.clickBlock(p, at)
 
@@ -286,4 +246,7 @@ func (s *session) ownClick(p pane, at mouse.Point, count int) (handled, changed 
 }
 
 // overlayOpen reports an overlay the frontend owns: the skill viewer or the model overlay.
-func (s *session) overlayOpen() bool { return s.skillOpen || s.choose.open }
+func (s *session) overlayOpen() bool { return s.viewerOpen() || s.choose.open }
+
+// viewerOpen reports whether the skill viewer, the keybinds overlay or the Context overlay shows; they scroll alike.
+func (s *session) viewerOpen() bool { return s.skillOpen || s.keysOpen || s.ctxOpen }

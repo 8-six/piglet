@@ -1,0 +1,4 @@
+[submodule "extensions/crush-base24/schemes"]
+	path = extensions/crush-base24/schemes
+	url = https://github.com/tinted-theming/schemes
+	branch = spec-0.11

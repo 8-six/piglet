@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"slices"
 	"time"
 
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
@@ -8,6 +9,8 @@ import (
 	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/editor"
 	"github.com/8-six/pig-crush/frontend/keys"
+	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/pig-crush/frontend/themes"
 )
 
 const (
@@ -15,10 +18,11 @@ const (
 	// typed before that frame still build on it.
 	pendingLife = 400 * time.Millisecond
 
-	pageRows    = 10
 	fedLife     = time.Second            // how long the keys of a filter action stay expected
 	filterDelay = 30 * time.Millisecond  // typing pauses this long before the filter is sent
 	fedWindow   = 150 * time.Millisecond // how long after an action the plain keys are PiG's own
+	fedPerKey   = 4 * time.Millisecond   // added to that window for each key a highlight makes PiG feed back
+	flightBase  = 200 * time.Millisecond // how long a highlight is assumed in flight, plus fedPerKey for each key
 	minTabs     = 2                      // a single view needs no tabs
 )
 
@@ -37,6 +41,12 @@ type pickerState struct {
 
 	target   string // item a highlight was asked for
 	targetAt time.Time
+
+	// A jump is in flight while PiG feeds back the keys of a highlight; a move asked meanwhile waits in queued, so two
+	// highlights never overlap and overshoot (a key past an end would wrap the list round).
+	flight      string
+	flightUntil time.Time
+	queued      string
 
 	set settingsUI
 }
@@ -78,44 +88,60 @@ func (s *session) filterInput() *dialog.Input {
 
 // current is the item a move starts from: the one a highlight was just asked for, else PiG's selection.
 func (s *session) current(selected string) string {
-	if s.picker.target != "" && time.Since(s.picker.targetAt) < pendingLife {
+	if s.picker.target != "" && (s.inFlight(selected) || time.Since(s.picker.targetAt) < pendingLife) {
 		return s.picker.target
 	}
 
 	return selected
 }
 
-// highlight asks PiG to move its selection to item.
-func (s *session) highlight(node, item string) {
-	s.picker.target, s.picker.targetAt = item, time.Now()
-	s.act(fe.Action{Node: node, Kind: fe.Highlight, Item: item})
+// inFlight reports a highlight whose keys PiG has yet to apply: its target is not selected and its time is not up.
+func (s *session) inFlight(selected string) bool {
+	p := &s.picker
+
+	return p.flight != "" && selected != p.flight && time.Now().Before(p.flightUntil)
 }
 
-// stepIndex is the index delta places from the index of current among ids, wrapping at the ends for one step and
-// stopping there for a page.
-func stepIndex(ids []string, current string, delta int) int {
-	if len(ids) == 0 {
-		return -1
+// settle sends the move that waited for the last highlight to land; it runs on every frame of a selector.
+func (s *session) settle(node string, n fe.Selector) {
+	p := &s.picker
+	if p.queued == "" || s.inFlight(n.Selected) {
+		return
 	}
 
-	at := -1
+	item := p.queued
+	p.queued, p.flight = "", ""
 
-	for i, id := range ids {
-		if id == current {
-			at = i
-		}
+	s.highlightFrom(node, n, item)
+}
+
+// highlight asks PiG to move its selection to item, or queues the ask while an earlier highlight is in flight.
+func (s *session) highlight(node string, n fe.Selector, item string) {
+	p := &s.picker
+	p.target, p.targetAt = item, time.Now()
+
+	if s.inFlight(n.Selected) {
+		p.queued = item
+
+		return
 	}
 
-	switch {
-	case at < 0 && delta < 0:
-		return len(ids) - 1
-	case at < 0:
-		return 0
-	case delta == 1 || delta == -1:
-		return (at + delta + len(ids)) % len(ids)
-	default:
-		return min(max(at+delta, 0), len(ids)-1)
+	s.highlightFrom(node, n, item)
+}
+
+// highlightFrom sends the Highlight action; PiG feeds one arrow key back for each row between the selection and item.
+func (s *session) highlightFrom(node string, n fe.Selector, item string) {
+	p := &s.picker
+	at := slices.IndexFunc(n.Items, func(it fe.SelectorItem) bool { return it.ID == n.Selected })
+	to := slices.IndexFunc(n.Items, func(it fe.SelectorItem) bool { return it.ID == item })
+	keysBack := 0
+
+	if at >= 0 && to >= 0 {
+		keysBack = max(at-to, to-at)
 	}
+
+	p.flight, p.flightUntil = item, time.Now().Add(flightBase+time.Duration(keysBack)*fedPerKey)
+	s.actKeys(fe.Action{Node: node, Kind: fe.Highlight, Item: item}, keysBack)
 }
 
 // navKeys are the plain keys PiG feeds to move, choose, close or switch tabs.
@@ -127,7 +153,10 @@ var navKeys = map[string]bool{"\x1b[A": true, "\x1b[B": true, "\r": true, "\x1b"
 // offers them to HandleInput first, so for a moment the plain keys that arrive are PiG's own and pass through: the
 // navigation keys of any action and, after a filter, the characters and backspaces it feeds. A key the user types in
 // that moment also reaches PiG's filter, and the field follows PiG's query once typing pauses.
-func (s *session) act(action fe.Action) {
+func (s *session) act(action fe.Action) { s.actKeys(action, 0) }
+
+// actKeys is act for an action that makes PiG feed back keysBack more keys than a single press would.
+func (s *session) actKeys(action fe.Action, keysBack int) {
 	now := time.Now()
 	p := &s.picker
 
@@ -140,7 +169,7 @@ func (s *session) act(action fe.Action) {
 		p.sent, p.fedUntil = action.Value, now.Add(fedLife)
 	}
 
-	s.fedUntil = now.Add(fedWindow)
+	s.fedUntil = now.Add(fedWindow + time.Duration(keysBack)*fedPerKey)
 	s.env.Act(action)
 }
 
@@ -168,7 +197,7 @@ func filterKeys(old, next string) []string {
 
 // isFed reports a key PiG fed itself for an action: the next of a filter's characters and backspaces, or a plain
 // navigation key just after any action.
-func (s *session) isFed(input string) bool {
+func (s *session) isFed(input string, node fe.Node) bool {
 	p := &s.picker
 
 	if len(p.fed) > 0 && time.Now().Before(p.fedUntil) && (p.fed[0] == input || input == "\x08" && p.fed[0] == "\x7f") {
@@ -177,7 +206,19 @@ func (s *session) isFed(input string) bool {
 		return true
 	}
 
+	if sel, ok := node.(fe.Selector); ok && navKeys[input] && s.nativeOrder(sel) {
+		return true
+	}
+
 	return time.Now().Before(s.fedUntil) && navKeys[input]
+}
+
+// nativeOrder reports a selector drawn in PiG's own order, whose plain keys PiG can handle itself: one move for each
+// key, with no highlight to send and none to echo.
+func (s *session) nativeOrder(n fe.Selector) bool {
+	arranged := s.themePicker(n)
+
+	return slices.EqualFunc(n.Items, arranged.Items, func(a, b fe.SelectorItem) bool { return a.ID == b.ID })
 }
 
 // scheduleFilter asks PiG for the filter field's text once typing pauses, so a burst of keys is one action.
@@ -210,7 +251,7 @@ func (s *session) flushFilter() {
 // replies and ctrl+c to PiG.
 func (s *session) pickerInput(input string) bool {
 	id, node, ok := s.pickerNode()
-	if !ok || s.env.Act == nil || s.isFed(input) {
+	if !ok || s.env.Act == nil || s.isFed(input, node) {
 		return false
 	}
 
@@ -288,10 +329,7 @@ func (s *session) selectorKey(id string, n fe.Selector, key keys.Key) bool {
 // selectorCommand carries out the keys that are never filter text: choosing, leaving, moving and switching tabs. It
 // reports whether the key was one.
 func (s *session) selectorCommand(id string, n fe.Selector, key keys.Key) bool {
-	ids := make([]string, len(n.Items))
-	for i, item := range n.Items {
-		ids[i] = item.ID
-	}
+	n = s.themePicker(n)
 
 	current := s.current(n.Selected)
 
@@ -305,13 +343,13 @@ func (s *session) selectorCommand(id string, n fe.Selector, key keys.Key) bool {
 	case dialog.CmdNextTab, dialog.CmdPrevTab:
 		s.switchTab(id, n, tabDelta(key))
 	case dialog.CmdUp, dialog.CmdDown, dialog.CmdPageUp, dialog.CmdPageDown:
-		s.moveSelection(id, ids, current, cmd)
+		s.moveSelection(id, n, current, cmd)
 	case dialog.CmdTop, dialog.CmdBottom:
 		if n.Searchable {
 			return false
 		}
 
-		s.moveSelection(id, ids, current, cmd)
+		s.moveSelection(id, n, current, cmd)
 	case dialog.CmdLeft, dialog.CmdRight:
 		if n.Searchable || len(n.Tabs) < minTabs {
 			return false
@@ -350,26 +388,11 @@ func (s *session) confirmKey(id string, key keys.Key) bool {
 }
 
 // moveSelection highlights the item an arrow, page, home or end command leads to.
-func (s *session) moveSelection(node string, ids []string, current string, cmd dialog.Command) {
-	var to int
+func (s *session) moveSelection(node string, n fe.Selector, current string, cmd dialog.Command) {
+	at := slices.IndexFunc(n.Items, func(item fe.SelectorItem) bool { return item.ID == current })
 
-	switch cmd { //nolint:exhaustive // only the moving commands reach here
-	case dialog.CmdUp:
-		to = stepIndex(ids, current, -1)
-	case dialog.CmdDown:
-		to = stepIndex(ids, current, 1)
-	case dialog.CmdPageUp:
-		to = stepIndex(ids, current, -pageRows)
-	case dialog.CmdPageDown:
-		to = stepIndex(ids, current, pageRows)
-	case dialog.CmdTop:
-		to = min(0, len(ids)-1)
-	default:
-		to = len(ids) - 1
-	}
-
-	if to >= 0 && to < len(ids) {
-		s.highlight(node, ids[to])
+	if to := dialog.Step(len(n.Items), at, cmd); to >= 0 {
+		s.highlight(node, n, n.Items[to].ID)
 	}
 }
 
@@ -389,4 +412,37 @@ func (s *session) switchTab(id string, n fe.Selector, delta int) {
 
 	next := n.Tabs[(at+delta+len(n.Tabs))%len(n.Tabs)]
 	s.act(fe.Action{Node: id, Kind: fe.SwitchTab, Item: next.ID})
+}
+
+// themePicker arranges a theme selector as the crush-base24 extension describes its themes, and gives the modal the
+// swatches to draw; any other selector comes back as it was.
+func (s *session) themePicker(n fe.Selector) fe.Selector {
+	entries := s.live.themeEntries(s.env.Getenv)
+	n = themes.Arrange(n, entries)
+	s.modal.Swatches = nil
+
+	if !s.live.cfg.ShowSwatches() {
+		return n
+	}
+
+	for _, item := range n.Items {
+		if entry, ok := entries[item.ID]; ok && len(entry.Swatch) > 0 {
+			if s.modal.Swatches == nil {
+				s.modal.Swatches = map[string]string{}
+			}
+
+			s.modal.Swatches[item.ID] = style.Swatch(entry.Swatch)
+		}
+	}
+
+	return n
+}
+
+// themeName is the scheme's name for a crush-base24 theme id, and any other value as it is.
+func (s *session) themeName(value string) string {
+	if entry, ok := s.live.themeEntries(s.env.Getenv)[value]; ok && entry.Name != "" {
+		return entry.Name
+	}
+
+	return value
 }

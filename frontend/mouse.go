@@ -6,7 +6,10 @@ import (
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/pig-crush/frontend/dialog"
+	"github.com/8-six/pig-crush/frontend/hot"
+	"github.com/8-six/pig-crush/frontend/models"
 	"github.com/8-six/pig-crush/frontend/mouse"
+	"github.com/8-six/pig-crush/frontend/sidebar"
 )
 
 const (
@@ -39,8 +42,9 @@ type mouseState struct {
 	toastLevel  fe.ToastLevel
 	seenToasts  map[string]bool // transcript toasts already shown
 	toastSeq    int
-	focusedCard string // the card last clicked: space toggles it while the editor is empty
-	hoverBlock  int    // 1 + the UTF-16 start of the hovered image block; 0 for none
+	toastTimer  *time.Timer // the clock of the toast showing
+	focusedCard string      // the card last clicked: space toggles it while the editor is empty
+	hoverBlock  int         // 1 + the UTF-16 start of the hovered image block; 0 for none
 }
 
 func (m *mouseState) clearSelection() bool {
@@ -88,76 +92,56 @@ func (s *session) mouseEvent(event mouse.Event) bool {
 	}
 }
 
-// itemAt is what a click on a cell would act on: the card in the chat, the dialog row in a dialog.
-func (s *session) itemAt(p pane, at mouse.Point) string {
-	if p.id.kind == paneChat {
-		id, _ := s.chat.Target(at.Row - p.area.Y)
+// The kinds of hot target the frontend registers; see hot.ID.
+const (
+	kindCard    = "card"    // a chat entry
+	kindSkill   = "skill"   // a sidebar skill row
+	kindSection = "section" // a sidebar section header
+	kindRow     = "row"     // a dialog row
+	kindTab     = "tab"     // a dialog tab label
+)
 
-		return id
+// hotName is the name of the target under a cell when it is of the kind, "" otherwise.
+func (s *session) hotName(at mouse.Point, kind string) string {
+	if got, name := hot.Split(s.hot.At(at.Row, at.Col)); got == kind {
+		return name
 	}
 
-	if p.id.kind != paneModal {
-		return ""
-	}
-
-	block := s.mouse.blocks[p.id.index]
-	if block.List == nil {
-		return ""
-	}
-
-	row := at.Row - block.Y - block.List.Top
-	if row < 0 || row >= len(block.List.Rows) {
-		return ""
-	}
-
-	return block.List.Rows[row]
+	return ""
 }
 
-// sidebarTarget is the skill name or the section title a click on the sidebar cell would act on.
-func (s *session) sidebarTarget(p pane, at mouse.Point) (skill, section string) {
-	row := at.Row - p.area.Y
-
-	if found, ok := s.bar.SkillAt(row); ok {
-		return found.Name, ""
-	}
-
-	title, _ := s.bar.SectionAt(row, at.Col-p.area.X)
-
-	return "", title
-}
-
+// hover moves the pointer over what lies under at; every hovered thing is a hot target, drawn lit on the next frame.
 func (s *session) hover(at mouse.Point) bool {
-	var card, item, skill, section, pick string
-
 	blockChanged := s.hoverBlockAt(at)
 
-	if p, ok := s.paneAt(at); ok {
-		switch p.id.kind { //nolint:exhaustive // editor and dialogs share the item lookup
-		case paneSidebar:
-			skill, section = s.sidebarTarget(p, at)
-			pick = s.bar.PickAt(at.Row - p.area.Y)
-		case paneChat:
-			card = s.itemAt(p, at)
-		default:
-			item = s.itemAt(p, at)
-		}
+	return s.hot.SetHover(s.hot.At(at.Row, at.Col)) || blockChanged
+}
+
+// clearHover forgets what the pointer was over, for when the screen under it changed.
+func (s *session) clearHover() {
+	s.hot.SetHover("")
+	s.mouse.hoverBlock = 0
+}
+
+// hotClick acts on a click on a clickable run of the help row: the model or the thinking level opens its overlay.
+func (s *session) hotClick(at mouse.Point) bool {
+	id := s.hot.At(at.Row, at.Col)
+	if (id != models.PickModel && id != models.PickThinking) || s.viewerOpen() || s.choose.open {
+		return false
 	}
 
-	changed := s.chat.SetHover(card)
-	if skill != s.hoverSkill || section != s.hoverSection {
-		s.hoverSkill, s.hoverSection, changed = skill, section, true
-	}
+	s.openChooser(id)
 
-	if pick != s.hoverPick {
-		s.hoverPick, changed = pick, true
-	}
-
-	return s.modal.SetHover(item) || changed || blockChanged
+	return true
 }
 
 func (s *session) press(at mouse.Point) bool {
 	changed := s.mouse.clearSelection()
 	count := s.mouse.clicks.Press(time.Now(), at.Col, at.Row)
+
+	if s.hotClick(at) {
+		return true
+	}
 
 	p, ok := s.paneAt(at)
 	if !ok {
@@ -170,7 +154,7 @@ func (s *session) press(at mouse.Point) bool {
 	}
 
 	changed = s.click(p, at, count) || changed
-	if s.skillOpen {
+	if s.viewerOpen() {
 		return true
 	}
 
@@ -212,20 +196,24 @@ func (s *session) click(p pane, at mouse.Point, count int) bool {
 	}
 
 	if p.id.kind == paneSidebar {
-		return s.sidebarClick(p, at, count)
+		return s.sidebarClick(at, count)
 	}
 
 	if s.overlayClick(p, at, count) {
 		return false
 	}
 
-	id := s.itemAt(p, at)
-	if id == "" {
+	if p.id.kind == paneChat {
+		if id := s.hotName(at, kindCard); id != "" {
+			return s.clickCard(id, count)
+		}
+
 		return false
 	}
 
-	if p.id.kind == paneChat {
-		return s.clickCard(id, count)
+	id := s.hotName(at, kindRow)
+	if id == "" || p.id.kind != paneModal || s.env.Act == nil {
+		return false
 	}
 
 	kind := fe.Highlight
@@ -233,36 +221,42 @@ func (s *session) click(p pane, at mouse.Point, count int) bool {
 		kind = fe.Choose
 	}
 
-	if p.id.kind == paneModal && s.env.Act != nil {
-		s.act(fe.Action{Node: s.mouse.blocks[p.id.index].List.Node, Kind: kind, Item: id})
-	}
+	s.act(fe.Action{Node: s.mouse.blocks[p.id.index].List.Node, Kind: kind, Item: id})
 
 	return false
 }
 
-// sidebarClick acts on a click in the sidebar: a section header folds, the model or reasoning row opens the overlay and
-// a skill opens its viewer.
-func (s *session) sidebarClick(p pane, at mouse.Point, count int) bool {
-	if title, ok := s.bar.SectionAt(at.Row-p.area.Y, at.Col-p.area.X); ok && count == 1 {
-		s.bar.Toggle(title)
+// sidebarClick acts on a click in the sidebar: a section header folds and a skill opens its viewer.
+func (s *session) sidebarClick(at mouse.Point, count int) bool {
+	kind, name := hot.Split(s.hot.At(at.Row, at.Col))
+
+	switch kind {
+	case kindSection:
+		if count != 1 {
+			return false
+		}
+
+		if name == sidebar.TitleContext {
+			s.openContext()
+
+			return true
+		}
+
+		s.bar.Toggle(name)
 
 		return true
-	}
+	case kindSkill:
+		skill, ok := s.bar.SkillNamed(name)
+		if !ok {
+			return false
+		}
 
-	if pick := s.bar.PickAt(at.Row - p.area.Y); pick != "" && count == 1 {
-		s.openChooser(pick)
+		s.openSkill(skill)
 
 		return true
-	}
-
-	skill, ok := s.bar.SkillAt(at.Row - p.area.Y)
-	if !ok {
+	default:
 		return false
 	}
-
-	s.openSkill(skill)
-
-	return true
 }
 
 // selectRun marks the run find picks on the row under at (a word, or the line), which the release copies.
@@ -351,14 +345,19 @@ func (s *session) showToast(text string) {
 	s.showLevelToast(text, fe.ToastInfo)
 }
 
-// showLevelToast puts text over the help row for toastLife with the badge of its level.
+// showLevelToast puts text over the help row for toastLife with the badge of its level. There is one slot: a new
+// toast replaces the one showing and restarts the clock.
 func (s *session) showLevelToast(text string, level fe.ToastLevel) {
+	if s.mouse.toastTimer != nil {
+		s.mouse.toastTimer.Stop()
+	}
+
 	s.mouse.toast = text
 	s.mouse.toastLevel = level
 	s.mouse.toastSeq++
 	seq := s.mouse.toastSeq
 
-	time.AfterFunc(s.live.cfg.ToastLife(), func() {
+	s.mouse.toastTimer = time.AfterFunc(s.live.cfg.ToastLife(), func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 
@@ -433,12 +432,14 @@ func (s *session) modalWheel(p pane, delta int) {
 		return
 	}
 
-	if s.skillOpen {
+	if s.viewerOpen() {
 		s.mouse.clearSelection()
-		s.skill.Scroll(delta * wheelLines)
-	} else {
-		s.moveHighlight(p.id.index, delta*wheelLines)
+		s.viewer().Scroll(delta * wheelLines)
+
+		return
 	}
+
+	s.moveHighlight(p.id.index, delta*wheelLines)
 }
 
 // moveHighlight steps a dialog's highlighted row by delta, as the arrow keys would.
@@ -495,13 +496,7 @@ func (s *session) clickCard(id string, count int) bool {
 
 // onHeader reports whether the press is on a sidebar section header.
 func (s *session) onHeader(p pane, at mouse.Point) bool {
-	if p.id.kind != paneSidebar {
-		return false
-	}
-
-	_, found := s.bar.SectionAt(at.Row-p.area.Y, at.Col-p.area.X)
-
-	return found
+	return p.id.kind == paneSidebar && s.hotName(at, kindSection) != ""
 }
 
 // overlayTarget is a cell of an extension overlay's lines, counted from the first cell of its first line.
@@ -512,7 +507,7 @@ type overlayTarget struct {
 
 // overlayCell is the cell of an extension overlay a press lands on, when pane p is one.
 func (s *session) overlayCell(p pane, at mouse.Point) (overlayTarget, bool) {
-	if p.id.kind != paneModal || s.skillOpen || p.id.index >= len(s.mouse.blocks) {
+	if p.id.kind != paneModal || s.viewerOpen() || p.id.index >= len(s.mouse.blocks) {
 		return overlayTarget{}, false
 	}
 

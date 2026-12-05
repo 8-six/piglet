@@ -2,12 +2,14 @@ package frontend
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/pig-crush/frontend/dialog"
+	"github.com/8-six/pig-crush/frontend/hot"
 	"github.com/8-six/pig-crush/frontend/layout"
 	"github.com/8-six/pig-crush/frontend/sidebar"
 	"github.com/8-six/pig-crush/frontend/style"
@@ -17,6 +19,21 @@ import (
 // replaces whatever lies under it. A fullscreen overlay covers the whole screen.
 func (s *session) putModals(grid [][]segment) {
 	var blocks []dialog.Block
+
+	s.modal.Hover = s.hot.HoverOf(kindRow)
+
+	if s.keysOpen {
+		s.putBlocks(grid, []dialog.Block{s.keysView.Render(s.palette, s.columns, s.rows)})
+
+		return
+	}
+
+	if s.ctxOpen {
+		s.ctx.Data, s.ctx.Grid = contextData(s.live.state), s.live.cfg.Grid()
+		s.putBlocks(grid, []dialog.Block{s.ctx.Render(s.palette, s.columns, s.rows, s.hotIndex(kindRow))})
+
+		return
+	}
 
 	if s.skillOpen {
 		s.putBlocks(grid, []dialog.Block{s.skill.Render(s.palette, &s.md, s.theme, s.columns, s.rows)})
@@ -32,8 +49,9 @@ func (s *session) putModals(grid [][]segment) {
 		switch n := e.node.(type) {
 		case fe.Selector:
 			s.syncFilter(e.id+"/selector", n.Query)
+			s.settle(e.id, n)
 			s.modal.Query = s.filterInput()
-			blocks = append(blocks, s.modal.Selector(s.palette, e.id, n, s.columns, s.rows))
+			blocks = append(blocks, s.modal.Selector(s.palette, e.id, s.themePicker(n), s.columns, s.rows))
 		case fe.Settings:
 			blocks = append(blocks, s.settingsBlock(e.id, n))
 		default:
@@ -55,9 +73,15 @@ func (s *session) putModals(grid [][]segment) {
 func (s *session) putBlocks(grid [][]segment, blocks []dialog.Block) {
 	s.mouse.blocks = blocks
 
+	if len(blocks) > 0 {
+		s.hot.Mask()
+	}
+
 	for n := range blocks {
 		block := blocks[n]
-		block.Lines = s.register(blockPane(n, block, s.columns))
+		pane := blockPane(n, block, s.columns)
+		block.Lines = s.register(pane)
+		s.hotBlock(block, pane.area)
 
 		for i, line := range block.Lines {
 			row := block.Y + i
@@ -67,6 +91,23 @@ func (s *session) putBlocks(grid [][]segment, blocks []dialog.Block) {
 
 			grid[row] = cover(grid[row], block.X, line, s.columns)
 		}
+	}
+}
+
+// hotBlock registers the clickable rows and tabs of a dialog drawn in area.
+func (s *session) hotBlock(block dialog.Block, area layout.Rect) {
+	if block.List != nil {
+		for i, id := range block.List.Rows {
+			s.hot.Add(hot.Target{
+				ID: hot.ID(kindRow, id), Row: block.Y + block.List.Top + i, From: area.X, To: area.X + area.W,
+			})
+		}
+	}
+
+	for i, span := range block.Tabs {
+		s.hot.Add(hot.Target{
+			ID: hot.ID(kindTab, strconv.Itoa(i)), Row: block.Y + block.TabRow, From: block.X + span[0], To: block.X + span[1],
+		})
 	}
 }
 
@@ -143,14 +184,24 @@ func (s *session) openSkill(skill sidebar.Skill) {
 	fields, body := dialog.ParseSkill(src)
 	s.skill.Open(skill.Name, fields, body)
 	s.skillOpen = true
-	s.hoverSkill = ""
+	s.clearHover()
 	s.mouse.clearSelection()
 }
 
-// closeSkill hides the viewer and reports whether it was open.
+// openKeybinds shows the keybinds overlay.
+func (s *session) openKeybinds() {
+	s.keysView.Open()
+	s.keysOpen = true
+	s.clearHover()
+	s.mouse.clearSelection()
+	_ = s.paint()
+}
+
+// closeSkill hides the viewer or the keybinds overlay and reports whether one was open.
 func (s *session) closeSkill() bool {
-	was := s.skillOpen
-	s.skillOpen = false
+	was := s.viewerOpen()
+	s.skillOpen, s.keysOpen, s.ctxOpen = false, false, false
+	s.clearHover()
 	s.mouse.clearSelection()
 
 	return was
@@ -158,6 +209,10 @@ func (s *session) closeSkill() bool {
 
 // skillInput handles a key while the viewer is open and reports whether the viewer took it.
 func (s *session) skillInput(input string) bool {
+	if s.ctxOpen {
+		return s.contextInput(input)
+	}
+
 	key, taken := dialog.ViewKey(input)
 	if taken {
 		s.skillKey(key)
@@ -172,21 +227,38 @@ func (s *session) skillKey(key dialog.Key) {
 	case dialog.KeyClose:
 		s.closeSkill()
 	case dialog.KeyUp:
-		s.skill.Scroll(-1)
+		s.viewer().Scroll(-1)
 	case dialog.KeyDown:
-		s.skill.Scroll(1)
+		s.viewer().Scroll(1)
 	case dialog.KeyPageUp:
-		s.skill.Page(-1)
+		s.viewer().Page(-1)
 	case dialog.KeyPageDown:
-		s.skill.Page(1)
+		s.viewer().Page(1)
 	case dialog.KeyTop:
-		s.skill.Top()
+		s.viewer().Top()
 	case dialog.KeyBottom:
-		s.skill.Bottom()
+		s.viewer().Bottom()
 	default:
 		return
 	}
 
 	s.mouse.clearSelection()
 	_ = s.paint()
+}
+
+// viewer is the open viewer, which reads and scrolls the same way for a skill and for the keybinds.
+func (s *session) viewer() interface {
+	Scroll(delta int)
+	Page(pages int)
+	Top()
+	Bottom()
+} {
+	switch {
+	case s.ctxOpen:
+		return &s.ctx
+	case s.keysOpen:
+		return &s.keysView
+	default:
+		return &s.skill
+	}
 }

@@ -176,3 +176,26 @@ func TestViewEndsWithBlankRow(t *testing.T) {
 		t.Errorf("last row = %q, want the blank margin row", last)
 	}
 }
+
+func TestHelpRowKeepsHintsByRank(t *testing.T) {
+	var palette style.Palette
+
+	tests := []struct {
+		name  string
+		width int
+		want  string
+	}{
+		{"wide", 80, "enter send • ctrl+j newline • ? keys • ctrl+c quit"},
+		{"drops quit then newline", 22, "enter send • ? keys"},
+		{"only send", 10, "enter send"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ansi.Strip(HelpRow(palette, tt.width, nil, Ready))
+			if got != tt.want {
+				t.Errorf("HelpRow = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}

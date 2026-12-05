@@ -29,7 +29,6 @@ const (
 	dash       = "—"
 	barFilled  = "█"
 	barEmpty   = "░"
-	thinLine   = "─"
 	columnGap  = 2
 	columns    = 2                      // SPEED and CACHE
 	minColumns = columns*10 + columnGap // narrower than this stacks SPEED above CACHE
@@ -53,7 +52,7 @@ type usageOptions struct {
 	hover string          // title of the header under the pointer
 }
 
-// usageRows is the usage block under the model: the context bar, then SPEED and CACHE side by side, or stacked when
+// usageRows is the usage block under the path: the context bar, then SPEED and CACHE side by side, or stacked when
 // the sidebar is narrow. All three always show, with an empty track when there is no data. It also reports where the
 // SPEED and CACHE headers are, relative to its first row.
 func usageRows(
@@ -65,54 +64,77 @@ func usageRows(
 
 	var rows []string
 	if opt.card {
-		rows = []string{cardContext(p, f.ContextUsage, width)}
+		rows = []string{cardContext(p, f.ContextUsage, width, opt.hover)}
 	} else {
-		rows = contextRows(p, f.ContextUsage, width)
+		rows = contextRows(p, f.ContextUsage, width, opt.hover)
 	}
+
+	head := spot{TitleContext, 0, 0, width}
 
 	rows = append(rows, "")
 
-	side := width >= minColumns
-	colWidth := width
+	// The two columns share the width exactly: the right one takes the odd cell, so both bars end where the context bar
+	// ends.
+	left, right := width, width
 
+	side := width >= minColumns
 	if side {
-		colWidth = columnWidth(width)
+		left = (width - columnGap) / columns
+		right = width - columnGap - left
 	}
 
-	speed := speedBlock(p, stats, colWidth, blockState{
+	speed := speedBlock(p, stats, left, blockState{
 		open: opt.card || opt.open[titleSpeed], hover: opt.hover == titleSpeed, card: opt.card,
 	})
-	cache := cacheBlock(p, stats, now, colWidth, blockState{
+	cache := cacheBlock(p, stats, now, right, blockState{
 		open: opt.card || opt.open[titleCache], hover: opt.hover == titleCache, card: opt.card,
 	})
 
+	cost := p.Fg(style.FgMostSubtle, fmt.Sprintf("$%.2f", f.UsageTotals.Cost))
+
 	if side {
 		line := len(rows)
+		rows = append(rows, sideBySide(speed, cache, left)...)
 
-		return append(rows, sideBySide(speed, cache, colWidth)...),
-			[]spot{{titleSpeed, line, 0, colWidth}, {titleCache, line, colWidth + columnGap, width}}
+		return append(rows, "", cost), []spot{head, {titleSpeed, line, 0, left}, {titleCache, line, left + columnGap, width}}
 	}
 
 	speedLine := len(rows)
 	rows = append(rows, speed...)
 	rows = append(rows, "")
 	cacheLine := len(rows)
+	rows = append(rows, cache...)
 
-	return append(rows, cache...), []spot{{titleSpeed, speedLine, 0, width}, {titleCache, cacheLine, 0, width}}
+	return append(rows, "", cost), []spot{head, {titleSpeed, speedLine, 0, width}, {titleCache, cacheLine, 0, width}}
 }
 
 // Titles of the usage headers that fold open.
 const (
 	titleSpeed = "SPEED"
 	titleCache = "CACHE"
+	// TitleContext is the CONTEXT header, which opens the Context overlay when clicked.
+	TitleContext = "CONTEXT"
 )
 
+// contextLabel is the CONTEXT title, lit while hover, the title under the pointer, is it.
+func contextLabel(p style.Palette, hover string) string {
+	if hover == TitleContext {
+		return "\x1b[1m" + p.FgHover(style.Primary, TitleContext) + "\x1b[22m"
+	}
+
+	return p.Bold(style.Primary, TitleContext)
+}
+
 // contextRows is the CONTEXT header with the percentage and tokens right-aligned, and a bar of width cells.
-func contextRows(p style.Palette, u fe.ContextUsage, width int) []string {
-	label := p.Bold(style.Primary, "CONTEXT")
+func contextRows(p style.Palette, u fe.ContextUsage, width int, hover string) []string {
+	label := contextLabel(p, hover)
 	percent, figures, fill := contextFigures(u)
 
 	right := p.Bold(style.FgBase, percent)
+	if u.Percent > warnPercent {
+		right = p.Fg(style.Warning, style.WarningIcon) + " " + right
+	}
+
 	if figures != "" && width >= ansi.StringWidth("CONTEXT "+percent+" "+figures) {
 		right += " " + p.Fg(style.FgMoreSubtle, figures)
 	}
@@ -131,7 +153,7 @@ func contextFigures(u fe.ContextUsage) (percent, figures string, fill float64) {
 }
 
 // cardContext is the card layout's one row: CONTEXT, the bar, then percent and total right-aligned.
-func cardContext(p style.Palette, u fe.ContextUsage, width int) string {
+func cardContext(p style.Palette, u fe.ContextUsage, width int, hover string) string {
 	percent, figures, fill := contextFigures(u)
 
 	right := p.Bold(style.FgBase, percent)
@@ -139,7 +161,7 @@ func cardContext(p style.Palette, u fe.ContextUsage, width int) string {
 		right += " " + p.Fg(style.FgMoreSubtle, figures)
 	}
 
-	label := p.Bold(style.Primary, "CONTEXT")
+	label := contextLabel(p, hover)
 	room := width - ansi.StringWidth(label) - ansi.StringWidth(right) - 2 //nolint:mnd // a gap each side of the bar
 
 	if room < minBar {
@@ -184,9 +206,10 @@ func speedBlock(p style.Palette, s *Stats, width int, st blockState) []string {
 		value = fmt.Sprintf("%.1f tok/s", s.Speeds[n-1])
 	}
 
-	rule := sparkline(p, s.Speeds, width)
+	// Compact fills a bar like CACHE's, to the latest speed against the peak; the card draws the recent history.
+	rule := bar(p, speedShare(s), width)
 	if st.card {
-		rule = p.Fg(style.Primary, strings.Repeat(thinLine, width))
+		rule = sparkline(p, s.Speeds, width)
 	}
 
 	rows := make([]string, 0, 6) //nolint:mnd // three rows and the details
@@ -203,6 +226,20 @@ func speedBlock(p style.Palette, s *Stats, width int, st blockState) []string {
 	)
 }
 
+// speedShare is the latest speed as a percent of the fastest one seen.
+func speedShare(s *Stats) float64 {
+	peak := s.Peak
+	for _, v := range s.Speeds {
+		peak = max(peak, v)
+	}
+
+	if peak <= 0 || len(s.Speeds) == 0 {
+		return 0
+	}
+
+	return s.Speeds[len(s.Speeds)-1] * percentOf / peak
+}
+
 func cacheBlock(p style.Palette, s *Stats, now time.Time, width int, st blockState) []string {
 	value, hit := dash, 0.0
 	if total := s.CacheRead + s.NewInput; total > 0 {
@@ -211,10 +248,6 @@ func cacheBlock(p style.Palette, s *Stats, now time.Time, width int, st blockSta
 	}
 
 	rule := bar(p, hit, width)
-	if st.card {
-		rule = p.Fg(style.Primary, strings.Repeat(thinLine, width))
-	}
-
 	rows := []string{head(p, titleCache, st), p.Bold(style.FgBase, ansi.Truncate(value, width, "")), rule}
 
 	if !st.open {
@@ -302,5 +335,3 @@ func idleText(d time.Duration) string {
 		return fmt.Sprintf("%dd", int(d/day))
 	}
 }
-
-func columnWidth(width int) int { return (width - columnGap) / columns }

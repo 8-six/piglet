@@ -39,6 +39,7 @@ func (m *Markdown) Render(theme *fe.Theme, width int, src string) (string, error
 		renderer, err = glamour.NewTermRenderer(
 			glamour.WithStyles(config(theme)),
 			glamour.WithWordWrap(width),
+			glamour.WithChromaFormatter("terminal16m"),
 		)
 		if err != nil {
 			return "", fmt.Errorf("markdown renderer at width %d: %w", width, err)

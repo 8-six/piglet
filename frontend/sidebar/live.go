@@ -9,6 +9,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/8-six/pig-crush/frontend/contextdata"
 	"github.com/8-six/pig-crush/frontend/models"
 )
 
@@ -30,6 +31,8 @@ type Live struct {
 	Stats *Stats `json:"stats,omitempty"`
 	// Models are the models PiG offers and the current model and thinking level; nil until the extension wrote them.
 	Models *models.List `json:"models,omitempty"`
+	// Context is the context window split by category, for the Context overlay; nil until the extension wrote it.
+	Context *contextdata.Data `json:"context,omitempty"`
 }
 
 // Skill is one skill of the session; Path is its SKILL.md, empty when unknown.

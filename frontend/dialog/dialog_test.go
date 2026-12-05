@@ -177,7 +177,7 @@ func TestSelectorBlock(t *testing.T) {
 	block := modal.Selector(style.Palette{}, "selector.1", sel, 100, 40)
 	text := ansi.Strip(strings.Join(block.Lines, "\n"))
 
-	for _, want := range []string{"Select model ╱", "> so", "alpha", "sonnet", "anthropic ✓", "enter select"} {
+	for _, want := range []string{"Select model ╱", "> so", "alpha", "sonnet", "✓ anthropic", "enter select"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("dialog lacks %q:\n%s", want, text)
 		}
@@ -264,5 +264,46 @@ func TestSkillLines(t *testing.T) {
 
 	if strings.Contains(text, "# Steps") {
 		t.Errorf("heading marker left in:\n%s", text)
+	}
+}
+
+func TestStep(t *testing.T) {
+	tests := []struct {
+		name  string
+		total int
+		at    int
+		cmd   Command
+		want  int
+	}{
+		{"empty", 0, -1, CmdDown, -1},
+		{"down", 5, 1, CmdDown, 2},
+		{"down wraps", 5, 4, CmdDown, 0},
+		{"up wraps", 5, 0, CmdUp, 4},
+		{"up from nothing", 5, -1, CmdUp, 4},
+		{"down from nothing", 5, -1, CmdDown, 0},
+		{"page down clamps", 25, 20, CmdPageDown, 24},
+		{"page up clamps", 25, 3, CmdPageUp, 0},
+		{"page down", 25, 2, CmdPageDown, 12},
+		{"home", 25, 9, CmdTop, 0},
+		{"end", 25, 9, CmdBottom, 24},
+		{"stale index", 3, 7, CmdDown, 0},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Step(tt.total, tt.at, tt.cmd); got != tt.want {
+				t.Errorf("Step(%d, %d) = %d, want %d", tt.total, tt.at, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestScrollFollowMinimal(t *testing.T) {
+	var s Scroll
+
+	for _, step := range [][2]int{{0, 0}, {9, 0}, {10, 1}, {19, 10}, {5, 5}, {0, 0}} {
+		if got := s.Follow(20, step[0], 10); got != step[1] {
+			t.Errorf("Follow(selected %d) = %d, want %d", step[0], got, step[1])
+		}
 	}
 }

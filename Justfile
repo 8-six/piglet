@@ -9,7 +9,7 @@ out := "dist/pig-crush"
 
 export PIG_SOURCE_ROOT := pig_source
 
-build: pig
+build: pig schemes
     mkdir -p dist
     rm -f {{ out }}
     {{ pig }} piglet build piglet.yaml --format binary --targets linux/amd64 --out {{ out }}
@@ -29,8 +29,21 @@ pig:
 run: build
     ./{{ out }}
 
+schemes:
+    #!/usr/bin/env bash
+    set -euo pipefail
+    schemes=extensions/crush-base24/schemes
+    if [ ! -d "$schemes/base24" ]; then
+        git submodule update --init --depth 1 "$schemes"
+    fi
+    git -C "$schemes" sparse-checkout set base24
+
+schemes-update:
+    git submodule update --init --remote --depth 1 extensions/crush-base24/schemes
+    git -C extensions/crush-base24/schemes sparse-checkout set base24
+
 [group('Go')]
-check: pig lint test
+check: pig schemes lint test
     test -z "$(gofmt -l {{ modules }})"
     uvx --with mdformat-gfm mdformat --wrap 120 --check $(git ls-files --cached --others --exclude-standard '*.md')
     {{ pig }} piglet validate piglet.yaml
@@ -41,7 +54,7 @@ fmt:
     uvx --with mdformat-gfm mdformat --wrap 120 $(git ls-files --cached --others --exclude-standard '*.md')
 
 [group('Go')]
-lint:
+lint: schemes
     for module in {{ modules }}; do (cd "$module" && GOWORK=off golangci-lint run --config {{ absolute_path(".golangci.yml") }} ./...); done
 
 [group('Go')]
@@ -49,7 +62,12 @@ tidy:
     for module in {{ modules }}; do (cd "$module" && GOWORK=off go mod tidy); done
 
 [group('Test')]
-test:
+test: schemes
+    #!/usr/bin/env bash
+    set -euo pipefail
+    export PIG_CRUSH_THEMES="$(mktemp -d)"
+    trap 'rm -rf "$PIG_CRUSH_THEMES"' EXIT
+    (cd extensions/crush-base24 && GOWORK=off go test -run TestExportThemes .)
     for module in {{ modules }}; do (cd "$module" && GOWORK=off go test -race ./...); done
 
 [group('Test')]

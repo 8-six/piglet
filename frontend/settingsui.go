@@ -18,7 +18,7 @@ import (
 )
 
 const (
-	crushTag    = "crush"
+	crushTag    = "Crush"
 	defaultNote = "default"
 	tabsTitle   = "Settings"
 )
@@ -146,7 +146,9 @@ func (s *session) settingsBlock(id string, n fe.Settings) dialog.Block {
 	rows := make([]dialog.Row, len(tab.rows))
 
 	for i, r := range tab.rows {
-		rows[i] = dialog.Row{Title: r.label, Info: r.value, Match: dialog.Matches(r.label, s.picker.filter.String())}
+		rows[i] = dialog.Row{
+			Title: r.label, Info: s.themeName(r.value), Match: dialog.Matches(r.label, s.picker.filter.String()),
+		}
 
 		if r.spec != nil {
 			rows[i].Tag = crushTag
@@ -178,7 +180,7 @@ func (s *session) settingsBlock(id string, n fe.Settings) dialog.Block {
 
 	return s.modal.Tabs(s.palette, id, dialog.Tabs{
 		Title: tabsTitle, Names: names, Current: slices.Index(names, tab.name), Rows: rows, Selected: selected,
-		Filter: filter, Status: st.status, Hints: s.settingsHints(st, tab, at),
+		Filter: filter, Status: st.status, Hints: s.settingsHints(st, tab, at), OnTabs: st.onTabs,
 	}, s.columns, s.rows)
 }
 
@@ -331,17 +333,7 @@ func (s *session) settingsMove(st *settingsUI, tab setTab, at int, cmd dialog.Co
 		return
 	}
 
-	last := len(tab.rows) - 1
-	target := map[dialog.Command]int{
-		dialog.CmdUp: at - 1, dialog.CmdDown: at + 1, dialog.CmdPageUp: at - pageRows, dialog.CmdPageDown: at + pageRows,
-		dialog.CmdTop: 0, dialog.CmdBottom: last,
-	}[cmd]
-
-	if cmd == dialog.CmdUp || cmd == dialog.CmdDown {
-		target = (target + len(tab.rows)) % len(tab.rows)
-	}
-
-	st.picked[tab.name] = tab.rows[min(max(target, 0), last)].id
+	st.picked[tab.name] = tab.rows[dialog.Step(len(tab.rows), at, cmd)].id
 }
 
 // activate changes the row: dir 1 for right, -1 for left, 0 for enter, which opens the input of a number or text.
@@ -498,13 +490,14 @@ func (s *session) settingsClick(tabHit int, row string, count int) bool {
 
 // pickerClick acts on a click in a dialog the frontend owns and reports whether it took it.
 func (s *session) pickerClick(p pane, at mouse.Point, count int) bool {
-	if p.id.kind != paneModal || s.skillOpen {
+	if p.id.kind != paneModal || s.viewerOpen() {
 		return false
 	}
 
 	block := s.mouse.blocks[p.id.index]
 
-	if tab := block.TabAt(at.Row-block.Y, at.Col-block.X); tab >= 0 {
+	tab, err := strconv.Atoi(s.hotName(at, kindTab))
+	if err == nil {
 		return s.settingsClick(tab, "", count)
 	}
 
@@ -512,7 +505,7 @@ func (s *session) pickerClick(p pane, at mouse.Point, count int) bool {
 		return false
 	}
 
-	s.settingsClick(-1, s.itemAt(p, at), count)
+	s.settingsClick(-1, s.hotName(at, kindRow), count)
 
 	return true
 }

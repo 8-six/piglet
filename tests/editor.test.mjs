@@ -150,13 +150,13 @@ describe('overlay shortcuts', () => {
   const csi = (sequence) => tmux('send-keys', '-t', session, '-l', sequence);
 
   for (const [name, sequence, title] of [
-    ['ctrl+comma opens the pig-crush settings, which answer keys', '\x1b[44;5u', 'pig-crush settings'],
+    ['ctrl+comma opens the Crush settings, which answer keys', '\x1b[44;5u', 'Crush settings'],
     ['ctrl+shift+j opens the session list', '\x1b[106;6u', 'Sessions'],
   ]) {
     it(name, async () => {
       csi(sequence);
       await until(title, () => screen().includes(title) && screen().includes('╭'));
-      if (title === 'pig-crush settings') {
+      if (title === 'Crush settings') {
         key('Down');
         key('Enter');
         await until('a stepped value', () => screen().includes('Thinking box lines: 15'));

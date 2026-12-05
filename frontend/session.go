@@ -18,6 +18,7 @@ import (
 	"github.com/8-six/pig-crush/frontend/chat"
 	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/editor"
+	"github.com/8-six/pig-crush/frontend/hot"
 	"github.com/8-six/pig-crush/frontend/layout"
 	"github.com/8-six/pig-crush/frontend/mouse"
 	"github.com/8-six/pig-crush/frontend/sidebar"
@@ -27,6 +28,9 @@ import (
 
 const (
 	defaultRows = 24 // until the terminal reports its size
+
+	// A key PiG has not yet answered with a frame still counts as typed text: a "?" that follows it is text too.
+	typedWindow = 300 * time.Millisecond
 
 	// The kitty keyboard flag stack is per screen, so PiG's push on the main screen does not reach this alternate one.
 	// Flags 7 are the ones PiG itself pushes: disambiguate, event types, alternate keys.
@@ -44,21 +48,24 @@ type session struct {
 	dock, overlay     nodes
 	chat              chat.Chat
 	bar               sidebar.Sidebar
+	hot               hot.Map // every clickable run of the last frame
 	live              liveState
 	foot              fe.Footer // the last footer PiG sent; an extension overlay replaces the dock that carries it
 	mouse             mouseState
 	modal             dialog.Modal
 	skill             dialog.SkillView
 	skillOpen         bool
+	keysView          dialog.KeysView
+	keysOpen          bool // the keybinds overlay is showing
+	ctx               dialog.ContextView
+	ctxOpen           bool      // the Context overlay is showing
+	typedAt           time.Time // when a key last went to PiG's editor, before any frame could show it
 	redo              redoState
 	sel               composerSel
 	picker            pickerState
 	fedUntil          time.Time // until when plain keys are the ones PiG fed for an action
-	hoverSkill        string    // name of the skill under the pointer
 	choose            chooser   // the model or thinking overlay
-	hoverPick         string    // the model or reasoning row of the sidebar under the pointer
 	editorRow         int       // the dock row where the editor starts, as of the last frame
-	hoverSection      string    // title of the sidebar section header under the pointer
 	md                style.Markdown
 	theme             *fe.Theme
 	pick              int // selects Crush's placeholder text; fixed for the run
@@ -134,6 +141,7 @@ func (s *session) Apply(frame fe.Frame) error {
 	}
 
 	s.noteUndo()
+	s.typedAt = time.Time{}
 
 	if ed, ok := editorNode(s.dock); ok {
 		s.forgetSelection(ed)
@@ -166,7 +174,7 @@ func (s *session) HandleInput(input string) bool {
 		return s.overlayInput(input)
 	}
 
-	if _, _, open := s.pickerNode(); open && !s.skillOpen {
+	if _, _, open := s.pickerNode(); open {
 		taken := s.pickerInput(input)
 		if taken {
 			_ = s.paint()
@@ -186,14 +194,13 @@ func (s *session) HandleInput(input string) bool {
 		s.mouse.focusedCard = ""
 	}
 
-	ed, hasEditor := editorNode(s.dock)
-
-	if hasEditor && editor.IsNewline(input) {
-		s.env.Edit(editor.NewlineEdit(ed.Text, ed.Cursor))
-		s.sel = composerSel{}
-
+	if s.shortcut(input) {
 		return true
 	}
+
+	s.typedAt = time.Now()
+
+	ed, hasEditor := editorNode(s.dock)
 
 	if hasEditor && s.composerKey(input, ed) {
 		return true
@@ -251,6 +258,36 @@ func (s *session) Close() error {
 	return nil
 }
 
+// shortcut carries out a key the frontend owns outside any overlay: the keybinds overlay on "?" in an empty composer
+// or ctrl+/, and a newline. It reports whether it took the key.
+func (s *session) shortcut(input string) bool {
+	ed, hasEditor := editorNode(s.dock)
+
+	empty := hasEditor && ed.Text == "" && time.Since(s.typedAt) > typedWindow
+
+	if dialog.OpensContext(input) {
+		s.openContext()
+		_ = s.paint()
+
+		return true
+	}
+
+	if dialog.OpensKeybinds(input, empty) {
+		s.openKeybinds()
+
+		return true
+	}
+
+	if !hasEditor || !editor.IsNewline(input) {
+		return false
+	}
+
+	s.env.Edit(editor.NewlineEdit(ed.Text, ed.Cursor))
+	s.sel = composerSel{}
+
+	return true
+}
+
 func (s *session) watchResize() func() {
 	signals := make(chan os.Signal, 1)
 	signal.Notify(signals, syscall.SIGWINCH)
@@ -288,6 +325,7 @@ func (s *session) refreshSize() bool {
 	s.columns, s.rows = columns, rows
 	s.painted = nil
 	s.mouse.clearSelection()
+	s.clearHover()
 
 	return true
 }
@@ -295,9 +333,9 @@ func (s *session) refreshSize() bool {
 // frame is the geometry for the dock's current height, with the dock's lines. The dock never shrinks below the
 // editor's default height, so opening a selector does not jump the chat.
 func (s *session) frame() (geo layout.Geometry, lines, popup []string) {
-	width := layout.ComputeFor(s.columns, s.rows, 0, s.live.cfg.SidebarAllowed()).Chat.W
+	width := layout.ComputeFor(s.columns, s.rows, 0, s.sidebarWidth()).Chat.W
 	lines, popup = s.dockView(width)
-	geo = layout.ComputeFor(s.columns, s.rows, max(len(lines), layout.EditorRows), s.live.cfg.SidebarAllowed())
+	geo = layout.ComputeFor(s.columns, s.rows, max(len(lines), layout.EditorRows), s.sidebarWidth())
 
 	return geo, lines, popup
 }
@@ -372,11 +410,11 @@ func (s *session) compose() []string {
 		put(area, s.register(pane{id: paneID{kind: id.kind}, area: area, text: text, raw: raw}), false)
 	}
 
+	s.hot.Reset()
+
 	foot := s.currentFooter()
 
-	s.chat.SetFooter(foot)
-	s.chat.SetWorking(s.workingRow())
-	s.chat.SetSpinner(working.Spinner(s.palette, s.live.cfg.Animation(), s.tick))
+	s.prepareChat(foot)
 
 	if geo.Compact {
 		details := sidebar.HeaderDetails(s.palette, foot, s.live.view(), geo.Header.W)
@@ -393,28 +431,47 @@ func (s *session) compose() []string {
 
 	putPane(paneID{kind: paneSidebar}, geo.Sidebar, barText, s.sidebarRows(geo.Sidebar, foot), false)
 	putPane(paneID{kind: paneEditor}, geo.Editor, geo.Editor, dockRows, true)
+	s.registerHot(scrollable, geo.Sidebar)
 
 	if geo.Status.H > 0 {
 		status := layout.Rect{X: geo.Status.X + 1, Y: geo.Status.Bottom() - 1, W: max(0, geo.Status.W-1), H: 1}
-		put(status, []string{s.helpRow(foot, status.W)}, false)
+		put(status, []string{s.helpRow(foot, status)}, false)
 	}
 
 	s.putPopup(grid, layout.Popup(geo, len(popup)), popup)
 
 	s.putModals(grid)
 	s.putToast(grid, geo)
+	s.hot.Prune()
 
 	return joinRows(grid)
 }
 
-// helpRow is the hint row, with the extension statuses unless the settings hide them.
-func (s *session) helpRow(foot fe.Footer, width int) string {
-	statuses := foot.ExtensionStatuses
-	if !s.live.cfg.ShowStatuses() {
-		statuses = nil
+// prepareChat gives the chat what the frame draws: the hovered card, the footer and the working indicator.
+func (s *session) prepareChat(foot fe.Footer) {
+	s.chat.SetHover(s.hot.HoverOf(kindCard))
+	s.chat.SetFooter(foot)
+	s.chat.SetWorking(s.workingRow())
+	s.chat.SetSpinner(working.Spinner(s.palette, s.live.cfg.Animation(), s.tick))
+}
+
+// registerHot registers the clickable runs of the chat and the sidebar at their screen cells: a chat entry is clickable
+// on every row it covers.
+func (s *session) registerHot(column, bar layout.Rect) {
+	for row := range column.H {
+		if id, ok := s.chat.Target(row); ok {
+			s.hot.Add(hot.Target{ID: hot.ID(kindCard, id), Row: column.Y + row, From: column.X, To: column.X + column.W})
+		}
 	}
 
-	return editor.HelpRow(s.palette, width, statuses, s.editorState())
+	for _, hit := range s.bar.Hits() {
+		id := hot.ID(kindSection, hit.Section)
+		if hit.Skill != "" {
+			id = hot.ID(kindSkill, hit.Skill)
+		}
+
+		s.hot.Add(hot.Target{ID: id, Row: bar.Y + hit.Row, From: bar.X + hit.From, To: bar.X + min(hit.To, bar.W)})
+	}
 }
 
 // putPopup draws the autocomplete list over the chat in area, each row padded so the chat does not show through.
@@ -489,4 +546,13 @@ func (s *session) currentFooter() fe.Footer {
 	}
 
 	return s.foot
+}
+
+// sidebarWidth is the configured width of the sidebar, 0 when the setting keeps it away.
+func (s *session) sidebarWidth() int {
+	if !s.live.cfg.SidebarAllowed() {
+		return 0
+	}
+
+	return s.live.cfg.SidebarCells()
 }

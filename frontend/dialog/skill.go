@@ -215,7 +215,7 @@ func Size(columns, rows int) (width, height int) {
 const percent = 100
 
 //nolint:gochecknoglobals // fixed hints
-var skillHints = []Hint{{keyArrows, "scroll"}, {"pgup/pgdn", "page"}, {keyEsc, "close"}}
+var skillHints = []Hint{{keyArrows, descScroll}, {keyPages, "page"}, {keyEsc, descClose}}
 
 // Render draws the viewer centred in the screen.
 func (v *SkillView) Render(palette style.Palette, md *style.Markdown, theme *fe.Theme, columns, rows int) Block {

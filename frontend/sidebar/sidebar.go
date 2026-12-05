@@ -1,7 +1,7 @@
 package sidebar
 
 import (
-	"strings"
+	"slices"
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
@@ -22,9 +22,7 @@ type Sidebar struct {
 
 	// Measured by the last Render, so SkillAt can map a pane row to a skill.
 	head, skillTop int
-	modelTop       int // first line of the model block, and the line of its provider-less rows
-	modelRows      int
-	reasoning      int
+	width          int // of the pane, scrollbar column included
 	skills         []Skill
 	heads          map[string]int // line of each section header in the content
 
@@ -38,6 +36,10 @@ func (s *Sidebar) Collapsed() map[string]bool { return s.collapsed }
 
 // Toggle folds a section to its header, or unfolds it; for SPEED and CACHE it shows or hides their details.
 func (s *Sidebar) Toggle(title string) {
+	if title == TitleContext {
+		return
+	}
+
 	if title == titleSpeed || title == titleCache {
 		if s.open == nil {
 			s.open = map[string]bool{}
@@ -97,25 +99,53 @@ func (s *Sidebar) SkillAt(row int) (Skill, bool) {
 	return s.skills[index], true
 }
 
-// PickAt is PickModel or PickThinking when a row of the sidebar pane, counted from its top, shows the model or the
-// reasoning level as of the last Render.
-func (s *Sidebar) PickAt(row int) string {
-	if row < s.head || row >= s.head+s.view {
-		return ""
+// Hit is a clickable run of the sidebar as of the last Render: a section header, or a skill row when Skill is set. Row
+// and the cells [From, To) are counted from the pane's top left.
+type Hit struct {
+	Section, Skill string
+	Row            int
+	From, To       int
+}
+
+// Hits are the clickable runs on the visible rows, top to bottom: skill rows, section headers and the SPEED and CACHE
+// headers.
+func (s *Sidebar) Hits() []Hit {
+	var hits []Hit
+
+	for row := s.head; row < s.head+s.view; row++ {
+		if skill, ok := s.SkillAt(row); ok {
+			hits = append(hits, Hit{Skill: skill.Name, Row: row, To: s.width})
+
+			continue
+		}
+
+		line := row - s.head + s.offset
+
+		for _, sp := range s.spots {
+			if sp.line == line {
+				hits = append(hits, Hit{Section: sp.name, Row: row, From: sp.from, To: min(sp.to, s.width)})
+			}
+		}
+
+		for title, at := range s.heads {
+			if at == line && !slices.ContainsFunc(hits, func(h Hit) bool { return h.Row == row && h.Section != "" }) {
+				hits = append(hits, Hit{Section: title, Row: row, To: s.width})
+			}
+		}
 	}
 
-	line := row - s.head + s.offset - s.modelTop
+	return hits
+}
 
-	switch {
-	case line < 0 || line >= s.modelRows:
-		return ""
-	case line == s.reasoning:
-		return PickThinking
-	case line == s.modelRows-1: // the context line
-		return ""
-	default:
-		return PickModel
+// SkillNamed is the skill with that name, as of the last Render.
+func (s *Sidebar) SkillNamed(name string) (Skill, bool) {
+	for _, skill := range s.skills {
+		if skill.Name == name {
+			return skill, true
+		}
 	}
+
+	return Skill{}, false
 }
 
 // Scroll moves the content by delta rows and shows the scrollbar for a moment.
@@ -150,10 +180,8 @@ func (s *Sidebar) Render(p style.Palette, in Input, width, height int) []string 
 	body, heads := laid.lines, laid.heads
 	view := height - len(lines)
 
-	s.total, s.view = len(body), view
+	s.total, s.view, s.width = len(body), view, width
 	s.head, s.skills, s.skillTop, s.heads, s.spots = len(lines), in.Live.Skills, laid.skillTop, heads, laid.spots
-
-	s.modelTop, s.modelRows, s.reasoning = laid.modelTop, laid.modelRows, laid.reasoning
 
 	if s.collapsed["Skills"] {
 		s.skills = nil
@@ -164,19 +192,13 @@ func (s *Sidebar) Render(p style.Palette, in Input, width, height int) []string 
 	start, end := s.offset, min(s.offset+view, len(body))
 	visible := body[min(start, end):end]
 
-	showBar := len(body) > view && in.Now.Before(s.shownUntil)
-	thumbStart, thumbSize := thumb(len(body), view, s.offset)
+	bar := style.Scrollbar{Total: len(body), View: view, Offset: s.offset}.Cells(p, in.Now.Before(s.shownUntil))
 
 	for i, line := range visible {
 		line = ansi.Truncate(line, inner, "")
 
-		if showBar {
-			cell := p.Fg(style.Separator, style.ScrollbarTrack)
-			if i >= thumbStart && i < thumbStart+thumbSize {
-				cell = p.Fg(style.FgMoreSubtle, style.ScrollbarThumb)
-			}
-
-			line += strings.Repeat(" ", max(0, width-1-ansi.StringWidth(line))) + "\x1b[0m" + cell
+		if bar != nil {
+			line = style.Scrollbar{}.Append(line, width-1, bar[i])
 		}
 
 		lines = append(lines, line)
@@ -187,19 +209,4 @@ func (s *Sidebar) Render(p style.Palette, in Input, width, height int) []string 
 
 func clamp(offset, total, view int) int {
 	return min(max(offset, 0), max(0, total-view))
-}
-
-// thumb is where the scrollbar's thumb starts and how tall it is in a track of view rows over total rows.
-func thumb(total, view, offset int) (start, size int) {
-	if total <= view || view <= 0 {
-		return 0, 0
-	}
-
-	size = max(1, view*view/total)
-
-	if room, limit := view-size, total-view; room > 0 {
-		start = min(room, offset*room/limit)
-	}
-
-	return start, size
 }

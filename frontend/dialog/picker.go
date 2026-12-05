@@ -26,18 +26,15 @@ const (
 type Modal struct {
 	id     string
 	scroll Scroll
-	hover  string // id of the item under the pointer
+
+	// Hover is the id of the item under the pointer, set before each draw.
+	Hover string
 
 	// Query, when set, is the filter row's text with its cursor and selection; PiG's own query is then ignored.
 	Query *Input
-}
 
-// SetHover marks the item under the pointer, "" for none, and reports whether that changed.
-func (m *Modal) SetHover(item string) bool {
-	changed := m.hover != item
-	m.hover = item
-
-	return changed
+	// Swatches maps an item id to the coloured blocks drawn at the end of its row (style.Swatch).
+	Swatches map[string]string
 }
 
 // Block is a drawn dialog and where it goes.
@@ -71,15 +68,17 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, colu
 
 	for _, item := range sel.Items {
 		list = append(list, Row{
-			Title: strings.Repeat("  ", item.Depth) + item.Label,
-			Info:  info(item),
-			Match: Matches(item.Label, sel.Query),
+			Title:  strings.Repeat("  ", item.Depth) + item.Label,
+			Note:   mark(item),
+			Info:   item.Detail,
+			Swatch: m.Swatches[item.ID],
+			Match:  Matches(item.Label, sel.Query),
 		})
 		ids = append(ids, item.ID)
 	}
 
 	selected := slices.IndexFunc(sel.Items, func(item fe.SelectorItem) bool { return item.ID == sel.Selected })
-	hints := []Hint{{"enter", "select"}, {keyEsc, "cancel"}, {keyArrows, "choose"}}
+	hints := []Hint{{keyEnter, "select"}, {keyEsc, "cancel"}, {keyArrows, descChoose}}
 
 	if len(sel.Tabs) >= minTabs {
 		hints = append(hints, Hint{"tab", "switch"})
@@ -120,7 +119,7 @@ func (m *Modal) Settings(palette style.Palette, id string, set fe.Settings, colu
 		query:      set.Query,
 		rows:       list,
 		selected:   selected,
-		hints:      []Hint{{"enter", "change"}, {keyEsc, "close"}, {keyArrows, "choose"}},
+		hints:      []Hint{{keyEnter, "change"}, {keyEsc, descClose}, {keyArrows, descChoose}},
 	}, columns, rows)
 }
 
@@ -136,6 +135,7 @@ type picker struct {
 	selected    int
 	loading     bool
 	hints       []Hint
+	dim         bool // the rows recede: the keys are elsewhere
 }
 
 func (m *Modal) picker(palette style.Palette, id string, p picker, columns, rows int) Block {
@@ -157,7 +157,7 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, columns, rows
 	offset := m.scroll.Follow(len(p.rows), p.selected, height)
 
 	for i := range p.rows {
-		p.rows[i].Hover = m.hover != "" && p.ids[i] == m.hover
+		p.rows[i].Hover = m.Hover != "" && p.ids[i] == m.Hover
 	}
 
 	var parts []string
@@ -181,7 +181,7 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, columns, rows
 		parts = append(parts, palette.Fg(style.FgMostSubtle, " No matches."))
 	default:
 		listTop = len(parts)
-		parts = append(parts, List(palette, p.rows, p.selected, offset, height, inner)...)
+		parts = append(parts, List(p.rowPalette(palette), p.rows, p.selected, offset, height, inner)...)
 	}
 
 	parts = append(parts, "")
@@ -196,6 +196,15 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, columns, rows
 	x, y := Place("", columns, rows, width, len(lines))
 
 	return Block{Lines: lines, X: x, Y: y, List: p.hit(listTop, offset, height)}
+}
+
+// rowPalette is the palette the rows are painted in: receded while the keys are elsewhere.
+func (p picker) rowPalette(palette style.Palette) style.Palette {
+	if p.dim {
+		return palette.Recede()
+	}
+
+	return palette
 }
 
 // hit describes the drawn rows for clicks; listTop is the first row among the parts, -1 when no list shows.
@@ -233,15 +242,13 @@ func (m *Modal) filter(palette style.Palette, query string, width int) string {
 	return prompt + in.view(palette, max(0, width-promptCells))
 }
 
-func info(item fe.SelectorItem) string {
-	switch {
-	case item.Checked && item.Detail != "":
-		return item.Detail + " " + style.Check
-	case item.Checked:
+// mark is the check of the current choice, drawn before the detail so the detail column ends every row alike.
+func mark(item fe.SelectorItem) string {
+	if item.Checked {
 		return style.Check
-	default:
-		return item.Detail
 	}
+
+	return ""
 }
 
 // notes are the lines between the title and the list: the description, the status, and an open confirm question.

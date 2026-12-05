@@ -217,3 +217,22 @@ func (p Palette) Track(s string) string {
 
 	return "\x1b[2m" + s + "\x1b[22m"
 }
+
+// Swatch is one "■" per colour, each in its own "#rrggbb" (a colour that does not parse is skipped), for showing
+// another theme's palette; the colours come from data, not from the active theme.
+func Swatch(hexes []string) string {
+	var b strings.Builder
+
+	for _, hex := range hexes {
+		var r, g, bl int
+
+		_, err := fmt.Sscanf(hex, "#%02x%02x%02x", &r, &g, &bl)
+		if err != nil {
+			continue
+		}
+
+		fmt.Fprintf(&b, "\x1b[38;2;%d;%d;%dm■\x1b[39m", r, g, bl)
+	}
+
+	return b.String()
+}

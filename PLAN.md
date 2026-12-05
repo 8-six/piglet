@@ -11,13 +11,14 @@ task order; a task is done when its acceptance items hold and `just check` passe
 - **Contents:** only pig-crush itself: frontend + its own extensions. No pigpen components (no pig-claude-bridge,
   pig-agents, pig-qol...). The user installs those separately.
 - **Extensions:** three. `crush` (tool cards, sidebar data, `/sessions`, `/context` `/tools` `/cost` `/prompts`,
-  settings), `crush-ask` (`ask`), `crush-todo` (`todo`). 1-3 Go files each.
+  settings), `crush-ask` (`ask`), `crush-base24` (Base24 themes), `crush-todo` (`todo`). 1-3 Go files each.
 - **Frontend:** only what an extension cannot do: layout (chat + sidebar + dock), painting the transcript, mouse
   (selection, hover, click, wheel), editor keys. Everything else is an extension. Organise in packages (folders); no
   file over ~400 lines.
 - **Look:** near 1:1 Crush. Pig-only features (plan usage, to-do, questions, context screens) use Crush's own idioms:
   section headers, dialog chrome, list rows, help-bar styling. No new visual vocabulary.
-- **Colours:** follow the active PiG theme (theme tokens everywhere, including modal borders). No bundled theme.
+- **Colours:** follow the active PiG theme (theme tokens everywhere, including modal borders). No bundled theme by hand;
+  `crush-base24` generates one per Base24 scheme.
 - **Logo:** Crush's layout (diagonal fields + stacked letterforms + meta row), but the wordmark spells **PIG** (not
   CRUSH), with no "Charm™" or "PiG" tag.
 - **Plan usage:** keep. Data comes from `pig-claude-bridge:usage` on the event bus when that package is installed;

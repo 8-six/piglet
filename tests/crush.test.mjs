@@ -89,7 +89,7 @@ const command = async (text) => {
 };
 
 // The sidebar is the rightmost 31 cells of the terminal less the 1-cell margin.
-const sidebar = (columns) => rows().map((row) => row.slice(columns - 32)).join('\n');
+const sidebar = (columns) => rows().map((row) => row.slice(columns - 40)).join('\n');
 
 describe('crush extension', () => {
   before(async () => {
@@ -106,7 +106,7 @@ describe('crush extension', () => {
     await until('the skill in the sidebar', () => sidebar(140).includes('▲ demo'), 30_000);
     await submit('reply with exactly: hello-live');
     await until('the answer', () => rows().filter((row) => row.includes('hello-live')).length >= 2);
-    await until('a context percentage', () => /\d+% \(/.test(sidebar(140)), 30_000);
+    await until('a context percentage', () => /CONTEXT\s+\d+% /.test(sidebar(140)), 30_000);
     await until('the stats in the live file', () => liveState().stats?.endedAt > 0, 30_000);
     assert.ok(sidebar(140).includes('CONTEXT'), 'the usage block shows once a message is done');
   });

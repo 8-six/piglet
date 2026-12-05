@@ -41,6 +41,9 @@ func TestApplyAndReset(t *testing.T) {
 		{"bool off", "gitMarks", "false", true, func(s Settings) bool { return s.GitMarks != nil && !*s.GitMarks }},
 		{"bool on clears", "gitMarks", "true", true, func(s Settings) bool { return s.GitMarks == nil }},
 		{"image blocks off", "imageBlocks", "false", true, func(s Settings) bool { return !s.ImageChips() }},
+		{"context grid off", "contextGrid", "off", true, func(s Settings) bool { return s.Grid() == GridOff }},
+		{"context grid default clears", "contextGrid", "blocks", true, func(s Settings) bool { return s.ContextGrid == "" }},
+		{"context grid junk", "contextGrid", "huge", false, nil},
 		{"tool blocks full", "toolBlocks", "full", true, func(s Settings) bool { return s.Blocks() == BlocksFull }},
 		{"tool blocks default clears", "toolBlocks", "compact", true, func(s Settings) bool { return s.ToolBlocks == "" }},
 		{"bool junk", "gitMarks", "maybe", false, nil},
@@ -83,6 +86,7 @@ func TestNext(t *testing.T) {
 	}{
 		{"bool flips", "gitMarks", Settings{}, 1, "false"},
 		{"tool blocks steps", "toolBlocks", Settings{}, 1, "full"},
+		{"context grid steps", "contextGrid", Settings{}, 1, "compact"},
 		{"enum wraps forward", "sidebar", Settings{Sidebar: "never"}, 1, "auto"},
 		{"enum wraps back", "sidebar", Settings{}, -1, "never"},
 		{"number up", "toolLines", Settings{ToolLines: 12}, 1, "13"},

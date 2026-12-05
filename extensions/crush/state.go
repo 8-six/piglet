@@ -41,6 +41,8 @@ type liveFile struct {
 	Git       *gitStatus `json:"git,omitempty"`
 	Stats     *statsFile `json:"stats,omitempty"`
 	Models    *modelFile `json:"models,omitempty"`
+	// Context is the window's split by category for the Context overlay.
+	Context *contextFile `json:"context,omitempty"`
 }
 
 // skillRef is a skill the frontend lists: its name and the SKILL.md it reads for the viewer.
@@ -204,10 +206,13 @@ func (s *state) write(ctx sdk.Context) {
 		branchSum, _ = branchTotals(branch)
 	}
 
+	r := report{Model: ctx.Model(), Prompt: prompt}
+	r.Window, r.Used, r.Known = contextUsage(ctx)
+
 	s.mu.Lock()
 	live := liveFile{
 		Usage: s.usage, LSPs: s.lsps, MCPs: prompt.mcps(), Skills: prompt.skills, Todos: s.todos, Git: s.git,
-		Stats: s.speed.file(branchSum), Models: models,
+		Stats: s.speed.file(branchSum), Models: models, Context: buildContext(r, branch),
 	}
 	s.last = live
 	s.mu.Unlock()
@@ -306,6 +311,7 @@ type tool struct {
 	Name, Source string
 	Tokens       int
 	Active, MCP  bool
+	Summary      string // the start of its description
 }
 
 // prompt is what the session's prompt is made of, read from PiG.
@@ -315,6 +321,9 @@ type prompt struct {
 	skills      []skillRef
 	skillTokens int
 	memory      int // tokens of the context files
+
+	files      []item // the context files, by path
+	skillItems []item
 }
 
 // mcps counts the active tools of each MCP server, by name.
@@ -347,11 +356,15 @@ func readPrompt(ctx sdk.Context) prompt {
 	if err == nil {
 		for _, skill := range opts.Skills {
 			p.skills = append(p.skills, skillRef{Name: skill.Name, Path: skill.FilePath})
-			p.skillTokens += estimate(skill.Name + skill.Description + skill.FilePath)
+			tokens := estimate(skill.Name + skill.Description + skill.FilePath)
+			p.skillTokens += tokens
+			p.skillItems = append(p.skillItems, item{title: skill.Name, text: skill.Description, tokens: tokens})
 		}
 
 		for _, file := range opts.ContextFiles {
-			p.memory += estimate(file.Content)
+			tokens := estimate(file.Content)
+			p.memory += tokens
+			p.files = append(p.files, item{title: file.Path, text: file.Content, tokens: tokens})
 		}
 	}
 
@@ -363,7 +376,7 @@ func readPrompt(ctx sdk.Context) prompt {
 
 		p.tools = append(p.tools, tool{
 			Name: t.Name, Source: source, Active: slices.Contains(active, t.Name), MCP: isMCP(t.Name, source),
-			Tokens: estimate(t.Name + t.Description + string(t.Parameters)),
+			Tokens: estimate(t.Name + t.Description + string(t.Parameters)), Summary: t.Description,
 		})
 	}
 

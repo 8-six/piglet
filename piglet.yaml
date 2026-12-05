@@ -18,6 +18,10 @@ extensions:
     origins: [local:extensions/crush-ask]
     tools: [ask]
 
+  - name: crush-base24
+    origins: [local:extensions/crush-base24]
+    tools: []
+
   - name: crush-todo
     origins: [local:extensions/crush-todo]
     tools: [todo]

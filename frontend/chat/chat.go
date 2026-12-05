@@ -438,27 +438,13 @@ func (c *Chat) turnLines(id string, turn fe.AssistantTurn, width int) []string {
 	return out
 }
 
-// withScrollbar pads rows to width and appends the thumb or track cell of the scrollbar.
+// withScrollbar pads rows to width and appends the scrollbar cell of each row.
 func (c *Chat) withScrollbar(rows []string, width, top int) []string {
-	height := len(rows)
-	thumb := max(1, height*c.height/c.total)
-	room := height - thumb
-	start := 0
-
-	if limit := maxOffset(c.total, c.height); limit > 0 && room > 0 {
-		start = min(room, top*room/limit)
-	}
-
-	out := make([]string, height)
+	cells := style.Scrollbar{Total: c.total, View: c.height, Offset: top, Track: len(rows)}.Cells(c.palette, false)
+	out := make([]string, len(rows))
 
 	for i, row := range rows {
-		cell := c.palette.Fg(style.Separator, style.ScrollbarTrack)
-		if i >= start && i < start+thumb {
-			cell = c.palette.Fg(style.FgMoreSubtle, style.ScrollbarThumb)
-		}
-
-		pad := strings.Repeat(" ", max(0, width-ansi.StringWidth(row)))
-		out[i] = ansi.Truncate(row, width, "") + pad + "\x1b[0m" + cell
+		out[i] = style.Scrollbar{}.Append(ansi.Truncate(row, width, ""), width, cells[i])
 	}
 
 	return out

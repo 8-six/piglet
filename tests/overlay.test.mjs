@@ -77,7 +77,7 @@ const script = [
 const overlays = [
   ['settings', async () => { type('/settings'); await sleep(400); enter(); }, 'Settings', true],
   ['model selector', async () => csi('\x0c'), 'Select model', false],
-  ['pig-crush picker', async () => csi('\x1b[44;5u'), 'pig-crush settings', true],
+  ['Crush picker', async () => csi('\x1b[44;5u'), 'Crush settings', true],
 ];
 
 describe('one key script in every overlay', () => {
@@ -115,7 +115,7 @@ describe('settings dialog', () => {
   afterEach(stop);
 
   it('shows tabs and switches them with tab', async () => {
-    await until('tab labels', () => ['General', 'pig-crush'].every((label) => screen().includes(label)));
+    await until('tab labels', () => ['General', 'Crush'].every((label) => screen().includes(label)));
     csi('\x1b[1;1:1Z'.replace('1;1:1Z', 'Z'));
     await until('the last tab', () => screen().includes('Git refresh seconds'), 5_000);
   });
@@ -124,7 +124,7 @@ describe('settings dialog', () => {
     csi('\x1b[Z');
     await until('pig-crush rows', has('Git status marks'));
     assert.ok(rows().some((row) => row.includes('Git status marks') && row.includes('default')), screen());
-    for (let i = 0; i < 3; i += 1) csi('\x1b[1;1:1B');
+    for (let i = 0; i < 4; i += 1) csi('\x1b[1;1:1B');
     await sleep(200);
     csi('\x1b[1;1:1C');
     await until('the value flips', () => rows().some((row) => row.includes('Git status marks') && row.includes('false')));

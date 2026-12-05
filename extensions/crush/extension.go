@@ -27,6 +27,8 @@ func Extension() *sdk.Extension {
 	e.Command("tools", "Every tool by source, with declaration size and calls", screenCommand(live, "Tools", toolRows))
 	e.Command("cost", "Session tokens and cost by kind", screenCommand(live, "Cost", costRows))
 
+	e.Command("crush-context-refresh", "Rewrite the live file's context breakdown (sent by the Context overlay)",
+		refreshCommand(live))
 	e.Command("crush-model", "Switch model to provider/id (sent by the sidebar's model overlay)", modelCommand)
 	e.Command("crush-thinking", "Set the thinking level (sent by the sidebar's model overlay)", thinkingCommand)
 
@@ -47,7 +49,7 @@ func Extension() *sdk.Extension {
 
 	for _, event := range []string{
 		sdk.EventModelSelect, sdk.EventThinkingLevelSelect, sdk.EventTurnEnd, sdk.EventMessageEnd, sdk.EventAgentEnd,
-		sdk.EventToolResult,
+		sdk.EventToolResult, sdk.EventSessionCompact,
 	} {
 		e.OnEvent(event, func(ctx sdk.Context, data map[string]any) (any, error) {
 			if event == sdk.EventMessageEnd {
@@ -188,14 +190,7 @@ func gather(ctx sdk.Context, live *state) report {
 
 	r.Thinking, _ = ctx.GetThinkingLevel()
 
-	usage, err := ctx.GetContextUsage()
-	if err == nil && usage != nil {
-		r.Window = usage.ContextWindow
-
-		if usage.Tokens != nil {
-			r.Used, r.Known = *usage.Tokens, true
-		}
-	}
+	r.Window, r.Used, r.Known = contextUsage(ctx)
 
 	info, err := ctx.GetModelInfo()
 	if err == nil && info != nil {
@@ -212,6 +207,29 @@ func gather(ctx sdk.Context, live *state) report {
 	live.mu.Unlock()
 
 	return r
+}
+
+// refreshCommand rewrites the live file, whose context breakdown the Context overlay reads.
+func refreshCommand(live *state) sdk.CommandFunc {
+	return func(ctx sdk.Context, _ string) error {
+		live.write(ctx)
+
+		return nil
+	}
+}
+
+// contextUsage is the model's window and PiG's token count in it; known is false while PiG lacks the count.
+func contextUsage(ctx sdk.Context) (window, used int, known bool) {
+	usage, err := ctx.GetContextUsage()
+	if err != nil || usage == nil {
+		return 0, 0, false
+	}
+
+	if usage.Tokens == nil {
+		return usage.ContextWindow, 0, false
+	}
+
+	return usage.ContextWindow, *usage.Tokens, true
 }
 
 // branchTotals sums the assistant messages' tokens and counts the tool calls by tool.
