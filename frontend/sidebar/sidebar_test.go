@@ -1,6 +1,7 @@
 package sidebar
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"slices"
@@ -93,7 +94,7 @@ func TestContentSections(t *testing.T) {
 			Usage:  &Usage{Limits: []Limit{{Label: "5h", Utilization: 3}}},
 			LSPs:   []LSP{{Name: "gopls", State: "ready", Errors: 2}},
 			MCPs:   []MCP{{Name: "fs", Tools: 4}},
-			Skills: []string{"commit"},
+			Skills: []Skill{{Name: "commit"}},
 			Tasks: []Task{
 				{Content: "Plan", Status: "completed"},
 				{Content: "Write tests", Status: "in_progress", ActiveForm: "Writing tests"},
@@ -343,7 +344,7 @@ func TestScrollbarAutoHides(t *testing.T) {
 	var bar Sidebar
 
 	now := time.Unix(100, 0)
-	in := Input{Now: now, Live: Live{Skills: slices.Repeat([]string{"s"}, 60)}}
+	in := Input{Now: now, Live: Live{Skills: slices.Repeat([]Skill{{Name: "s"}}, 60)}}
 	count := func(lines []string) int { return strings.Count(strings.Join(lines, ""), style.ScrollbarTrack+"\x1b") }
 
 	bar.Render(palette(), in, 31, 30)
@@ -366,7 +367,7 @@ func TestScrollbarAutoHides(t *testing.T) {
 func TestScrollClampsAndKeepsLogo(t *testing.T) {
 	var bar Sidebar
 
-	in := Input{Live: Live{Skills: slices.Repeat([]string{"skill"}, 50)}}
+	in := Input{Live: Live{Skills: slices.Repeat([]Skill{{Name: "skill"}}, 50)}}
 	first := plain(bar.Render(palette(), in, 31, 40))
 
 	bar.Scroll(1000, time.Now())
@@ -484,4 +485,94 @@ func TestPath(t *testing.T) {
 	if got, want := Path("/agent", "/s/a.jsonl"), "/agent/pig-crush/live/97b4892a2cfd3e40.json"; got != want {
 		t.Errorf("Path = %q, want %q", got, want)
 	}
+}
+
+func TestSkillAcceptsNameOrObject(t *testing.T) {
+	var live Live
+
+	err := json.Unmarshal([]byte(`{"skills":["plain",{"name":"full","path":"/s/full/SKILL.md"}]}`), &live)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	want := []Skill{{Name: "plain"}, {Name: "full", Path: "/s/full/SKILL.md"}}
+	if !slices.Equal(live.Skills, want) {
+		t.Errorf("skills = %v, want %v", live.Skills, want)
+	}
+}
+
+func TestSkillAtFollowsScroll(t *testing.T) {
+	var bar Sidebar
+
+	skills := []Skill{{Name: "a"}, {Name: "b"}, {Name: "c"}}
+	in := Input{Now: time.Now(), Live: Live{Skills: skills}}
+
+	lines := bar.Render(style.Palette{}, in, 32, 60)
+
+	for row, line := range lines {
+		if strings.HasSuffix(strings.TrimRight(ansi.Strip(line), " "), "▲ b") {
+			if got, ok := bar.SkillAt(row); !ok || got.Name != "b" {
+				t.Errorf("SkillAt(%d) = %v, %v, want b", row, got, ok)
+			}
+
+			if _, ok := bar.SkillAt(row - 2); ok {
+				t.Error("SkillAt above the skills found one")
+			}
+
+			return
+		}
+	}
+
+	t.Fatal("no row drawn for skill b")
+}
+
+func TestSectionToggleFoldsToTheHeader(t *testing.T) {
+	var bar Sidebar
+
+	live := Live{Skills: []Skill{{Name: "a"}, {Name: "b"}}, MCPs: []MCP{{Name: "fs", Tools: 2}}}
+	in := Input{Now: time.Now(), Live: live}
+	text := func() string { return strings.Join(plain(bar.Render(style.Palette{}, in, 32, 60)), "\n") }
+
+	if got := text(); !strings.Contains(got, "▲ a") || !strings.Contains(got, "fs") {
+		t.Fatalf("expanded sidebar lacks rows:\n%s", got)
+	}
+
+	bar.Toggle("Skills")
+
+	got := text()
+	if strings.Contains(got, "▲ a") || !strings.Contains(got, "Skills ─") || !strings.Contains(got, "fs") {
+		t.Errorf("collapsed Skills should show its header only:\n%s", got)
+	}
+
+	if _, ok := bar.SkillAt(40); ok {
+		t.Error("a collapsed Skills section still answers SkillAt")
+	}
+
+	bar.Toggle("Skills")
+
+	if !strings.Contains(text(), "▲ b") {
+		t.Error("toggling twice did not unfold the section")
+	}
+}
+
+func TestSectionAtFindsTheHeaderRow(t *testing.T) {
+	var bar Sidebar
+
+	lines := bar.Render(style.Palette{}, Input{Now: time.Now()}, 32, 60)
+
+	for row, line := range plain(lines) {
+		if strings.HasPrefix(line, "MCPs") {
+			if got, ok := bar.SectionAt(row); !ok || got != "MCPs" {
+				t.Errorf("SectionAt(%d) = %q, %v, want MCPs", row, got, ok)
+			}
+
+			if _, ok := bar.SectionAt(row + 1); ok {
+				t.Error("the row under a header is not a header")
+			}
+
+			return
+		}
+	}
+
+	t.Fatal("no MCPs header drawn")
 }

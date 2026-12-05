@@ -131,6 +131,35 @@ describe('sidebar', () => {
     assert.ok(!side.includes('█▀▀▀▄'), side);
   });
 
+  it('follows the sidebar setting live and goes back when the file goes', async () => {
+    start(140, 40, fixture);
+    await until('the sidebar', () => screen().includes('LSPs'), 60_000);
+    mkdirSync(join(dir, 'agent', 'pig-crush'), { recursive: true });
+    const file = join(dir, 'agent', 'pig-crush', 'settings.json');
+    writeFileSync(file, '{"sidebar":"never"}');
+    await until('the compact header', () => !screen().includes('LSPs') && rows().slice(0, 3).some((row) => row.includes('PIG')));
+    rmSync(file);
+    await until('the sidebar back', () => screen().includes('LSPs'));
+  });
+
+  it('folds a section to its header on a click and unfolds it on a second click', async () => {
+    start(140, 50, fixture);
+    await until('the skills', () => screen().includes('\u25b2 commit'), 60_000);
+    const header = rowOf('Skills \u2500');
+    const column = rows()[header - 1].indexOf('Skills') + 1;
+    const click = () => {
+      type(`\x1b[<0;${column};${header}M`);
+      type(`\x1b[<0;${column};${header}m`);
+    };
+    click();
+    await until('folded', () => !screen().includes('\u25b2 commit') && screen().includes('Skills \u2500'));
+    assert.ok(screen().includes('gopls'), 'other sections stay open');
+    assert.ok(!/[\u25b6\u25bc\u25b8\u25be\u2192]/.test(rows()[header - 1]), 'no arrow on the header');
+    await sleep(500);
+    click();
+    await until('unfolded', () => screen().includes('\u25b2 commit'));
+  });
+
   it('hides the sidebar in compact mode and shows the details in the header', async () => {
     start(100, 28, fixture);
     await until('the compact header', () => rows().slice(0, 3).some((row) => row.includes('PIG')), 60_000);

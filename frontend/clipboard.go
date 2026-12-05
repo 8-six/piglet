@@ -12,7 +12,6 @@ import (
 
 const (
 	copiedMessage = "Copied to clipboard"
-	toastLife     = 5 * time.Second // Crush's DefaultStatusTTL
 	copyTimeout   = 3 * time.Second
 )
 

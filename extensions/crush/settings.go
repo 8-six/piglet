@@ -1,0 +1,246 @@
+package crush
+
+import (
+	"encoding/json"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/MichaelKinsy/PiG/extensions/sdk"
+)
+
+// settingsFile is pig-crush's settings file, <agentDir>/pig-crush/settings.json; the frontend reads it as
+// frontend/settings.Settings and applies a change within half a second. A missing key or a zero value is the default.
+type settingsFile struct {
+	ToolLines     int    `json:"toolLines,omitempty"`
+	ThinkingLines int    `json:"thinkingLines,omitempty"`
+	Sidebar       string `json:"sidebar,omitempty"`
+	GitMarks      *bool  `json:"gitMarks,omitempty"`
+	HelpStatus    *bool  `json:"helpStatus,omitempty"`
+	ToastSeconds  int    `json:"toastSeconds,omitempty"`
+	GitSeconds    int    `json:"gitSeconds,omitempty"`
+}
+
+const (
+	defaultLines  = 10
+	defaultToast  = 5
+	defaultGit    = 3
+	sidebarAuto   = "auto"
+	sidebarNever  = "never"
+	settingsMode  = 0o600
+	boolOn        = "on"
+	boolOff       = "off"
+	settingsTitle = "pig-crush settings"
+)
+
+//nolint:gochecknoglobals // the values a setting cycles through
+var (
+	lineChoices  = []int{5, 10, 15, 20, 30}
+	toastChoices = []int{2, 5, 10, 30}
+	gitChoices   = []int{1, 3, 5, 10, 30}
+)
+
+func settingsPath() string {
+	dir, err := sdk.AgentDir()
+	if err != nil || dir == "" {
+		return ""
+	}
+
+	return filepath.Join(dir, "pig-crush", "settings.json")
+}
+
+// readSettings returns the file's settings; a missing or broken file is the defaults.
+func readSettings(path string) settingsFile {
+	var s settingsFile
+
+	data, err := os.ReadFile(path) //nolint:gosec // pig-crush's own settings file
+	if err == nil {
+		_ = json.Unmarshal(data, &s)
+	}
+
+	return s
+}
+
+// writeSettings replaces the file whole, through a temporary file, so the frontend never reads half of it.
+func writeSettings(path string, s settingsFile) error {
+	data, err := json.MarshalIndent(s, "", "  ")
+	if err != nil {
+		return fmt.Errorf("encode settings: %w", err)
+	}
+
+	err = os.MkdirAll(filepath.Dir(path), liveDirMode)
+	if err != nil {
+		return fmt.Errorf("create %s: %w", filepath.Dir(path), err)
+	}
+
+	tmp := path + ".tmp"
+
+	err = os.WriteFile(tmp, append(data, '\n'), settingsMode)
+	if err != nil {
+		return fmt.Errorf("write %s: %w", tmp, err)
+	}
+
+	err = os.Rename(tmp, path)
+	if err != nil {
+		return fmt.Errorf("replace %s: %w", path, err)
+	}
+
+	return nil
+}
+
+// gitInterval is how often the working tree is looked at.
+func (s settingsFile) gitInterval() time.Duration {
+	if s.GitSeconds <= 0 {
+		return defaultGit * time.Second
+	}
+
+	return time.Duration(s.GitSeconds) * time.Second
+}
+
+// setting is one row of the settings picker: how it reads and how it steps to its next value.
+type setting struct {
+	label string
+	show  func(settingsFile) string
+	next  func(*settingsFile)
+}
+
+func onOff(value *bool) string {
+	if value == nil || *value {
+		return boolOn
+	}
+
+	return boolOff
+}
+
+func toggle(value **bool) {
+	flipped := onOff(*value) == boolOff
+	*value = &flipped
+}
+
+// step is the choice after current in choices; a value that is not a choice goes to the first one.
+func step(current, fallback int, choices []int) int {
+	if current <= 0 {
+		current = fallback
+	}
+
+	i := slices.Index(choices, current)
+
+	return choices[(i+1)%len(choices)]
+}
+
+func orDefault(value, fallback int) string {
+	if value <= 0 {
+		value = fallback
+	}
+
+	return strconv.Itoa(value)
+}
+
+//nolint:gochecknoglobals // the settings table
+var settingRows = []setting{
+	{
+		"Tool card lines", func(s settingsFile) string { return orDefault(s.ToolLines, defaultLines) },
+		func(s *settingsFile) { s.ToolLines = step(s.ToolLines, defaultLines, lineChoices) },
+	},
+	{
+		"Thinking box lines", func(s settingsFile) string { return orDefault(s.ThinkingLines, defaultLines) },
+		func(s *settingsFile) { s.ThinkingLines = step(s.ThinkingLines, defaultLines, lineChoices) },
+	},
+	{
+		"Sidebar", func(s settingsFile) string {
+			if s.Sidebar == sidebarNever {
+				return sidebarNever
+			}
+
+			return sidebarAuto
+		},
+		func(s *settingsFile) {
+			if s.Sidebar == sidebarNever {
+				s.Sidebar = sidebarAuto
+			} else {
+				s.Sidebar = sidebarNever
+			}
+		},
+	},
+	{
+		"Git status marks", func(s settingsFile) string { return onOff(s.GitMarks) },
+		func(s *settingsFile) { toggle(&s.GitMarks) },
+	},
+	{
+		"Statuses in the help row", func(s settingsFile) string { return onOff(s.HelpStatus) },
+		func(s *settingsFile) { toggle(&s.HelpStatus) },
+	},
+	{
+		"Notice seconds", func(s settingsFile) string { return orDefault(s.ToastSeconds, defaultToast) },
+		func(s *settingsFile) { s.ToastSeconds = step(s.ToastSeconds, defaultToast, toastChoices) },
+	},
+	{
+		"Git refresh seconds", func(s settingsFile) string { return orDefault(s.GitSeconds, defaultGit) },
+		func(s *settingsFile) { s.GitSeconds = step(s.GitSeconds, defaultGit, gitChoices) },
+	},
+}
+
+// settingLabels are the picker's rows: the name and the value now.
+func settingLabels(s settingsFile) []string {
+	labels := make([]string, 0, len(settingRows))
+	for _, row := range settingRows {
+		labels = append(labels, row.label+": "+row.show(s))
+	}
+
+	return labels
+}
+
+// settingsCommand lists the settings; choosing one steps it to its next value and lists them again, until the picker
+// is closed.
+func settingsCommand(ctx sdk.Context, _ string) error {
+	path := settingsPath()
+	if path == "" {
+		return fmt.Errorf("settings: %w", os.ErrNotExist)
+	}
+
+	if !ctx.HasUI() {
+		ctx.Notify(settingsTitle+" ("+path+"):\n"+strings.Join(settingLabels(readSettings(path)), "\n"), "info")
+
+		return nil
+	}
+
+	for {
+		current := readSettings(path)
+		labels := settingLabels(current)
+
+		picked, ok, err := ctx.Select(settingsTitle, labels)
+		if err != nil {
+			return fmt.Errorf("pick a setting: %w", err)
+		}
+
+		at := slices.Index(labels, str(picked))
+		if !ok || at < 0 {
+			return nil
+		}
+
+		settingRows[at].next(&current)
+
+		err = writeSettings(path, current)
+		if err != nil {
+			return err
+		}
+	}
+}
+
+// overlayShortcuts are the extra keys that open an overlay. PiG's own overlays (its /settings, tree and model
+// selector) cannot be opened from an extension, and Env.Send leaves them without input, so these open pig-crush's own:
+// the extension dialogs of the settings picker and /sessions. They need the kitty keyboard protocol and are not in the
+// help row.
+//
+//nolint:gochecknoglobals // the shortcut table
+var overlayShortcuts = map[string]struct {
+	description string
+	run         sdk.CommandFunc
+}{
+	"ctrl+,":       {"Open the pig-crush settings", settingsCommand},
+	"ctrl+shift+j": {"Open the session list", sessionsCommand},
+}

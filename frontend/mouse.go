@@ -112,18 +112,37 @@ func (s *session) itemAt(p pane, at mouse.Point) string {
 	return block.List.Rows[row]
 }
 
+// sidebarTarget is the skill name or the section title a click on the sidebar cell would act on.
+func (s *session) sidebarTarget(p pane, at mouse.Point) (skill, section string) {
+	row := at.Row - p.area.Y
+
+	if found, ok := s.bar.SkillAt(row); ok {
+		return found.Name, ""
+	}
+
+	title, _ := s.bar.SectionAt(row)
+
+	return "", title
+}
+
 func (s *session) hover(at mouse.Point) bool {
-	var card, item string
+	var card, item, skill, section string
 
 	if p, ok := s.paneAt(at); ok {
-		if p.id.kind == paneChat {
+		switch p.id.kind { //nolint:exhaustive // editor and dialogs share the item lookup
+		case paneSidebar:
+			skill, section = s.sidebarTarget(p, at)
+		case paneChat:
 			card = s.itemAt(p, at)
-		} else {
+		default:
 			item = s.itemAt(p, at)
 		}
 	}
 
 	changed := s.chat.SetHover(card)
+	if skill != s.hoverSkill || section != s.hoverSection {
+		s.hoverSkill, s.hoverSection, changed = skill, section, true
+	}
 
 	return s.modal.SetHover(item) || changed
 }
@@ -134,10 +153,14 @@ func (s *session) press(at mouse.Point) bool {
 
 	p, ok := s.paneAt(at)
 	if !ok {
-		return changed
+		return s.closeSkill() || changed
 	}
 
 	changed = s.click(p, at, count) || changed
+
+	if s.skillOpen {
+		return true
+	}
 
 	if !mouse.Inside(p.text, at) {
 		return changed
@@ -162,25 +185,30 @@ func lineAround(line string, _ int) (from, to int, ok bool) {
 
 // click acts on the clickable thing under a press: a card toggles, a dialog row highlights and, clicked twice, chooses.
 func (s *session) click(p pane, at mouse.Point, count int) bool {
+	if p.id.kind == paneSidebar {
+		if title, ok := s.bar.SectionAt(at.Row - p.area.Y); ok && count == 1 {
+			s.bar.Toggle(title)
+
+			return true
+		}
+
+		skill, ok := s.bar.SkillAt(at.Row - p.area.Y)
+		if !ok {
+			return false
+		}
+
+		s.openSkill(skill)
+
+		return true
+	}
+
 	id := s.itemAt(p, at)
 	if id == "" {
 		return false
 	}
 
 	if p.id.kind == paneChat {
-		switch {
-		case count == 1:
-			s.chat.Toggle(id)
-			s.mouse.focusedCard = id
-
-			return true
-		case count == doubleClick && id == s.mouse.focusedCard:
-			s.chat.Toggle(id) // the first click of a double click already toggled it
-
-			return true
-		default:
-			return false
-		}
+		return s.clickCard(id, count)
 	}
 
 	kind := fe.Highlight
@@ -288,7 +316,7 @@ func (s *session) showLevelToast(text string, level fe.ToastLevel) {
 	s.mouse.toastSeq++
 	seq := s.mouse.toastSeq
 
-	time.AfterFunc(toastLife, func() {
+	time.AfterFunc(s.live.cfg.ToastLife(), func() {
 		s.mu.Lock()
 		defer s.mu.Unlock()
 
@@ -336,7 +364,12 @@ func (s *session) flushWheel() {
 		s.mouse.clearSelection()
 		s.bar.Scroll(delta*wheelLines, time.Now())
 	case paneModal:
-		s.moveHighlight(p.id.index, delta)
+		if s.skillOpen {
+			s.mouse.clearSelection()
+			s.skill.Scroll(delta * wheelLines)
+		} else {
+			s.moveHighlight(p.id.index, delta)
+		}
 	case paneEditor:
 		return
 	default:
@@ -371,4 +404,22 @@ func (s *session) spaceExpands(input string) bool {
 	ed, ok := editorNode(s.dock)
 
 	return ok && ed.Text == ""
+}
+
+// clickCard toggles the card under a press; a double click undoes the second toggle's confusion by toggling only the
+// card the first click already acted on.
+func (s *session) clickCard(id string, count int) bool {
+	switch {
+	case count == 1:
+		s.chat.Toggle(id)
+		s.mouse.focusedCard = id
+
+		return true
+	case count == doubleClick && id == s.mouse.focusedCard:
+		s.chat.Toggle(id) // the first click of a double click already toggled it
+
+		return true
+	default:
+		return false
+	}
 }

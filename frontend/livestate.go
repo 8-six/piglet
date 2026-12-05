@@ -8,6 +8,7 @@ import (
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/pig-crush/frontend/layout"
+	"github.com/8-six/pig-crush/frontend/settings"
 	"github.com/8-six/pig-crush/frontend/sidebar"
 )
 
@@ -18,6 +19,40 @@ type liveState struct {
 	sessionFile string
 	reader      sidebar.Reader
 	state       sidebar.Live
+
+	cfgReader settings.Reader
+	cfg       settings.Settings
+}
+
+// view is the live state as the settings let the sidebar and header show it.
+func (l *liveState) view() sidebar.Live {
+	live := l.state
+	if !l.cfg.ShowGit() {
+		live.Git = nil
+	}
+
+	return live
+}
+
+// refreshSettings rereads the settings file when it changed and reports whether it did.
+func (l *liveState) refreshSettings(getenv func(string) string) bool {
+	dir, err := sdk.AgentDir()
+	if err != nil {
+		dir = getenv("PIG_CODING_AGENT_DIR")
+	}
+
+	cfg, changed := l.cfgReader.Read(settings.Path(dir))
+	l.cfg = cfg
+
+	return changed
+}
+
+// applySettings pushes the chat's limits from the settings; it reports whether the screen may differ.
+func (s *session) applySettings() bool {
+	changed := s.live.refreshSettings(s.env.Getenv)
+	s.chat.SetLimits(s.live.cfg.ToolRows(), s.live.cfg.ThinkingRows())
+
+	return changed
 }
 
 // refresh rereads the file when it changed and reports whether it did. The agent directory is looked up each time
@@ -54,7 +89,9 @@ func (s *session) watchLive() func() {
 				return
 			case now := <-ticker.C:
 				s.mu.Lock()
-				if s.live.refresh(s.env.Getenv) || s.bar.Animating(now) {
+				refreshed := s.live.refresh(s.env.Getenv)
+
+				if s.applySettings() || refreshed || s.bar.Animating(now) {
 					_ = s.paint()
 				}
 				s.mu.Unlock()
@@ -69,8 +106,10 @@ func (s *session) watchLive() func() {
 func (s *session) sidebarRows(area layout.Rect, foot fe.Footer) []string {
 	return s.bar.Render(s.palette, sidebar.Input{
 		Footer:  foot,
-		Live:    s.live.state,
+		Live:    s.live.view(),
 		Version: s.env.Version,
 		Now:     time.Now(),
+
+		HoverSkill: s.hoverSkill, HoverSection: s.hoverSection,
 	}, area.W, area.H)
 }

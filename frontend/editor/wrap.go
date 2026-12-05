@@ -16,8 +16,8 @@ const (
 	MinTextRows = 3
 	// MaxTextRows is the tallest the text area grows before it scrolls.
 	MaxTextRows = 15
-	// Margin is the rows around the text: the chip row (or a blank) above and a blank below.
-	Margin = 2
+
+	blankBelow = 1 // the margin row under the text
 )
 
 // Layout is the text soft-wrapped to a width, with the cursor's place in it.
@@ -80,11 +80,17 @@ func (l *Layout) addLine(runes []rune, start, cursor, width int) {
 	l.Rows = append(l.Rows, row.String())
 }
 
-// Height is the dock rows the editor needs for text at the given text width.
+// Height is the dock rows the editor needs for text at the given text width: the text rows, the blank row below and,
+// only with chips, the chip row.
 func Height(text string, cursor, width int) int {
 	rows := len(Wrap(text, cursor, width-PromptWidth).Rows)
 
-	return min(max(rows, MinTextRows), MaxTextRows) + Margin
+	height := min(max(rows, MinTextRows), MaxTextRows) + blankBelow
+	if len(Chips(text)) > 0 {
+		height++
+	}
+
+	return height
 }
 
 // window picks the h rows to show so that the cursor row is among them.

@@ -42,7 +42,7 @@ func (c *Chat) assistantLines(text string, width int) []string {
 	return prefixed(c.markdown(textWidth(width), text), strings.Repeat(" ", messagePad))
 }
 
-// thinkingLines draws the reasoning on a faint box, collapsed to its last ten lines unless expanded.
+// thinkingLines draws the reasoning on a faint box, collapsed to its last lines unless expanded.
 func (c *Chat) thinkingLines(id string, t fe.Thinking, width int) []string {
 	inner := textWidth(width)
 
@@ -53,7 +53,7 @@ func (c *Chat) thinkingLines(id string, t fe.Thinking, width int) []string {
 	lines := strings.Split(ansi.Wrap(strings.TrimSpace(t.Text), inner, ""), "\n")
 
 	if !c.expanded[id] {
-		kept, hidden := collapseTail(lines, collapsedLines)
+		kept, hidden := collapseTail(lines, limit(c.thinkingRows))
 		if hidden > 0 {
 			lines = append([]string{c.palette.Fg(style.FgMoreSubtle, hiddenHint(hidden)), ""}, kept...)
 		}
@@ -151,7 +151,7 @@ func (c *Chat) noticeLines(n fe.Lines, width int) []string {
 		return lines
 	}
 
-	kept, hidden := collapse(lines, collapsedLines)
+	kept, hidden := collapse(lines, limit(c.toolRows))
 	if hidden > 0 {
 		kept = append(kept, "  "+c.palette.Fg(style.FgMostSubtle, hiddenHint(hidden)))
 	}

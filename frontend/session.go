@@ -46,6 +46,13 @@ type session struct {
 	foot              fe.Footer // the last footer PiG sent; an extension overlay replaces the dock that carries it
 	mouse             mouseState
 	modal             dialog.Modal
+	skill             dialog.SkillView
+	skillOpen         bool
+	redo              redoState
+	hoverSkill        string // name of the skill under the pointer
+	hoverSection      string // title of the sidebar section header under the pointer
+	md                style.Markdown
+	theme             *fe.Theme
 	pick              int // selects Crush's placeholder text; fixed for the run
 	palette           style.Palette
 	columns, rows     int
@@ -78,7 +85,7 @@ func (s *session) Columns() (main, dock int) {
 
 	s.refreshSize()
 
-	geo, _ := s.frame()
+	geo, _, _ := s.frame()
 	width := geo.Chat.W
 
 	return width, width
@@ -93,9 +100,13 @@ func (s *session) Apply(frame fe.Frame) error {
 		s.live.refresh(s.env.Getenv)
 	}
 
+	s.applySettings()
+
 	if frame.Theme != nil {
 		s.palette = style.Resolve(frame.Theme)
 		s.chat.SetTheme(frame.Theme)
+		s.theme = frame.Theme
+		s.skill.Reset()
 	}
 
 	for _, op := range frame.Ops {
@@ -111,6 +122,7 @@ func (s *session) Apply(frame fe.Frame) error {
 		}
 	}
 
+	s.noteUndo()
 	s.refreshSize()
 
 	return s.paint()
@@ -133,6 +145,10 @@ func (s *session) HandleInput(input string) bool {
 		return true
 	}
 
+	if s.skillOpen {
+		return s.skillInput(input)
+	}
+
 	if s.spaceExpands(input) {
 		s.chat.Toggle(s.mouse.focusedCard)
 		_ = s.paint()
@@ -144,9 +160,15 @@ func (s *session) HandleInput(input string) bool {
 		s.mouse.focusedCard = ""
 	}
 
-	if ed, ok := editorNode(s.dock); ok && editor.IsNewline(input) {
+	ed, hasEditor := editorNode(s.dock)
+
+	if hasEditor && editor.IsNewline(input) {
 		s.env.Edit(editor.NewlineEdit(ed.Text, ed.Cursor))
 
+		return true
+	}
+
+	if hasEditor && s.editAction(input, ed) {
 		return true
 	}
 
@@ -247,11 +269,12 @@ func (s *session) refreshSize() bool {
 
 // frame is the geometry for the dock's current height, with the dock's lines. The dock never shrinks below the
 // editor's default height, so opening a selector does not jump the chat.
-func (s *session) frame() (layout.Geometry, []string) {
-	width := layout.Compute(s.columns, s.rows, 0).Chat.W
-	lines := s.dockView(width)
+func (s *session) frame() (geo layout.Geometry, lines, popup []string) {
+	width := layout.ComputeFor(s.columns, s.rows, 0, s.live.cfg.SidebarAllowed()).Chat.W
+	lines, popup = s.dockView(width)
+	geo = layout.ComputeFor(s.columns, s.rows, max(len(lines), layout.EditorRows), s.live.cfg.SidebarAllowed())
 
-	return layout.Compute(s.columns, s.rows, max(len(lines), layout.EditorRows)), lines
+	return geo, lines, popup
 }
 
 // segment is text placed at a column of a row.
@@ -298,7 +321,7 @@ func (s *session) paint() error {
 }
 
 func (s *session) compose() []string {
-	geo, dockRows := s.frame()
+	geo, dockRows, popup := s.frame()
 	grid := make([][]segment, s.rows)
 
 	put := func(r layout.Rect, lines []string, tail bool) {
@@ -329,7 +352,7 @@ func (s *session) compose() []string {
 	s.chat.SetFooter(foot)
 
 	if geo.Compact {
-		details := sidebar.HeaderDetails(s.palette, foot, s.live.state, geo.Header.W)
+		details := sidebar.HeaderDetails(s.palette, foot, s.live.view(), geo.Header.W)
 		put(geo.Header, []string{layout.Header(s.palette, geo.Header.W, details)}, false)
 	}
 
@@ -346,13 +369,37 @@ func (s *session) compose() []string {
 
 	if geo.Status.H > 0 {
 		status := layout.Rect{X: geo.Status.X + 1, Y: geo.Status.Bottom() - 1, W: max(0, geo.Status.W-1), H: 1}
-		put(status, []string{editor.HelpRow(s.palette, status.W, foot.ExtensionStatuses, s.editorState())}, false)
+		put(status, []string{s.helpRow(foot, status.W)}, false)
 	}
+
+	s.putPopup(grid, layout.Popup(geo, len(popup)), popup)
 
 	s.putModals(grid)
 	s.putToast(grid, geo)
 
 	return joinRows(grid)
+}
+
+// helpRow is the hint row, with the extension statuses unless the settings hide them.
+func (s *session) helpRow(foot fe.Footer, width int) string {
+	statuses := foot.ExtensionStatuses
+	if !s.live.cfg.ShowStatuses() {
+		statuses = nil
+	}
+
+	return editor.HelpRow(s.palette, width, statuses, s.editorState())
+}
+
+// putPopup draws the autocomplete list over the chat in area, each row padded so the chat does not show through.
+func (s *session) putPopup(grid [][]segment, area layout.Rect, popup []string) {
+	if area.H <= 0 {
+		return
+	}
+
+	for i, line := range fit(area, popup[:area.H]) {
+		padding := strings.Repeat(" ", max(0, area.W-ansi.StringWidth(line)))
+		grid[area.Y+i] = cover(grid[area.Y+i], area.X, line+"\x1b[0m"+padding, s.columns)
+	}
 }
 
 // joinRows turns the grid into the escape sequence that draws each row.

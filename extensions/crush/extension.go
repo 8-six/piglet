@@ -26,6 +26,12 @@ func Extension() *sdk.Extension {
 		screenCommand(live, "Context", contextRows))
 	e.Command("tools", "Every tool by source, with declaration size and calls", screenCommand(live, "Tools", toolRows))
 	e.Command("cost", "Session tokens and cost by kind", screenCommand(live, "Cost", costRows))
+
+	for key, shortcut := range overlayShortcuts {
+		e.ShortcutWithOptions(key, sdk.ShortcutOptions{Description: shortcut.description, Global: true},
+			func(ctx sdk.Context) error { return shortcut.run(ctx, "") })
+	}
+
 	e.Command("prompts", "The system prompt", promptsCommand(live))
 
 	e.OnSessionStart(func(ctx sdk.Context, _ map[string]any) (any, error) {

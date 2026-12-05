@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"fmt"
 	"strings"
 
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/layout"
+	"github.com/8-six/pig-crush/frontend/sidebar"
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
@@ -15,6 +17,12 @@ import (
 // replaces whatever lies under it. A fullscreen overlay covers the whole screen.
 func (s *session) putModals(grid [][]segment) {
 	var blocks []dialog.Block
+
+	if s.skillOpen {
+		s.putBlocks(grid, []dialog.Block{s.skill.Render(s.palette, &s.md, s.theme, s.columns, s.rows)})
+
+		return
+	}
 
 	for _, e := range s.dock {
 		switch n := e.node.(type) {
@@ -32,6 +40,11 @@ func (s *session) putModals(grid [][]segment) {
 		}
 	}
 
+	s.putBlocks(grid, blocks)
+}
+
+// putBlocks registers blocks as panes and draws them over the grid.
+func (s *session) putBlocks(grid [][]segment, blocks []dialog.Block) {
 	s.mouse.blocks = blocks
 
 	for n := range blocks {
@@ -107,4 +120,65 @@ func (s *session) putToast(grid [][]segment, geo layout.Geometry) {
 
 	text := badge + s.palette.Bg(soft, s.palette.Fg(style.FgBase, message))
 	grid[row] = cover(grid[row], geo.Status.X+1, text, s.columns)
+}
+
+// openSkill reads the skill's SKILL.md and shows it in the viewer; it reports whether the screen changed. A skill with
+// no readable file shows a toast instead.
+func (s *session) openSkill(skill sidebar.Skill) {
+	src, err := dialog.ReadSkill(skill.Path)
+	if err != nil {
+		s.showLevelToast(fmt.Sprintf("Cannot open skill %s: %v", skill.Name, err), fe.ToastError)
+
+		return
+	}
+
+	fields, body := dialog.ParseSkill(src)
+	s.skill.Open(skill.Name, fields, body)
+	s.skillOpen = true
+	s.hoverSkill = ""
+	s.mouse.clearSelection()
+}
+
+// closeSkill hides the viewer and reports whether it was open.
+func (s *session) closeSkill() bool {
+	was := s.skillOpen
+	s.skillOpen = false
+	s.mouse.clearSelection()
+
+	return was
+}
+
+// skillInput handles a key while the viewer is open and reports whether the viewer took it.
+func (s *session) skillInput(input string) bool {
+	key, taken := dialog.ViewKey(input)
+	if taken {
+		s.skillKey(key)
+	}
+
+	return taken
+}
+
+// skillKey acts on a key while the viewer is open.
+func (s *session) skillKey(key dialog.Key) {
+	switch key { //nolint:exhaustive // KeyNone does nothing
+	case dialog.KeyClose:
+		s.closeSkill()
+	case dialog.KeyUp:
+		s.skill.Scroll(-1)
+	case dialog.KeyDown:
+		s.skill.Scroll(1)
+	case dialog.KeyPageUp:
+		s.skill.Page(-1)
+	case dialog.KeyPageDown:
+		s.skill.Page(1)
+	case dialog.KeyTop:
+		s.skill.Top()
+	case dialog.KeyBottom:
+		s.skill.Bottom()
+	default:
+		return
+	}
+
+	s.mouse.clearSelection()
+	_ = s.paint()
 }

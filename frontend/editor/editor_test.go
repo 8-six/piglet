@@ -42,10 +42,11 @@ func TestHeight(t *testing.T) {
 		text string
 		want int
 	}{
-		{name: "empty keeps the minimum", text: "", want: 5},
-		{name: "three lines", text: "a\nb\nc", want: 5},
-		{name: "grows", text: "a\nb\nc\nd\ne", want: 7},
-		{name: "capped", text: strings.Repeat("x\n", 40), want: 17},
+		{name: "empty keeps the minimum", text: "", want: 4},
+		{name: "three lines", text: "a\nb\nc", want: 4},
+		{name: "grows", text: "a\nb\nc\nd\ne", want: 6},
+		{name: "capped", text: strings.Repeat("x\n", 40), want: 16},
+		{name: "chip row only with a chip", text: "[paste #1 +9 lines]", want: 5},
 	}
 
 	for _, tt := range tests {
@@ -145,20 +146,33 @@ func TestViewPadsWithPromptRows(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			rows := View(style.Palette{}, fe.Editor{Text: tt.text, Cursor: len(tt.text)}, 40, 0, Ready)
 
-			if len(rows) != MinTextRows+Margin {
-				t.Fatalf("rows = %d, want %d", len(rows), MinTextRows+Margin)
+			if len(rows) != MinTextRows+1 {
+				t.Fatalf("rows = %d, want %d", len(rows), MinTextRows+1)
 			}
 
 			for i, want := range tt.want {
-				got := strings.TrimRight(ansi.Strip(rows[i+1]), " ")
+				got := strings.TrimRight(ansi.Strip(rows[i]), " ")
 				if !strings.HasPrefix(got, strings.TrimRight(want, " ")) {
 					t.Errorf("row %d = %q, want prefix %q", i, got, want)
 				}
 			}
-
-			if last := ansi.Strip(rows[len(rows)-1]); last != "" {
-				t.Errorf("margin row = %q, want blank", last)
-			}
 		})
+	}
+}
+
+func TestViewChipRowOnlyWithChips(t *testing.T) {
+	text := "see [paste #1 +9 lines]"
+	rows := View(style.Palette{}, fe.Editor{Text: text, Cursor: len(text)}, 40, 0, Ready)
+
+	if len(rows) != MinTextRows+2 || !strings.Contains(ansi.Strip(rows[0]), "paste #1") {
+		t.Errorf("rows = %q, want a chip row then %d text rows", rows, MinTextRows)
+	}
+}
+
+func TestViewEndsWithBlankRow(t *testing.T) {
+	rows := View(style.Palette{}, fe.Editor{}, 40, 0, Ready)
+
+	if last := ansi.Strip(rows[len(rows)-1]); last != "" {
+		t.Errorf("last row = %q, want the blank margin row", last)
 	}
 }

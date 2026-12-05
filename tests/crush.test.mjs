@@ -95,7 +95,7 @@ describe('crush extension', () => {
 
   it('writes the live file the sidebar reads: skills first, then a context percentage', async () => {
     await until('the live file', () => liveFiles().length === 1, 30_000);
-    await until('the skill in the live file', () => liveState().skills?.includes('demo'), 30_000);
+    await until('the skill in the live file', () => liveState().skills?.some((skill) => skill.name === 'demo' && skill.path?.endsWith('SKILL.md')), 30_000);
     assert.ok(liveState().updatedAt > 0);
     await until('the skill in the sidebar', () => sidebar(140).includes('▲ demo'), 30_000);
     await submit('reply with exactly: hello-live');

@@ -13,7 +13,7 @@ func TestBreakdown(t *testing.T) {
 		Used: 1000, Window: 4000, Known: true,
 		Prompt: prompt{
 			text:   strings.Repeat("x", 400), // 100 tokens, of which 20 are skills and 10 memory
-			skills: []string{"a"}, skillTokens: 20, memory: 10,
+			skills: []skillRef{{Name: "a"}}, skillTokens: 20, memory: 10,
 			tools: []tool{
 				{Name: "read", Tokens: 50, Active: true},
 				{Name: "mcp__srv__t", Tokens: 30, Active: true, MCP: true},

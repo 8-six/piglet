@@ -9,7 +9,10 @@ import (
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
-const keyEsc = "esc"
+const (
+	keyEsc    = "esc"
+	keyArrows = "↑/↓"
+)
 
 // Hint is one key and what it does.
 type Hint struct{ Key, Desc string }

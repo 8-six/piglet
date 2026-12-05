@@ -27,34 +27,56 @@ type Input struct {
 	Live    Live
 	Version string
 	Now     time.Time
+	// HoverSkill is the name of the skill under the pointer, "" for none.
+	HoverSkill string
+	// HoverSection is the title of the section header under the pointer, "" for none.
+	HoverSection string
+	// Collapsed holds the titles of the sections folded to their header.
+	Collapsed map[string]bool
 }
 
 // content builds the scrolling part of the sidebar, width cells wide, in Crush's order and without a modified files
 // section.
 func content(p style.Palette, in Input, width int) []string {
-	lines := titleLines(p, in.Footer.SessionName, width)
+	lines, _ := build(p, in, width)
+
+	return lines
+}
+
+// build is content that also reports the line of each section header, by title.
+func build(p style.Palette, in Input, width int) (lines []string, heads map[string]int) {
+	lines = titleLines(p, in.Footer.SessionName, width)
 	lines = append(lines, "")
 	lines = append(lines, pathLines(p, in.Footer, in.Live.Git, width)...)
 	lines = append(lines, "")
 	lines = append(lines, modelLines(p, in.Footer, width)...)
 	lines = append(lines, "")
+	heads = map[string]int{}
+
+	add := func(title string, rows []string, blankAfter bool) {
+		heads[title] = len(lines)
+		lines = append(lines, section(p, title, width, rows, sectionState{
+			collapsed: in.Collapsed[title], hover: in.HoverSection == title,
+		})...)
+
+		if blankAfter {
+			lines = append(lines, "")
+		}
+	}
 
 	if len(in.Live.Tasks) > 0 {
-		lines = append(lines, section(p, "To-do", width, todoRows(p, in.Live.Tasks, width))...)
-		lines = append(lines, "")
+		add("To-do", todoRows(p, in.Live.Tasks, width), true)
 	}
 
 	if in.Live.Usage != nil {
-		lines = append(lines, section(p, "Plan usage", width, usageRows(p, *in.Live.Usage, in.Now, width))...)
-		lines = append(lines, "")
+		add("Plan usage", usageRows(p, *in.Live.Usage, in.Now, width), true)
 	}
 
-	lines = append(lines, section(p, "LSPs", width, lspRows(p, in.Live.LSPs, width))...)
-	lines = append(lines, "")
-	lines = append(lines, section(p, "MCPs", width, mcpRows(p, in.Live.MCPs, width))...)
-	lines = append(lines, "")
+	add("LSPs", lspRows(p, in.Live.LSPs, width), true)
+	add("MCPs", mcpRows(p, in.Live.MCPs, width), true)
+	add("Skills", skillRows(p, in.Live.Skills, in.HoverSkill, width), false)
 
-	return append(lines, section(p, "Skills", width, skillRows(p, in.Live.Skills, width))...)
+	return lines, heads
 }
 
 func titleLines(p style.Palette, name string, width int) []string {
@@ -226,11 +248,13 @@ func mcpRows(p style.Palette, mcps []MCP, width int) []string {
 	return rows
 }
 
-func skillRows(p style.Palette, skills []string, width int) []string {
+func skillRows(p style.Palette, skills []Skill, hover string, width int) []string {
 	rows := make([]string, 0, len(skills))
 
-	for _, name := range skills {
-		rows = append(rows, row{icon: p.Fg(style.Success, style.SkillIcon), title: name}.render(p, width))
+	for _, skill := range skills {
+		rows = append(rows, row{
+			icon: p.Fg(style.Success, style.SkillIcon), title: skill.Name, hot: hover != "" && skill.Name == hover,
+		}.render(p, width))
 	}
 
 	return rows

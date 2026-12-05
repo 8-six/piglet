@@ -19,6 +19,60 @@ type Sidebar struct {
 	offset      int
 	shownUntil  time.Time
 	total, view int // measured by the last Render, so Scroll can clamp
+
+	// Measured by the last Render, so SkillAt can map a pane row to a skill.
+	head, skillTop int
+	skills         []Skill
+	heads          map[string]int // line of each section header in the content
+
+	collapsed map[string]bool // titles of the sections folded to their header
+}
+
+// Collapsed is the titles of the folded sections, for Input.
+func (s *Sidebar) Collapsed() map[string]bool { return s.collapsed }
+
+// Toggle folds a section to its header, or unfolds it.
+func (s *Sidebar) Toggle(title string) {
+	if s.collapsed == nil {
+		s.collapsed = map[string]bool{}
+	}
+
+	if s.collapsed[title] {
+		delete(s.collapsed, title)
+	} else {
+		s.collapsed[title] = true
+	}
+}
+
+// SectionAt is the title of the section whose header is drawn on a row of the sidebar pane, as of the last Render.
+func (s *Sidebar) SectionAt(row int) (string, bool) {
+	if row < s.head || row >= s.head+s.view {
+		return "", false
+	}
+
+	line := row - s.head + s.offset
+
+	for title, at := range s.heads {
+		if at == line {
+			return title, true
+		}
+	}
+
+	return "", false
+}
+
+// SkillAt is the skill drawn on a row of the sidebar pane, counted from its top, as of the last Render.
+func (s *Sidebar) SkillAt(row int) (Skill, bool) {
+	if row < s.head || row >= s.head+s.view || len(s.skills) == 0 {
+		return Skill{}, false
+	}
+
+	index := row - s.head + s.offset - s.skillTop
+	if index < 0 || index >= len(s.skills) {
+		return Skill{}, false
+	}
+
+	return s.skills[index], true
 }
 
 // Scroll moves the content by delta rows and shows the scrollbar for a moment.
@@ -42,10 +96,18 @@ func (s *Sidebar) Render(p style.Palette, in Input, width, height int) []string 
 	lines := logoLines(p, inner, height, in.Version)
 	lines = lines[:min(len(lines), height)]
 
-	body := content(p, in, inner)
+	in.Collapsed = s.collapsed
+
+	body, heads := build(p, in, inner)
 	view := height - len(lines)
 
 	s.total, s.view = len(body), view
+	s.head, s.skills, s.skillTop, s.heads = len(lines), in.Live.Skills, len(body)-len(in.Live.Skills), heads
+
+	if s.collapsed["Skills"] {
+		s.skills = nil
+	}
+
 	s.offset = clamp(s.offset, s.total, s.view)
 
 	start, end := s.offset, min(s.offset+view, len(body))

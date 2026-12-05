@@ -4,6 +4,7 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
+	"fmt"
 	"os"
 	"path/filepath"
 	"time"
@@ -15,14 +16,43 @@ type Live struct {
 	// UpdatedAt is when it was written, Unix nanoseconds.
 	UpdatedAt int64 `json:"updatedAt"`
 	// Usage is the plan usage last published on pig-claude-bridge:usage; nil when none was.
-	Usage  *Usage   `json:"usage,omitempty"`
-	MCPs   []MCP    `json:"mcps,omitempty"`
-	LSPs   []LSP    `json:"lsps,omitempty"`
-	Skills []string `json:"skills,omitempty"`
+	Usage  *Usage  `json:"usage,omitempty"`
+	MCPs   []MCP   `json:"mcps,omitempty"`
+	LSPs   []LSP   `json:"lsps,omitempty"`
+	Skills []Skill `json:"skills,omitempty"`
 	// Tasks is the to-do list of crush-todo's list, relayed by the crush extension.
 	Tasks []Task `json:"todos,omitempty"`
 	// Git is the working tree's state; nil outside a repository.
 	Git *Git `json:"git,omitempty"`
+}
+
+// Skill is one skill of the session; Path is its SKILL.md, empty when unknown.
+type Skill struct {
+	Name string `json:"name"`
+	Path string `json:"path,omitempty"`
+}
+
+// UnmarshalJSON reads a skill as an object, or as a plain name as older live files wrote it.
+func (s *Skill) UnmarshalJSON(data []byte) error {
+	var name string
+	if json.Unmarshal(data, &name) == nil {
+		*s = Skill{Name: name}
+
+		return nil
+	}
+
+	type plain Skill
+
+	var skill plain
+
+	err := json.Unmarshal(data, &skill)
+	if err != nil {
+		return fmt.Errorf("decode skill: %w", err)
+	}
+
+	*s = Skill(skill)
+
+	return nil
 }
 
 // Git is the repository state shown next to the branch. State is the operation in progress (merge, rebase,

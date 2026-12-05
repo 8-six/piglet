@@ -28,7 +28,7 @@ func TestWriteLiveMatchesTheSidebarReader(t *testing.T) {
 		Usage:     &planUsage{Provider: "anthropic", Limits: limits},
 		MCPs:      []mcpState{{Name: "fs", Tools: 4}},
 		LSPs:      []lspState{{Name: "gopls", State: "ready", Errors: 2}},
-		Skills:    []string{"commit"},
+		Skills:    []skillRef{{Name: "commit", Path: "/s/commit/SKILL.md"}},
 		Todos:     []todoItem{{Content: "Ship", Status: "pending"}},
 		Git:       &gitStatus{State: "merge", Ahead: 1, Behind: 2, Stashes: 3, Conflicts: 4, Staged: 5},
 	}
@@ -59,7 +59,10 @@ func TestWriteLiveMatchesTheSidebarReader(t *testing.T) {
 	var back liveFile
 
 	err = json.Unmarshal(data, &back)
-	if err != nil || back.Usage.Limits[0].Utilization != 3 || back.Skills[0] != "commit" {
+
+	wantSkill := skillRef{Name: "commit", Path: "/s/commit/SKILL.md"}
+
+	if err != nil || back.Usage.Limits[0].Utilization != 3 || back.Skills[0] != wantSkill {
 		t.Errorf("round trip = %+v, %v", back, err)
 	}
 

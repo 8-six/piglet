@@ -18,9 +18,9 @@ func TestComputeSizes(t *testing.T) {
 		{
 			name: "full at the breakpoint", width: 120, height: 30,
 			want: Geometry{
-				Chat:    Rect{1, 1, 85, 21},
+				Chat:    Rect{1, 1, 85, 22},
 				Sidebar: Rect{88, 1, 31, 28},
-				Editor:  Rect{1, 23, 85, 5},
+				Editor:  Rect{1, 24, 85, 4},
 				Status:  Rect{0, 28, 87, 2},
 			},
 		},
@@ -29,17 +29,17 @@ func TestComputeSizes(t *testing.T) {
 			want: Geometry{
 				Compact: true,
 				Header:  Rect{1, 1, 117, 1},
-				Chat:    Rect{1, 3, 116, 30},
-				Editor:  Rect{1, 33, 116, 5},
+				Chat:    Rect{1, 3, 116, 31},
+				Editor:  Rect{1, 34, 116, 4},
 				Status:  Rect{0, 38, 119, 2},
 			},
 		},
 		{
 			name: "full when wide", width: 200, height: 50,
 			want: Geometry{
-				Chat:    Rect{1, 1, 165, 41},
+				Chat:    Rect{1, 1, 165, 42},
 				Sidebar: Rect{168, 1, 31, 48},
-				Editor:  Rect{1, 43, 165, 5},
+				Editor:  Rect{1, 44, 165, 4},
 				Status:  Rect{0, 48, 167, 2},
 			},
 		},
@@ -51,6 +51,18 @@ func TestComputeSizes(t *testing.T) {
 				t.Errorf("Compute(%d, %d) = %+v, want %+v", tt.width, tt.height, got, tt.want)
 			}
 		})
+	}
+}
+
+func TestComputeForWithoutSidebar(t *testing.T) {
+	geo := ComputeFor(200, 50, EditorRows, false)
+
+	if !geo.Compact || geo.Sidebar.W != 0 || geo.Chat.W != 197 {
+		t.Errorf("200x50 without a sidebar = %+v, want the compact header over the full width", geo)
+	}
+
+	if got := ComputeFor(200, 50, EditorRows, true); got != Compute(200, 50, EditorRows) {
+		t.Errorf("ComputeFor(true) = %+v, want Compute's", got)
 	}
 }
 
@@ -114,4 +126,43 @@ func inside(r Rect, width, height int) bool {
 	}
 
 	return r.X >= 0 && r.Y >= 0 && r.Right() <= width && r.Bottom() <= height
+}
+
+func TestPopupSitsAboveEditor(t *testing.T) {
+	geo := Compute(120, 30, EditorRows)
+
+	tests := []struct {
+		name string
+		rows int
+		want Rect
+	}{
+		{name: "none", rows: 0, want: Rect{}},
+		{name: "short list", rows: 3, want: Rect{1, geo.Editor.Y - 3, geo.Editor.W, 3}},
+		{name: "capped", rows: 20, want: Rect{1, geo.Editor.Y - PopupRows, geo.Editor.W, PopupRows}},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Popup(geo, tt.rows); got != tt.want {
+				t.Errorf("Popup(%d) = %+v, want %+v", tt.rows, got, tt.want)
+			}
+		})
+	}
+
+	if got := Popup(Compute(120, 8, EditorRows), 8); got.Y < 0 || got.Bottom() > Compute(120, 8, EditorRows).Editor.Y {
+		t.Errorf("popup in a short terminal = %+v, want it above the editor and on screen", got)
+	}
+}
+
+func TestClipPopupKeepsCounter(t *testing.T) {
+	lines := []string{"1", "2", "3", "4", "5", "6", "7", "8", "9", "(1/9)"}
+
+	got := ClipPopup(lines)
+	if len(got) != PopupRows || got[len(got)-1] != "(1/9)" || got[0] != "1" {
+		t.Errorf("ClipPopup = %v, want %d rows ending in the counter", got, PopupRows)
+	}
+
+	if short := ClipPopup(lines[:3]); len(short) != 3 {
+		t.Errorf("short list changed: %v", short)
+	}
 }

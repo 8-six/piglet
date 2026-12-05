@@ -25,7 +25,15 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
 
 - `enter` sends; `ctrl+j` or `shift+enter` inserts a newline.
 - `ctrl+l` opens the model selector; `ctrl+c` quits. `esc` closes a dialog.
+- A click on a skill in the sidebar opens the skill viewer: its frontmatter as a table, then the body as Markdown.
+  Wheel, arrow keys, `pgup`/`pgdn`, `home`/`end` and `j`/`k` scroll; `esc`, `q` or a click outside closes it.
+- The slash autocomplete list opens above the editor, over the bottom of the chat, at most eight rows tall.
 - A click on a tool card header expands its output; `space` does it for the clicked card while the editor is empty.
+- Extra shortcuts, which need the kitty keyboard protocol (a terminal without it has the slash commands): `ctrl+,` opens
+  the pig-crush settings picker and `ctrl+shift+j` the session list. They are not listed in the help row. PiG's own
+  overlays (its settings, tree, thinking and model selectors) cannot be opened by an extension, and `Env.Send` leaves
+  such an overlay without input, so they have no extra key; `ctrl+l` opens the model selector. `ctrl+h`, `ctrl+k` and
+  `ctrl+p` stay with PiG (backspace, kill line, next model).
 - Slash commands from the extensions: `/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, `/todos`, plus PiG's own.
 - The question dialog (`question_ask`) takes `up` and `down` to move, `enter` to choose, `tab` for the next question,
   `esc` to dismiss.
@@ -39,8 +47,25 @@ and a click on a card toggles it. The editor takes no mouse input.
 
 ## Settings and live file
 
-pig-crush has no settings of its own; colours follow the PiG theme. PiG's own settings live in PiG's agent directory
-(`PIG_CODING_AGENT_DIR` overrides it).
+Colours follow the PiG theme. PiG's own settings live in PiG's agent directory (`PIG_CODING_AGENT_DIR` overrides it);
+PiG 0.9.5 lets an extension add no rows or tabs to its `/settings`, so pig-crush's own settings have their own picker,
+opened with `ctrl+,` (kitty protocol): choose a row to step it to its next value, `esc` to leave. They are stored in
+`<agent dir>/pig-crush/settings.json`, which can also be edited by hand; the frontend rereads it every half second, so a
+change shows at once. A missing file, a missing key or a zero value is the default, which is how pig-crush looked before
+the file existed.
+
+- `toolLines`: rows of a tool card shown before it collapses. Default 10; the picker steps 5, 10, 15, 20, 30.
+- `thinkingLines`: rows of a thinking box shown before it collapses. Default 10; same steps.
+- `sidebar`: `auto` shows the sidebar when the terminal is at least 120x30; `never` always uses the compact header.
+  Default `auto`.
+- `gitMarks`: the git status after the branch in the sidebar and header. Default `true`.
+- `helpStatus`: extension statuses (plan usage) in the help row. Default `true`.
+- `toastSeconds`: how long a notice such as `OKAY!` stays over the help row. Default 5; steps 2, 5, 10, 30.
+- `gitSeconds`: how often the `crush` extension looks at the working tree. Default 3; steps 1, 3, 5, 10, 30.
+
+Left out on purpose: the compact breakpoints (a smaller terminal needs the compact layout), mouse capture (the
+selection, copy and hover features all rest on it), the native clipboard fallback (it only runs when `wl-copy` or
+`xclip` exists) and the scrollbar auto-hide.
 
 The sidebar's plan usage, LSP, MCP and skill sections read a live file the `crush` extension writes and refreshes:
 `<agent dir>/pig-crush/live/<hash of the session file>.json`, removed when the session ends. `PIG_CRUSH_LIVE_FILE`

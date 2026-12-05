@@ -20,11 +20,18 @@ const (
 )
 
 // section draws a header, `Title ───…` to width, then a blank row and the rows; no rows read None.
-func section(p style.Palette, title string, width int, rows []string) []string {
+func section(p style.Palette, title string, width int, rows []string, state sectionState) []string {
 	head := p.Fg(style.FgSubtle, ansi.Truncate(title, width, style.Ellipsis))
+	if state.hover {
+		head = p.FgHover(style.FgSubtle, ansi.Truncate(title, width, style.Ellipsis))
+	}
 
 	if rest := width - ansi.StringWidth(title) - 1; rest > 0 {
 		head += " " + p.Fg(style.Separator, strings.Repeat(style.SectionSeparator, rest))
+	}
+
+	if state.collapsed {
+		return []string{head}
 	}
 
 	if len(rows) == 0 {
@@ -34,9 +41,14 @@ func section(p style.Palette, title string, width int, rows []string) []string {
 	return append([]string{head, ""}, rows...)
 }
 
+// sectionState is how a header is drawn: collapsed sections show their header only, and the one under the pointer
+// shifts colour.
+type sectionState struct{ collapsed, hover bool }
+
 // row is one resource line: an icon, a title, then a description and extra text that give way before the title does.
 type row struct {
 	icon, title, desc, extra string
+	hot                      bool // the pointer is over a clickable row
 }
 
 func (r row) render(p style.Palette, width int) string {
@@ -56,6 +68,10 @@ func (r row) render(p style.Palette, width int) string {
 
 	title := ansi.Truncate(r.title, max(0, width-used), style.Ellipsis)
 	parts := []string{p.Fg(style.FgSubtle, title)}
+
+	if r.hot {
+		parts = []string{p.FgHover(style.FgBase, title)}
+	}
 
 	if r.desc != "" {
 		if room := width - used - ansi.StringWidth(title) - 1; room >= minRoom {

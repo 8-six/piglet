@@ -1,0 +1,119 @@
+// Package settings reads pig-crush's own settings file, <agentDir>/pig-crush/settings.json. The crush extension writes
+// it (the picker on ctrl+,); a missing file, a missing key or a zero value means the default, which is how pig-crush
+// looked before the file existed.
+package settings
+
+import (
+	"encoding/json"
+	"os"
+	"path/filepath"
+	"time"
+)
+
+// Defaults of the rows and times a setting leaves unset.
+const (
+	DefaultToolLines     = 10 // Crush's responseContextHeight
+	DefaultThinkingLines = 10
+	DefaultToastSeconds  = 5 // Crush's DefaultStatusTTL
+
+	maxLines   = 200
+	maxSeconds = 600
+
+	// SidebarNever keeps the compact header at any size; any other value is the automatic layout.
+	SidebarNever = "never"
+)
+
+// Settings is the file's content. A pointer marks a flag that is on unless the file turns it off.
+type Settings struct {
+	// ToolLines is how many rows of a tool card show before it collapses.
+	ToolLines int `json:"toolLines,omitempty"`
+	// ThinkingLines is how many rows of a thinking box show before it collapses.
+	ThinkingLines int `json:"thinkingLines,omitempty"`
+	// Sidebar is "auto" (the sidebar when the terminal is large enough) or "never".
+	Sidebar string `json:"sidebar,omitempty"`
+	// GitMarks shows the git status after the branch.
+	GitMarks *bool `json:"gitMarks,omitempty"`
+	// HelpStatus shows extension statuses, such as plan usage, in the help row.
+	HelpStatus *bool `json:"helpStatus,omitempty"`
+	// ToastSeconds is how long a notice stays over the help row.
+	ToastSeconds int `json:"toastSeconds,omitempty"`
+	// GitSeconds is how often the crush extension looks at the working tree; only the extension reads it.
+	GitSeconds int `json:"gitSeconds,omitempty"`
+}
+
+// ToolRows is ToolLines or its default.
+func (s Settings) ToolRows() int { return rows(s.ToolLines, DefaultToolLines) }
+
+// ThinkingRows is ThinkingLines or its default.
+func (s Settings) ThinkingRows() int { return rows(s.ThinkingLines, DefaultThinkingLines) }
+
+// SidebarAllowed reports whether the sidebar may show.
+func (s Settings) SidebarAllowed() bool { return s.Sidebar != SidebarNever }
+
+// ShowGit reports whether git marks show.
+func (s Settings) ShowGit() bool { return s.GitMarks == nil || *s.GitMarks }
+
+// ShowStatuses reports whether extension statuses show in the help row.
+func (s Settings) ShowStatuses() bool { return s.HelpStatus == nil || *s.HelpStatus }
+
+// ToastLife is how long a notice stays.
+func (s Settings) ToastLife() time.Duration {
+	if s.ToastSeconds <= 0 {
+		return DefaultToastSeconds * time.Second
+	}
+
+	return time.Duration(min(s.ToastSeconds, maxSeconds)) * time.Second
+}
+
+func rows(set, fallback int) int {
+	if set <= 0 {
+		return fallback
+	}
+
+	return min(set, maxLines)
+}
+
+// Path is the settings file under the agent directory; "" when the directory is unknown.
+func Path(agentDir string) string {
+	if agentDir == "" {
+		return ""
+	}
+
+	return filepath.Join(agentDir, "pig-crush", "settings.json")
+}
+
+// Reader parses the file again only when its time or size changed. The zero value is ready.
+type Reader struct {
+	path    string
+	modTime time.Time
+	size    int64
+	current Settings
+	loaded  bool // a file was read since the path last had none
+}
+
+// Read returns the settings at path, the defaults when the file is missing or broken, and whether they differ from the
+// previous call's.
+func (r *Reader) Read(path string) (Settings, bool) {
+	info, err := os.Stat(path)
+	if path == "" || err != nil {
+		had := r.loaded
+		*r = Reader{path: path}
+
+		return Settings{}, had
+	}
+
+	if r.path == path && r.modTime.Equal(info.ModTime()) && r.size == info.Size() {
+		return r.current, false
+	}
+
+	var next Settings
+
+	data, err := os.ReadFile(path) //nolint:gosec // pig-crush's own settings file
+	if err == nil {
+		_ = json.Unmarshal(data, &next)
+	}
+
+	*r = Reader{path: path, modTime: info.ModTime(), size: info.Size(), current: next, loaded: true}
+
+	return next, true
+}

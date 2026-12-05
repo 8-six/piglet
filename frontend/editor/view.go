@@ -23,11 +23,19 @@ func Placeholder(state State, pick int) string {
 	return texts[pick%len(texts)]
 }
 
-// View paints the editor in width cells: a chip row or blank, the text rows padded to the minimum height with `:::`
-// rows as Crush's textarea does, and a blank row. pick selects Crush's
-// placeholder text and state switches to its working texts.
+// View paints the editor in width cells: a chip row only when there are chips, then the text rows padded to the minimum
+// height with `:::` rows as Crush's textarea does, and a blank row below. pick selects Crush's placeholder text and
+// state switches to its
+// working texts.
 func View(palette style.Palette, ed fe.Editor, width, pick int, state State) []string {
-	lines := []string{ChipRow(palette, Chips(ed.Text), width)}
+	var lines []string
+
+	chips := Chips(ed.Text)
+	if len(chips) > 0 {
+		lines = append(lines, ChipRow(palette, chips, width))
+	}
+
+	first := len(lines)
 
 	if ed.Text == "" {
 		placeholder := palette.Fg(style.FgMoreSubtle, Placeholder(state, pick))
@@ -50,8 +58,8 @@ func View(palette style.Palette, ed fe.Editor, width, pick int, state State) []s
 		}
 	}
 
-	for len(lines) < MinTextRows+1 {
-		lines = append(lines, promptAt(palette, len(lines)-1))
+	for len(lines) < first+MinTextRows {
+		lines = append(lines, promptAt(palette, len(lines)-first))
 	}
 
 	return append(lines, "")
@@ -66,7 +74,7 @@ func promptAt(palette style.Palette, row int) string {
 		return promptFirst(palette)
 	}
 
-	return palette.Fg(style.FgSubtle, style.PromptMore)
+	return palette.Fg(style.FgMostSubtle, style.PromptMore)
 }
 
 // withCursor draws a block cursor on the cell at col of s, or after it.

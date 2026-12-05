@@ -36,9 +36,15 @@ type liveFile struct {
 	Usage     *planUsage `json:"usage,omitempty"`
 	MCPs      []mcpState `json:"mcps,omitempty"`
 	LSPs      []lspState `json:"lsps,omitempty"`
-	Skills    []string   `json:"skills,omitempty"`
+	Skills    []skillRef `json:"skills,omitempty"`
 	Todos     []todoItem `json:"todos,omitempty"`
 	Git       *gitStatus `json:"git,omitempty"`
+}
+
+// skillRef is a skill the frontend lists: its name and the SKILL.md it reads for the viewer.
+type skillRef struct {
+	Name string `json:"name"`
+	Path string `json:"path,omitempty"`
 }
 
 // todoItem is one entry of crush-todo's list; Status is pending, in_progress or completed.
@@ -290,7 +296,7 @@ type tool struct {
 type prompt struct {
 	text        string
 	tools       []tool
-	skills      []string
+	skills      []skillRef
 	skillTokens int
 	memory      int // tokens of the context files
 }
@@ -324,7 +330,7 @@ func readPrompt(ctx sdk.Context) prompt {
 	opts, err := ctx.GetSystemPromptOptions()
 	if err == nil {
 		for _, skill := range opts.Skills {
-			p.skills = append(p.skills, skill.Name)
+			p.skills = append(p.skills, skillRef{Name: skill.Name, Path: skill.FilePath})
 			p.skillTokens += estimate(skill.Name + skill.Description + skill.FilePath)
 		}
 
@@ -370,7 +376,7 @@ func mcpServer(name, source string) string {
 	return server
 }
 
-// watchGit follows the working tree of dir until remove: it runs git every gitTick and when refreshGit asks, never
+// watchGit follows the working tree of dir until remove: it runs git every gitInterval and when refreshGit asks, never
 // more than once per gitDebounce, and republishes the live file only when the status changed. It never blocks a
 // handler.
 func (s *state) watchGit(dir string) {
@@ -389,16 +395,13 @@ func (s *state) watchGit(dir string) {
 	s.mu.Unlock()
 
 	go func() {
-		ticker := time.NewTicker(gitTick)
-		defer ticker.Stop()
-
 		for {
 			s.refreshGitNow(ctx, dir)
 
 			select {
 			case <-ctx.Done():
 				return
-			case <-ticker.C:
+			case <-time.After(readSettings(settingsPath()).gitInterval()):
 			case <-kick:
 			}
 

@@ -11,7 +11,6 @@ import (
 )
 
 const (
-	gitTick     = 3 * time.Second        // how often the working tree is looked at without an event
 	gitDebounce = 500 * time.Millisecond // the least time between two runs of git
 	gitTimeout  = 2 * time.Second        // a git run that takes longer is dropped
 )

@@ -69,7 +69,7 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, colu
 	}
 
 	selected := slices.IndexFunc(sel.Items, func(item fe.SelectorItem) bool { return item.ID == sel.Selected })
-	hints := []Hint{{"enter", "select"}, {keyEsc, "cancel"}, {"↑/↓", "choose"}}
+	hints := []Hint{{"enter", "select"}, {keyEsc, "cancel"}, {keyArrows, "choose"}}
 
 	if len(sel.Tabs) >= minTabs {
 		hints = append(hints, Hint{"tab", "switch"})
@@ -110,7 +110,7 @@ func (m *Modal) Settings(palette style.Palette, id string, set fe.Settings, colu
 		query:      set.Query,
 		rows:       list,
 		selected:   selected,
-		hints:      []Hint{{"enter", "change"}, {keyEsc, "close"}, {"↑/↓", "choose"}},
+		hints:      []Hint{{"enter", "change"}, {keyEsc, "close"}, {keyArrows, "choose"}},
 	}, columns, rows)
 }
 

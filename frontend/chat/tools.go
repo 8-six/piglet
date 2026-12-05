@@ -38,7 +38,7 @@ func (c *Chat) toolLines(id string, card fe.ToolCard, width int) []string {
 	}
 
 	if !c.expanded[id] && !card.Expanded {
-		kept, hidden := collapse(body, collapsedLines)
+		kept, hidden := collapse(body, limit(c.toolRows))
 		if hidden > 0 {
 			body = append(slices.Clone(kept), hintMark+hiddenHint(hidden))
 		}

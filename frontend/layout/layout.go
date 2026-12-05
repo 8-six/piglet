@@ -8,8 +8,8 @@ const (
 	CompactWidth = 120
 	// CompactHeight is the shortest terminal that keeps the sidebar.
 	CompactHeight = 30
-	// EditorRows is the editor's default height: three text rows plus Crush's margin.
-	EditorRows = 5
+	// EditorRows is the editor's default height: three text rows and the blank row below them.
+	EditorRows = 4
 
 	statusRows = 2
 	margins    = 2 // one cell on each side
@@ -43,9 +43,14 @@ type Geometry struct {
 
 // Compute lays out a terminal of width x height cells with an editor of editorRows rows.
 func Compute(width, height, editorRows int) Geometry {
+	return ComputeFor(width, height, editorRows, true)
+}
+
+// ComputeFor is Compute that keeps the compact header at any size when sidebar is false.
+func ComputeFor(width, height, editorRows int, sidebar bool) Geometry {
 	width, height, editorRows = max(0, width), max(0, height), max(0, editorRows)
 
-	geo := Geometry{Compact: width < CompactWidth || height < CompactHeight}
+	geo := Geometry{Compact: !sidebar || width < CompactWidth || height < CompactHeight}
 
 	statusY := max(0, height-statusRows)
 	geo.Status = Rect{X: 0, Y: statusY, W: width, H: height - statusY}
@@ -77,4 +82,29 @@ func Compute(width, height, editorRows int) Geometry {
 	}
 
 	return geo
+}
+
+// PopupRows is the tallest the autocomplete list over the chat grows.
+const PopupRows = 8
+
+// Popup places a list of rows lines right above the editor, over the bottom of the chat and the gap, as wide as the
+// editor and at most PopupRows tall; it never reaches above the top of the chat. A hidden editor or no rows give an
+// empty rect.
+func Popup(geo Geometry, rows int) Rect {
+	height := min(rows, PopupRows, geo.Editor.Y-geo.Chat.Y)
+	if geo.Editor.W <= 0 || height <= 0 {
+		return Rect{}
+	}
+
+	return Rect{X: geo.Editor.X, Y: geo.Editor.Y - height, W: geo.Editor.W, H: height}
+}
+
+// ClipPopup keeps at most PopupRows lines of an autocomplete list; when it is cut, the last line (the position
+// counter) is kept and the rows before it give way.
+func ClipPopup(lines []string) []string {
+	if len(lines) <= PopupRows {
+		return lines
+	}
+
+	return append(append([]string{}, lines[:PopupRows-1]...), lines[len(lines)-1])
 }

@@ -30,14 +30,15 @@ type entry struct {
 // Chat is the transcript list. The zero value is ready; it is not safe for concurrent use, so the session's lock
 // guards it.
 type Chat struct {
-	entries  []entry
-	expanded map[string]bool
-	palette  style.Palette
-	theme    *fe.Theme
-	md       style.Markdown
-	footer   fe.Footer
-	view     viewport
-	hover    string // id of the entry under the pointer
+	entries                []entry
+	expanded               map[string]bool
+	palette                style.Palette
+	theme                  *fe.Theme
+	md                     style.Markdown
+	footer                 fe.Footer
+	view                   viewport
+	hover                  string // id of the entry under the pointer
+	toolRows, thinkingRows int    // rows a card and a thinking box show collapsed; 0 is the default
 
 	total, height int      // size of the last render, which scrolling needs
 	top           int      // first row drawn by the last render
@@ -83,6 +84,25 @@ func (c *Chat) SetTheme(theme *fe.Theme) {
 
 	c.palette, c.theme = palette, theme
 	c.dropRenderings()
+}
+
+// SetLimits sets how many rows a tool card and a thinking box show before they collapse; renderings made with other
+// limits are dropped. Zero is the default of ten.
+func (c *Chat) SetLimits(tool, thinking int) {
+	if tool == c.toolRows && thinking == c.thinkingRows {
+		return
+	}
+
+	c.toolRows, c.thinkingRows = tool, thinking
+	c.dropRenderings()
+}
+
+func limit(set int) int {
+	if set <= 0 {
+		return collapsedLines
+	}
+
+	return set
 }
 
 // SetFooter gives the turn footer its model and provider.
