@@ -167,6 +167,8 @@ func WordEnd(text []rune, offset int) int {
 // units counts the UTF-16 code units of runes.
 func units(runes []rune) int { return len(utf16.Encode(runes)) }
 
+func units16(runes []rune) []uint16 { return utf16.Encode(runes) }
+
 // ActionEdit is the edit an action makes to text with the cursor at cursor (UTF-16 units); ok is false when it changes
 // nothing or is not an edit (Undo, Redo).
 func ActionEdit(action Action, text string, cursor int) (edit fe.Edit, ok bool) {

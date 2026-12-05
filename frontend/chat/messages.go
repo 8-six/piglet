@@ -2,6 +2,7 @@ package chat
 
 import (
 	"fmt"
+	"math"
 	"strings"
 	"time"
 
@@ -35,7 +36,9 @@ func (c *Chat) markdown(width int, src string) []string {
 func (c *Chat) userLines(text string, width int) []string {
 	bar := c.palette.Fg(style.Primary, style.BorderThin) + " "
 
-	return prefixed(c.markdown(textWidth(width), strings.TrimSpace(text)), bar)
+	body := c.markdown(textWidth(width), strings.TrimSpace(c.chipText(text)))
+
+	return prefixed(c.chipLines(body), bar)
 }
 
 func (c *Chat) assistantLines(text string, width int) []string {
@@ -92,7 +95,8 @@ func (c *Chat) errorLines(lines []string, width int) []string {
 	return prefixed(out, strings.Repeat(" ", messagePad))
 }
 
-// turnFooter is `◇ model via provider in <dur> ───`, drawn after the last assistant message of a prompt.
+// turnFooter is `◇ model via provider in <dur> · <tok/s> · in <n> · out <n> · cache <pct>`, drawn after the last
+// assistant message of a prompt; only the figures the turn has show.
 func (c *Chat) turnFooter(usage *fe.TurnUsage, width int) []string {
 	if usage == nil || c.footer.Model == "" {
 		return nil
@@ -104,15 +108,39 @@ func (c *Chat) turnFooter(usage *fe.TurnUsage, width int) []string {
 		text += " " + c.palette.Fg(style.FgSubtle, "via "+c.footer.Provider)
 	}
 
-	text += " " + c.palette.Fg(style.FgSubtle, "in "+formatDuration(usage.Duration)) + " "
+	text += " " + c.palette.Fg(style.FgSubtle, strings.Join(turnFigures(usage), " · "))
 
-	fill := max(0, textWidth(width)-ansi.StringWidth(ansi.Strip(text)))
-
-	line := strings.Repeat(" ", messagePad) + text
-	line += c.palette.Fg(style.Separator, strings.Repeat(style.SectionSeparator, fill))
-
-	return []string{line}
+	return []string{ansi.Truncate(strings.Repeat(" ", messagePad)+text, width, style.Ellipsis)}
 }
+
+// minSpeedTime is the shortest turn whose output speed means anything.
+const minSpeedTime = 200 * time.Millisecond
+
+// turnFigures are the footer's parts after the model: the time, the output speed, the tokens in and out, and the share
+// of the prompt the cache served.
+func turnFigures(u *fe.TurnUsage) []string {
+	parts := []string{"in " + formatDuration(u.Duration)}
+
+	if u.Output > 0 && u.Duration >= minSpeedTime {
+		parts = append(parts, fmt.Sprintf("%.1f tok/s", float64(u.Output)/u.Duration.Seconds()))
+	}
+
+	if u.Input > 0 {
+		parts = append(parts, "in "+style.Compact(u.Input))
+	}
+
+	if u.Output > 0 {
+		parts = append(parts, "out "+style.Compact(u.Output))
+	}
+
+	if prompt := u.CacheRead + u.Input; prompt > 0 {
+		parts = append(parts, fmt.Sprintf("cache %d%%", int(math.Round(float64(u.CacheRead)*percentOf/float64(prompt)))))
+	}
+
+	return parts
+}
+
+const percentOf = 100
 
 // formatDuration is Crush's elapsed-time format: `3s`, `1m 5s`, `2h 3m`.
 func formatDuration(d time.Duration) string {

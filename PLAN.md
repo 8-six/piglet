@@ -11,7 +11,7 @@ task order; a task is done when its acceptance items hold and `just check` passe
 - **Contents:** only pig-crush itself: frontend + its own extensions. No pigpen components (no pig-claude-bridge,
   pig-agents, pig-qol...). The user installs those separately.
 - **Extensions:** three. `crush` (tool cards, sidebar data, `/sessions`, `/context` `/tools` `/cost` `/prompts`,
-  settings), `crush-ask` (`question_ask`), `crush-todo` (`todo_write`). 1-3 Go files each.
+  settings), `crush-ask` (`ask`), `crush-todo` (`todo`). 1-3 Go files each.
 - **Frontend:** only what an extension cannot do: layout (chat + sidebar + dock), painting the transcript, mouse
   (selection, hover, click, wheel), editor keys. Everything else is an extension. Organise in packages (folders); no
   file over ~400 lines.
@@ -347,25 +347,25 @@ Mark each `[x]` when done. Run `just check` after every task; `just test-e2e` fr
   descriptions and previews, free-text row, review tab); to-do pill above the editor and sidebar section in Crush
   section style, `/todos`. `tests/ask.test.mjs`, `tests/todo.test.mjs`. Done: `extensions/crush-ask` (`ask.go` parse,
   tab/answer state machine and result text; `dialog.go` rows and keys; `extension.go` the tool; table-tested) draws
-  `question_ask` as an overlay whose first row is the title (the frontend frames it), keyboard only.
-  `extensions/ crush-todo` (`todo.go`, table-tested) holds `todo_write`, `/todos` (an overlay), the pill (`SetWidget`
-  lines, `aboveEditor`) and the replay of the list from the last `todo_write` result on the session branch at session
-  start, tree move and compaction. The list reaches the sidebar through the event bus: crush-todo emits
-  `pig-crush:todos` and the crush extension writes it as the live file's `todos` field; `frontend/sidebar.Live.Tasks`
-  reads it and draws a `To-do` section above plan usage while the list is not empty. crush-todo emits again on every
-  turn end because the crush extension may subscribe after session start. The faux provider calls extension tools with
-  `Run: ext tool <name> <json>`; both e2e files use it, and `todo.test.mjs` reloads with `--continue`. Not done: mouse
-  in the question dialog, ctrl+space whole list, a `todo_write` card body.
+  `ask` as an overlay whose first row is the title (the frontend frames it), keyboard only. `extensions/ crush-todo`
+  (`todo.go`, table-tested) holds `todo`, `/todos` (an overlay), the pill (`SetWidget` lines, `aboveEditor`) and the
+  replay of the list from the last `todo` result on the session branch at session start, tree move and compaction. The
+  list reaches the sidebar through the event bus: crush-todo emits `pig-crush:todos` and the crush extension writes it
+  as the live file's `todos` field; `frontend/sidebar.Live.Tasks` reads it and draws a `To-do` section above plan usage
+  while the list is not empty. crush-todo emits again on every turn end because the crush extension may subscribe after
+  session start. The faux provider calls extension tools with `Run: ext tool <name> <json>`; both e2e files use it, and
+  `todo.test.mjs` reloads with `--continue`. Not done: mouse in the question dialog, ctrl+space whole list, a `todo`
+  card body.
 
 - [x] **11. Polish.** Side-by-side pass against Crush for every screen; log and fix each mismatch in
   `docs/inconsistencies.md`. Check the fused-build pitfall: `just build` from a clean cache. Done: plan usage reads
   `5h 3% · 4h` in the help row, sidebar and `/cost`; card headers use Crush's names (`View`, `Glob`, `List`, `Fetch`,
-  `Search`, `Diagnostics`, `To-Do`) and `todo_write` has a `To-Do 1/3 · task` header with a glyph-list body; a double
-  click no longer leaves a card toggled; extension warnings and errors before the first message show as a `WARNING` or
-  `ERROR` toast (PiG's own `host` notices stay out); `just build` passes from an empty module and build cache;
-  `bashsteps.go` and `todo.go` were split (`bashargs.go`, `view.go`); linter notes added to `AGENTS.md`. Not done: mouse
-  in overlays (the SDK gives a frontend no way to send keys to an extension overlay), and a full capture-by-capture pass
-  at 140x40 and 100x28, which only covered the changed screens.
+  `Search`, `Diagnostics`, `To-Do`) and `todo` has a `To-Do 1/3 · task` header with a glyph-list body; a double click no
+  longer leaves a card toggled; extension warnings and errors before the first message show as a `WARNING` or `ERROR`
+  toast (PiG's own `host` notices stay out); `just build` passes from an empty module and build cache; `bashsteps.go`
+  and `todo.go` were split (`bashargs.go`, `view.go`); linter notes added to `AGENTS.md`. Not done: mouse in overlays
+  (the SDK gives a frontend no way to send keys to an extension overlay), and a full capture-by-capture pass at 140x40
+  and 100x28, which only covered the changed screens.
 
 - [x] **12. Docs.** `README.md` (what, `just run`, keys, settings files, plan usage needs pig-claude-bridge),
   `just fmt`, final `just check` and `just test-e2e`. Report to the user: what changed, the inconsistencies list, any

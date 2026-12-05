@@ -1,4 +1,4 @@
-// To-do e2e: drives the built pig-crush binary in tmux; the faux provider calls todo_write with `Run: ext tool`.
+// To-do e2e: drives the built pig-crush binary in tmux; the faux provider calls todo with `Run: ext tool`.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { execFileSync } from 'node:child_process';
@@ -77,7 +77,7 @@ const liveDir = () => join(dir, 'agent', 'pig-crush', 'live');
 const liveFiles = () => (existsSync(liveDir()) ? readdirSync(liveDir()).filter((name) => name.endsWith('.json')) : []);
 const liveState = () => JSON.parse(readFileSync(join(liveDir(), liveFiles()[0]), 'utf8'));
 
-const todos = (...items) => `Run: ext tool todo_write ${JSON.stringify({ todos: items })}`;
+const todos = (...items) => `Run: ext tool todo ${JSON.stringify({ todos: items })}`;
 const item = (content, status, activeForm) => ({ content, status, activeForm });
 
 const plan = [
@@ -89,7 +89,7 @@ const plan = [
 // The sidebar is the rightmost 31 cells of the terminal less the 1-cell margin.
 const sidebar = (columns) => rows().map((row) => row.slice(columns - 32)).join('\n');
 
-describe('todo_write', () => {
+describe('todo', () => {
   before(async () => {
     start(140, 50);
     await until('the editor', () => screen().trim().length > 0, 60_000);
@@ -125,7 +125,7 @@ describe('todo_write', () => {
     assert.ok(text.includes('✓ Plan the work'), text);
     assert.ok(text.includes('→ Writing the tests'), text);
     assert.ok(text.includes('• Ship it'), text);
-    assert.ok(text.indexOf('To-do ─') < text.indexOf('LSPs ─'), 'the section sits above LSPs');
+    assert.ok(text.indexOf('To-do ─') > text.indexOf('Skills ─'), 'the section sits last, below Skills');
   });
 
   it('relays the list into the live file', async () => {

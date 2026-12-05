@@ -1,6 +1,9 @@
 package editor
 
 import (
+	"strings"
+	"unicode/utf16"
+
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -28,6 +31,26 @@ func Placeholder(state State, pick int) string {
 // state switches to its
 // working texts.
 func View(palette style.Palette, ed fe.Editor, width, pick int, state State) []string {
+	return ViewSelected(palette, ed, width, pick, state, 0, 0)
+}
+
+// ViewSelected is View with the UTF-16 range [from, to) of the text drawn as selected; the cursor gives way to it.
+func ViewSelected(palette style.Palette, ed fe.Editor, width, pick int, state State, from, to int) []string {
+	return ViewWith(palette, ed, width, pick, state, Options{From: from, To: to, Hover: -1})
+}
+
+// Options are the parts of the editor's look that the session decides.
+type Options struct {
+	// From and To are the selected UTF-16 range; empty for no selection.
+	From, To int
+	// Blocks draws a pasted image's path as one block.
+	Blocks bool
+	// Hover is the UTF-16 start of the hovered image block, or -1.
+	Hover int
+}
+
+// ViewWith is View with a selection, image blocks and a hovered block.
+func ViewWith(palette style.Palette, ed fe.Editor, width, pick int, state State, opt Options) []string {
 	var lines []string
 
 	chips := Chips(ed.Text)
@@ -38,24 +61,9 @@ func View(palette style.Palette, ed fe.Editor, width, pick int, state State) []s
 	first := len(lines)
 
 	if ed.Text == "" {
-		placeholder := palette.Fg(style.FgMoreSubtle, Placeholder(state, pick))
-		if ed.Placeholder != "" {
-			placeholder = palette.Fg(style.FgMoreSubtle, ed.Placeholder)
-		}
-
-		lines = append(lines, promptFirst(palette)+withCursor(placeholder, 0))
+		lines = append(lines, emptyRow(palette, ed, pick, state))
 	} else {
-		lay := Wrap(ed.Text, ed.Cursor, width-PromptWidth)
-		from, to := window(len(lay.Rows), lay.CursorRow, MaxTextRows)
-
-		for i := from; i < to; i++ {
-			text := lay.Rows[i]
-			if i == lay.CursorRow {
-				text = withCursor(text, lay.CursorCol)
-			}
-
-			lines = append(lines, promptAt(palette, i)+text)
-		}
+		lines = append(lines, textRows(palette, ed, width, opt)...)
 	}
 
 	for len(lines) < first+MinTextRows {
@@ -89,4 +97,98 @@ func withCursor(s string, col int) string {
 	cell := ansi.Truncate(rest, 1, "")
 
 	return head + "\x1b[7m" + cell + "\x1b[27m" + ansi.Cut(rest, 1, ansi.StringWidth(rest)+1)
+}
+
+// paintRow draws the atoms of a row: image blocks as chips, the rest with the selection.
+func paintRow(palette style.Palette, atoms []Atom, opt Options) string {
+	var out strings.Builder
+
+	for _, a := range atoms {
+		if a.Block == nil {
+			_, _ = out.WriteString(paintSpan(palette, a.Text, a.Start, opt.From, opt.To))
+
+			continue
+		}
+
+		_, _ = out.WriteString(paintBlock(palette, a, opt))
+	}
+
+	return out.String()
+}
+
+// paintBlock draws an image block like an attachment chip; hovered and selected blocks shift colour.
+func paintBlock(palette style.Palette, a Atom, opt Options) string {
+	switch {
+	case opt.From < opt.To && a.Start >= opt.From && a.Block.To <= opt.To:
+		return palette.Fill(style.Primary, style.OnPrimary, a.Text)
+	case opt.Hover == a.Start:
+		return palette.Bg(style.FgSubtle, palette.Fg(style.FgBase, a.Text))
+	default:
+		return palette.Bg(style.FgMoreSubtle, palette.Fg(style.FgBase, a.Text))
+	}
+}
+
+// paintSpan draws the runes of row, which starts at UTF-16 offset start, that lie in [from, to) as selected.
+func paintSpan(palette style.Palette, row string, start, from, to int) string {
+	var out, run strings.Builder
+
+	flush := func() {
+		if run.Len() > 0 {
+			_, _ = out.WriteString(palette.Fill(style.Primary, style.OnPrimary, run.String()))
+			run.Reset()
+		}
+	}
+
+	at := start
+
+	for _, r := range row {
+		width := len(utf16.Encode([]rune{r}))
+
+		if at >= from && at < to {
+			_, _ = run.WriteRune(r)
+		} else {
+			flush()
+
+			_, _ = out.WriteRune(r)
+		}
+
+		at += width
+	}
+
+	flush()
+
+	return out.String()
+}
+
+// emptyRow is the first row of an empty editor: the prompt, the cursor and the placeholder.
+func emptyRow(palette style.Palette, ed fe.Editor, pick int, state State) string {
+	placeholder := palette.Fg(style.FgMoreSubtle, Placeholder(state, pick))
+	if ed.Placeholder != "" {
+		placeholder = palette.Fg(style.FgMoreSubtle, ed.Placeholder)
+	}
+
+	return promptFirst(palette) + withCursor(placeholder, 0)
+}
+
+// textRows are the rows of the text that show: the window around the cursor, each with its prompt.
+func textRows(palette style.Palette, ed fe.Editor, width int, opt Options) []string {
+	lay := Wrap(ed.Text, ed.Cursor, width-PromptWidth)
+	if opt.Blocks {
+		lay = WrapBlocks(ed.Text, ed.Cursor, width-PromptWidth)
+	}
+
+	top, bottom := window(len(lay.Rows), lay.CursorRow, MaxTextRows)
+	rows := make([]string, 0, bottom-top)
+
+	for i := top; i < bottom; i++ {
+		text := paintRow(palette, lay.Atoms[i], opt)
+
+		if opt.From >= opt.To && i == lay.CursorRow {
+			text = withCursor(text, lay.CursorCol)
+		}
+
+		rows = append(rows, promptAt(palette, i)+text)
+	}
+
+	return rows
 }

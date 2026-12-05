@@ -8,6 +8,8 @@ import (
 	"os"
 	"path/filepath"
 	"time"
+
+	"github.com/8-six/pig-crush/frontend/models"
 )
 
 // Live is what the sidebar needs beyond PiG's footer. The `crush` extension writes it as one JSON file per session;
@@ -24,6 +26,10 @@ type Live struct {
 	Tasks []Task `json:"todos,omitempty"`
 	// Git is the working tree's state; nil outside a repository.
 	Git *Git `json:"git,omitempty"`
+	// Stats is the session's output speed and cache figures; nil until a message finished.
+	Stats *Stats `json:"stats,omitempty"`
+	// Models are the models PiG offers and the current model and thinking level; nil until the extension wrote them.
+	Models *models.List `json:"models,omitempty"`
 }
 
 // Skill is one skill of the session; Path is its SKILL.md, empty when unknown.

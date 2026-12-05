@@ -130,3 +130,14 @@ func blockWidth(block dialog.Block) int {
 
 	return most
 }
+
+// modalPane is the topmost dialog pane, which the wheel scrolls while the pointer is elsewhere.
+func (s *session) modalPane() (pane, bool) {
+	for _, candidate := range slices.Backward(s.mouse.panes) {
+		if candidate.id.kind == paneModal {
+			return candidate, true
+		}
+	}
+
+	return pane{}, false
+}

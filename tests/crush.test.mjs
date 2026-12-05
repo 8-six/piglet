@@ -21,6 +21,12 @@ const resize = (x, y) => tmux('resize-window', '-t', session, '-x', String(x), '
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 const has = (text) => () => screen().includes(text);
 const rowOf = (text) => rows().findIndex((row) => row.includes(text)) + 1;
+const clickText = (text) => {
+  const row = rowOf(text);
+  const column = rows()[row - 1].indexOf(text) + 1;
+  type(`\x1b[<0;${column};${row}M`);
+  type(`\x1b[<0;${column};${row}m`);
+};
 
 async function until(what, ready, ms = 20_000) {
   const deadline = Date.now() + ms;
@@ -101,17 +107,25 @@ describe('crush extension', () => {
     await submit('reply with exactly: hello-live');
     await until('the answer', () => rows().filter((row) => row.includes('hello-live')).length >= 2);
     await until('a context percentage', () => /\d+% \(/.test(sidebar(140)), 30_000);
+    await until('the stats in the live file', () => liveState().stats?.endedAt > 0, 30_000);
+    assert.ok(sidebar(140).includes('CONTEXT'), 'the usage block shows once a message is done');
   });
 
   it('draws a read as numbered lines', async () => {
     await submit('Run: read parity-read-target.txt');
-    await until('the read card', () => /View .*parity-read-target/.test(screen()) && /1 {2}alpha/.test(screen()), 30_000);
+    await until('the read header', () => /✓ View parity-read-target\.txt · 3 lines/.test(screen()), 30_000);
+    assert.ok(!/1 {2}alpha/.test(screen()), 'the body stays folded');
+    clickText('View parity-read-target');
+    await until('the numbered lines', () => /1 {2}alpha/.test(screen()), 10_000);
     assert.match(screen(), /3 {2}gamma/);
   });
 
   it('draws an edit as a diff', async () => {
     await submit('Run: edit parity-edit-target.txt');
-    await until('the edit card', () => /Edit .*parity-edit-target/.test(screen()) && screen().includes('REPLACED'), 30_000);
+    await until('the edit header', () => /✓ Edit parity-edit-target\.txt \+1 −1/.test(screen()), 30_000);
+    assert.ok(!screen().includes('REPLACED'), 'the diff stays folded');
+    clickText('Edit parity-edit-target');
+    await until('the diff', () => screen().includes('REPLACED'), 10_000);
     assert.match(screen(), /-1 before REPLACE_ME after/);
     assert.match(screen(), /\+1 before REPLACED after/);
   });

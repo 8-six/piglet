@@ -27,6 +27,9 @@ func Extension() *sdk.Extension {
 	e.Command("tools", "Every tool by source, with declaration size and calls", screenCommand(live, "Tools", toolRows))
 	e.Command("cost", "Session tokens and cost by kind", screenCommand(live, "Cost", costRows))
 
+	e.Command("crush-model", "Switch model to provider/id (sent by the sidebar's model overlay)", modelCommand)
+	e.Command("crush-thinking", "Set the thinking level (sent by the sidebar's model overlay)", thinkingCommand)
+
 	for key, shortcut := range overlayShortcuts {
 		e.ShortcutWithOptions(key, sdk.ShortcutOptions{Description: shortcut.description, Global: true},
 			func(ctx sdk.Context) error { return shortcut.run(ctx, "") })
@@ -34,18 +37,23 @@ func Extension() *sdk.Extension {
 
 	e.Command("prompts", "The system prompt", promptsCommand(live))
 
-	e.OnSessionStart(func(ctx sdk.Context, _ map[string]any) (any, error) {
-		live.listen(ctx)
-		live.watchGit(ctx.Cwd())
-		live.write(ctx)
+	e.OnSessionStart(sessionStart(live))
+
+	e.OnEvent(sdk.EventMessageStart, func(_ sdk.Context, data map[string]any) (any, error) {
+		live.messageStarted(data)
 
 		return noResult()
 	})
 
 	for _, event := range []string{
-		sdk.EventModelSelect, sdk.EventTurnEnd, sdk.EventMessageEnd, sdk.EventAgentEnd, sdk.EventToolResult,
+		sdk.EventModelSelect, sdk.EventThinkingLevelSelect, sdk.EventTurnEnd, sdk.EventMessageEnd, sdk.EventAgentEnd,
+		sdk.EventToolResult,
 	} {
-		e.OnEvent(event, func(ctx sdk.Context, _ map[string]any) (any, error) {
+		e.OnEvent(event, func(ctx sdk.Context, data map[string]any) (any, error) {
+			if event == sdk.EventMessageEnd {
+				live.messageEnded(data)
+			}
+
 			if event == sdk.EventTurnEnd || event == sdk.EventToolResult {
 				live.refreshGit()
 			}
@@ -217,7 +225,7 @@ func branchTotals(branch []sdk.BranchEntry) (totals, map[string]int) {
 			calls[call.Name]++
 		}
 
-		if entry.Role != "assistant" || entry.Usage == nil {
+		if entry.Role != roleAssistant || entry.Usage == nil {
 			continue
 		}
 
@@ -329,4 +337,20 @@ func (g *pager) HandleInput(data string) (sdk.RemoteComponentResult, error) {
 	g.top = max(g.top, 0)
 
 	return sdk.RemoteComponentResult{}, nil
+}
+
+// sessionStart starts the live state and puts the skills in the `@` list.
+func sessionStart(live *state) func(sdk.Context, map[string]any) (any, error) {
+	return func(ctx sdk.Context, _ map[string]any) (any, error) {
+		err := addSkillCompletion(ctx)
+		if err != nil {
+			ctx.Notify(fmt.Sprintf("pig-crush: skill completion: %v", err), "warning")
+		}
+
+		live.listen(ctx)
+		live.watchGit(ctx.Cwd())
+		live.write(ctx)
+
+		return noResult()
+	}
 }

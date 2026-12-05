@@ -220,7 +220,7 @@ extensions:
 
   - name: crush-ask
     origins: [local:extensions/crush-ask]
-    tools: [question_ask]
+    tools: [ask]
 ```
 
 ## Justfile

@@ -11,10 +11,12 @@ import (
 func TestSettingsJSONFormat(t *testing.T) {
 	off := false
 	want := `{"toolLines":20,"thinkingLines":4,"sidebar":"never","gitMarks":false,"helpStatus":false,` +
-		`"toastSeconds":2,"gitSeconds":9}`
+		`"toastSeconds":2,"gitSeconds":9,"workingAnimation":"waves","workingLabel":"Busy",` +
+		`"imageBlocks":false,"toolBlocks":"full"}`
 
 	data, err := json.Marshal(settingsFile{
 		ToolLines: 20, ThinkingLines: 4, Sidebar: "never", GitMarks: &off, HelpStatus: &off, ToastSeconds: 2, GitSeconds: 9,
+		WorkingAnimation: "waves", WorkingLabel: "Busy", ImageBlocks: &off, ToolBlocks: "full",
 	})
 	if err != nil || string(data) != want {
 		t.Errorf("json = %s, %v; want %s", data, err, want)
@@ -36,7 +38,16 @@ func TestSettingsStepThroughValues(t *testing.T) {
 		{name: "git marks off", row: 3, want: "Git status marks: off"},
 		{name: "statuses off", row: 4, want: "Statuses in the help row: off"},
 		{name: "notice", row: 5, want: "Notice seconds: 10"},
-		{name: "git refresh", row: 6, want: "Git refresh seconds: 5"},
+		{name: "animation from the default", row: 6, want: "Working animation: waves"},
+		{name: "animation wraps", row: 6, start: settingsFile{WorkingAnimation: "none"}, want: "Working animation: shimmer"},
+		{name: "animation unknown", row: 6, start: settingsFile{WorkingAnimation: "x"}, want: "Working animation: waves"},
+		{name: "git refresh", row: 7, want: "Git refresh seconds: 5"},
+		{name: "contrast", row: 8, want: "Sidebar contrast: normal"},
+		{name: "contrast back", row: 8, start: settingsFile{SidebarContrast: "normal"}, want: "Sidebar contrast: dim"},
+		{name: "usage style", row: 9, want: "Usage style: card"},
+		{name: "image blocks off", row: 10, want: "Image blocks: off"},
+		{name: "tool blocks full", row: 11, want: "Tool blocks: full"},
+		{name: "tool blocks back", row: 11, start: settingsFile{ToolBlocks: "full"}, want: "Tool blocks: compact"},
 	}
 
 	for _, tt := range tests {
@@ -54,7 +65,9 @@ func TestSettingsStepThroughValues(t *testing.T) {
 func TestSettingLabelsShowTheDefaults(t *testing.T) {
 	want := []string{
 		"Tool card lines: 10", "Thinking box lines: 10", "Sidebar: auto", "Git status marks: on",
-		"Statuses in the help row: on", "Notice seconds: 5", "Git refresh seconds: 3",
+		"Statuses in the help row: on", "Notice seconds: 5", "Working animation: shimmer",
+		"Git refresh seconds: 3", "Sidebar contrast: dim", "Usage style: compact",
+		"Image blocks: on", "Tool blocks: compact",
 	}
 
 	if got := settingLabels(settingsFile{}); !slices.Equal(got, want) {
@@ -82,5 +95,13 @@ func TestWriteSettingsRoundTrip(t *testing.T) {
 
 	if broken := readSettings(filepath.Join(t.TempDir(), "none.json")); broken != (settingsFile{}) {
 		t.Errorf("missing file = %+v, want the defaults", broken)
+	}
+}
+
+func TestAnimationChoicesPinTheFrontendPresets(t *testing.T) {
+	// frontend/working.Presets lists the same names in the same order; each side pins its own copy.
+	want := []string{"shimmer", "waves", "dna", "cylon", "snake", "dots", "pulse", "none"}
+	if !slices.Equal(animationChoices, want) {
+		t.Errorf("animationChoices = %v, want %v", animationChoices, want)
 	}
 }

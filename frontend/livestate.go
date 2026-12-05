@@ -7,6 +7,7 @@ import (
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 
+	"github.com/8-six/pig-crush/frontend/chat"
 	"github.com/8-six/pig-crush/frontend/layout"
 	"github.com/8-six/pig-crush/frontend/settings"
 	"github.com/8-six/pig-crush/frontend/sidebar"
@@ -34,14 +35,19 @@ func (l *liveState) view() sidebar.Live {
 	return live
 }
 
-// refreshSettings rereads the settings file when it changed and reports whether it did.
-func (l *liveState) refreshSettings(getenv func(string) string) bool {
+// settingsPath is the settings file under the agent directory; "" when the directory is unknown.
+func (l *liveState) settingsPath(getenv func(string) string) string {
 	dir, err := sdk.AgentDir()
 	if err != nil {
 		dir = getenv("PIG_CODING_AGENT_DIR")
 	}
 
-	cfg, changed := l.cfgReader.Read(settings.Path(dir))
+	return settings.Path(dir)
+}
+
+// refreshSettings rereads the settings file when it changed and reports whether it did.
+func (l *liveState) refreshSettings(getenv func(string) string) bool {
+	cfg, changed := l.cfgReader.Read(l.settingsPath(getenv))
 	l.cfg = cfg
 
 	return changed
@@ -51,6 +57,7 @@ func (l *liveState) refreshSettings(getenv func(string) string) bool {
 func (s *session) applySettings() bool {
 	changed := s.live.refreshSettings(s.env.Getenv)
 	s.chat.SetLimits(s.live.cfg.ToolRows(), s.live.cfg.ThinkingRows())
+	s.chat.SetLook(chat.Look{ImageBlocks: s.live.cfg.ImageChips(), Full: s.live.cfg.Blocks() == settings.BlocksFull})
 
 	return changed
 }
@@ -91,7 +98,10 @@ func (s *session) watchLive() func() {
 				s.mu.Lock()
 				refreshed := s.live.refresh(s.env.Getenv)
 
-				if s.applySettings() || refreshed || s.bar.Animating(now) {
+				changed := s.applySettings()
+				s.syncAnimation()
+
+				if changed || refreshed || s.bar.Animating(now) {
 					_ = s.paint()
 				}
 				s.mu.Unlock()
@@ -110,6 +120,7 @@ func (s *session) sidebarRows(area layout.Rect, foot fe.Footer) []string {
 		Version: s.env.Version,
 		Now:     time.Now(),
 
-		HoverSkill: s.hoverSkill, HoverSection: s.hoverSection,
+		HoverSkill: s.hoverSkill, HoverSection: s.hoverSection, HoverPick: s.hoverPick,
+		Dim: s.live.cfg.Contrast() == settings.ContrastDim, Card: s.live.cfg.Usage() == settings.UsageCard,
 	}, area.W, area.H)
 }

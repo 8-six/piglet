@@ -11,6 +11,7 @@ import (
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/pig-crush/frontend/keys"
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
@@ -313,85 +314,27 @@ const (
 	KeyBottom
 )
 
-// ViewKey reads input as a key for the viewer. taken is false for what must reach PiG: terminal replies (`CSI ?`,
-// OSC, DCS) and ctrl+c. Every other key is taken, so nothing types into the editor under the viewer.
+// ViewKey reads input as a key for the viewer, through the same decoder and keymap as every overlay, plus j, k, space,
+// g, G and q for reading. taken is false for what must reach PiG: terminal replies (`CSI ?`, OSC, DCS) and ctrl+c.
+// Every other key is taken, so nothing types into the editor under the viewer.
 func ViewKey(input string) (key Key, taken bool) {
-	switch input {
-	case "", "\x03":
-		return KeyNone, false
-	case "\x1b", "q":
-		return KeyClose, true
-	case "k":
-		return KeyUp, true
-	case "j":
-		return KeyDown, true
-	case " ":
-		return KeyPageDown, true
-	case "g":
-		return KeyTop, true
-	case "G":
-		return KeyBottom, true
-	}
-
-	if !strings.HasPrefix(input, "\x1b[") && !strings.HasPrefix(input, "\x1bO") {
-		return KeyNone, !strings.HasPrefix(input, "\x1b")
-	}
-
-	if strings.HasPrefix(input, "\x1b[?") {
+	k, ok := keys.Parse(input)
+	if !ok || k.Char("c") {
 		return KeyNone, false
 	}
 
-	return csiKey(input[2:]), true
+	if k.Plain() {
+		return readingKeys[k.Text], true
+	}
+
+	return viewKeys[Bind(k)], true
 }
 
-// csiKey reads "params final" of a CSI or SS3 key, with the kitty event type: releases do nothing.
-func csiKey(seq string) Key {
-	if seq == "" {
-		return KeyNone
+//nolint:gochecknoglobals // key tables
+var (
+	viewKeys = map[Command]Key{
+		CmdClose: KeyClose, CmdUp: KeyUp, CmdDown: KeyDown, CmdPageUp: KeyPageUp, CmdPageDown: KeyPageDown,
+		CmdTop: KeyTop, CmdBottom: KeyBottom,
 	}
-
-	final := seq[len(seq)-1]
-	params := seq[:len(seq)-1]
-	codes, mods, _ := strings.Cut(params, ";")
-	code, _, _ := strings.Cut(codes, ":")
-	_, event, _ := strings.Cut(mods, ":")
-
-	if event == "3" {
-		return KeyNone
-	}
-
-	switch final {
-	case 'A':
-		return KeyUp
-	case 'B':
-		return KeyDown
-	case 'H':
-		return KeyTop
-	case 'F':
-		return KeyBottom
-	case 'u':
-		if code == "27" {
-			return KeyClose
-		}
-	case '~':
-		return tildeKey(code)
-	default:
-	}
-
-	return KeyNone
-}
-
-func tildeKey(code string) Key {
-	switch code {
-	case "5":
-		return KeyPageUp
-	case "6":
-		return KeyPageDown
-	case "1", "7":
-		return KeyTop
-	case "4", "8":
-		return KeyBottom
-	default:
-		return KeyNone
-	}
-}
+	readingKeys = map[string]Key{"q": KeyClose, "k": KeyUp, "j": KeyDown, " ": KeyPageDown, "g": KeyTop, "G": KeyBottom}
+)

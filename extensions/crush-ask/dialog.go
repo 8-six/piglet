@@ -96,7 +96,11 @@ func painter(ctx sdk.Context) (p paint) {
 func (m *model) view(p paint, width int) []string {
 	inner := max(width-padCells, 1)
 
-	rows := []string{title(p, "Questions", inner), "", m.tabLine(p, inner), ""}
+	m.hits, m.tabSpans = map[int]hit{}, nil
+
+	tabs, spans := m.tabLine(p, inner)
+	rows := []string{title(p, "Questions", inner), "", tabs, ""}
+	m.tabSpans = spans
 
 	if m.review() {
 		rows = append(rows, m.reviewRows(p, inner)...)
@@ -113,7 +117,12 @@ func (m *model) view(p paint, width int) []string {
 	rows = append(rows, "")
 
 	for i := range len(q.Options) + 1 {
+		first := len(rows)
 		rows = append(rows, m.optionRows(p, i, inner)...)
+
+		for row := first; row < len(rows); row++ {
+			m.hits[row] = hit{option: i}
+		}
 	}
 
 	if c := m.cursor[m.tab]; c < len(q.Options) && q.Options[c].Preview != "" {
@@ -154,10 +163,11 @@ func pad(rows []string) []string {
 }
 
 // tabLine is one tab per question, a check once answered, then Submit; the open one is highlighted. Headers are cut
-// so the row fits.
-func (m *model) tabLine(p paint, width int) string {
+// so the row fits. The spans are the cells of each tab, first cell and end, as the row is drawn (one cell short of the
+// padded row).
+func (m *model) tabLine(p paint, width int) (string, [][2]int) {
 	if len(m.questions) == 1 {
-		return p.fg(tokenAccent, m.questions[0].Header)
+		return p.fg(tokenAccent, m.questions[0].Header), nil
 	}
 
 	n := len(m.questions)
@@ -168,7 +178,17 @@ func (m *model) tabLine(p paint, width int) string {
 		parts = append(parts, m.tabLabel(p, i, cut(q.Header, room)))
 	}
 
-	return strings.Join(append(parts, m.tabLabel(p, n, "Submit")), " ")
+	parts = append(parts, m.tabLabel(p, n, "Submit"))
+
+	spans := make([][2]int, len(parts))
+	column := 0
+
+	for i, part := range parts {
+		spans[i] = [2]int{column, column + tui.VisibleWidth(part)}
+		column = spans[i][1] + 1
+	}
+
+	return strings.Join(parts, " "), spans
 }
 
 // tabLabel is one tab's label, highlighted when it is open.

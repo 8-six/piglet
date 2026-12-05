@@ -199,3 +199,89 @@ func TestViewRows(t *testing.T) {
 		}
 	}
 }
+
+// rowOf is the row of the last view whose text holds label.
+func rowOf(t *testing.T, m *model, label string) int {
+	t.Helper()
+
+	for i, row := range m.view(nil, dialogWidth) {
+		if strings.Contains(row, label) {
+			return i
+		}
+	}
+
+	t.Fatalf("no row with %q", label)
+
+	return -1
+}
+
+func TestMouseFocusesAndChooses(t *testing.T) {
+	m := newModel(sample(false))
+	row := rowOf(t, m, "○ B")
+
+	m.press(row, 5)
+
+	if m.cursor[0] != 1 || m.done {
+		t.Fatalf("a press must only focus: cursor %d, done %v", m.cursor[0], m.done)
+	}
+
+	m.click(row, 5)
+
+	if !m.done || !m.picked[0][1] {
+		t.Errorf("a click must choose like enter: done %v, picked %v", m.done, m.picked[0])
+	}
+}
+
+func TestMouseTogglesMultiSelect(t *testing.T) {
+	m := newModel(sample(true))
+	row := rowOf(t, m, "☐ A")
+
+	m.click(row, 5)
+	m.click(row, 5)
+
+	if m.picked[0][0] || m.done {
+		t.Errorf("two clicks must toggle off again: picked %v, done %v", m.picked[0], m.done)
+	}
+}
+
+func TestMouseTabsAndSubmit(t *testing.T) {
+	m := newModel(sample(false, false))
+	m.view(nil, dialogWidth)
+
+	last := len(m.tabSpans) - 1
+	column := m.tabSpans[last][0] + 2 // the view pads a cell; one more lands inside the tab
+
+	m.click(tabRow, column)
+
+	if !m.review() || m.done {
+		t.Fatalf("a click on Submit must open the review: tab %d", m.tab)
+	}
+
+	m.click(tabRow, column)
+
+	if !m.done {
+		t.Error("a second click on the open Submit tab must submit")
+	}
+}
+
+func TestMouseWheelMovesFocus(t *testing.T) {
+	m := newModel(sample(false))
+
+	m.wheel(1)
+	m.wheel(1)
+	m.wheel(-1)
+
+	if m.cursor[0] != 1 {
+		t.Errorf("cursor = %d, want 1", m.cursor[0])
+	}
+}
+
+func TestMouseOutsideRowsDoesNothing(t *testing.T) {
+	m := newModel(sample(false))
+	m.view(nil, dialogWidth)
+	m.click(0, 3)
+
+	if m.done || m.cursor[0] != 0 {
+		t.Error("a click on the title acted")
+	}
+}

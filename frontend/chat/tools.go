@@ -28,6 +28,10 @@ var mainArguments = []string{
 
 // toolLines draws one card: `● Name main (k=v)`, a blank row and the output on a faint block.
 func (c *Chat) toolLines(id string, card fe.ToolCard, width int) []string {
+	if c.isCompact(card) {
+		return c.compactLines(id, card, width)
+	}
+
 	inner := max(1, width-messagePad)
 	fg := c.fgFor(id)
 	lines := []string{c.toolHeader(card, inner, fg)}
@@ -138,7 +142,7 @@ func toolParams(card fe.ToolCard) string {
 		return card.Header
 	}
 
-	if todos, ok := card.Arguments["todos"].([]any); ok && card.Name == "todo_write" {
+	if todos, ok := card.Arguments["todos"].([]any); ok && card.Name == "todo" {
 		return todoParams(todos)
 	}
 
@@ -201,13 +205,13 @@ func toolBody(card fe.ToolCard) []string {
 //
 //nolint:gochecknoglobals // read-only table
 var toolTitles = map[string]string{
-	"read":            "View",
-	"find":            "Glob",
+	toolRead:          "View",
+	toolFind:          "Glob",
 	"ls":              "List",
 	"web_fetch":       "Fetch",
 	"web_search":      "Search",
 	"lsp_diagnostics": "Diagnostics",
-	"todo_write":      "To-Do",
+	"todo":            "To-Do",
 }
 
 // toolTitle is the header name: Crush's where it has one, else the tool name with words capitalised.

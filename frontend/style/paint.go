@@ -2,6 +2,7 @@ package style
 
 import (
 	"fmt"
+	"maps"
 	"math"
 	"strings"
 )
@@ -9,7 +10,16 @@ import (
 // Fg paints s in the token's colour; a token the theme leaves at the terminal's colour returns s unchanged.
 func (p Palette) Fg(token Token, s string) string {
 	rgb, ok := p.rgb(token)
-	if !ok || s == "" {
+
+	if s == "" {
+		return s
+	}
+
+	if !ok {
+		if _, dimmed := p[dimKey]; dimmed && recedes(token) {
+			return "\x1b[2m" + s + "\x1b[22m"
+		}
+
 		return s
 	}
 
@@ -124,4 +134,86 @@ func (p Palette) FgHover(token Token, s string) string {
 	}
 
 	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s\x1b[39m", shifted[0], shifted[1], shifted[2], s)
+}
+
+// Mix paints s in the colour that is share percent of the way from one token to another; without both colours it paints
+// as the first token does.
+func (p Palette) Mix(from, to Token, share int, s string) string {
+	a, okA := p.rgb(from)
+	b, okB := p.rgb(to)
+
+	if !okA || !okB || s == "" {
+		return p.Fg(from, s)
+	}
+
+	t := float64(min(max(share, 0), percent)) / percent
+
+	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s\x1b[39m", lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), s)
+}
+
+// dimKey marks a palette that has no colours to mix: its text tokens paint as dim (SGR 2) instead.
+const dimKey Token = "~dim"
+
+// recedeShare is how far, in percent, Recede moves each token toward the background: labels and rules far, accents
+// and the base text less.
+//
+//nolint:gochecknoglobals,mnd // the table of shares
+var recedeShare = map[Token]int{
+	FgBase: 30, FgSubtle: 55, FgMoreSubtle: 62, FgMostSubtle: 70, Separator: 55,
+	Primary: 50, Secondary: 50,
+	Success: 30, Warning: 25, Error: 20, Info: 35,
+}
+
+func recedes(token Token) bool {
+	switch token { //nolint:exhaustive // only text tokens
+	case FgBase, FgSubtle, FgMoreSubtle, FgMostSubtle, Separator, Primary, Secondary:
+		return true
+	default:
+		return false
+	}
+}
+
+// Recede is the palette with its colours moved toward bgBase, so what it paints sits close to the background; the
+// palette of a theme with no colours (system) paints its text tokens dim instead.
+func (p Palette) Recede() Palette {
+	bg, ok := p.rgb(BgBase)
+	out := make(Palette, len(p)+1)
+
+	if !ok {
+		maps.Copy(out, p)
+		out[dimKey] = "1"
+
+		return out
+	}
+
+	for token, hex := range p {
+		out[token] = hex
+
+		share, shifts := recedeShare[token]
+		if !shifts {
+			continue
+		}
+
+		var from [3]int
+
+		_, err := fmt.Sscanf(hex, "#%02x%02x%02x", &from[0], &from[1], &from[2])
+		if err != nil {
+			continue
+		}
+
+		t := float64(share) / percent
+
+		out[token] = fmt.Sprintf("#%02x%02x%02x", lerp(from[0], bg[0], t), lerp(from[1], bg[1], t), lerp(from[2], bg[2], t))
+	}
+
+	return out
+}
+
+// Track paints the unfilled part of a bar: the separator colour, or dim where the theme has none.
+func (p Palette) Track(s string) string {
+	if _, ok := p.rgb(Separator); ok || s == "" {
+		return p.Fg(Separator, s)
+	}
+
+	return "\x1b[2m" + s + "\x1b[22m"
 }

@@ -154,12 +154,15 @@ describe('mouse', () => {
 
   it('expands a tool card on click and shifts its colour on hover', async () => {
     await submit('Run: bash long output');
-    await until('the hint', has('lines hidden) [click or space to expand]'), 30_000);
+    await until('the header', () => /✓ Bash .*seq 1 30 · ok in/.test(screen()), 30_000);
     const row = rows().findIndex((line) => line.includes('✓ Bash')) + 1;
     const column = rows()[row - 1].indexOf('Bash');
     const before = colored()[row - 1];
     sgr(35, column + 1, row);
     await until('the hover colour', () => colored()[row - 1] !== before);
+    sgr(0, column + 1, row);
+    sgr(0, column + 1, row, 'm');
+    await until('the body cut to ten rows', has('… (20 lines hidden) [click or space to expand]'));
     sgr(0, column + 1, row);
     sgr(0, column + 1, row, 'm');
     await until('the card to expand', () => !screen().includes('lines hidden'));

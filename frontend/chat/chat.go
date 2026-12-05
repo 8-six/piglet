@@ -12,11 +12,6 @@ import (
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
-const (
-	keyPageUp   = "\x1b[5~"
-	keyPageDown = "\x1b[6~"
-)
-
 // entry is one node of the transcript with its rendering at the width it was last drawn at.
 type entry struct {
 	id    string
@@ -36,9 +31,13 @@ type Chat struct {
 	theme                  *fe.Theme
 	md                     style.Markdown
 	footer                 fe.Footer
+	working                string // the indicator row under the last message while PiG works, "" when idle
 	view                   viewport
 	hover                  string // id of the entry under the pointer
 	toolRows, thinkingRows int    // rows a card and a thinking box show collapsed; 0 is the default
+	look                   Look
+	levels                 map[string]int // compact tool cards the user stepped, by entry id
+	spinner                string         // glyph of a running tool call
 
 	total, height int      // size of the last render, which scrolling needs
 	top           int      // first row drawn by the last render
@@ -97,6 +96,23 @@ func (c *Chat) SetLimits(tool, thinking int) {
 	c.dropRenderings()
 }
 
+// SetLook sets whether pasted image paths show as chips and whether tool cards keep their full look; renderings made
+// with other values are dropped.
+func (c *Chat) SetLook(look Look) {
+	if look == c.look {
+		return
+	}
+
+	c.look = look
+	c.dropRenderings()
+}
+
+// Look is the part of the transcript's look the settings choose.
+type Look struct {
+	ImageBlocks bool // a pasted image's path shows as a chip
+	Full        bool // tool cards keep their full look instead of the compact header
+}
+
 func limit(set int) int {
 	if set <= 0 {
 		return collapsedLines
@@ -123,6 +139,10 @@ func (c *Chat) Footer() (fe.Footer, bool) {
 
 // Toggle expands or collapses a tool card or thinking box by node id.
 func (c *Chat) Toggle(id string) {
+	if c.toggleCompact(id) {
+		return
+	}
+
 	if c.expanded == nil {
 		c.expanded = map[string]bool{}
 	}
@@ -149,6 +169,9 @@ func (c *Chat) Target(row int) (id string, ok bool) {
 	return c.targets[at], true
 }
 
+// SetWorking sets the indicator row drawn under the last message; "" removes it.
+func (c *Chat) SetWorking(row string) { c.working = row }
+
 // SetHover marks the entry under the pointer, "" for none, and reports whether that changed what is drawn.
 func (c *Chat) SetHover(id string) bool {
 	if id == c.hover {
@@ -171,20 +194,34 @@ func (c *Chat) Scroll(delta int) {
 	c.view.scroll(delta, c.total, c.height)
 }
 
-// HandleKey scrolls on PageUp and PageDown and reports whether it took the key.
+// HandleKey scrolls on PageUp and PageDown and reports whether it took the key; a release of one is taken and ignored.
+// Home and End keys (ctrl+home, ctrl+end) belong to the editor unless the caller sends them to Press.
 func (c *Chat) HandleKey(input string) bool {
-	page := max(1, c.height-1)
-
-	switch input {
-	case keyPageUp:
-		c.Scroll(-page)
-	case keyPageDown:
-		c.Scroll(page)
-	default:
+	key, ok := DecodeKey(input)
+	if !ok || key == KeyTop || key == KeyBottom {
 		return false
 	}
 
+	c.Press(key)
+
 	return true
+}
+
+// Press scrolls for a decoded key: a page, or all the way to the top or the bottom.
+func (c *Chat) Press(key Key) {
+	page := max(1, c.height-1)
+
+	switch key {
+	case KeyPageUp:
+		c.Scroll(-page)
+	case KeyPageDown:
+		c.Scroll(page)
+	case KeyTop:
+		c.Scroll(-c.total)
+	case KeyBottom:
+		c.Scroll(c.total)
+	default:
+	}
 }
 
 // Render draws the visible rows of a list width cells wide in height rows, plus a scrollbar cell when the list
@@ -212,6 +249,27 @@ func (c *Chat) Render(width, height int) []string {
 // Started reports whether the transcript holds anything but startup notices.
 func (c *Chat) Started() bool {
 	return slices.ContainsFunc(c.entries, func(e entry) bool { return !isNotice(e.node) })
+}
+
+// toggleCompact steps a compact tool card to its next level and reports whether id was one.
+func (c *Chat) toggleCompact(id string) bool {
+	for i := range c.entries {
+		card, ok := c.entries[i].node.(fe.ToolCard)
+		if c.entries[i].id != id || !ok || !c.isCompact(card) {
+			continue
+		}
+
+		if c.levels == nil {
+			c.levels = map[string]int{}
+		}
+
+		c.levels[id] = c.nextLevel(id, card)
+		c.entries[i].lines = nil
+
+		return true
+	}
+
+	return false
 }
 
 func (c *Chat) dropRenderings() {
@@ -256,6 +314,10 @@ func (c *Chat) rows(width int) (rows, targets []string) {
 		if turn, ok := c.entries[i].node.(fe.AssistantTurn); ok && c.endsPrompt(i) {
 			add(c.turnFooter(turn.TurnUsage, width), "", nil)
 		}
+	}
+
+	if c.working != "" {
+		add([]string{strings.Repeat(" ", messagePad) + c.working}, "", nil)
 	}
 
 	return rows, targets
@@ -392,7 +454,7 @@ func (c *Chat) withScrollbar(rows []string, width, top int) []string {
 	for i, row := range rows {
 		cell := c.palette.Fg(style.Separator, style.ScrollbarTrack)
 		if i >= start && i < start+thumb {
-			cell = c.palette.Fg(style.Secondary, style.ScrollbarThumb)
+			cell = c.palette.Fg(style.FgMoreSubtle, style.ScrollbarThumb)
 		}
 
 		pad := strings.Repeat(" ", max(0, width-ansi.StringWidth(row)))

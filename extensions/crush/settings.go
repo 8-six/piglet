@@ -1,6 +1,7 @@
 package crush
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
 	"os"
@@ -23,6 +24,15 @@ type settingsFile struct {
 	HelpStatus    *bool  `json:"helpStatus,omitempty"`
 	ToastSeconds  int    `json:"toastSeconds,omitempty"`
 	GitSeconds    int    `json:"gitSeconds,omitempty"`
+
+	WorkingAnimation string `json:"workingAnimation,omitempty"`
+	WorkingLabel     string `json:"workingLabel,omitempty"`
+
+	SidebarContrast string `json:"sidebarContrast,omitempty"`
+	UsageStyle      string `json:"usageStyle,omitempty"`
+
+	ImageBlocks *bool  `json:"imageBlocks,omitempty"`
+	ToolBlocks  string `json:"toolBlocks,omitempty"`
 }
 
 const (
@@ -42,6 +52,9 @@ var (
 	lineChoices  = []int{5, 10, 15, 20, 30}
 	toastChoices = []int{2, 5, 10, 30}
 	gitChoices   = []int{1, 3, 5, 10, 30}
+
+	// animationChoices are frontend/working's presets, shimmer (the default) first.
+	animationChoices = []string{"shimmer", "waves", "dna", "cylon", "snake", "dots", "pulse", "none"}
 )
 
 func settingsPath() string {
@@ -132,6 +145,13 @@ func step(current, fallback int, choices []int) int {
 	return choices[(i+1)%len(choices)]
 }
 
+// nextChoice is the choice after current; an unknown value, which reads as the first choice, goes to the second.
+func nextChoice(current string, choices []string) string {
+	i := max(slices.Index(choices, current), 0)
+
+	return choices[(i+1)%len(choices)]
+}
+
 func orDefault(value, fallback int) string {
 	if value <= 0 {
 		value = fallback
@@ -179,8 +199,34 @@ var settingRows = []setting{
 		func(s *settingsFile) { s.ToastSeconds = step(s.ToastSeconds, defaultToast, toastChoices) },
 	},
 	{
+		"Working animation", func(s settingsFile) string { return cmp.Or(s.WorkingAnimation, animationChoices[0]) },
+		func(s *settingsFile) { s.WorkingAnimation = nextChoice(s.WorkingAnimation, animationChoices) },
+	},
+	{
 		"Git refresh seconds", func(s settingsFile) string { return orDefault(s.GitSeconds, defaultGit) },
 		func(s *settingsFile) { s.GitSeconds = step(s.GitSeconds, defaultGit, gitChoices) },
+	},
+	{
+		"Sidebar contrast", func(s settingsFile) string { return cmp.Or(s.SidebarContrast, "dim") },
+		func(s *settingsFile) {
+			s.SidebarContrast = nextChoice(cmp.Or(s.SidebarContrast, "dim"), []string{"dim", "normal"})
+		},
+	},
+	{
+		"Usage style", func(s settingsFile) string { return cmp.Or(s.UsageStyle, "compact") },
+		func(s *settingsFile) {
+			s.UsageStyle = nextChoice(cmp.Or(s.UsageStyle, "compact"), []string{"compact", "card"})
+		},
+	},
+	{
+		"Image blocks", func(s settingsFile) string { return onOff(s.ImageBlocks) },
+		func(s *settingsFile) { toggle(&s.ImageBlocks) },
+	},
+	{
+		"Tool blocks", func(s settingsFile) string { return cmp.Or(s.ToolBlocks, "compact") },
+		func(s *settingsFile) {
+			s.ToolBlocks = nextChoice(cmp.Or(s.ToolBlocks, "compact"), []string{"compact", "full"})
+		},
 	},
 }
 

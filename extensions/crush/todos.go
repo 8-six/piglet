@@ -4,7 +4,7 @@ import (
 	"slices"
 )
 
-// todoBody is the to-do list a todo_write call sent, completed first, then in progress, then pending, each with its
+// todoBody is the to-do list a todo call sent, completed first, then in progress, then pending, each with its
 // glyph.
 func todoBody(p paint, args map[string]any, r toolResult) []string {
 	items, _ := args["todos"].([]any) //nolint:revive // absent or malformed todos fall back to the output

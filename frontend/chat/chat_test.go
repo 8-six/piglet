@@ -90,6 +90,8 @@ func TestToolBodyPrefersRenderedResult(t *testing.T) {
 func TestTargetFindsHeaderAndHint(t *testing.T) {
 	var c Chat
 
+	c.SetLook(Look{Full: true})
+
 	out := make([]string, 30)
 	for i := range out {
 		out[i] = "line"
@@ -153,6 +155,108 @@ func TestToolTitleAndTodoHeader(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			if tt.got != tt.want {
 				t.Errorf("got %q, want %q", tt.got, tt.want)
+			}
+		})
+	}
+}
+
+func TestHandleKeyScrollsOnEveryPageKeyForm(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  bool // the key was taken
+		up    bool // the view left the bottom
+	}{
+		{name: "legacy", input: "\x1b[5~", want: true, up: true},
+		{name: "kitty modifier", input: "\x1b[5;1~", want: true, up: true},
+		{name: "kitty keypad", input: "\x1b[57421u", want: true, up: true},
+		{name: "kitty event", input: "\x1b[5;1:1~", want: true, up: true},
+		{name: "release is swallowed", input: "\x1b[5;1:3~", want: true},
+		{name: "down alone stays", input: "\x1b[6~", want: true},
+		{name: "ctrl+home is the editor's", input: "\x1b[1;5H", want: false},
+		{name: "arrow", input: "\x1b[A", want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var c Chat
+
+			for i := range 30 {
+				c.Apply(fe.Op{Kind: fe.Insert, ID: strings.Repeat("a", i+1), Index: i, Node: user("line")})
+			}
+
+			c.Render(40, 10)
+
+			if got := c.HandleKey(tt.input); got != tt.want {
+				t.Errorf("HandleKey = %v, want %v", got, tt.want)
+			}
+
+			if c.view.detached != tt.up {
+				t.Errorf("detached = %v, want %v", c.view.detached, tt.up)
+			}
+		})
+	}
+}
+
+func TestWorkingRowSitsUnderTheLastMessage(t *testing.T) {
+	var c Chat
+
+	c.Apply(fe.Op{Kind: fe.Insert, ID: "u1", Node: user("hello")})
+	c.SetWorking("busy")
+
+	rows := c.Render(40, 20)
+	if last := rows[len(rows)-1]; !strings.HasSuffix(last, "busy") {
+		t.Errorf("rows = %q, want the indicator last", rows)
+	}
+
+	c.SetWorking("")
+
+	if rows = c.Render(40, 20); strings.Contains(strings.Join(rows, "\n"), "busy") {
+		t.Errorf("indicator stays when idle: %q", rows)
+	}
+}
+
+func TestPressJumpsToTheEnds(t *testing.T) {
+	var c Chat
+
+	for i := range 30 {
+		c.Apply(fe.Op{Kind: fe.Insert, ID: strings.Repeat("a", i+1), Index: i, Node: user("line")})
+	}
+
+	c.Render(40, 10)
+	c.Press(KeyTop)
+
+	if !c.view.detached || c.view.offset != 0 {
+		t.Errorf("top: detached %v, offset %d", c.view.detached, c.view.offset)
+	}
+
+	c.Press(KeyBottom)
+
+	if c.view.detached {
+		t.Error("bottom still detached")
+	}
+}
+
+func TestTurnFigures(t *testing.T) {
+	tests := []struct {
+		name  string
+		usage fe.TurnUsage
+		want  string
+	}{
+		{
+			"everything",
+			fe.TurnUsage{Input: 3900, Output: 275, CacheRead: 52_000, Duration: 12 * time.Second},
+			"in 12s · 22.9 tok/s · in 3.9k · out 275 · cache 93%",
+		},
+		{"only the time", fe.TurnUsage{Duration: 0}, "in 0s"},
+		{"too short for a speed", fe.TurnUsage{Output: 5, Duration: 50 * time.Millisecond}, "in 0s · out 5"},
+		{"no cache read", fe.TurnUsage{Input: 100, Duration: time.Second}, "in 1s · in 100 · cache 0%"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := strings.Join(turnFigures(&tt.usage), " · "); got != tt.want {
+				t.Errorf("figures = %q, want %q", got, tt.want)
 			}
 		})
 	}

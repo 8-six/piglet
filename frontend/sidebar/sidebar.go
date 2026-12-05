@@ -22,17 +22,32 @@ type Sidebar struct {
 
 	// Measured by the last Render, so SkillAt can map a pane row to a skill.
 	head, skillTop int
+	modelTop       int // first line of the model block, and the line of its provider-less rows
+	modelRows      int
+	reasoning      int
 	skills         []Skill
 	heads          map[string]int // line of each section header in the content
 
 	collapsed map[string]bool // titles of the sections folded to their header
+	open      map[string]bool // SPEED and CACHE titles unfolded to their details
+	spots     []spot          // the SPEED and CACHE headers, in content lines
 }
 
 // Collapsed is the titles of the folded sections, for Input.
 func (s *Sidebar) Collapsed() map[string]bool { return s.collapsed }
 
-// Toggle folds a section to its header, or unfolds it.
+// Toggle folds a section to its header, or unfolds it; for SPEED and CACHE it shows or hides their details.
 func (s *Sidebar) Toggle(title string) {
+	if title == titleSpeed || title == titleCache {
+		if s.open == nil {
+			s.open = map[string]bool{}
+		}
+
+		s.open[title] = !s.open[title]
+
+		return
+	}
+
 	if s.collapsed == nil {
 		s.collapsed = map[string]bool{}
 	}
@@ -44,13 +59,20 @@ func (s *Sidebar) Toggle(title string) {
 	}
 }
 
-// SectionAt is the title of the section whose header is drawn on a row of the sidebar pane, as of the last Render.
-func (s *Sidebar) SectionAt(row int) (string, bool) {
+// SectionAt is the title of the section, or the SPEED or CACHE block, whose header is drawn on a cell of the sidebar
+// pane (col counted from its left), as of the last Render.
+func (s *Sidebar) SectionAt(row, col int) (string, bool) {
 	if row < s.head || row >= s.head+s.view {
 		return "", false
 	}
 
 	line := row - s.head + s.offset
+
+	for _, sp := range s.spots {
+		if sp.line == line && col >= sp.from && col < sp.to {
+			return sp.name, true
+		}
+	}
 
 	for title, at := range s.heads {
 		if at == line {
@@ -75,6 +97,27 @@ func (s *Sidebar) SkillAt(row int) (Skill, bool) {
 	return s.skills[index], true
 }
 
+// PickAt is PickModel or PickThinking when a row of the sidebar pane, counted from its top, shows the model or the
+// reasoning level as of the last Render.
+func (s *Sidebar) PickAt(row int) string {
+	if row < s.head || row >= s.head+s.view {
+		return ""
+	}
+
+	line := row - s.head + s.offset - s.modelTop
+
+	switch {
+	case line < 0 || line >= s.modelRows:
+		return ""
+	case line == s.reasoning:
+		return PickThinking
+	case line == s.modelRows-1: // the context line
+		return ""
+	default:
+		return PickModel
+	}
+}
+
 // Scroll moves the content by delta rows and shows the scrollbar for a moment.
 func (s *Sidebar) Scroll(delta int, now time.Time) {
 	s.offset = clamp(s.offset+delta, s.total, s.view)
@@ -93,16 +136,24 @@ func (s *Sidebar) Render(p style.Palette, in Input, width, height int) []string 
 	}
 
 	inner := max(width-padding, 1)
+	in.Collapsed, in.UsageOpen = s.collapsed, s.open
+
+	lit := p
+	if in.Dim {
+		p = p.Recede()
+	}
+
 	lines := logoLines(p, inner, height, in.Version)
 	lines = lines[:min(len(lines), height)]
 
-	in.Collapsed = s.collapsed
-
-	body, heads := build(p, in, inner)
+	laid := build(p, lit, in, inner)
+	body, heads := laid.lines, laid.heads
 	view := height - len(lines)
 
 	s.total, s.view = len(body), view
-	s.head, s.skills, s.skillTop, s.heads = len(lines), in.Live.Skills, len(body)-len(in.Live.Skills), heads
+	s.head, s.skills, s.skillTop, s.heads, s.spots = len(lines), in.Live.Skills, laid.skillTop, heads, laid.spots
+
+	s.modelTop, s.modelRows, s.reasoning = laid.modelTop, laid.modelRows, laid.reasoning
 
 	if s.collapsed["Skills"] {
 		s.skills = nil
@@ -122,7 +173,7 @@ func (s *Sidebar) Render(p style.Palette, in Input, width, height int) []string 
 		if showBar {
 			cell := p.Fg(style.Separator, style.ScrollbarTrack)
 			if i >= thumbStart && i < thumbStart+thumbSize {
-				cell = p.Fg(style.Secondary, style.ScrollbarThumb)
+				cell = p.Fg(style.FgMoreSubtle, style.ScrollbarThumb)
 			}
 
 			line += strings.Repeat(" ", max(0, width-1-ansi.StringWidth(line))) + "\x1b[0m" + cell

@@ -15,8 +15,6 @@ import (
 )
 
 const (
-	newSession  = "New Session"
-	titleRows   = 2
 	warnPercent = 80 // Crush flags context use above this
 	hotPercent  = 90
 )
@@ -29,72 +27,104 @@ type Input struct {
 	Now     time.Time
 	// HoverSkill is the name of the skill under the pointer, "" for none.
 	HoverSkill string
+	// HoverPick is PickModel or PickThinking while the pointer is on that row of the model block, else "".
+	HoverPick string
 	// HoverSection is the title of the section header under the pointer, "" for none.
 	HoverSection string
 	// Collapsed holds the titles of the sections folded to their header.
 	Collapsed map[string]bool
+	// UsageOpen holds the titles of the SPEED and CACHE blocks unfolded to their details.
+	UsageOpen map[string]bool
+	// Card draws the usage block as a card, always open.
+	Card bool
+	// Dim paints the sidebar close to the background.
+	Dim bool
 }
 
-// content builds the scrolling part of the sidebar, width cells wide, in Crush's order and without a modified files
-// section.
+// Titles of the sections that fold.
+const (
+	titlePlan   = "Plan usage"
+	titleTodo   = "To-do"
+	titleLSPs   = "LSPs"
+	titleMCPs   = "MCPs"
+	titleSkills = "Skills"
+)
+
+// content builds the scrolling part of the sidebar, width cells wide: the path, the model and usage block, then LSPs,
+// MCPs, skills, plan usage and, last, the to-do list.
 func content(p style.Palette, in Input, width int) []string {
-	lines, _ := build(p, in, width)
-
-	return lines
+	return build(p, p, in, width).lines
 }
 
-// build is content that also reports the line of each section header, by title.
-func build(p style.Palette, in Input, width int) (lines []string, heads map[string]int) {
-	lines = titleLines(p, in.Footer.SessionName, width)
-	lines = append(lines, "")
-	lines = append(lines, pathLines(p, in.Footer, in.Live.Git, width)...)
-	lines = append(lines, "")
-	lines = append(lines, modelLines(p, in.Footer, width)...)
-	lines = append(lines, "")
-	heads = map[string]int{}
+// built is the content with where its clickable parts sit.
+type built struct {
+	lines    []string
+	heads    map[string]int // line of each section header, by title
+	spots    []spot         // SPEED and CACHE headers, in content lines
+	skillTop int            // line of the first skill row
+
+	modelTop, modelRows int // first line of the model block and its lines
+	reasoning           int // line of the reasoning row within the block, -1 without one
+}
+
+// build draws the content in p; lit is the palette of what the pointer is over.
+func build(p, lit style.Palette, in Input, width int) built {
+	var out built
+
+	out.lines = append(out.lines, pathLines(p, in.Footer, in.Live.Git, width)...)
+	out.lines = append(out.lines, "")
+	out.modelTop = len(out.lines)
+
+	model, reasoning := pickLines(p, lit, in.Footer, width, in.HoverPick)
+	out.modelRows, out.reasoning = len(model), reasoning
+
+	out.lines = append(out.lines, model...)
+	out.lines = append(out.lines, "")
+
+	rows, spots := usageRows(p, in.Footer, in.Live.Stats, in.Now, width, usageOptions{
+		card: in.Card, open: in.UsageOpen, hover: in.HoverSection,
+	})
+
+	for _, sp := range spots {
+		sp.line += len(out.lines)
+		out.spots = append(out.spots, sp)
+	}
+
+	out.lines = append(out.lines, rows...)
+	out.lines = append(out.lines, "")
+	out.heads = map[string]int{}
 
 	add := func(title string, rows []string, blankAfter bool) {
-		heads[title] = len(lines)
-		lines = append(lines, section(p, title, width, rows, sectionState{
+		out.heads[title] = len(out.lines)
+		out.lines = append(out.lines, section(p, lit, title, width, rows, sectionState{
 			collapsed: in.Collapsed[title], hover: in.HoverSection == title,
 		})...)
 
 		if blankAfter {
-			lines = append(lines, "")
+			out.lines = append(out.lines, "")
 		}
 	}
 
-	if len(in.Live.Tasks) > 0 {
-		add("To-do", todoRows(p, in.Live.Tasks, width), true)
-	}
+	add(titleLSPs, lspRows(p, in.Live.LSPs, width), true)
+	add(titleMCPs, mcpRows(p, in.Live.MCPs, width), true)
+
+	out.skillTop = len(out.lines) + 2 //nolint:mnd // the header and a blank row
+
+	add(titleSkills, skillRows(p, lit, in.Live.Skills, in.HoverSkill, width), true)
 
 	if in.Live.Usage != nil {
-		add("Plan usage", usageRows(p, *in.Live.Usage, in.Now, width), true)
+		add(titlePlan, planRows(p, *in.Live.Usage, in.Now, width), true)
 	}
 
-	add("LSPs", lspRows(p, in.Live.LSPs, width), true)
-	add("MCPs", mcpRows(p, in.Live.MCPs, width), true)
-	add("Skills", skillRows(p, in.Live.Skills, in.HoverSkill, width), false)
-
-	return lines, heads
-}
-
-func titleLines(p style.Palette, name string, width int) []string {
-	if name == "" {
-		name = newSession
+	if len(in.Live.Tasks) > 0 {
+		add(titleTodo, todoRows(p, in.Live.Tasks, width), false)
 	}
 
-	wrapped := strings.Split(ansi.Wrap(name, width, ""), "\n")
-	if len(wrapped) > titleRows {
-		wrapped = wrapped[:titleRows]
-		wrapped[titleRows-1] = ansi.Truncate(wrapped[titleRows-1]+" ", width-1, "") + style.Ellipsis
+	for len(out.lines) > 0 && out.lines[len(out.lines)-1] == "" {
+		out.lines = out.lines[:len(out.lines)-1]
 	}
 
-	for i, line := range wrapped {
-		wrapped[i] = p.Fg(style.FgBase, line)
-	}
-
-	return wrapped
+	return out
 }
 
 // pathLines puts the branch and its git status above the working directory, which is shortened fish-style when it does
@@ -115,13 +145,33 @@ func pathLines(p style.Palette, f fe.Footer, git *Git, width int) []string {
 }
 
 func modelLines(p style.Palette, f fe.Footer, width int) []string {
-	icon := p.Fg(style.Secondary, style.ModelIcon)
-	name := p.Fg(style.FgBase, ansi.Truncate(f.Model, max(0, width-ansi.StringWidth(icon)-1), style.Ellipsis))
+	lines, _ := pickLines(p, p, f, width, "")
+
+	return lines
+}
+
+// Targets of a click on the model block: the model line (and its provider) or the reasoning line.
+const (
+	PickModel    = "model"
+	PickThinking = "thinking"
+)
+
+// pickLines is the model block with the line of the reasoning row (-1 without one); the row named by hover is drawn
+// in the palette lit.
+func pickLines(p, lit style.Palette, f fe.Footer, width int, hover string) (lines []string, reasoning int) {
+	paint := p
+	if hover == PickModel {
+		paint = lit
+	}
+
+	icon := paint.Fg(style.Secondary, style.ModelIcon)
+	name := paint.Fg(style.FgBase, ansi.Truncate(f.Model, max(0, width-ansi.StringWidth(icon)-1), style.Ellipsis))
 	first := icon + " " + name
-	lines := []string{first}
+	lines = []string{first}
+	reasoning = -1
 
 	if f.Provider != "" {
-		via := p.Fg(style.FgMoreSubtle, "via "+f.Provider)
+		via := paint.Fg(style.FgMoreSubtle, "via "+f.Provider)
 		if ansi.StringWidth(first)+1+ansi.StringWidth(via) <= width {
 			lines[0] = first + " " + via
 		} else {
@@ -130,10 +180,16 @@ func modelLines(p style.Palette, f fe.Footer, width int) []string {
 	}
 
 	if f.ThinkingLevel != "" {
-		lines = append(lines, p.Fg(style.FgMoreSubtle, "Reasoning "+effort(f.ThinkingLevel)))
+		paint = p
+		if hover == PickThinking {
+			paint = lit
+		}
+
+		reasoning = len(lines)
+		lines = append(lines, paint.Fg(style.FgMoreSubtle, "Reasoning "+effort(f.ThinkingLevel)))
 	}
 
-	return append(lines, "  "+contextLine(p, f))
+	return append(lines, "  "+contextLine(p, f)), reasoning
 }
 
 // effort capitalises a thinking level the way Crush does.
@@ -162,7 +218,7 @@ func contextLine(p style.Palette, f fe.Footer) string {
 	return text + " " + p.Fg(style.FgMoreSubtle, fmt.Sprintf("$%.2f", f.UsageTotals.Cost))
 }
 
-func usageRows(p style.Palette, u Usage, now time.Time, width int) []string {
+func planRows(p style.Palette, u Usage, now time.Time, width int) []string {
 	rows := make([]string, 0, len(u.Limits))
 
 	for _, limit := range u.Limits {
@@ -248,13 +304,20 @@ func mcpRows(p style.Palette, mcps []MCP, width int) []string {
 	return rows
 }
 
-func skillRows(p style.Palette, skills []Skill, hover string, width int) []string {
+func skillRows(p, lit style.Palette, skills []Skill, hover string, width int) []string {
 	rows := make([]string, 0, len(skills))
 
 	for _, skill := range skills {
+		hot := hover != "" && skill.Name == hover
+		pal := p
+
+		if hot {
+			pal = lit
+		}
+
 		rows = append(rows, row{
-			icon: p.Fg(style.Success, style.SkillIcon), title: skill.Name, hot: hover != "" && skill.Name == hover,
-		}.render(p, width))
+			icon: pal.Fg(style.Success, style.SkillIcon), title: skill.Name, hot: hot,
+		}.render(pal, width))
 	}
 
 	return rows

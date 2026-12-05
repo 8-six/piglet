@@ -31,6 +31,7 @@ func TestWriteLiveMatchesTheSidebarReader(t *testing.T) {
 		Skills:    []skillRef{{Name: "commit", Path: "/s/commit/SKILL.md"}},
 		Todos:     []todoItem{{Content: "Ship", Status: "pending"}},
 		Git:       &gitStatus{State: "merge", Ahead: 1, Behind: 2, Stashes: 3, Conflicts: 4, Staged: 5},
+		Stats:     &statsFile{Speeds: []float64{19.7}, Avg: 56.2, Out: 2700, CacheRead: 100, NewInput: 2, EndedAt: 9},
 	}
 
 	err := writeLive(path, live)
@@ -50,7 +51,7 @@ func TestWriteLiveMatchesTheSidebarReader(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	for _, name := range []string{"updatedAt", "usage", "mcps", "lsps", "skills", "todos", "git"} {
+	for _, name := range []string{"updatedAt", "usage", "mcps", "lsps", "skills", "todos", "git", "stats"} {
 		if _, ok := fields[name]; !ok {
 			t.Errorf("live file lacks %q: %s", name, data)
 		}

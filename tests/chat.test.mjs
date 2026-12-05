@@ -79,15 +79,17 @@ describe('chat', () => {
   });
 
   it('draws the turn footer after the answer', async () => {
-    await until('the turn footer', () => /◇ faux-1.* in \d+s ─+/.test(screen()));
+    await until('the turn footer', () => /◇ faux-1.* in \d+s/.test(screen()));
+    const line = rows().find((row) => /◇ faux-1.* in \d+s/.test(row));
+    const from = line.search(/◇ faux-1/);
+    assert.ok(!line.slice(from, from + 40).includes('─'), `the footer has no trailing rule\n${line}`);
   });
 
-  it('truncates long tool output to 10 lines with a hint', async () => {
+  it('collapses a finished bash call to one header with its outcome', async () => {
     await submit('Run: bash long output');
-    await until('the hint', has('lines hidden) [click or space to expand]'), 30_000);
-    assert.match(screen(), /✓ Bash .*seq 1 30/);
-    assert.ok(screen().includes('… (20 lines hidden)'), screen());
-    assert.ok(!/^\s+ 11\s*$/m.test(screen()), 'line 11 must be hidden');
+    await until('the header', () => /✓ Bash .*seq 1 30 · ok in/.test(screen()), 30_000);
+    assert.ok(!screen().includes('lines hidden'), 'the body stays folded');
+    assert.ok(!/^\s+30\s*$/m.test(screen()), 'line 30 must be hidden');
   });
 
   it('gives the list a scrollbar once it overflows and follows the bottom', async () => {
@@ -105,6 +107,29 @@ describe('chat', () => {
     key('PageDown');
     key('PageDown');
     await until('the bottom again', has('filler-2'));
+  });
+
+  // Kitty (flags 7) sends PageUp and PageDown as CSI sequences with modifiers and event types.
+  for (const [name, up, down] of [
+    ['modifier field', '\x1b[5;1~', '\x1b[6;1~'],
+    ['event type', '\x1b[5;1:1~', '\x1b[6;1:1~'],
+    ['CSI u keypad codes', '\x1b[57421u', '\x1b[57422;1:1u'],
+  ]) {
+    it(`PageUp and PageDown work as kitty sends them: ${name}`, async () => {
+      type(up);
+      await until('the first message', has('hello-top'));
+      type('\x1b[5;1:3~'); // a release does nothing
+      type(down);
+      type(down);
+      await until('the bottom again', () => has('filler-2')() && !has('hello-top')());
+    });
+  }
+
+  it('ctrl+home and ctrl+end jump to the top and bottom while the editor is empty', async () => {
+    type('\x1b[1;5H');
+    await until('the first message', has('hello-top'));
+    type('\x1b[1;5F');
+    await until('the bottom again', () => has('filler-2')() && !has('hello-top')());
   });
 
   it('re-wraps on resize without leaving stale lines', async () => {

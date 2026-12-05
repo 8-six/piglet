@@ -4,10 +4,14 @@
 package settings
 
 import (
+	"cmp"
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"strings"
 	"time"
+
+	"github.com/8-six/pig-crush/frontend/working"
 )
 
 // Defaults of the rows and times a setting leaves unset.
@@ -39,6 +43,58 @@ type Settings struct {
 	ToastSeconds int `json:"toastSeconds,omitempty"`
 	// GitSeconds is how often the crush extension looks at the working tree; only the extension reads it.
 	GitSeconds int `json:"gitSeconds,omitempty"`
+	// WorkingAnimation is the preset of the indicator shown while PiG works; "" is shimmer.
+	WorkingAnimation string `json:"workingAnimation,omitempty"`
+	// WorkingLabel is the indicator's text; "" is "Working".
+	WorkingLabel string `json:"workingLabel,omitempty"`
+	// SidebarContrast is "dim" (the sidebar recedes; also "") or "normal".
+	SidebarContrast string `json:"sidebarContrast,omitempty"`
+	// UsageStyle is "compact" (also "") or "card".
+	UsageStyle string `json:"usageStyle,omitempty"`
+	// ImageBlocks collapses a pasted image's path into one block; on unless the file turns it off.
+	ImageBlocks *bool `json:"imageBlocks,omitempty"`
+	// ToolBlocks is "compact" (also "") or "full".
+	ToolBlocks string `json:"toolBlocks,omitempty"`
+}
+
+// Choices of SidebarContrast and UsageStyle.
+const (
+	ContrastDim    = "dim"
+	ContrastNormal = "normal"
+	UsageCompact   = "compact"
+	UsageCard      = "card"
+	BlocksCompact  = "compact"
+	BlocksFull     = "full"
+)
+
+// ImageChips reports whether a pasted image's path shows as one block.
+func (s Settings) ImageChips() bool { return s.ImageBlocks == nil || *s.ImageBlocks }
+
+// Blocks is ToolBlocks, never empty.
+func (s Settings) Blocks() string {
+	if s.ToolBlocks == BlocksFull {
+		return BlocksFull
+	}
+
+	return BlocksCompact
+}
+
+// Contrast is SidebarContrast, never empty.
+func (s Settings) Contrast() string {
+	if s.SidebarContrast == ContrastNormal {
+		return ContrastNormal
+	}
+
+	return ContrastDim
+}
+
+// Usage is UsageStyle, never empty.
+func (s Settings) Usage() string {
+	if s.UsageStyle == UsageCard {
+		return UsageCard
+	}
+
+	return UsageCompact
 }
 
 // ToolRows is ToolLines or its default.
@@ -55,6 +111,14 @@ func (s Settings) ShowGit() bool { return s.GitMarks == nil || *s.GitMarks }
 
 // ShowStatuses reports whether extension statuses show in the help row.
 func (s Settings) ShowStatuses() bool { return s.HelpStatus == nil || *s.HelpStatus }
+
+// Animation is the working indicator's preset, never empty.
+func (s Settings) Animation() string { return working.Normalize(s.WorkingAnimation) }
+
+// Label is the working indicator's text, never empty.
+func (s Settings) Label() string {
+	return cmp.Or(strings.TrimSpace(s.WorkingLabel), working.DefaultLabel)
+}
 
 // ToastLife is how long a notice stays.
 func (s Settings) ToastLife() time.Duration {

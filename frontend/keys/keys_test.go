@@ -1,0 +1,49 @@
+package keys
+
+import "testing"
+
+func TestParse(t *testing.T) {
+	tests := []struct {
+		name  string
+		input string
+		want  Key
+		ok    bool
+	}{
+		{"legacy up", "\x1b[A", Key{Name: Up}, true},
+		{"kitty up", "\x1b[1;1:1A", Key{Name: Up}, true},
+		{"kitty shift down", "\x1b[1;2:1B", Key{Name: Down, Shift: true}, true},
+		{"kitty release", "\x1b[1;1:3A", Key{Name: Up, Release: true}, true},
+		{"ss3 left", "\x1bOD", Key{Name: Left}, true},
+		{"ctrl right", "\x1b[1;5C", Key{Name: Right, Ctrl: true}, true},
+		{"alt left", "\x1b[1;3D", Key{Name: Left, Alt: true}, true},
+		{"page down", "\x1b[6~", Key{Name: PageDown}, true},
+		{"delete", "\x1b[3;1:1~", Key{Name: Delete}, true},
+		{"home xterm", "\x1b[1~", Key{Name: Home}, true},
+		{"enter", "\r", Key{Name: Enter}, true},
+		{"kitty enter", "\x1b[13;1:1u", Key{Name: Enter}, true},
+		{"escape", "\x1b", Key{Name: Escape}, true},
+		{"kitty escape", "\x1b[27u", Key{Name: Escape}, true},
+		{"shift tab", "\x1b[Z", Key{Name: Tab, Shift: true}, true},
+		{"kitty shift tab", "\x1b[9;2u", Key{Name: Tab, Shift: true}, true},
+		{"backspace", "\x7f", Key{Name: Backspace}, true},
+		{"kitty ctrl c", "\x1b[99;5u", Key{Name: Text, Text: "c", Ctrl: true}, true},
+		{"legacy ctrl u", "\x15", Key{Name: Text, Text: "u", Ctrl: true}, true},
+		{"alt backspace", "\x1b\x7f", Key{Name: Backspace, Alt: true}, true},
+		{"alt b", "\x1bb", Key{Name: Text, Text: "b", Alt: true}, true},
+		{"kitty shifted letter", "\x1b[97:65;2u", Key{Name: Text, Text: "A", Shift: true}, true},
+		{"text", "é", Key{Name: Text, Text: "é"}, true},
+		{"pasted run", "abc", Key{Name: Text, Text: "abc"}, true},
+		{"device reply", "\x1b[?62;4c", Key{}, false},
+		{"paste start", "\x1b[200~", Key{}, false},
+		{"empty", "", Key{}, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got, ok := Parse(tt.input)
+			if ok != tt.ok || got != tt.want {
+				t.Errorf("Parse(%q) = %+v, %v; want %+v, %v", tt.input, got, ok, tt.want, tt.ok)
+			}
+		})
+	}
+}

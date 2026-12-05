@@ -1,4 +1,4 @@
-// Package crushtodo is the crush-todo extension of pig-crush: the todo_write tool, the pill above the editor, the list
+// Package crushtodo is the crush-todo extension of pig-crush: the todo tool, the pill above the editor, the list
 // the sidebar shows (published on an event the crush extension relays) and /todos.
 package crushtodo
 
@@ -14,7 +14,7 @@ import (
 )
 
 const (
-	toolName  = "todo_write"
+	toolName  = "todo"
 	widgetKey = "crush-todo"
 	// channel carries the list to the crush extension, which writes it into the live file the sidebar reads.
 	channel = "pig-crush:todos"
@@ -57,7 +57,7 @@ type list struct {
 	Items []item `json:"todos"`
 }
 
-// errArguments marks a bad todo_write call; the message after it names the problem for the model.
+// errArguments marks a bad todo call; the message after it names the problem for the model.
 var errArguments = errors.New("invalid arguments")
 
 // parse reads the tool's arguments, {"todos": [{content, status, activeForm}]}, and names the first problem.
@@ -119,7 +119,7 @@ func as[T any](v any) T {
 	return t
 }
 
-// fromEntries is the list the last todo_write on a session branch left, so it survives a reload, a tree move and a
+// fromEntries is the list the last todo on a session branch left, so it survives a reload, a tree move and a
 // compaction. An entry is {"message": {"role": "toolResult", "toolName": ..., "details": {"todos": [...]}}}; results
 // with other details, and errors, are skipped.
 func fromEntries(entries []map[string]any) list {
@@ -297,10 +297,10 @@ const (
 	typeString    = "string"
 	keyType       = "type"
 	keyDesc       = "description"
-	guidelineList = "`todo_write`"
+	guidelineList = "`todo`"
 )
 
-// tool is todo_write. Its arguments follow the shape models are trained on: {"todos": [{content, status,
+// tool is todo. Its arguments follow the shape models are trained on: {"todos": [{content, status,
 // activeForm}]}, the whole list each call.
 func tool(a *app) sdk.ToolDefinition {
 	entry := map[string]any{

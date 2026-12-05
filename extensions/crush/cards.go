@@ -26,7 +26,7 @@ type bodyFunc func(p paint, args map[string]any, r toolResult) []string
 //nolint:gochecknoglobals // read-only table
 var bodies = map[string]bodyFunc{
 	"bash":               bashBody,
-	"todo_write":         todoBody,
+	"todo":               todoBody,
 	"read":               readBody,
 	"write":              writeBody,
 	"edit":               editBody,

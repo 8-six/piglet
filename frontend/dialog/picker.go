@@ -27,6 +27,9 @@ type Modal struct {
 	id     string
 	scroll Scroll
 	hover  string // id of the item under the pointer
+
+	// Query, when set, is the filter row's text with its cursor and selection; PiG's own query is then ignored.
+	Query *Input
 }
 
 // SetHover marks the item under the pointer, "" for none, and reports whether that changed.
@@ -43,11 +46,18 @@ type Block struct {
 	X, Y  int
 	// List is the clickable list of a selector or settings dialog; nil for every other block.
 	List *ListHit
+	// Tabs are the clickable tab labels of a tabbed dialog: the row of the block and the cell range of each label,
+	// relative to the block.
+	TabRow int
+	Tabs   [][2]int
+	// Node is the id of the extension overlay this block draws, whose component takes clicks and the wheel through
+	// Env.Click and Env.Wheel; "" for every other block.
+	Node string
 }
 
 // ListHit tells where a dialog's rows are and which item each one is.
 type ListHit struct {
-	Node     string   // id of the node to Act on
+	Node     string   // id of the node to Act on; "" for a list the frontend owns, whose items are row numbers
 	Top      int      // line of the block holding the first drawn row
 	Rows     []string // item id of each drawn row
 	Items    []string // item id of every row, drawn or not
@@ -155,7 +165,7 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, columns, rows
 	listTop := -1
 
 	if p.searchable {
-		parts = append(parts, "", input(palette, p.query, inner), "")
+		parts = append(parts, "", m.filter(palette, p.query, inner), "")
 	} else {
 		parts = append(parts, "")
 	}
@@ -205,17 +215,22 @@ func (p picker) hit(listTop, offset, height int) *ListHit {
 	}
 }
 
-// input is the filter row: a prompt, the query or the placeholder, and a block cursor.
-func input(palette style.Palette, query string, width int) string {
+// filter is the filter row: a prompt, the query or the placeholder, and the cursor.
+func (m *Modal) filter(palette style.Palette, query string, width int) string {
 	prompt := " " + palette.Fg(style.Primary, ">") + " "
 
-	if query == "" {
+	in := Input{Text: query, Cursor: len([]rune(query)), Anchor: len([]rune(query))}
+	if m.Query != nil {
+		in = *m.Query
+	}
+
+	if in.Text == "" {
 		hint := ansi.Truncate(palette.Fg(style.FgMostSubtle, placeholder), max(0, width-promptCells-cursorCells), "")
 
 		return prompt + "\x1b[7m \x1b[27m" + hint
 	}
 
-	return prompt + ansi.Truncate(palette.Fg(style.FgBase, query)+"\x1b[7m \x1b[27m", max(0, width-promptCells), "")
+	return prompt + in.view(palette, max(0, width-promptCells))
 }
 
 func info(item fe.SelectorItem) string {

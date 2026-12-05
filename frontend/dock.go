@@ -44,7 +44,10 @@ func (s *session) dockView(width int) (rows, popup []string) {
 	for _, e := range s.dock {
 		switch n := e.node.(type) {
 		case fe.Editor:
-			rows = append(rows, editor.View(s.palette, n, width, s.pick, state)...)
+			from, to := s.sel.span(n.Text)
+			s.editorRow = len(rows)
+			opt := editor.Options{From: from, To: to, Blocks: s.live.cfg.ImageChips(), Hover: s.mouse.hoverBlock - 1}
+			rows = append(rows, editor.ViewWith(s.palette, n, width, s.pick, state, opt)...)
 			seenEditor = true
 		case fe.Lines:
 			if seenEditor {
@@ -52,8 +55,6 @@ func (s *session) dockView(width int) (rows, popup []string) {
 			} else {
 				rows = append(rows, n.Lines...)
 			}
-		case fe.Working:
-			rows = append(rows, n.Message)
 		default:
 		}
 	}

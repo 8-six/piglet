@@ -1,4 +1,4 @@
-// Package crushask is the crush-ask extension of pig-crush: the question_ask tool and its dialog.
+// Package crushask is the crush-ask extension of pig-crush: the ask tool and its dialog.
 package crushask
 
 import (
@@ -37,7 +37,7 @@ func bounded(desc string, longest int) map[string]any {
 	return map[string]any{keyType: typeString, "maxLength": longest, keyDesc: desc}
 }
 
-// tool is question_ask. Its arguments keep the shape of Claude Code's AskUserQuestion, which models are trained on.
+// tool is ask. Its arguments keep the shape of Claude Code's AskUserQuestion, which models are trained on.
 func tool() sdk.ToolDefinition {
 	option := map[string]any{
 		keyType: typeObject,
@@ -64,12 +64,12 @@ func tool() sdk.ToolDefinition {
 	}
 
 	return sdk.ToolDefinition{
-		Name:          "question_ask",
+		Name:          "ask",
 		Label:         "Question",
 		Description:   description,
 		PromptSnippet: "Ask the user multiple-choice questions",
 		PromptGuidelines: []string{
-			"Use `question_ask` only for decisions that are the user's to make; " +
+			"Use `ask` only for decisions that are the user's to make; " +
 				"settle what the code or sensible defaults answer yourself.",
 		},
 		Parameters: sdk.Schema{
@@ -89,13 +89,13 @@ func execute(ctx sdk.Context, params map[string]any) (any, error) {
 	questions, err := parse(params)
 	if err != nil {
 		//nolint:nilerr // the model reads the problem in the result
-		return sdk.ToolResult{Content: "question_ask: " + err.Error(), IsError: true}, nil
+		return sdk.ToolResult{Content: "ask: " + err.Error(), IsError: true}, nil
 	}
 
 	// In RPC mode Custom returns at once without showing anything, so the user could never answer.
 	if !ctx.HasUI() || ctx.Mode() == "rpc" {
 		return sdk.ToolResult{
-			Content: "question_ask needs PiG's interactive terminal UI, which this session does not have; ask the user " +
+			Content: "ask needs PiG's interactive terminal UI, which this session does not have; ask the user " +
 				"in chat, or decide with sensible defaults and say which you chose.",
 			IsError: true,
 		}, nil
@@ -135,6 +135,24 @@ func (s *screen) Render(width int) []string { return s.model.view(s.paint, width
 func (s *screen) HandleInput(data string) (sdk.RemoteComponentResult, error) {
 	k, typed := keyOf(data)
 	s.model.update(k, typed)
+
+	return sdk.RemoteComponentResult{Done: s.model.done || s.model.cancelled}, nil
+}
+
+// HandleMouse takes the pointer events the frontend forwards over the dialog: a press focuses the row or tab under it
+// (as the arrow keys do; tabs wait for the click), a click chooses it (as enter does) and the wheel moves the focus.
+func (s *screen) HandleMouse(event sdk.MouseEvent) (sdk.RemoteComponentResult, error) {
+	switch event.Type {
+	case sdk.MousePress, sdk.MouseMove:
+		s.model.press(event.Y, event.X)
+	case sdk.MouseClick:
+		if event.Button == sdk.MouseButtonLeft {
+			s.model.click(event.Y, event.X)
+		}
+	case sdk.MouseWheel:
+		s.model.wheel(event.WheelDelta)
+	default:
+	}
 
 	return sdk.RemoteComponentResult{Done: s.model.done || s.model.cancelled}, nil
 }

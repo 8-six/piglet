@@ -12,10 +12,14 @@ import (
 // Row is one list entry.
 type Row struct {
 	Title, Info string
+	// Tag is dim text after the title, such as the owner of a setting; Note is dim text before Info, such as "default".
+	Tag, Note string
 	// Match are the rune indexes of Title the filter matched.
 	Match []int
 	// Hover marks the row under the pointer.
 	Hover bool
+	// Edit, when set, replaces Info with a text input and paints the row in the primary colour.
+	Edit *Input
 }
 
 // split fits a row into width cells: one cell of padding on each side, the info column capped at half the line, the
@@ -49,20 +53,61 @@ const (
 
 // paint draws a row exactly width cells wide; the selected one is primary with onPrimary text.
 func (r Row) paint(palette style.Palette, width int, state rowState) string {
-	title, info, gap := split(r.Title, r.Info, width)
-	title = underline(title, r.Match)
+	if r.Edit != nil {
+		return r.paintEdit(palette, width)
+	}
+
+	title, info := underline(r.Title, r.Match), r.Info
+	tag, note := r.Tag, r.Note
+
+	if state != focused {
+		title, info = r.base(palette, title), r.subtle(palette, info)
+		tag, note = palette.Fg(style.FgMostSubtle, tag), palette.Fg(style.FgMostSubtle, note)
+	}
+
+	if tag != "" {
+		title += " " + tag
+	}
+
+	if note != "" && info != "" {
+		info = note + "  " + info
+	} else if note != "" {
+		info = note
+	}
+
+	title, info, gap := split(title, info, width)
 
 	if state == focused {
 		return palette.Fill(style.Primary, style.OnPrimary, " "+title+strings.Repeat(" ", gap)+info+" ")
 	}
 
-	if r.Hover {
-		gapText := strings.Repeat(" ", gap)
+	return " " + title + strings.Repeat(" ", gap) + info + " "
+}
 
-		return " " + palette.FgHover(style.FgBase, title) + gapText + palette.FgHover(style.FgMostSubtle, info) + " "
+// paintEdit draws a row whose value is being typed: the title in primary, the input in the right half.
+func (r Row) paintEdit(palette style.Palette, width int) string {
+	line := max(0, width-padCells)
+	field := r.Edit.view(palette, max(1, line/halves))
+	title := ansi.Truncate(r.Title, max(0, line-ansi.StringWidth(field)-1), style.Ellipsis)
+	gap := max(1, line-ansi.StringWidth(title)-ansi.StringWidth(field))
+
+	return " " + palette.Fg(style.Primary, title) + strings.Repeat(" ", gap) + field + " "
+}
+
+func (r Row) base(palette style.Palette, s string) string {
+	if r.Hover {
+		return palette.FgHover(style.FgBase, s)
 	}
 
-	return " " + palette.Fg(style.FgBase, title) + strings.Repeat(" ", gap) + palette.Fg(style.FgMostSubtle, info) + " "
+	return palette.Fg(style.FgBase, s)
+}
+
+func (r Row) subtle(palette style.Palette, s string) string {
+	if r.Hover {
+		return palette.FgHover(style.FgMostSubtle, s)
+	}
+
+	return palette.Fg(style.FgMostSubtle, s)
 }
 
 // underline marks the runes at the given indexes; indexes cut off by truncation are ignored.
@@ -137,7 +182,7 @@ func Bar(palette style.Palette, height, total, offset int) []string {
 
 	for i := range bar {
 		if i >= start && i < start+thumb {
-			bar[i] = palette.Fg(style.Secondary, style.ScrollbarThumb)
+			bar[i] = palette.Fg(style.FgMoreSubtle, style.ScrollbarThumb)
 		} else {
 			bar[i] = palette.Fg(style.Separator, style.ScrollbarTrack)
 		}

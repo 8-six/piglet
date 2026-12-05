@@ -95,6 +95,7 @@ func TestContentSections(t *testing.T) {
 			LSPs:   []LSP{{Name: "gopls", State: "ready", Errors: 2}},
 			MCPs:   []MCP{{Name: "fs", Tools: 4}},
 			Skills: []Skill{{Name: "commit"}},
+			Stats:  &Stats{Speeds: []float64{19.7}, Avg: 56.2, CacheRead: 100, NewInput: 2},
 			Tasks: []Task{
 				{Content: "Plan", Status: "completed"},
 				{Content: "Write tests", Status: "in_progress", ActiveForm: "Writing tests"},
@@ -106,9 +107,9 @@ func TestContentSections(t *testing.T) {
 	text := strings.Join(plain(content(palette(), in, 29)), "\n")
 
 	order := []string{
-		"Fix bug", "main", "~/work", "◇ faux-1", "Reasoning X-High", "To-do ─", "✓ Plan", "→ Writing tests", "• Ship",
-		"Plan usage ─", "5h", "LSPs ─", "gopls", "E2",
-		"MCPs ─", "4 tools", "Skills ─", "▲ commit",
+		"main", "~/work", "◇ faux-1", "Reasoning X-High", "CONTEXT", "SPEED", "CACHE",
+		"LSPs ─", "gopls", "E2", "MCPs ─", "4 tools", "Skills ─", "▲ commit",
+		"Plan usage ─", "5h", "To-do ─", "✓ Plan", "→ Writing tests", "• Ship",
 	}
 	last := -1
 
@@ -119,6 +120,14 @@ func TestContentSections(t *testing.T) {
 		}
 
 		last = at
+	}
+
+	if strings.Contains(text, "Usage ─") && !strings.Contains(text, "Plan usage ─") {
+		t.Error("the usage block has a group header")
+	}
+
+	if strings.Contains(text, "Fix bug") {
+		t.Error("the sidebar shows the session name")
 	}
 
 	if strings.Contains(text, "Modified Files") {
@@ -136,17 +145,6 @@ func TestContentEmptySections(t *testing.T) {
 
 	if got := strings.Count(text, none); got != 3 {
 		t.Errorf("None shown %d times, want 3 (LSPs, MCPs, Skills):\n%s", got, text)
-	}
-
-	if lines[0] != newSession {
-		t.Errorf("empty title shows %q, want %q", lines[0], newSession)
-	}
-}
-
-func TestTitleTruncatesToTwoRows(t *testing.T) {
-	lines := plain(titleLines(palette(), strings.Repeat("word ", 30), 10))
-	if len(lines) != 2 || !strings.HasSuffix(lines[1], style.Ellipsis) {
-		t.Errorf("title rows = %q", lines)
 	}
 }
 
@@ -562,11 +560,11 @@ func TestSectionAtFindsTheHeaderRow(t *testing.T) {
 
 	for row, line := range plain(lines) {
 		if strings.HasPrefix(line, "MCPs") {
-			if got, ok := bar.SectionAt(row); !ok || got != "MCPs" {
+			if got, ok := bar.SectionAt(row, 0); !ok || got != "MCPs" {
 				t.Errorf("SectionAt(%d) = %q, %v, want MCPs", row, got, ok)
 			}
 
-			if _, ok := bar.SectionAt(row + 1); ok {
+			if _, ok := bar.SectionAt(row+1, 0); ok {
 				t.Error("the row under a header is not a header")
 			}
 
@@ -575,4 +573,104 @@ func TestSectionAtFindsTheHeaderRow(t *testing.T) {
 	}
 
 	t.Fatal("no MCPs header drawn")
+}
+
+func TestUsageHeadersToggleDetails(t *testing.T) {
+	var bar Sidebar
+
+	in := Input{Now: time.Now(), Live: Live{Stats: &Stats{Speeds: []float64{5}, Avg: 4, CacheRead: 9, NewInput: 1}}}
+	shown := func() string { return strings.Join(plain(bar.Render(palette(), in, 40, 60)), "\n") }
+
+	if strings.Contains(shown(), "avg") {
+		t.Fatal("details are open by default")
+	}
+
+	row, col := -1, 0
+
+	for r, line := range plain(bar.Render(palette(), in, 40, 60)) {
+		if at := strings.Index(line, "CACHE"); at >= 0 {
+			row, col = r, at
+		}
+	}
+
+	title, ok := bar.SectionAt(row, col)
+	if !ok || title != "CACHE" {
+		t.Fatalf("SectionAt = %q, %v, want CACHE", title, ok)
+	}
+
+	if speed, _ := bar.SectionAt(row, 0); speed != "SPEED" {
+		t.Errorf("the left column is %q, want SPEED", speed)
+	}
+
+	bar.Toggle(title)
+
+	if got := shown(); !strings.Contains(got, "read 9") || strings.Contains(got, "avg") {
+		t.Errorf("CACHE did not open alone:\n%s", got)
+	}
+}
+
+func TestDimSidebarRecedesAndNormalDoesNot(t *testing.T) {
+	var bar Sidebar
+
+	p := style.Palette{style.BgBase: "#000000", style.FgSubtle: "#ffffff", style.Separator: "#ffffff"}
+	in := Input{Now: time.Now(), Footer: fe.Footer{GitBranch: "main"}}
+	normal := strings.Join(bar.Render(p, in, 32, 60), "\n")
+
+	in.Dim = true
+	dim := strings.Join(bar.Render(p, in, 32, 60), "\n")
+
+	if !strings.Contains(normal, "38;2;255;255;255") || strings.Contains(dim, "38;2;255;255;255") {
+		t.Error("dim contrast does not move the text colours toward the background")
+	}
+
+	system := strings.Join(bar.Render(style.Palette{}, in, 32, 60), "\n")
+	if !strings.Contains(system, "\x1b[2m") {
+		t.Error("the system palette has no dim fallback")
+	}
+}
+
+// The crush extension writes this exact text (extensions/crush TestModelFileJSONFormat).
+func TestLiveDecodesModels(t *testing.T) {
+	text := `{"models":{"current":"anthropic/opus","thinking":"high","levels":["off","high"],` +
+		`"available":[{"provider":"anthropic","id":"opus","name":"Opus","reasoning":true}],"pinned":["anthropic/opus"]}}`
+
+	var live Live
+
+	err := json.Unmarshal([]byte(text), &live)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := live.Models
+	if got == nil || got.Current != "anthropic/opus" || got.Thinking != "high" || len(got.Levels) != 2 ||
+		len(got.Available) != 1 || got.Available[0].Name != "Opus" || !got.Available[0].Reasoning ||
+		len(got.Pinned) != 1 {
+		t.Errorf("decoded models = %+v", got)
+	}
+}
+
+func TestPickAtFindsTheModelAndReasoningRows(t *testing.T) {
+	var bar Sidebar
+
+	f := fe.Footer{Model: "opus", ThinkingLevel: "high"}
+	bar.Render(palette(), Input{Footer: f, Now: time.Now()}, 40, 60)
+
+	tests := []struct {
+		name string
+		row  int
+		want string
+	}{
+		{name: "above", row: 0, want: ""},
+		{name: "model", row: bar.head + bar.modelTop, want: PickModel},
+		{name: "reasoning", row: bar.head + bar.modelTop + 1, want: PickThinking},
+		{name: "context line", row: bar.head + bar.modelTop + 2, want: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := bar.PickAt(tt.row); got != tt.want {
+				t.Errorf("PickAt(%d) = %q, want %q", tt.row, got, tt.want)
+			}
+		})
+	}
 }

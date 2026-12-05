@@ -10,6 +10,7 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+	"time"
 
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
@@ -21,6 +22,7 @@ import (
 	"github.com/8-six/pig-crush/frontend/mouse"
 	"github.com/8-six/pig-crush/frontend/sidebar"
 	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/pig-crush/frontend/working"
 )
 
 const (
@@ -49,8 +51,14 @@ type session struct {
 	skill             dialog.SkillView
 	skillOpen         bool
 	redo              redoState
-	hoverSkill        string // name of the skill under the pointer
-	hoverSection      string // title of the sidebar section header under the pointer
+	sel               composerSel
+	picker            pickerState
+	fedUntil          time.Time // until when plain keys are the ones PiG fed for an action
+	hoverSkill        string    // name of the skill under the pointer
+	choose            chooser   // the model or thinking overlay
+	hoverPick         string    // the model or reasoning row of the sidebar under the pointer
+	editorRow         int       // the dock row where the editor starts, as of the last frame
+	hoverSection      string    // title of the sidebar section header under the pointer
 	md                style.Markdown
 	theme             *fe.Theme
 	pick              int // selects Crush's placeholder text; fixed for the run
@@ -60,10 +68,13 @@ type session struct {
 	suspended, closed bool
 	stopResize        func()
 	stopLive          func()
+	tick              int           // frame counter of the working indicator
+	animating         bool          // the frame ticker runs
+	animDone          chan struct{} // closed on Close to end the ticker
 }
 
 func newSession(env fe.Env) *session {
-	s := &session{env: env, columns: env.Columns, rows: defaultRows}
+	s := &session{env: env, columns: env.Columns, rows: defaultRows, animDone: make(chan struct{})}
 	s.pick = rand.Int() //nolint:gosec // picks a placeholder text
 	s.refreshSize()
 
@@ -123,7 +134,13 @@ func (s *session) Apply(frame fe.Frame) error {
 	}
 
 	s.noteUndo()
+
+	if ed, ok := editorNode(s.dock); ok {
+		s.forgetSelection(ed)
+	}
+
 	s.refreshSize()
+	s.syncAnimation()
 
 	return s.paint()
 }
@@ -145,8 +162,17 @@ func (s *session) HandleInput(input string) bool {
 		return true
 	}
 
-	if s.skillOpen {
-		return s.skillInput(input)
+	if s.overlayOpen() {
+		return s.overlayInput(input)
+	}
+
+	if _, _, open := s.pickerNode(); open && !s.skillOpen {
+		taken := s.pickerInput(input)
+		if taken {
+			_ = s.paint()
+		}
+
+		return taken
 	}
 
 	if s.spaceExpands(input) {
@@ -164,21 +190,18 @@ func (s *session) HandleInput(input string) bool {
 
 	if hasEditor && editor.IsNewline(input) {
 		s.env.Edit(editor.NewlineEdit(ed.Text, ed.Cursor))
+		s.sel = composerSel{}
 
 		return true
 	}
 
-	if hasEditor && s.editAction(input, ed) {
+	if hasEditor && s.composerKey(input, ed) {
 		return true
 	}
 
-	if !s.chat.HandleKey(input) {
-		return false
-	}
+	s.sel = composerSel{}
 
-	_ = s.paint()
-
-	return true
+	return s.editOrScroll(input)
 }
 
 func (s *session) Suspend() {
@@ -218,6 +241,8 @@ func (s *session) Close() error {
 	}
 
 	s.closed = true
+
+	close(s.animDone)
 
 	if s.env.Out != nil && !s.suspended {
 		_, _ = io.WriteString(s.env.Out, leaveScreen)
@@ -350,6 +375,8 @@ func (s *session) compose() []string {
 	foot := s.currentFooter()
 
 	s.chat.SetFooter(foot)
+	s.chat.SetWorking(s.workingRow())
+	s.chat.SetSpinner(working.Spinner(s.palette, s.live.cfg.Animation(), s.tick))
 
 	if geo.Compact {
 		details := sidebar.HeaderDetails(s.palette, foot, s.live.view(), geo.Header.W)

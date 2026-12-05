@@ -20,10 +20,10 @@ const (
 )
 
 // section draws a header, `Title ───…` to width, then a blank row and the rows; no rows read None.
-func section(p style.Palette, title string, width int, rows []string, state sectionState) []string {
+func section(p, lit style.Palette, title string, width int, rows []string, state sectionState) []string {
 	head := p.Fg(style.FgSubtle, ansi.Truncate(title, width, style.Ellipsis))
 	if state.hover {
-		head = p.FgHover(style.FgSubtle, ansi.Truncate(title, width, style.Ellipsis))
+		head = lit.FgHover(style.FgSubtle, ansi.Truncate(title, width, style.Ellipsis))
 	}
 
 	if rest := width - ansi.StringWidth(title) - 1; rest > 0 {

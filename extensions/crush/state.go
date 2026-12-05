@@ -39,6 +39,8 @@ type liveFile struct {
 	Skills    []skillRef `json:"skills,omitempty"`
 	Todos     []todoItem `json:"todos,omitempty"`
 	Git       *gitStatus `json:"git,omitempty"`
+	Stats     *statsFile `json:"stats,omitempty"`
+	Models    *modelFile `json:"models,omitempty"`
 }
 
 // skillRef is a skill the frontend lists: its name and the SKILL.md it reads for the viewer.
@@ -91,6 +93,9 @@ type state struct {
 	lsps      []lspState
 	todos     []todoItem
 	git       *gitStatus
+	speed     speedLog
+	models    []modelEntry // the registry's models, asked for again after modelsLife
+	modelsAt  time.Time
 	last      liveFile      // the last file built from PiG's data, which a git change republishes
 	kick      chan struct{} // asks the git watcher for a run now
 	stopGit   func()
@@ -190,9 +195,20 @@ func (s *state) write(ctx sdk.Context) {
 	}
 
 	prompt := readPrompt(ctx)
+	models := s.modelFile(ctx)
+
+	var branchSum totals
+
+	branch, err := ctx.GetBranch()
+	if err == nil {
+		branchSum, _ = branchTotals(branch)
+	}
 
 	s.mu.Lock()
-	live := liveFile{Usage: s.usage, LSPs: s.lsps, MCPs: prompt.mcps(), Skills: prompt.skills, Todos: s.todos, Git: s.git}
+	live := liveFile{
+		Usage: s.usage, LSPs: s.lsps, MCPs: prompt.mcps(), Skills: prompt.skills, Todos: s.todos, Git: s.git,
+		Stats: s.speed.file(branchSum), Models: models,
+	}
 	s.last = live
 	s.mu.Unlock()
 

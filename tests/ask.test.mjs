@@ -1,4 +1,4 @@
-// question_ask e2e: drives the built pig-crush binary in tmux; the faux provider calls the tool with `Run: ext tool`.
+// ask e2e: drives the built pig-crush binary in tmux; the faux provider calls the tool with `Run: ext tool`.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { execFileSync } from 'node:child_process';
@@ -57,6 +57,8 @@ function stop() {
 }
 
 
+const sgr = (code, column, row, end = 'M') => type(`\x1b[<${code};${column};${row}${end}`);
+
 const submit = async (text) => {
   type(text);
   await sleep(150);
@@ -66,7 +68,7 @@ const submit = async (text) => {
 // The dark theme's accent: dark.json colors.accent = violet, as "r;g;b" for capture-pane -e.
 const primary = [0xa7, 0x98, 0xd7].join(';');
 
-const ask = (questions) => `Run: ext tool question_ask ${JSON.stringify({ questions })}`;
+const ask = (questions) => `Run: ext tool ask ${JSON.stringify({ questions })}`;
 
 const option = (label, description, preview) => ({ label, description, ...(preview ? { preview } : {}) });
 
@@ -91,7 +93,7 @@ const open = async (...questions) => {
   await until('the question dialog', () => screen().includes('Questions ╱'), 30_000);
 };
 
-describe('question_ask', () => {
+describe('ask', () => {
   before(async () => {
     start(120, 40);
     await until('the editor', () => screen().trim().length > 0, 60_000);
@@ -168,6 +170,48 @@ describe('question_ask', () => {
     enter();
     await until('the dialog closed', () => !screen().includes('Questions ╱'));
     await until('the typed answer reaches the model', () => screen().includes('Cockroach'), 30_000);
+  });
+
+  it('wheel moves the focus and a click on an option chooses it like enter', async () => {
+    await open(single);
+    assert.ok(screen().includes('▸ ○ Postgres (Recommended)'), screen());
+    sgr(65, 60, 20);
+    await until('the focus moved down', () => screen().includes('▸ ○ SQLite'));
+    sgr(64, 60, 20);
+    await until('the focus moved back up', () => screen().includes('▸ ○ Postgres (Recommended)'));
+    const row = rows().findIndex((line) => line.includes('○ SQLite'));
+    const column = rows()[row].indexOf('SQLite');
+    sgr(0, column + 1, row + 1);
+    sgr(0, column + 1, row + 1, 'm');
+    await until('the dialog closed', () => !screen().includes('Questions ╱'));
+    await until('the clicked answer reaches the model', () => screen().includes('SQLite') && screen().includes('Database'), 30_000);
+  });
+
+  it('a click on a multiple choice toggles and the Submit tab submits', async () => {
+    await open(single, second);
+    const at = (text) => {
+      const top = rows().findIndex((line) => line.includes('Questions ╱'));
+      const row = rows().findIndex((line, i) => i > top && line.includes(text));
+      return [rows()[row].indexOf(text) + 1, row + 1];
+    };
+    const click = (text) => {
+      const [column, row] = at(text);
+      sgr(0, column, row);
+      sgr(0, column, row, 'm');
+    };
+    click('SQLite');
+    await until('the second question', () => screen().includes('Which extras do you want?'));
+    click('Tracing');
+    await until('the toggle', () => screen().includes('☒ Tracing'));
+    click('Tracing');
+    await until('the toggle off', () => screen().includes('☐ Tracing'));
+    click('Metrics');
+    await until('the toggle on', () => screen().includes('☒ Metrics'));
+    click('Submit');
+    await until('the review tab', () => screen().includes('enter submit'));
+    click('Submit');
+    await until('the dialog closed', () => !screen().includes('Questions ╱'));
+    await until('the answers reach the model', () => screen().includes('SQLite') && screen().includes('Metrics'), 30_000);
   });
 
   it('reports a malformed call to the model instead of opening a dialog', async () => {

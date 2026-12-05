@@ -16,11 +16,11 @@ extensions:
 
   - name: crush-ask
     origins: [local:extensions/crush-ask]
-    tools: [question_ask]
+    tools: [ask]
 
   - name: crush-todo
     origins: [local:extensions/crush-todo]
-    tools: [todo_write]
+    tools: [todo]
 
 skills: []
 

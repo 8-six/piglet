@@ -70,6 +70,7 @@ const fixture = {
   lsps: [{ name: 'gopls', state: 'ready', errors: 2, warnings: 1 }],
   mcps: [{ name: 'filesystem', tools: 4 }],
   skills: ['commit', 'review'],
+  stats: { speeds: [10, 19.7], avg: 56.2, peak: 125, out: 2700, read: 23900000, write: 0, new: 282000, endedAt: 1 },
 };
 
 // The sidebar is the rightmost 31 cells of the terminal less the 1-cell margin.
@@ -85,6 +86,68 @@ describe('sidebar', () => {
     assert.ok(side.includes('█▀▀▀▄ ▀█▀ ▄▀▀▀▀'), side);
     assert.ok(!/CRUSH|Crush|Charm|PiG/.test(side), side);
     assert.ok(!side.includes('╱'), side);
+  });
+
+  it('shows the usage block without a header: bars always drawn, details folded until a click', async () => {
+    start(140, 50, fixture);
+    await until('the usage block', () => screen().includes('CACHE'), 60_000);
+    const side = sidebarRows(140).join('\n');
+    for (const want of ['CONTEXT', '█', '░', 'SPEED', '19.7 tok/s', 'CACHE', '% hit']) {
+      assert.ok(side.includes(want), `${want} missing\n${side}`);
+    }
+    assert.ok(!/^\s*Usage ─/m.test(side), side);
+    for (const hidden of ['avg 56.2', 'peak 125', 'read 23.9M', 'idle']) {
+      assert.ok(!side.includes(hidden), `${hidden} shows before the click\n${side}`);
+    }
+    assert.ok(side.indexOf('CONTEXT') > side.indexOf('◇'), 'the usage block sits below the model');
+    const click = (text) => {
+      const row = rowOf(text);
+      const column = rows()[row - 1].indexOf(text) + 1;
+      type(`\x1b[<0;${column};${row}M`);
+      type(`\x1b[<0;${column};${row}m`);
+    };
+    click('CACHE');
+    await until('the cache details', () => screen().includes('read 23.9M'));
+    assert.ok(screen().includes('write 0') && screen().includes('idle'), screen());
+    assert.ok(!screen().includes('avg 56.2'), 'SPEED stays folded');
+    click('SPEED');
+    await until('the speed details', () => screen().includes('avg 56.2'));
+    assert.ok(screen().includes('peak 125') && screen().includes('out 2.7k'), screen());
+    assert.ok(!screen().includes('New Session'), screen());
+  });
+
+  it('draws the card usage layout, always open, when usageStyle is card', async () => {
+    start(140, 50, fixture, (work) => {
+      const agent = join(work, '..', 'agent');
+      mkdirSync(join(agent, 'pig-crush'), { recursive: true });
+      writeFileSync(join(agent, 'pig-crush', 'settings.json'), '{"usageStyle":"card"}');
+    });
+    await until('the card', () => screen().includes('read 23.9M'), 60_000);
+    const side = sidebarRows(140).join('\n');
+    for (const want of ['CONTEXT', 'SPEED', 'CACHE', 'avg 56.2', 'peak 125', 'read 23.9M', 'new 282k']) {
+      assert.ok(side.includes(want), `${want} missing\n${side}`);
+    }
+  });
+
+  it('lists the sections in order, the to-do list last, and a double click on a header toggles once', async () => {
+    start(140, 50, fixture);
+    await until('the skills section', () => screen().includes('Skills ─'), 60_000);
+    const side = sidebarRows(140).join('\n');
+    const order = ['CONTEXT', 'LSPs ─', 'MCPs ─', 'Skills ─', 'Plan usage ─'];
+    order.reduce((last, want) => {
+      const at = side.indexOf(want);
+      assert.ok(at > last, `${want} out of order\n${side}`);
+      return at;
+    }, -1);
+    const header = rowOf('MCPs ─');
+    const column = rows()[header - 1].indexOf('MCPs') + 1;
+    for (let i = 0; i < 2; i += 1) {
+      type(`\x1b[<0;${column};${header}M`);
+      type(`\x1b[<0;${column};${header}m`);
+    }
+    await until('folded once', () => !screen().includes('4 tools'));
+    await sleep(700);
+    assert.ok(!screen().includes('4 tools'), 'a double click folds once and does not unfold again');
   });
 
   it('lists the sections and never Modified Files', async () => {

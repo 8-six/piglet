@@ -24,19 +24,27 @@ func (s *session) putModals(grid [][]segment) {
 		return
 	}
 
+	if s.choose.open {
+		blocks = append(blocks, s.chooserBlock())
+	}
+
 	for _, e := range s.dock {
 		switch n := e.node.(type) {
 		case fe.Selector:
+			s.syncFilter(e.id+"/selector", n.Query)
+			s.modal.Query = s.filterInput()
 			blocks = append(blocks, s.modal.Selector(s.palette, e.id, n, s.columns, s.rows))
 		case fe.Settings:
-			blocks = append(blocks, s.modal.Settings(s.palette, e.id, n, s.columns, s.rows))
+			blocks = append(blocks, s.settingsBlock(e.id, n))
 		default:
 		}
 	}
 
 	for _, e := range s.overlay {
 		if o, ok := e.node.(fe.Overlay); ok {
-			blocks = append(blocks, dialog.Overlay(s.palette, o, s.columns, s.rows))
+			block := dialog.Overlay(s.palette, o, s.columns, s.rows)
+			block.Node = e.id
+			blocks = append(blocks, block)
 		}
 	}
 
