@@ -1,0 +1,177 @@
+package dialog
+
+import (
+	"slices"
+	"strings"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/pig-crush/frontend/style"
+)
+
+// Row is one list entry.
+type Row struct {
+	Title, Info string
+	// Match are the rune indexes of Title the filter matched.
+	Match []int
+	// Hover marks the row under the pointer.
+	Hover bool
+}
+
+// split fits a row into width cells: one cell of padding on each side, the info column capped at half the line, the
+// title cut to what is left. gap is the blank run between them.
+func split(title, info string, width int) (cutTitle, cutInfo string, gap int) {
+	line := max(0, width-padCells)
+
+	infoWidth := 0
+
+	if info != "" {
+		if limit := line / halves; ansi.StringWidth(info)+2 > limit {
+			info = ansi.Truncate(info, max(0, limit-padCells), style.Ellipsis)
+		}
+
+		cutInfo = " " + info + " "
+		infoWidth = ansi.StringWidth(cutInfo)
+	}
+
+	cutTitle = ansi.Truncate(title, max(0, line-infoWidth), style.Ellipsis)
+
+	return cutTitle, cutInfo, max(0, line-ansi.StringWidth(cutTitle)-infoWidth)
+}
+
+// rowState is how a row is drawn.
+type rowState int
+
+const (
+	blurred rowState = iota
+	focused
+)
+
+// paint draws a row exactly width cells wide; the selected one is primary with onPrimary text.
+func (r Row) paint(palette style.Palette, width int, state rowState) string {
+	title, info, gap := split(r.Title, r.Info, width)
+	title = underline(title, r.Match)
+
+	if state == focused {
+		return palette.Fill(style.Primary, style.OnPrimary, " "+title+strings.Repeat(" ", gap)+info+" ")
+	}
+
+	if r.Hover {
+		gapText := strings.Repeat(" ", gap)
+
+		return " " + palette.FgHover(style.FgBase, title) + gapText + palette.FgHover(style.FgMostSubtle, info) + " "
+	}
+
+	return " " + palette.Fg(style.FgBase, title) + strings.Repeat(" ", gap) + palette.Fg(style.FgMostSubtle, info) + " "
+}
+
+// underline marks the runes at the given indexes; indexes cut off by truncation are ignored.
+func underline(text string, indexes []int) string {
+	if len(indexes) == 0 {
+		return text
+	}
+
+	var out strings.Builder
+
+	for i, r := range []rune(text) {
+		if slices.Contains(indexes, i) {
+			_, _ = out.WriteString("\x1b[4m" + string(r) + "\x1b[24m")
+
+			continue
+		}
+
+		_, _ = out.WriteRune(r)
+	}
+
+	return out.String()
+}
+
+// Matches returns the rune indexes of text that spell query as a case-insensitive subsequence, or nil when it does not.
+func Matches(text, query string) []int {
+	if query == "" {
+		return nil
+	}
+
+	want := []rune(strings.ToLower(query))
+
+	var found []int
+
+	for i, r := range []rune(strings.ToLower(text)) {
+		if len(found) < len(want) && r == want[len(found)] {
+			found = append(found, i)
+		}
+	}
+
+	if len(found) < len(want) {
+		return nil
+	}
+
+	return found
+}
+
+// Scroll keeps the selected row inside a window of rows; the zero value starts at the top.
+type Scroll struct{ Offset int }
+
+// Follow moves the window the least that shows selected, and returns its offset. selected -1 keeps the window.
+func (s *Scroll) Follow(total, selected, height int) int {
+	s.Offset = min(max(0, s.Offset), max(0, total-height))
+
+	if selected >= 0 && selected < s.Offset {
+		s.Offset = selected
+	} else if selected >= s.Offset+height {
+		s.Offset = selected - height + 1
+	}
+
+	return s.Offset
+}
+
+// Bar is the scrollbar column for a window of height rows over total rows from offset, or nil when everything fits.
+func Bar(palette style.Palette, height, total, offset int) []string {
+	if height <= 0 || total <= height {
+		return nil
+	}
+
+	thumb := max(1, height*height/total)
+	start := min(height-thumb, offset*(height-thumb)/(total-height))
+	bar := make([]string, height)
+
+	for i := range bar {
+		if i >= start && i < start+thumb {
+			bar[i] = palette.Fg(style.Secondary, style.ScrollbarThumb)
+		} else {
+			bar[i] = palette.Fg(style.Separator, style.ScrollbarTrack)
+		}
+	}
+
+	return bar
+}
+
+// List paints the rows in a window of height rows at offset, with a scrollbar column when they overflow. Each row is
+// width cells wide.
+func List(palette style.Palette, rows []Row, selected, offset, height, width int) []string {
+	bar := Bar(palette, height, len(rows), offset)
+	rowWidth := width
+
+	if bar != nil {
+		rowWidth--
+	}
+
+	end := min(len(rows), offset+height)
+	out := make([]string, 0, height)
+
+	for i := offset; i < end; i++ {
+		state := blurred
+		if i == selected {
+			state = focused
+		}
+
+		line := rows[i].paint(palette, rowWidth, state)
+		if bar != nil {
+			line += bar[i-offset]
+		}
+
+		out = append(out, line)
+	}
+
+	return out
+}

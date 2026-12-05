@@ -1,0 +1,110 @@
+package editor
+
+import (
+	"strings"
+	"unicode"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/pig-crush/frontend/style"
+)
+
+// State is what the agent is doing, which changes the placeholder and the hints.
+type State int
+
+// The states of the editor.
+const (
+	Ready State = iota
+	Working
+)
+
+// Hint is one key and what it does.
+type Hint struct{ Key, Desc string }
+
+// Hints are the keys the help row lists, most useful first; the row drops from the end when it is narrow.
+func Hints(state State) []Hint {
+	hints := []Hint{{"enter", "send"}, {"ctrl+j", "newline"}, {"ctrl+l", "model"}, {"ctrl+c", "quit"}}
+	if state == Working {
+		hints = append([]Hint{{"esc", "cancel"}}, hints...)
+	}
+
+	return hints
+}
+
+// Item is a status split into a bold key and a dim value.
+type Item struct{ Key, Value string }
+
+// StatusItems turns extension statuses into items: "·" and "•" split a status, and the first word of each part is its
+// key. Leading icons are dropped; an icon between words (a reset marker) becomes "·" so the numbers stay apart.
+func StatusItems(statuses []string) []Item {
+	var items []Item
+
+	for _, status := range statuses {
+		clean := strings.Map(func(r rune) rune {
+			if unicode.Is(unicode.So, r) || unicode.Is(unicode.Sk, r) {
+				return '\x01'
+			}
+
+			return r
+		}, ansi.Strip(status))
+
+		for _, part := range strings.FieldsFunc(clean, func(r rune) bool { return r == '·' || r == '•' }) {
+			part = strings.Join(strings.Fields(strings.TrimLeft(part, "\x01 ")), " ")
+			part = strings.Join(strings.Fields(strings.ReplaceAll(part, "\x01", " · ")), " ")
+
+			key, value, _ := strings.Cut(part, " ")
+			if key != "" {
+				items = append(items, Item{Key: key, Value: value})
+			}
+		}
+	}
+
+	return items
+}
+
+// HelpRow paints the row under the editor: status items, then the hints that fit, joined by "•". width is the chat
+// column; whatever does not fit is dropped from the end.
+func HelpRow(palette style.Palette, width int, statuses []string, state State) string {
+	sep := " " + palette.Fg(style.Separator, style.Bullet) + " "
+	sepWidth := ansi.StringWidth(" " + style.Bullet + " ")
+
+	var parts []string
+
+	used := 0
+
+	add := func(plain, painted string) bool {
+		need := ansi.StringWidth(plain)
+		if len(parts) > 0 {
+			need += sepWidth
+		}
+
+		if used+need > width {
+			return false
+		}
+
+		parts = append(parts, painted)
+		used += need
+
+		return true
+	}
+
+	for _, item := range StatusItems(statuses) {
+		painted := palette.Bold(style.FgMoreSubtle, item.Key)
+		if item.Value != "" {
+			painted += " " + palette.Fg(style.FgMostSubtle, item.Value)
+		}
+
+		if !add(strings.TrimSpace(item.Key+" "+item.Value), painted) {
+			return strings.Join(parts, sep)
+		}
+	}
+
+	for _, hint := range Hints(state) {
+		painted := palette.Fg(style.FgMoreSubtle, hint.Key) + " " + palette.Fg(style.FgMostSubtle, hint.Desc)
+		if !add(hint.Key+" "+hint.Desc, painted) {
+			break
+		}
+	}
+
+	return strings.Join(parts, sep)
+}

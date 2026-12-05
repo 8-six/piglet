@@ -1,0 +1,33 @@
+name: pig-crush
+description: >
+  PiG in the layout of Charm's Crush: chat and sidebar,
+  Crush tool cards, questions, to-do list and context screens.
+
+release:
+  version: 0.1.0
+
+build:
+  targets: [linux/amd64]
+
+extensions:
+  - name: crush
+    origins: [local:extensions/crush]
+    tools: []
+
+  - name: crush-ask
+    origins: [local:extensions/crush-ask]
+    tools: [question_ask]
+
+  - name: crush-todo
+    origins: [local:extensions/crush-todo]
+    tools: [todo_write]
+
+skills: []
+
+discovery:
+  extensions: [user, workspace]
+  skills: [user, workspace]
+
+slots:
+  frontend:
+    member: frontend

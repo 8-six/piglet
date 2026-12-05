@@ -1,0 +1,76 @@
+package frontend
+
+import (
+	"os"
+	"time"
+
+	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+
+	"github.com/8-six/pig-crush/frontend/layout"
+	"github.com/8-six/pig-crush/frontend/sidebar"
+)
+
+const livePoll = 500 * time.Millisecond
+
+// liveState follows the live file the crush extension writes for the session.
+type liveState struct {
+	sessionFile string
+	reader      sidebar.Reader
+	state       sidebar.Live
+}
+
+// refresh rereads the file when it changed and reports whether it did. The agent directory is looked up each time
+// because PiG sets the host facts only once its first fused extension connects.
+func (l *liveState) refresh(getenv func(string) string) bool {
+	path := os.Getenv(sidebar.OverrideEnv)
+
+	if path == "" {
+		dir, err := sdk.AgentDir()
+		if err != nil {
+			dir = getenv("PIG_CODING_AGENT_DIR")
+		}
+
+		path = sidebar.Path(dir, l.sessionFile)
+	}
+
+	state, changed := l.reader.Read(path)
+	l.state = state
+
+	return changed
+}
+
+// watchLive polls the live file and repaints when it changed or the sidebar's scrollbar needs to hide.
+func (s *session) watchLive() func() {
+	done := make(chan struct{})
+
+	go func() {
+		ticker := time.NewTicker(livePoll)
+		defer ticker.Stop()
+
+		for {
+			select {
+			case <-done:
+				return
+			case now := <-ticker.C:
+				s.mu.Lock()
+				if s.live.refresh(s.env.Getenv) || s.bar.Animating(now) {
+					_ = s.paint()
+				}
+				s.mu.Unlock()
+			}
+		}
+	}()
+
+	return func() { close(done) }
+}
+
+// sidebarRows draws the sidebar pane from the footer and the live file.
+func (s *session) sidebarRows(area layout.Rect, foot fe.Footer) []string {
+	return s.bar.Render(s.palette, sidebar.Input{
+		Footer:  foot,
+		Live:    s.live.state,
+		Version: s.env.Version,
+		Now:     time.Now(),
+	}, area.W, area.H)
+}

@@ -1,0 +1,120 @@
+// Package dialog draws Crush's dialog chrome: a rounded frame in the theme's primary colour, a title with a diagonal
+// fill, list rows and a help line, for PiG's selector, settings and overlay nodes.
+package dialog
+
+import (
+	"strings"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/pig-crush/frontend/style"
+)
+
+const (
+	// MaxWidth is the widest standard dialog, border included.
+	MaxWidth = 70
+	// MaxHeight is the tallest standard dialog, border included.
+	MaxHeight = 20
+
+	borderCells = 2 // one cell on each side, or one row on top and bottom
+	halves      = 2 // centring divides the free room by this
+	padCells    = 2 // one cell of padding on each side of a title, row or help line
+)
+
+// Frame is the content of one dialog; every part is already painted and no wider than the inner width.
+type Frame struct {
+	Title string
+	// TitleInfo sits right of the title, such as the tab radios; it is dropped when it does not fit.
+	TitleInfo string
+	Parts     []string
+	Help      string
+}
+
+// TitleLine is the title, a space and the diagonal fill up to width cells, the fill running from primary to secondary.
+// A title wider than width is cut with an ellipsis and has no fill.
+func TitleLine(palette style.Palette, title string, width int) string {
+	if ansi.StringWidth(title) > width {
+		return ansi.Truncate(title, width, style.Ellipsis)
+	}
+
+	fill := width - ansi.StringWidth(title) - 1
+	if fill <= 0 {
+		return title
+	}
+
+	return title + " " + palette.Gradient(style.Primary, style.Secondary, strings.Repeat(style.Diagonal, fill))
+}
+
+// Render draws f in a frame width cells wide, border included, and returns its rows.
+func Render(palette style.Palette, width int, f Frame) []string {
+	inner := max(0, width-borderCells)
+
+	var body []string
+
+	if f.Title != "" {
+		body = append(body, titleRow(palette, f, inner))
+	}
+
+	for _, part := range f.Parts {
+		body = append(body, strings.Split(part, "\n")...)
+	}
+
+	if f.Help != "" {
+		body = append(body, f.Help)
+	}
+
+	edge := func(s string) string { return palette.Fg(style.Primary, s) }
+	out := make([]string, 0, len(body)+borderCells)
+	out = append(out, edge("╭"+strings.Repeat("─", inner)+"╮"))
+
+	for _, row := range body {
+		out = append(out, edge("│")+padTo(row, inner)+edge("│"))
+	}
+
+	return append(out, edge("╰"+strings.Repeat("─", inner)+"╯"))
+}
+
+// titleRow pads the title by one cell on each side, as Crush does.
+func titleRow(palette style.Palette, f Frame, inner int) string {
+	room := max(0, inner-padCells)
+	info := f.TitleInfo
+
+	if info != "" && ansi.StringWidth(f.Title)+1+ansi.StringWidth(info) > room {
+		info = ""
+	}
+
+	title := palette.Fg(style.Primary, f.Title)
+
+	return " " + TitleLine(palette, title, max(0, room-ansi.StringWidth(info))) + info + " "
+}
+
+// padTo cuts or pads row to exactly width cells.
+func padTo(row string, width int) string {
+	if w := ansi.StringWidth(row); w > width {
+		return ansi.Truncate(row, width, "")
+	} else if w < width {
+		return row + strings.Repeat(" ", width-w)
+	}
+
+	return row
+}
+
+// Place is the top-left cell of a w x h block set in a columns x rows screen at anchor, one of Pi's overlay anchors;
+// anything else centres it.
+func Place(anchor string, columns, rows, w, h int) (x, y int) {
+	x, y = max(0, (columns-w)/halves), max(0, (rows-h)/halves)
+
+	if strings.HasPrefix(anchor, "top") {
+		y = 0
+	} else if strings.HasPrefix(anchor, "bottom") {
+		y = max(0, rows-h)
+	}
+
+	if strings.HasSuffix(anchor, "left") {
+		x = 0
+	} else if strings.HasSuffix(anchor, "right") {
+		x = max(0, columns-w)
+	}
+
+	return x, y
+}

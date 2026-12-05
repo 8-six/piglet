@@ -1,0 +1,487 @@
+package sidebar
+
+import (
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+	"time"
+
+	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/pig-crush/frontend/style"
+)
+
+func palette() style.Palette {
+	return style.Palette{style.Primary: "#ff0000", style.Secondary: "#0000ff", style.FgBase: "#ffffff"}
+}
+
+func plain(lines []string) []string {
+	out := make([]string, len(lines))
+	for i, line := range lines {
+		out[i] = ansi.Strip(line)
+	}
+
+	return out
+}
+
+func TestLogoByHeight(t *testing.T) {
+	tests := []struct {
+		name     string
+		height   int
+		wantRows int
+	}{
+		{name: "short sidebar gets the one-line form", height: 29, wantRows: 2},
+		{name: "tall sidebar gets the stacked form", height: 30, wantRows: 5},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			lines := plain(logoLines(palette(), 29, tt.height, "0.9.5"))
+			if len(lines) != tt.wantRows {
+				t.Fatalf("got %d rows, want %d:\n%s", len(lines), tt.wantRows, strings.Join(lines, "\n"))
+			}
+
+			for _, line := range lines {
+				if ansi.StringWidth(line) > 29 {
+					t.Errorf("row %q is wider than 29", line)
+				}
+			}
+		})
+	}
+}
+
+func TestLogoHasNoCrushOrTag(t *testing.T) {
+	for _, height := range []int{20, 40} {
+		text := strings.Join(plain(logoLines(palette(), 29, height, "0.9.5")), "\n")
+
+		for _, banned := range []string{"Charm", "CRUSH", "Crush", "PiG"} {
+			if strings.Contains(text, banned) {
+				t.Errorf("height %d: logo contains %q", height, banned)
+			}
+		}
+	}
+}
+
+func TestBigLogoSpellsPIG(t *testing.T) {
+	lines := plain(logoLines(palette(), 29, 40, "0.9.5"))
+	if got, want := lines[1], "█▀▀▀▄ ▀█▀ ▄▀▀▀▀"; got != want {
+		t.Errorf("first letter row = %q, want %q", got, want)
+	}
+
+	if !strings.HasSuffix(lines[0], "0.9.5") {
+		t.Errorf("meta row %q lacks the version", lines[0])
+	}
+}
+
+func TestLogoHasNoDiagonalFields(t *testing.T) {
+	for _, height := range []int{20, 40} {
+		if text := strings.Join(plain(logoLines(palette(), 29, height, "0.9.5")), "\n"); strings.Contains(text, "╱") {
+			t.Errorf("height %d: logo has diagonal fields:\n%s", height, text)
+		}
+	}
+}
+
+func TestContentSections(t *testing.T) {
+	in := Input{
+		Footer: fe.Footer{
+			SessionName: "Fix bug", Cwd: "~/work", GitBranch: "main", Model: "faux-1", ThinkingLevel: "xhigh",
+		},
+		Live: Live{
+			Usage:  &Usage{Limits: []Limit{{Label: "5h", Utilization: 3}}},
+			LSPs:   []LSP{{Name: "gopls", State: "ready", Errors: 2}},
+			MCPs:   []MCP{{Name: "fs", Tools: 4}},
+			Skills: []string{"commit"},
+			Tasks: []Task{
+				{Content: "Plan", Status: "completed"},
+				{Content: "Write tests", Status: "in_progress", ActiveForm: "Writing tests"},
+				{Content: "Ship", Status: "pending"},
+			},
+		},
+	}
+
+	text := strings.Join(plain(content(palette(), in, 29)), "\n")
+
+	order := []string{
+		"Fix bug", "main", "~/work", "◇ faux-1", "Reasoning X-High", "To-do ─", "✓ Plan", "→ Writing tests", "• Ship",
+		"Plan usage ─", "5h", "LSPs ─", "gopls", "E2",
+		"MCPs ─", "4 tools", "Skills ─", "▲ commit",
+	}
+	last := -1
+
+	for _, want := range order {
+		at := strings.Index(text, want)
+		if at <= last {
+			t.Fatalf("%q missing or out of order in:\n%s", want, text)
+		}
+
+		last = at
+	}
+
+	if strings.Contains(text, "Modified Files") {
+		t.Error("the sidebar lists modified files")
+	}
+}
+
+func TestContentEmptySections(t *testing.T) {
+	lines := plain(content(palette(), Input{}, 29))
+	text := strings.Join(lines, "\n")
+
+	if strings.Contains(text, "Plan usage") || strings.Contains(text, "To-do") {
+		t.Error("plan usage or the to-do list shows without data")
+	}
+
+	if got := strings.Count(text, none); got != 3 {
+		t.Errorf("None shown %d times, want 3 (LSPs, MCPs, Skills):\n%s", got, text)
+	}
+
+	if lines[0] != newSession {
+		t.Errorf("empty title shows %q, want %q", lines[0], newSession)
+	}
+}
+
+func TestTitleTruncatesToTwoRows(t *testing.T) {
+	lines := plain(titleLines(palette(), strings.Repeat("word ", 30), 10))
+	if len(lines) != 2 || !strings.HasSuffix(lines[1], style.Ellipsis) {
+		t.Errorf("title rows = %q", lines)
+	}
+}
+
+func TestShortenPath(t *testing.T) {
+	const home = "/home/me"
+
+	tests := []struct {
+		name, path string
+		width      int
+		want       string
+	}{
+		{name: "fits", path: home + "/Projects/pig", width: 30, want: "~/Projects/pig"},
+		{name: "outside home fits", path: "/srv/www/site", width: 30, want: "/srv/www/site"},
+		{name: "home itself", path: home, width: 5, want: "~"},
+		{name: "a sibling of home is not home", path: "/home/meow/x/y", width: 30, want: "/home/meow/x/y"},
+		{name: "left first", path: home + "/Projects/github/8-six/pig-crush", width: 29, want: "~/P/github/8-six/pig-crush"},
+		{name: "two shortened", path: home + "/Projects/github/8-six/pig-crush", width: 24, want: "~/P/g/8-six/pig-crush"},
+		{name: "all shortened", path: home + "/Projects/github/8-six/pig-crush", width: 17, want: "~/P/g/8/pig-crush"},
+		{name: "hidden keeps its dot", path: home + "/.config/nvim/lua/plugins", width: 18, want: "~/.c/n/lua/plugins"},
+		{name: "absolute", path: "/usr/local/share/applications", width: 22, want: "/u/l/s/applications"},
+		{name: "ellipsis last", path: home + "/Projects/github/8-six/pig-crush", width: 10, want: "…pig-crush"},
+		{name: "no room", path: home + "/x", width: 0, want: ""},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			got := ShortenPath(tt.path, home, tt.width)
+			if got != tt.want || ansi.StringWidth(got) > tt.width {
+				t.Errorf("ShortenPath(%q, %d) = %q, want %q", tt.path, tt.width, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestPathLinesShortenTheDirectory(t *testing.T) {
+	lines := plain(pathLines(palette(), fe.Footer{Cwd: "/srv/a/very/long/path/to/project"}, nil, 20))
+	got := lines[0]
+
+	if ansi.StringWidth(got) > 20 || !strings.HasSuffix(got, "/project") || !strings.HasPrefix(got, "/s/") {
+		t.Errorf("path = %q", got)
+	}
+}
+
+func TestGitMarks(t *testing.T) {
+	tests := []struct {
+		name string
+		git  *Git
+		want string
+	}{
+		{name: "not a repository", git: nil, want: ""},
+		{name: "clean", git: &Git{}, want: ""},
+		{name: "only what is not zero", git: &Git{Ahead: 2, Untracked: 1}, want: "⇡2 ?1"},
+		{
+			name: "everything",
+			git: &Git{
+				State: "rebase", Behind: 1, Ahead: 2, Stashes: 3, Conflicts: 4, Staged: 5, Unstaged: 6, Untracked: 7,
+			},
+			want: "rebase ⇣1 ⇡2 *3 ~4 +5 !6 ?7",
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := ansi.Strip(gitMarks(palette(), tt.git)); got != tt.want {
+				t.Errorf("marks = %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestBranchLineCarriesGitMarks(t *testing.T) {
+	f := fe.Footer{Cwd: "~/w", GitBranch: "main"}
+
+	got := plain(pathLines(palette(), f, &Git{Staged: 1, Unstaged: 2}, 40))
+	if got[0] != "main +1 !2" {
+		t.Errorf("branch line = %q", got[0])
+	}
+}
+
+func TestLiveReadsGitFromJSON(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "live.json")
+	writeLive(t, path, `{"git":{"state":"merge","behind":1,"ahead":2,"stashes":3,"conflicts":4,"staged":5,`+
+		`"unstaged":6,"untracked":7}}`)
+
+	var reader Reader
+
+	live, _ := reader.Read(path)
+	want := Git{State: "merge", Behind: 1, Ahead: 2, Stashes: 3, Conflicts: 4, Staged: 5, Unstaged: 6, Untracked: 7}
+
+	if live.Git == nil || *live.Git != want {
+		t.Errorf("git = %+v, want %+v", live.Git, want)
+	}
+}
+
+func TestModelLineWrapsProvider(t *testing.T) {
+	f := fe.Footer{Model: "a-rather-long-model", Provider: "anthropic"}
+
+	if got := plain(modelLines(palette(), f, 60)); got[0] != "◇ a-rather-long-model via anthropic" {
+		t.Errorf("wide = %q", got[0])
+	}
+
+	if got := plain(modelLines(palette(), f, 25)); got[1] != "via anthropic" {
+		t.Errorf("narrow = %q", got)
+	}
+}
+
+func TestContextLine(t *testing.T) {
+	f := fe.Footer{ContextUsage: fe.ContextUsage{Percent: 12.4, Tokens: 24500}, UsageTotals: fe.UsageTotals{Cost: 0.031}}
+	if got := ansi.Strip(contextLine(palette(), f)); got != "12% (24.5K) $0.03" {
+		t.Errorf("got %q", got)
+	}
+
+	f.ContextUsage.Percent = 91
+
+	if got := ansi.Strip(contextLine(palette(), f)); !strings.HasPrefix(got, style.WarningIcon+" 91%") {
+		t.Errorf("got %q, want a warning icon", got)
+	}
+}
+
+func TestTokens(t *testing.T) {
+	tests := map[int]string{950: "950", 1000: "1K", 24500: "24.5K", 3_000_000: "3M", 1_250_000: "1.2M"}
+	for n, want := range tests {
+		if got := tokens(n); got != want {
+			t.Errorf("tokens(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+func TestUntil(t *testing.T) {
+	now := time.Unix(1_000_000, 0)
+	tests := []struct {
+		name     string
+		deadline int64
+		want     string
+	}{
+		{"unknown", 0, ""},
+		{"past", now.Unix() - 5, ""},
+		{"minutes", now.Add(12 * time.Minute).Unix(), "12m"},
+		{"hours", now.Add(4*time.Hour + 5*time.Minute).Unix(), "4h"},
+		{"days", now.Add(5*24*time.Hour + time.Hour).Unix(), "5d"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := until(tt.deadline, now); got != tt.want {
+				t.Errorf("got %q, want %q", got, tt.want)
+			}
+		})
+	}
+}
+
+func TestRowGivesWayBeforeTitle(t *testing.T) {
+	r := row{icon: "●", title: "gopls", desc: "starting...", extra: "E12"}
+
+	tests := []struct {
+		width int
+		want  string
+	}{
+		{29, "● gopls starting... E12"},
+		{12, "● gopls E12"},
+		{8, "● g… E12"},
+		{6, "● gop…"},
+	}
+
+	for _, tt := range tests {
+		if got := ansi.Strip(r.render(palette(), tt.width)); got != tt.want {
+			t.Errorf("width %d: got %q, want %q", tt.width, got, tt.want)
+		}
+	}
+}
+
+func TestThumb(t *testing.T) {
+	tests := []struct {
+		name                string
+		total, view, offset int
+		wantStart, wantSize int
+	}{
+		{"fits", 10, 10, 0, 0, 0},
+		{"top", 40, 10, 0, 0, 2},
+		{"bottom", 40, 10, 30, 8, 2},
+		{"middle", 40, 10, 15, 4, 2},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			start, size := thumb(tt.total, tt.view, tt.offset)
+			if start != tt.wantStart || size != tt.wantSize {
+				t.Errorf("thumb = (%d, %d), want (%d, %d)", start, size, tt.wantStart, tt.wantSize)
+			}
+		})
+	}
+}
+
+func TestScrollbarAutoHides(t *testing.T) {
+	var bar Sidebar
+
+	now := time.Unix(100, 0)
+	in := Input{Now: now, Live: Live{Skills: slices.Repeat([]string{"s"}, 60)}}
+	count := func(lines []string) int { return strings.Count(strings.Join(lines, ""), style.ScrollbarTrack+"\x1b") }
+
+	bar.Render(palette(), in, 31, 30)
+	bar.Scroll(5, now)
+
+	in.Now = now.Add(time.Second)
+
+	if lines := bar.Render(palette(), in, 31, 30); !strings.Contains(strings.Join(lines, ""), style.ScrollbarThumb) {
+		t.Error("scrollbar hidden right after scrolling")
+	}
+
+	in.Now = now.Add(scrollbarHold + time.Millisecond)
+
+	lines := bar.Render(palette(), in, 31, 30)
+	if strings.Contains(strings.Join(lines, ""), style.ScrollbarThumb) || count(lines) != 0 {
+		t.Error("scrollbar still shown after the hold")
+	}
+}
+
+func TestScrollClampsAndKeepsLogo(t *testing.T) {
+	var bar Sidebar
+
+	in := Input{Live: Live{Skills: slices.Repeat([]string{"skill"}, 50)}}
+	first := plain(bar.Render(palette(), in, 31, 40))
+
+	bar.Scroll(1000, time.Now())
+
+	last := plain(bar.Render(palette(), in, 31, 40))
+	if len(last) != 40 {
+		t.Fatalf("rendered %d rows, want 40", len(last))
+	}
+
+	if !slices.Equal(first[:5], last[:5]) {
+		t.Error("the logo scrolled")
+	}
+
+	if got := strings.TrimRight(last[39], " ┃│"); !strings.HasSuffix(got, "skill") {
+		t.Errorf("last row = %q, want the final skill", got)
+	}
+
+	bar.Scroll(-5000, time.Now())
+
+	in.Now = time.Now().Add(time.Hour)
+
+	if again := plain(bar.Render(palette(), in, 31, 40)); !slices.Equal(first, again) {
+		t.Error("scrolling back to the top does not restore the first view")
+	}
+}
+
+func TestHeaderDetails(t *testing.T) {
+	f := fe.Footer{Cwd: "~/a/b/c/d/e/f", GitBranch: "main", ContextUsage: fe.ContextUsage{Percent: 12}}
+	got := plain(HeaderDetails(palette(), f, Live{LSPs: []LSP{{Errors: 2}, {Errors: 1}}, Git: &Git{Ahead: 1}}, 40))
+	want := []string{"main ⇡1 ~/a/b/c/d/e/f", "E3", "12%"}
+
+	if !slices.Equal(got, want) {
+		t.Errorf("details = %q, want %q", got, want)
+	}
+}
+
+func TestHeaderDetailsShortenThePathToTheRoom(t *testing.T) {
+	f := fe.Footer{Cwd: "~/Projects/github/8-six/pig-crush", GitBranch: "main", ContextUsage: fe.ContextUsage{Percent: 12}}
+
+	got := plain(HeaderDetails(palette(), f, Live{}, 38))
+	if got[0] != "main ~/P/g/8-six/pig-crush" {
+		t.Errorf("details = %q", got)
+	}
+}
+
+func writeLive(t *testing.T, path, text string) {
+	t.Helper()
+
+	err := os.WriteFile(path, []byte(text), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func TestReaderToleratesMissingAndPartialFiles(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "live.json")
+
+	var reader Reader
+
+	if live, changed := reader.Read(path); changed || live.Usage != nil {
+		t.Fatalf("missing file: live=%+v changed=%v", live, changed)
+	}
+
+	writeLive(t, path, `{"mcps":[{"name":"fs","tools":2}]}`)
+
+	live, changed := reader.Read(path)
+	if !changed || len(live.MCPs) != 1 || live.Usage != nil || len(live.Skills) != 0 {
+		t.Fatalf("partial file: live=%+v changed=%v", live, changed)
+	}
+
+	if _, changed := reader.Read(path); changed {
+		t.Error("unchanged file reported as changed")
+	}
+
+	writeLive(t, path, `{"mcps": [`)
+
+	if live, changed := reader.Read(path); !changed || len(live.MCPs) != 0 {
+		t.Errorf("broken file: live=%+v changed=%v", live, changed)
+	}
+}
+
+func TestReaderReportsRemoval(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "live.json")
+	writeLive(t, path, `{}`)
+
+	var reader Reader
+
+	reader.Read(path)
+
+	err := os.Remove(path)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, changed := reader.Read(path); !changed {
+		t.Error("removing the file is a change")
+	}
+
+	if _, changed := reader.Read(path); changed {
+		t.Error("a file that stays missing is not a change")
+	}
+}
+
+func TestPath(t *testing.T) {
+	if Path("", "s.jsonl") != "" || Path("/agent", "") != "" {
+		t.Error("an unknown directory or session must give no path")
+	}
+
+	a, b := Path("/agent", "a.jsonl"), Path("/agent", "b.jsonl")
+	if a == b || filepath.Dir(a) != "/agent/pig-crush/live" {
+		t.Errorf("paths %q, %q", a, b)
+	}
+
+	// The crush extension writes to this path (extensions/crush TestLivePath pins the same value).
+	if got, want := Path("/agent", "/s/a.jsonl"), "/agent/pig-crush/live/97b4892a2cfd3e40.json"; got != want {
+		t.Errorf("Path = %q, want %q", got, want)
+	}
+}

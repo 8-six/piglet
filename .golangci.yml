@@ -1,0 +1,81 @@
+version: "2"
+
+run:
+  timeout: 5m
+  tests: true
+
+linters:
+  default: all
+
+  disable:
+    - depguard # no import allow-list in this project
+    - exhaustruct # zero values are the default style (AGENTS.md)
+    - exhaustruct_v5 # same linter, v5 name
+    - gomodguard # deprecated; no module deny-list here
+    - ireturn # Frontend() must return the SDK interface
+    - nonamedreturns
+    - paralleltest
+    - testpackage # tests may sit next to unexported code
+    - tparallel
+    - varnamelen # short loop variables are idiomatic; long names are enforced by review
+    - wsl # replaced by wsl_v5
+    - wrapcheck # errors are wrapped where context is added, not at every boundary
+
+  settings:
+    cyclop:
+      max-complexity: 12
+
+    funlen:
+      lines: 60
+      statements: 40
+
+    gocognit:
+      min-complexity: 15
+
+    lll:
+      line-length: 120
+
+    nestif:
+      min-complexity: 4
+
+    revive:
+      enable-all-rules: true
+      rules:
+        - name: add-constant
+          disabled: true
+        - name: cognitive-complexity
+          disabled: true
+        - name: cyclomatic
+          disabled: true
+        - name: function-length
+          disabled: true
+        - name: line-length-limit
+          disabled: true
+        - name: max-public-structs
+          disabled: true
+        - name: unused-receiver
+          disabled: true
+
+    wsl_v5:
+      allow-first-in-block: true
+      allow-whole-block: false
+      branch-max-lines: 2
+
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [dupl, funlen, goconst, maintidx]
+
+formatters:
+  enable:
+    - gci
+    - gofmt
+    - gofumpt
+    - goimports
+
+  settings:
+    gci:
+      sections:
+        - standard
+        - default
+        - localmodule

@@ -1,0 +1,79 @@
+// Layout e2e: drives the built pig-crush binary in tmux with PiG's faux provider.
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+
+const binary = process.env.PIG_CRUSH_BINARY;
+if (!binary) throw new Error('PIG_CRUSH_BINARY must name the built pig-crush binary (just test-e2e sets it)');
+
+let session = '';
+let dir = '';
+const tmux = (...args) => execFileSync('tmux', args, { encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
+const type = (text) => tmux('send-keys', '-t', session, '-l', text);
+const enter = () => tmux('send-keys', '-t', session, 'Enter');
+const key = (name) => tmux('send-keys', '-t', session, name);
+const screen = () => tmux('capture-pane', '-p', '-t', session);
+const rows = () => screen().split('\n');
+const resize = (x, y) => tmux('resize-window', '-t', session, '-x', String(x), '-y', String(y));
+const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
+const has = (text) => () => screen().includes(text);
+const rowOf = (text) => rows().findIndex((row) => row.includes(text)) + 1;
+
+async function until(what, ready, ms = 20_000) {
+  const deadline = Date.now() + ms;
+  while (!ready()) {
+    assert.ok(Date.now() < deadline, `timed out waiting for ${what}\n--- screen ---\n${screen()}`);
+    await sleep(50);
+  }
+}
+
+function goCaches() {
+  const [GOCACHE, GOMODCACHE] = execFileSync('go', ['env', 'GOCACHE', 'GOMODCACHE'], { encoding: 'utf8' }).trim().split('\n');
+  return { GOCACHE, GOMODCACHE };
+}
+
+function start(width, height) {
+  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
+  const env = {
+    HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
+    PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
+    TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
+    ...goCaches(),
+  };
+  const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
+  tmux('new-session', '-d', '-s', session, '-x', String(width), '-y', String(height), '-c', join(dir, 'work'),
+    `env ${exports} '${binary}' --model test-faux/faux-1`);
+}
+
+function stop() {
+  try { tmux('kill-session', '-t', session); } catch { /* already gone */ }
+  rmSync(dir, { recursive: true, force: true });
+}
+
+import { after, before, describe, it } from 'node:test';
+
+describe('layout', () => {
+  before(async () => {
+    start(140, 40);
+    await until('the first frame', () => screen().trim().length > 0, 60_000);
+  });
+  after(stop);
+
+  it('keeps the sidebar at 140x40', async () => {
+    await until('the sidebar model line', () => /◇ .*faux-1/.test(screen()));
+    const sidebar = rows().filter((row) => row.length > 100 && /◇/.test(row.slice(100)));
+    assert.ok(sidebar.length > 0, screen());
+  });
+
+  it('switches to the compact header below 120x30 and back', async () => {
+    resize(100, 28);
+    await until('the compact header', () => rows().slice(0, 3).some((row) => row.includes('╱')));
+    assert.ok(!rows().some((row) => row.length > 80 && /◇ .*faux-1/.test(row.slice(70))), screen());
+    resize(140, 40);
+    await until('the sidebar again', () => rows().some((row) => /◇ .*faux-1/.test(row.slice(100))));
+  });
+});

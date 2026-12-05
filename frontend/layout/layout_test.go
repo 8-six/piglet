@@ -1,0 +1,117 @@
+package layout
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/pig-crush/frontend/style"
+)
+
+func TestComputeSizes(t *testing.T) {
+	tests := []struct {
+		name          string
+		width, height int
+		want          Geometry
+	}{
+		{
+			name: "full at the breakpoint", width: 120, height: 30,
+			want: Geometry{
+				Chat:    Rect{1, 1, 85, 21},
+				Sidebar: Rect{88, 1, 31, 28},
+				Editor:  Rect{1, 23, 85, 5},
+				Status:  Rect{0, 28, 87, 2},
+			},
+		},
+		{
+			name: "compact when narrow", width: 119, height: 40,
+			want: Geometry{
+				Compact: true,
+				Header:  Rect{1, 1, 117, 1},
+				Chat:    Rect{1, 3, 116, 30},
+				Editor:  Rect{1, 33, 116, 5},
+				Status:  Rect{0, 38, 119, 2},
+			},
+		},
+		{
+			name: "full when wide", width: 200, height: 50,
+			want: Geometry{
+				Chat:    Rect{1, 1, 165, 41},
+				Sidebar: Rect{168, 1, 31, 48},
+				Editor:  Rect{1, 43, 165, 5},
+				Status:  Rect{0, 48, 167, 2},
+			},
+		},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := Compute(tt.width, tt.height, EditorRows); got != tt.want {
+				t.Errorf("Compute(%d, %d) = %+v, want %+v", tt.width, tt.height, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestComputeCompactWhenShort(t *testing.T) {
+	if got := Compute(160, 29, EditorRows); !got.Compact || got.Sidebar.W != 0 {
+		t.Errorf("160x29 = %+v, want compact without a sidebar", got)
+	}
+}
+
+func TestComputeNeverNegativeNorOutside(t *testing.T) {
+	for width := range 140 {
+		for height := range 40 {
+			geo := Compute(width, height, EditorRows)
+
+			for name, r := range map[string]Rect{
+				"header": geo.Header, "chat": geo.Chat, "sidebar": geo.Sidebar, "editor": geo.Editor, "status": geo.Status,
+			} {
+				if !inside(r, width, height) {
+					t.Fatalf("%dx%d: %s = %+v outside the terminal", width, height, name, r)
+				}
+			}
+
+			if geo.Editor.W > 0 && geo.Chat.Bottom() > geo.Editor.Y {
+				t.Fatalf("%dx%d: chat %+v overlaps editor %+v", width, height, geo.Chat, geo.Editor)
+			}
+		}
+	}
+}
+
+func TestHeaderFitsWidth(t *testing.T) {
+	details := []string{"~/Projects/pig-crush", "12%"}
+
+	for _, width := range []int{0, 1, 4, 5, 10, 30, 80, 117} {
+		line := Header(style.Palette{}, width, details)
+		if got := ansi.StringWidth(line); got > width {
+			t.Errorf("width %d: header is %d cells: %q", width, got, line)
+		}
+	}
+}
+
+func TestHeaderContent(t *testing.T) {
+	line := ansi.Strip(Header(style.Palette{}, 40, []string{"a", "b"}))
+
+	if !strings.HasPrefix(line, "PIG ╱") || !strings.HasSuffix(line, "a • b") {
+		t.Errorf("header = %q, want wordmark, diagonals, then details joined by bullets", line)
+	}
+
+	if got := ansi.StringWidth(line); got != 40 {
+		t.Errorf("header is %d cells, want 40", got)
+	}
+}
+
+// inside reports whether r is a valid rect within the terminal; an empty rect is valid wherever it sits.
+func inside(r Rect, width, height int) bool {
+	if r.W < 0 || r.H < 0 {
+		return false
+	}
+
+	if r.W == 0 || r.H == 0 {
+		return true
+	}
+
+	return r.X >= 0 && r.Y >= 0 && r.Right() <= width && r.Bottom() <= height
+}

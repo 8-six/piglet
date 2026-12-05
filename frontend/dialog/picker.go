@@ -1,0 +1,267 @@
+package dialog
+
+import (
+	"slices"
+	"strings"
+
+	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/pig-crush/frontend/style"
+)
+
+const (
+	// chrome is what a picker spends besides its list: border, title, blank, input, blank, list margin, help.
+	chrome        = 8
+	chromeNoInput = 6
+
+	placeholder = "Type to filter"
+
+	promptCells = 3 // " > "
+	cursorCells = 1
+	minTabs     = 2 // a single view needs no tab strip
+)
+
+// Modal keeps what a dialog remembers between frames: its scroll position, reset when PiG shows another node.
+type Modal struct {
+	id     string
+	scroll Scroll
+	hover  string // id of the item under the pointer
+}
+
+// SetHover marks the item under the pointer, "" for none, and reports whether that changed.
+func (m *Modal) SetHover(item string) bool {
+	changed := m.hover != item
+	m.hover = item
+
+	return changed
+}
+
+// Block is a drawn dialog and where it goes.
+type Block struct {
+	Lines []string
+	X, Y  int
+	// List is the clickable list of a selector or settings dialog; nil for every other block.
+	List *ListHit
+}
+
+// ListHit tells where a dialog's rows are and which item each one is.
+type ListHit struct {
+	Node     string   // id of the node to Act on
+	Top      int      // line of the block holding the first drawn row
+	Rows     []string // item id of each drawn row
+	Items    []string // item id of every row, drawn or not
+	Selected int      // index into Items, -1 for none
+}
+
+// Selector draws a PiG selector as Crush's picker dialog, centred in a columns x rows screen.
+func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, columns, rows int) Block {
+	list := make([]Row, 0, len(sel.Items))
+	ids := make([]string, 0, len(sel.Items))
+
+	for _, item := range sel.Items {
+		list = append(list, Row{
+			Title: strings.Repeat("  ", item.Depth) + item.Label,
+			Info:  info(item),
+			Match: Matches(item.Label, sel.Query),
+		})
+		ids = append(ids, item.ID)
+	}
+
+	selected := slices.IndexFunc(sel.Items, func(item fe.SelectorItem) bool { return item.ID == sel.Selected })
+	hints := []Hint{{"enter", "select"}, {keyEsc, "cancel"}, {"↑/↓", "choose"}}
+
+	if len(sel.Tabs) >= minTabs {
+		hints = append(hints, Hint{"tab", "switch"})
+	}
+
+	return m.picker(palette, id, picker{
+		node:       id,
+		ids:        ids,
+		title:      sel.Title,
+		info:       radios(palette, sel.Tabs, sel.Tab),
+		heading:    notes(palette, sel),
+		searchable: sel.Searchable,
+		query:      sel.Query,
+		rows:       list,
+		selected:   selected,
+		loading:    sel.Loading,
+		hints:      hints,
+	}, columns, rows)
+}
+
+// Settings draws PiG's settings list the same way, each value in the info column.
+func (m *Modal) Settings(palette style.Palette, id string, set fe.Settings, columns, rows int) Block {
+	list := make([]Row, 0, len(set.Items))
+	ids := make([]string, 0, len(set.Items))
+
+	for _, item := range set.Items {
+		list = append(list, Row{Title: item.Label, Info: item.Value, Match: Matches(item.Label, set.Query)})
+		ids = append(ids, item.ID)
+	}
+
+	selected := slices.IndexFunc(set.Items, func(item fe.Setting) bool { return item.ID == set.Selected })
+
+	return m.picker(palette, id, picker{
+		node:       id,
+		ids:        ids,
+		title:      "Settings",
+		searchable: set.Searchable,
+		query:      set.Query,
+		rows:       list,
+		selected:   selected,
+		hints:      []Hint{{"enter", "change"}, {keyEsc, "close"}, {"↑/↓", "choose"}},
+	}, columns, rows)
+}
+
+// picker is everything a list dialog shows.
+type picker struct {
+	node        string
+	ids         []string // item id of each row
+	title, info string
+	heading     []string
+	searchable  bool
+	query       string
+	rows        []Row
+	selected    int
+	loading     bool
+	hints       []Hint
+}
+
+func (m *Modal) picker(palette style.Palette, id string, p picker, columns, rows int) Block {
+	if m.id != id {
+		m.id, m.scroll = id, Scroll{}
+	}
+
+	width := max(0, min(MaxWidth, columns))
+	inner := max(0, width-borderCells)
+
+	space := chromeNoInput
+	if p.searchable {
+		space = chrome
+	}
+
+	space += len(p.heading)
+
+	height := min(len(p.rows), max(1, min(MaxHeight, rows)-space))
+	offset := m.scroll.Follow(len(p.rows), p.selected, height)
+
+	for i := range p.rows {
+		p.rows[i].Hover = m.hover != "" && p.ids[i] == m.hover
+	}
+
+	var parts []string
+
+	listTop := -1
+
+	if p.searchable {
+		parts = append(parts, "", input(palette, p.query, inner), "")
+	} else {
+		parts = append(parts, "")
+	}
+
+	for _, note := range p.heading {
+		parts = append(parts, ansi.Truncate(note, inner, style.Ellipsis))
+	}
+
+	switch {
+	case p.loading && len(p.rows) == 0:
+		parts = append(parts, palette.Fg(style.FgMostSubtle, " "+style.Spinner+" Loading"))
+	case len(p.rows) == 0:
+		parts = append(parts, palette.Fg(style.FgMostSubtle, " No matches."))
+	default:
+		listTop = len(parts)
+		parts = append(parts, List(palette, p.rows, p.selected, offset, height, inner)...)
+	}
+
+	parts = append(parts, "")
+
+	lines := Render(palette, width, Frame{
+		Title:     p.title,
+		TitleInfo: p.info,
+		Parts:     []string{strings.Join(parts, "\n")},
+		Help:      HelpLine(palette, p.hints, inner),
+	})
+
+	x, y := Place("", columns, rows, width, len(lines))
+
+	return Block{Lines: lines, X: x, Y: y, List: p.hit(listTop, offset, height)}
+}
+
+// hit describes the drawn rows for clicks; listTop is the first row among the parts, -1 when no list shows.
+func (p picker) hit(listTop, offset, height int) *ListHit {
+	if listTop < 0 {
+		return nil
+	}
+
+	top := listTop + 1 // the top border
+	if p.title != "" {
+		top++
+	}
+
+	return &ListHit{
+		Node: p.node, Top: top, Items: p.ids, Selected: p.selected,
+		Rows: p.ids[offset:min(len(p.ids), offset+height)],
+	}
+}
+
+// input is the filter row: a prompt, the query or the placeholder, and a block cursor.
+func input(palette style.Palette, query string, width int) string {
+	prompt := " " + palette.Fg(style.Primary, ">") + " "
+
+	if query == "" {
+		hint := ansi.Truncate(palette.Fg(style.FgMostSubtle, placeholder), max(0, width-promptCells-cursorCells), "")
+
+		return prompt + "\x1b[7m \x1b[27m" + hint
+	}
+
+	return prompt + ansi.Truncate(palette.Fg(style.FgBase, query)+"\x1b[7m \x1b[27m", max(0, width-promptCells), "")
+}
+
+func info(item fe.SelectorItem) string {
+	switch {
+	case item.Checked && item.Detail != "":
+		return item.Detail + " " + style.Check
+	case item.Checked:
+		return style.Check
+	default:
+		return item.Detail
+	}
+}
+
+// notes are the lines between the title and the list: the description, the status, and an open confirm question.
+func notes(palette style.Palette, sel fe.Selector) []string {
+	var out []string
+
+	for _, text := range []string{sel.Description, sel.Status} {
+		if text != "" {
+			out = append(out, palette.Fg(style.FgSubtle, " "+text))
+		}
+	}
+
+	if sel.Confirm != "" {
+		out = append(out, palette.Fg(style.Warning, " "+sel.Confirm+" (y/n)"))
+	}
+
+	return out
+}
+
+// radios is the tab strip Crush puts right of the commands title: a filled radio for the open tab.
+func radios(palette style.Palette, tabs []fe.SelectorTab, current string) string {
+	if len(tabs) < minTabs {
+		return ""
+	}
+
+	parts := make([]string, 0, len(tabs))
+
+	for _, tab := range tabs {
+		glyph := style.RadioOff
+		if tab.ID == current {
+			glyph = style.RadioOn
+		}
+
+		parts = append(parts, palette.Fg(style.FgSubtle, " "+glyph+" "+tab.Label))
+	}
+
+	return strings.Join(parts, " ")
+}
