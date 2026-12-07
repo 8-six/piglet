@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 )
 
 // ErrCompressArgs reports missing compression IDs or summary.
@@ -13,12 +15,12 @@ var ErrCompressArgs = errors.New("tool_call_ids and summary are required")
 // returns the entry to save and the number of calls. A protected tool's output is left as it is when the request is
 // built.
 func (s *State) Compress(params map[string]any) (Entry, int, error) {
-	summary := strings.TrimSpace(str(params["summary"]))
+	summary := strings.TrimSpace(value.As[string](params["summary"]))
 
 	var ids []string
 
 	for _, v := range list(params["tool_call_ids"]) {
-		if id := str(v); id != "" {
+		if id := value.As[string](v); id != "" {
 			ids = append(ids, id)
 		}
 	}

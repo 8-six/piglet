@@ -66,3 +66,17 @@ func TestFilterKeepsAllowedAndDropsBlockedDomains(t *testing.T) {
 		t.Errorf("max 2 kept %d", len(got))
 	}
 }
+
+func TestWithSitesTurnsDomainFiltersIntoOperators(t *testing.T) {
+	q := Query{Text: "go generics", Allowed: []string{"go.dev", "github.com"}, Blocked: []string{"spam.example"}}
+	got := withSites(q)
+
+	want := "go generics (site:go.dev OR site:github.com) -site:spam.example"
+	if got != want {
+		t.Errorf("withSites = %q, want %q", got, want)
+	}
+
+	if got := withSites(Query{Text: "plain"}); got != "plain" {
+		t.Errorf("withSites without filters = %q", got)
+	}
+}

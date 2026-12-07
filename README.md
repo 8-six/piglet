@@ -16,7 +16,7 @@ Piglet: a frontend plus extensions, built into one binary:
 - `crush-agents`, `crush-bg-tasks`, `crush-cache-aware-prune` and `crush-claude-agent`, described below.
 
 `extensions/crush-shared` is not an extension: it holds the helpers the extensions share (row text, Crush cards, the
-test host).
+settings page and its announcer, the web tools' bus types, typed reads of loose JSON values, and the test host).
 
 Linux amd64 only. Built on PiG 0.9.5 (the commit is pinned in the `Justfile` as `pig_commit`). Crush is a visual and
 behavioural reference only; no Crush code is used. Where pig-crush differs from Crush, `docs/inconsistencies.md` says

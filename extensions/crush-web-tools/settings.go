@@ -5,8 +5,8 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
-	"sync"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/settingspage"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-web-tools/internal/search"
@@ -107,7 +107,7 @@ func backendOf(ctx sdk.Context, c config) search.Backend {
 
 // announcer publishes the settings page at session start and whenever the crush extension asks for the pages again.
 func announcer() sdk.EventFunc {
-	var once sync.Once
+	var pages settingspage.Announcer
 
 	return func(ctx sdk.Context, _ map[string]any) (any, error) {
 		path := configPath()
@@ -117,13 +117,7 @@ func announcer() sdk.EventFunc {
 
 		page := settingsPage(path)
 
-		once.Do(func() {
-			_, _ = ctx.Events().On(SettingsRequest, func(ctx sdk.Context, _ any) error {
-				return ctx.Events().Emit(SettingsChannel, page)
-			})
-		})
-
-		_ = ctx.Events().Emit(SettingsChannel, page)
+		pages.Announce(ctx, page)
 
 		return nil, nil
 	}

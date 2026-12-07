@@ -53,7 +53,12 @@ func (p Palette) Fill(background, text Token, s string) string {
 
 // Bold is Fg in bold.
 func (p Palette) Bold(token Token, s string) string {
-	return "\x1b[1m" + p.Fg(token, s) + "\x1b[22m"
+	return Strong(p.Fg(token, s))
+}
+
+// Strong is s in bold, whatever colours it already carries; the one place the bold escape is written.
+func Strong(s string) string {
+	return "\x1b[1m" + s + "\x1b[22m"
 }
 
 func (p Palette) rgb(token Token) ([3]int, bool) {

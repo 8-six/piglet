@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
@@ -38,7 +39,10 @@ type modelEntry struct {
 
 // entryOf reads a model object of PiG's registry; ok is false for one without a provider or an id.
 func entryOf(model map[string]any) (entry modelEntry, ok bool) {
-	entry = modelEntry{Provider: str(model["provider"]), ID: str(model["id"]), Name: str(model["name"])}
+	entry = modelEntry{
+		Provider: value.As[string](model["provider"]), ID: value.As[string](model["id"]),
+		Name: value.As[string](model["name"]),
+	}
 	switch n := model["contextWindow"].(type) {
 	case float64:
 		entry.ContextWindow = int(n)
@@ -126,7 +130,7 @@ func (s *state) modelFile(ctx sdk.Context) *modelFile {
 
 // defaultModel is the saved provider-qualified default, when both settings are present.
 func defaultModel(settings sdk.Settings) string {
-	provider, model := str(settings["defaultProvider"]), str(settings["defaultModel"])
+	provider, model := value.As[string](settings["defaultProvider"]), value.As[string](settings["defaultModel"])
 	if provider == "" || model == "" {
 		return ""
 	}

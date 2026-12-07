@@ -38,3 +38,17 @@ func TestOtherSelectorsKeepTheirTitle(t *testing.T) {
 		t.Errorf("a plain selector was redrawn:\n%s", text)
 	}
 }
+
+func TestPermissionSelectorKeepsAMultiLineSubjectOnOneRow(t *testing.T) {
+	var modal Modal
+
+	sel := fe.Selector{
+		Title: "Allow bash? cat <<EOF\nhi\nEOF (rule bash *)",
+		Items: []fe.SelectorItem{{ID: "Allow", Label: "Allow"}},
+	}
+
+	text := ansi.Strip(strings.Join(modal.Selector(style.Palette{}, "s", sel, 100, 40).Lines, "\n"))
+	if !strings.Contains(text, "Subject  cat <<EOF^Jhi^JEOF") {
+		t.Errorf("dialog did not keep the subject on one row:\n%s", text)
+	}
+}

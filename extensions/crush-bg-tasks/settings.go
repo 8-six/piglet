@@ -1,8 +1,7 @@
 package crushbash
 
 import (
-	"sync"
-
+	"github.com/8-six/pig-crush/extensions/crush-shared/settingspage"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-bg-tasks/internal/settings"
@@ -16,7 +15,7 @@ const (
 
 // announcer publishes the settings page for the frontend, and again whenever the frontend asks for the pages.
 func announcer() func(sdk.Context) {
-	var once sync.Once
+	var pages settingspage.Announcer
 
 	return func(ctx sdk.Context) {
 		dir, err := sdk.AgentDir()
@@ -26,13 +25,7 @@ func announcer() func(sdk.Context) {
 
 		page := settingsPage(dir)
 
-		once.Do(func() {
-			_, _ = ctx.Events().On("pig-crush:settings:request", func(c sdk.Context, _ any) error {
-				return c.Events().Emit("pig-crush:settings", page)
-			})
-		})
-
-		_ = ctx.Events().Emit("pig-crush:settings", page)
+		pages.Announce(ctx, page)
 	}
 }
 

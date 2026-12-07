@@ -16,10 +16,7 @@ import (
 func TestEveryOverlayDrawsTheSharedFooter(t *testing.T) {
 	var files []string
 
-	globs := []string{
-		"../*.go", "*.go", "../quota/*.go", "../checkpoints/*.go", "../agents/*.go", "../context/*.go", "../prune/*.go",
-		"../skills/*.go", "../keybinds/*.go",
-	}
+	globs := []string{"../*.go", "../*/*.go"} // every frontend package, so a new or renamed one is never skipped
 
 	for _, glob := range globs {
 		found, err := filepath.Glob(glob)

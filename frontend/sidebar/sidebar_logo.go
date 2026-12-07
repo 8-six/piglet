@@ -33,7 +33,7 @@ func logoLines(p style.Palette, width, height int, version string) []string {
 }
 
 func smallLogo(p style.Palette, width int) []string {
-	mark := "\x1b[1m" + p.Gradient(style.Primary, style.Secondary, "PIG") + "\x1b[22m"
+	mark := style.Strong(p.Gradient(style.Primary, style.Secondary, "PIG"))
 
 	return []string{ansi.Truncate(mark, width, ""), ""}
 }

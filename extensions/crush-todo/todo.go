@@ -9,6 +9,7 @@ import (
 	"strings"
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 )
 
 const (
@@ -89,25 +90,13 @@ func parse(args map[string]any) (list, error) {
 }
 
 func itemOf(v any) item {
-	fields := as[map[string]any](v)
+	fields := value.As[map[string]any](v)
 
 	return item{
-		Content:    as[string](fields["content"]),
-		Status:     as[string](fields["status"]),
-		ActiveForm: as[string](fields["activeForm"]),
+		Content:    value.As[string](fields["content"]),
+		Status:     value.As[string](fields["status"]),
+		ActiveForm: value.As[string](fields["activeForm"]),
 	}
-}
-
-// as is v as a T, the zero value when it is not one.
-func as[T any](v any) T {
-	t, ok := v.(T)
-	if !ok {
-		var zero T
-
-		return zero
-	}
-
-	return t
 }
 
 // fromEntries is the list the last todo on a session branch left, so it survives a reload, a tree move and a
@@ -115,18 +104,18 @@ func as[T any](v any) T {
 // with other details, and errors, are skipped.
 func fromEntries(entries []map[string]any) list {
 	for _, entry := range slices.Backward(entries) {
-		msg := as[map[string]any](entry["message"])
-		if msg["role"] != "toolResult" || msg["toolName"] != toolName || as[bool](msg["isError"]) {
+		msg := value.As[map[string]any](entry["message"])
+		if msg["role"] != "toolResult" || msg["toolName"] != toolName || value.As[bool](msg["isError"]) {
 			continue
 		}
 
-		raw, ok := as[map[string]any](msg["details"])["todos"]
+		raw, ok := value.As[map[string]any](msg["details"])["todos"]
 		if !ok {
 			continue
 		}
 
 		l := list{}
-		for _, r := range as[[]any](raw) { // an emptied list is null
+		for _, r := range value.As[[]any](raw) { // an emptied list is null
 			l.Items = append(l.Items, itemOf(r))
 		}
 

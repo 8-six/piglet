@@ -6,6 +6,7 @@ import (
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/cards"
 	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 
 	"github.com/8-six/pig-crush/extensions/crush/internal/shell"
 )
@@ -13,7 +14,7 @@ import (
 // bashBody lists the operations a command performs, then its output. A command of one plain program, or one that cannot
 // be read, shows the output only. Heredoc contents show under their step.
 func bashBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
-	command := str(args["command"])
+	command := value.As[string](args["command"])
 
 	steps := shell.Parse(command)
 	if len(steps) == 0 || len(steps) == 1 && steps[0].Kind == shell.KindRun {

@@ -4,6 +4,7 @@
 package crushpermissions
 
 import (
+	"github.com/8-six/pig-crush/extensions/crush-shared/settingspage"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
@@ -28,35 +29,22 @@ func Extension() *sdk.Extension {
 	return e
 }
 
-// Settings bus channels, shared by every page the crush extension relays.
-const (
-	settingsChannel = "pig-crush:settings"
-	settingsRequest = "pig-crush:settings:request"
-)
-
 // announce publishes the settings page, now and whenever the pages are asked for again.
 func (g *gate) announce(ctx sdk.Context) {
-	page := settingsPage(g.file())
-
-	g.once.Do(func() {
-		_, _ = ctx.Events().On(settingsRequest, func(ctx sdk.Context, _ any) error {
-			return ctx.Events().Emit(settingsChannel, page)
-		})
-	})
-
-	_ = ctx.Events().Emit(settingsChannel, page)
+	g.pages.Announce(ctx, settingsPage(g.file()))
 }
 
-func settingsPage(file string) map[string]any {
-	field := func(key, label, kind string, def any, help string) map[string]any {
-		return map[string]any{"key": key, "label": label, "type": kind, "default": def, "help": help}
+func settingsPage(file string) settingspage.Tab {
+	field := func(key, label, kind string, def any, help string) settingspage.Field {
+		return settingspage.Field{Key: key, Label: label, Type: kind, Default: def, Help: help}
 	}
 
-	return map[string]any{
-		"id": "crush-permissions", "title": "Permissions", "order": pageOrder, "file": file,
-		"note": "Saved to " + file + ". Rules go in its \"permission\" map, in pigpen's format: a tool, or a tool " +
-			"with wildcard patterns over its command or path, set to allow, ask or deny; the last matching rule wins.",
-		"groups": []any{map[string]any{"title": "Permissions", "fields": []any{
+	return settingspage.Tab{
+		ID: "crush-permissions", Title: "Permissions", Order: pageOrder, File: file,
+		Note: "Saved to " + file + ". Rules go in its \"permission\" map, in pigpen's format: a tool, or a tool " +
+			"with wildcard patterns over its command or path, set to allow, ask or deny; the last matching rule wins. " +
+			"A convenience, not a sandbox: docs/permissions.md lists what a rule cannot catch.",
+		Groups: []settingspage.Group{{Title: "Permissions", Fields: []settingspage.Field{
 			field("enabled", "Permission rules", "bool", false, "Check each tool call against the rules."),
 			field("yoloMode", "Yolo mode", "bool", false, "Allow what the rules would ask about."),
 			field("permission.*", "Default", "string", "", "allow, ask or deny for a call no rule names; empty allows."),

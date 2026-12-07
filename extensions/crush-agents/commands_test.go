@@ -8,6 +8,8 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/hosttest"
+
 	"github.com/8-six/pig-crush/extensions/crush-agents/internal/worktree"
 )
 
@@ -77,7 +79,7 @@ func TestCleanCommandRemovesOnlyTheTarget(t *testing.T) {
 			repo := newRepo(t)
 			paths := madeWorktrees(t, repo, "one", "two")
 
-			resp := serveIn(t, Extension(), repo).command(CleanCommand, tt.args)
+			resp := hosttest.ServeWith(t, Extension(), hosttest.Options{Cwd: repo}).Command(CleanCommand, tt.args)
 			if resp.Error != nil {
 				t.Fatalf("command failed: %s", resp.Error.Message)
 			}

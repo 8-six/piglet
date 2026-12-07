@@ -63,7 +63,7 @@ func (s *session) putToast(grid [][]segment, geo layout.Geometry) {
 	default:
 	}
 
-	badge := s.palette.Fill(bg, style.OnPrimary, "\x1b[1m"+label+"\x1b[22m")
+	badge := s.palette.Fill(bg, style.OnPrimary, style.Strong(label))
 	room := max(0, geo.Status.W-1-ansi.StringWidth(ansi.Strip(badge)))
 	message := ansi.Truncate(" "+s.mouse.toast, room, style.Ellipsis)
 	message += strings.Repeat(" ", max(0, room-ansi.StringWidth(message)))

@@ -4,6 +4,8 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 )
 
 // Limits the tool's schema states and parse enforces.
@@ -46,7 +48,7 @@ var errArguments = errors.New("invalid arguments")
 
 // parse reads the tool's arguments and names the first problem, so the model can correct the call.
 func parse(args map[string]any) ([]question, error) {
-	raw := as[[]any](args["questions"])
+	raw := value.As[[]any](args["questions"])
 	if len(raw) == 0 || len(raw) > maxQuestions {
 		return nil, fmt.Errorf("%w: questions must hold 1 to %d questions", errArguments, maxQuestions)
 	}
@@ -54,7 +56,7 @@ func parse(args map[string]any) ([]question, error) {
 	questions := make([]question, 0, len(raw))
 
 	for i, item := range raw {
-		q, err := parseQuestion(as[map[string]any](item))
+		q, err := parseQuestion(value.As[map[string]any](item))
 		if err != nil {
 			return nil, fmt.Errorf("questions[%d]: %w", i, err)
 		}
@@ -67,9 +69,9 @@ func parse(args map[string]any) ([]question, error) {
 
 func parseQuestion(fields map[string]any) (question, error) {
 	q := question{
-		Question:    as[string](fields["question"]),
-		Header:      as[string](fields["header"]),
-		MultiSelect: as[bool](fields["multiSelect"]),
+		Question:    value.As[string](fields["question"]),
+		Header:      value.As[string](fields["header"]),
+		MultiSelect: value.As[bool](fields["multiSelect"]),
 	}
 
 	if strings.TrimSpace(q.Question) == "" {
@@ -80,17 +82,17 @@ func parseQuestion(fields map[string]any) (question, error) {
 		return question{}, fmt.Errorf("%w: header must be 1 to %d characters", errArguments, maxHeader)
 	}
 
-	options := as[[]any](fields["options"])
+	options := value.As[[]any](fields["options"])
 	if len(options) < minOptions || len(options) > maxOptions {
 		return question{}, fmt.Errorf("%w: options must hold %d to %d options", errArguments, minOptions, maxOptions)
 	}
 
 	for j, o := range options {
-		fields := as[map[string]any](o)
+		fields := value.As[map[string]any](o)
 		opt := option{
-			Label:       as[string](fields["label"]),
-			Description: as[string](fields["description"]),
-			Preview:     as[string](fields["preview"]),
+			Label:       value.As[string](fields["label"]),
+			Description: value.As[string](fields["description"]),
+			Preview:     value.As[string](fields["preview"]),
 		}
 
 		if opt.Label == "" || len([]rune(opt.Label)) > maxLabel {
@@ -101,16 +103,4 @@ func parseQuestion(fields map[string]any) (question, error) {
 	}
 
 	return q, nil
-}
-
-// as is v as a T, the zero value when it is not one.
-func as[T any](v any) T {
-	t, ok := v.(T)
-	if !ok {
-		var zero T
-
-		return zero
-	}
-
-	return t
 }

@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
@@ -38,7 +39,7 @@ func sessionsCommand(ctx sdk.Context, _ string) error {
 		return fmt.Errorf("pick a session: %w", err)
 	}
 
-	path := paths[str(picked)]
+	path := paths[value.As[string](picked)]
 	if !ok || path == "" || path == current {
 		return nil
 	}

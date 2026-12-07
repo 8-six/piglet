@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/hosttest"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-bg-tasks/internal/jobs"
@@ -125,14 +126,14 @@ func TestBackgroundRequest(t *testing.T) {
 func TestBashRunsAForegroundCommand(t *testing.T) {
 	agentDir(t)
 
-	h := serve(t, Extension())
+	h := hosttest.Serve(t, Extension())
 
-	got := textResult(t, h.tool(map[string]any{"command": "printf hello"}))
+	got := textResult(t, h.Tool(bashName, map[string]any{"command": "printf hello"}))
 	if got != "hello" {
 		t.Errorf("result = %q, want the command's output", got)
 	}
 
-	got = textResult(t, h.tool(map[string]any{"command": "echo boom; exit 4"}))
+	got = textResult(t, h.Tool(bashName, map[string]any{"command": "echo boom; exit 4"}))
 	if !strings.Contains(got, "boom") || !strings.Contains(got, "Command exited with code 4") {
 		t.Errorf("result = %q, want the output and the exit code", got)
 	}
@@ -141,7 +142,7 @@ func TestBashRunsAForegroundCommand(t *testing.T) {
 func TestBashRefusesAMissingCommand(t *testing.T) {
 	agentDir(t)
 
-	res := serve(t, Extension()).tool(map[string]any{})
+	res := hosttest.Serve(t, Extension()).Tool(bashName, map[string]any{})
 	if res.Error == nil || !strings.Contains(res.Error.Message, errCommand.Error()) {
 		t.Fatalf("error = %+v, want %q", res.Error, errCommand)
 	}
@@ -163,14 +164,14 @@ func TestBackgroundJobReportsItsCompletion(t *testing.T) {
 
 			writeSettings(t, dir, tt.settings)
 
-			h := serve(t, Extension())
+			h := hosttest.Serve(t, Extension())
 
-			got := textResult(t, h.tool(map[string]any{"command": "printf done", "background": true}))
+			got := textResult(t, h.Tool(bashName, map[string]any{"command": "printf done", "background": true}))
 			if !strings.HasPrefix(got, "Started background job ") {
 				t.Fatalf("result = %q, want the job to start in the background", got)
 			}
 
-			report := string(h.await("sendMessage").Args)
+			report := string(h.Await("sendMessage").Args)
 			for _, want := range []string{"finished (exit 0)", "done", tt.wantTurn, "crush-bg-tasks"} {
 				if !strings.Contains(report, want) {
 					t.Errorf("message %s lacks %q", report, want)

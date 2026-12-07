@@ -43,7 +43,7 @@ func contextBlock(p style.Palette, f fe.Footer, width int, opt usageOptions) ([]
 // contextLabel is the CONTEXT title, lit while hover, the title under the pointer, is it.
 func contextLabel(p style.Palette, hover string) string {
 	if hover == TitleContext {
-		return "\x1b[1m" + p.FgHover(style.Primary, TitleContext) + "\x1b[22m"
+		return style.Strong(p.FgHover(style.Primary, TitleContext))
 	}
 
 	return p.Bold(style.Primary, TitleContext)

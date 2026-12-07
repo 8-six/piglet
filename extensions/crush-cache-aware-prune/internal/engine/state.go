@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 )
 
 // ErrSubcommand reports an unsupported prune command.
@@ -252,7 +254,7 @@ func (s *State) moment(r Request, conv *conversation) moment {
 			s.mu.Unlock()
 		}
 
-		provider, name := str(msg["provider"]), str(msg["model"])
+		provider, name := value.As[string](msg["provider"]), value.As[string](msg["model"])
 
 		if name != "" && (name != r.CurrentModel || (provider != "" && provider != r.CurrentProvider)) {
 			m.Invalidated = true

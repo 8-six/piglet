@@ -5,7 +5,9 @@ import (
 	"encoding/json"
 	"errors"
 	"sync"
+	"time"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/webbus"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-claude-agent/internal/bridge"
@@ -13,20 +15,14 @@ import (
 
 // The bus of crush-web-tools, which owns web_search and web_fetch (docs/web-tools.md). When Claude Code ran one of its
 // own web tools, the call reaches PiG as the PiG tool of the same name, and crush-web-tools asks here for the result
-// instead of running it again.
+// instead of running it again. The messages are crush-shared/webbus's, the same types crush-web-tools reads.
 const (
-	webAskChannel    = "pig-crush:web:ask"
-	webAnswerChannel = "pig-crush:web:answer"
+	webAskChannel    = webbus.AskChannel
+	webAnswerChannel = webbus.AnswerChannel
 )
 
-// webAnswer mirrors crush-web-tools' Answer.
-type webAnswer struct {
-	ToolCallID string `json:"toolCallId"`
-	Handled    bool   `json:"handled"`
-	Pending    bool   `json:"pending,omitempty"`
-	Text       string `json:"text,omitempty"`
-	IsError    bool   `json:"isError,omitempty"`
-}
+// webAnswer is the answer crush-web-tools reads.
+type webAnswer = webbus.Answer
 
 // webAnswerer subscribes once to the asks of crush-web-tools and answers each: not handled for a call no Claude Code
 // query made, else handled and pending at once, then Claude Code's result when it arrives.
@@ -62,7 +58,10 @@ func answerWebAsk(bus emitter, b *bridge.Bridge, id string) error {
 	go func() {
 		ans := webAnswer{ToolCallID: id, Handled: true}
 
-		result, err := b.AwaitWebTool(context.Background(), id)
+		ctx, cancel := context.WithTimeout(context.Background(), webResultTimeout)
+		defer cancel()
+
+		result, err := b.AwaitWebTool(ctx, id)
 
 		switch {
 		case err == nil:
@@ -79,10 +78,11 @@ func answerWebAsk(bus emitter, b *bridge.Bridge, id string) error {
 	return nil
 }
 
+// webResultTimeout bounds the wait for Claude Code's result; crush-web-tools gives up after the same time.
+const webResultTimeout = 2 * time.Minute
+
 func askedID(data any) string {
-	var ask struct {
-		ToolCallID string `json:"toolCallId"`
-	}
+	var ask webbus.Ask
 
 	raw, err := json.Marshal(data)
 	if err == nil {

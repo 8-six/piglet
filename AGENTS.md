@@ -143,6 +143,11 @@ Standing requirements from the owner. Follow them without being asked again.
 - **Subagents** stay under 350k tokens of context.
 - **No delegation since 2026-12-06.** The owner switched the orchestrator to Opus 5.5 and ordered it to do the work
   itself, with no subagents; the delegation rules above apply only if the owner turns delegation back on.
+- **Owner answers of 2026-12-07.** Every item of the review in `REPORT.md` is approved, including the frontend `viewer`
+  registry, tracking `TODO.md` in git, and widening `crush-shared` with an any-to-string helper (`value.As`) and a typed
+  settings page with its announcer (`settingspage`). `crush-shared` now holds `cards`, `hosttest`, `rowtext`,
+  `settingspage`, `value` and `webbus` (the web tools' bus types, which `crush-claude-agent` imports too); every
+  extension test uses `hosttest` except `crush-claude-agent`'s, kept as ported.
 - **Owner answers of 2026-12-06, fifth round.** `ask`, `base24`, `checkpoints`, `permissions`, `quota` and `todo` are
   their own extensions again, `extensions/crush-<name>`, each with an `Extension()` factory. The helpers they share
   (`rowtext`, `hosttest`) live in the shared module `extensions/crush-shared`, which is not an extension; it is the one

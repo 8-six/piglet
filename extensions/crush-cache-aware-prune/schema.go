@@ -3,16 +3,20 @@
 
 package crushcacheawareprune
 
+import (
+	"github.com/8-six/pig-crush/extensions/crush-shared/settingspage"
+)
+
 // Channels on the event bus. The crush extension relays the report and the pages into the live file.
 const (
 	// PruneChannel carries pruning reports to the frontend.
 	PruneChannel = "pig-crush:prune"
 	// PruneRequest asks the extension to publish its report again.
 	PruneRequest = "pig-crush:prune:request"
-	// SettingsChannel carries the extension’s settings page.
-	SettingsChannel = "pig-crush:settings"
-	// SettingsRequest asks the extension to publish its settings page again.
-	SettingsRequest = "pig-crush:settings:request"
+	// SettingsChannel carries the settings page, [settingspage.Channel].
+	SettingsChannel = settingspage.Channel
+	// SettingsRequest asks for the pages again, [settingspage.Request].
+	SettingsRequest = settingspage.Request
 )
 
 // Report is what the extension publishes on pruneChannel and the crush extension writes as the live file's "prune"
@@ -104,34 +108,11 @@ type Compress struct {
 	Results int  `json:"results"`
 }
 
-// Tab is the page's schema. The frontend writes each change into File under the dotted Key (the default clears the key)
-// and reads the values from File; this extension reads File on the next request.
-type Tab struct {
-	ID    string `json:"id"`
-	Title string `json:"title"`
-	Order int    `json:"order"`
-	File  string `json:"file"`
-	Note  string `json:"note,omitempty"`
-	// Project is a workspace file whose keys win over File's; the page shows those values, marked, and still writes
-	// File.
-	Project string     `json:"project,omitempty"`
-	Groups  []TabGroup `json:"groups"`
-}
+// Tab is the settings page's schema, [settingspage.Tab].
+type Tab = settingspage.Tab
 
-// TabGroup is a titled group of fields.
-type TabGroup struct {
-	Title  string     `json:"title"`
-	Fields []TabField `json:"fields"`
-}
+// TabGroup is a titled group of settings, [settingspage.Group].
+type TabGroup = settingspage.Group
 
-// TabField is one setting. Type is "bool", "int" or "list" (a JSON array of strings, typed as comma separated text).
-type TabField struct {
-	Key     string `json:"key"`
-	Label   string `json:"label"`
-	Help    string `json:"help"`
-	Type    string `json:"type"`
-	Min     int    `json:"min,omitempty"`
-	Max     int    `json:"max,omitempty"`
-	Step    int    `json:"step,omitempty"`
-	Default any    `json:"default"`
-}
+// TabField is one setting, [settingspage.Field].
+type TabField = settingspage.Field

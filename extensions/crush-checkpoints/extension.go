@@ -1,7 +1,7 @@
 // Package crushcheckpoints is the crush-checkpoints extension of pig-crush: file checkpoints: it keeps the content of
 // every file the agent's edit and write tools change, grouped by prompt, so undo puts the files of the last prompt back
 // and redo reapplies them. It owns the "Checkpoints" settings page and publishes its list for the live file. It
-// descends from pigpen's pig-checkpoints. This file only wires the SDK surfaces; the store is in store.
+// descends from pigpen's pig-checkpoints. This file only wires the SDK surfaces; the store is in internal/store.
 package crushcheckpoints
 
 import (

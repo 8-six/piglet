@@ -6,6 +6,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/hosttest"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-bg-tasks/internal/jobs"
@@ -50,20 +51,20 @@ func TestStopCommandAndCompletion(t *testing.T) {
 func TestBgCommandOverTheWire(t *testing.T) {
 	agentDir(t)
 
-	h := serve(t, Extension())
+	h := hosttest.Serve(t, Extension())
 
-	if res := h.command("bg", ""); res.Error != nil {
+	if res := h.Command("bg", ""); res.Error != nil {
 		t.Fatalf("/bg failed: %s", res.Error.Message)
 	}
 
-	notes := h.called("ui.notify")
+	notes := h.Called("ui.notify")
 	if len(notes) != 1 || !strings.Contains(string(notes[0].Args), "No foreground bash command is running.") ||
 		!strings.Contains(string(notes[0].Args), `"level":"warning"`) {
 		t.Fatalf("notify calls = %+v, want the warning that nothing is running", notes)
 	}
 
 	for _, args := range []string{"stop nothing", "list", "stop"} {
-		if res := h.command("bg", args); res.Error == nil {
+		if res := h.Command("bg", args); res.Error == nil {
 			t.Errorf("/bg %s succeeded, want an error", args)
 		}
 	}

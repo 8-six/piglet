@@ -16,7 +16,7 @@ type blockState struct{ open, hover, card, guess bool }
 // head is a block's header, shifted in colour while the pointer is over it.
 func head(p style.Palette, title string, st blockState) string {
 	if st.hover {
-		return "\x1b[1m" + p.FgHover(style.Primary, title) + "\x1b[22m"
+		return style.Strong(p.FgHover(style.Primary, title))
 	}
 
 	return p.Bold(style.Primary, title)

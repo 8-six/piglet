@@ -87,7 +87,7 @@ func request(ctx context.Context, b Backend, q Query) (*http.Request, func([]byt
 		}
 
 		req, err := http.NewRequestWithContext(ctx, http.MethodGet, base(b, "https://api.search.brave.com/res/v1/web/search")+
-			"?q="+text+"&count="+strconv.Itoa(min(max(q.Max, 1), maxBrave)), nil)
+			"?q="+url.QueryEscape(withSites(q))+"&count="+strconv.Itoa(min(max(q.Max, 1), maxBrave)), nil)
 		if err != nil {
 			return nil, nil, fmt.Errorf("build search request: %w", err)
 		}
@@ -131,6 +131,27 @@ func request(ctx context.Context, b Backend, q Query) (*http.Request, func([]byt
 }
 
 const maxBrave = 20 // the most results Brave returns for one request
+
+// withSites is q's text with its domain filters as Brave's site: operators, so Brave returns results from the allowed
+// domains instead of a page that filter then empties. filter still runs on the results.
+func withSites(q Query) string {
+	terms := []string{q.Text}
+
+	sites := make([]string, 0, len(q.Allowed))
+	for _, d := range q.Allowed {
+		sites = append(sites, "site:"+d)
+	}
+
+	if len(sites) > 0 {
+		terms = append(terms, "("+strings.Join(sites, " OR ")+")")
+	}
+
+	for _, d := range q.Blocked {
+		terms = append(terms, "-site:"+d)
+	}
+
+	return strings.Join(terms, " ")
+}
 
 func base(b Backend, fallback string) string {
 	if b.BaseURL != "" {

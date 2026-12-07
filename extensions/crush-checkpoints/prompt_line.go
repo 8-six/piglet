@@ -5,7 +5,7 @@ import (
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
 
-	"github.com/8-six/pig-crush/extensions/crush-checkpoints/store"
+	"github.com/8-six/pig-crush/extensions/crush-checkpoints/internal/store"
 )
 
 // promptLine is s on one line, at most n runes with an ellipsis marking a cut, and [store.NoPrompt] when it is empty.

@@ -7,6 +7,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/settingspage"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
@@ -22,8 +23,8 @@ const (
 	// settingsChannel. The extension asks for both again (on the request channels) once it listens.
 	pruneChannel    = "pig-crush:prune"
 	pruneRequest    = "pig-crush:prune:request"
-	settingsChannel = "pig-crush:settings"
-	settingsRequest = "pig-crush:settings:request"
+	settingsChannel = settingspage.Channel
+	settingsRequest = settingspage.Request
 
 	// checkpoints publishes its list on checkpointsChannel.
 	checkpointsChannel = "pig-crush:checkpoints"

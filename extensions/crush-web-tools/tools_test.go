@@ -48,3 +48,11 @@ func TestStrsDropsBlanksAndOtherTypes(t *testing.T) {
 		t.Errorf("strs = %v", got)
 	}
 }
+
+func TestClampResultsKeepsAtLeastOne(t *testing.T) {
+	for n, want := range map[float64]int{0.5: 1, 1: 1, 7: 7, 500: maxResults} {
+		if got := clampResults(n); got != want {
+			t.Errorf("clampResults(%v) = %d, want %d", n, got, want)
+		}
+	}
+}

@@ -1,8 +1,7 @@
 package crushcacheawareprune
 
 import (
-	"sync"
-
+	"github.com/8-six/pig-crush/extensions/crush-shared/settingspage"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-cache-aware-prune/internal/engine"
@@ -25,7 +24,7 @@ const (
 // announcer announces the page when a session starts and whenever it is asked for (the crush extension may subscribe
 // after this one started). Without pig-crush nobody listens.
 func announcer(p *engine.State) func(sdk.Context) {
-	var once sync.Once
+	var pages settingspage.Announcer
 
 	return func(ctx sdk.Context) {
 		dir, _ := sdk.AgentDir()
@@ -39,13 +38,7 @@ func announcer(p *engine.State) func(sdk.Context) {
 			page.Project = engine.ProjectPath(cwd)
 		}
 
-		once.Do(func() {
-			_, _ = ctx.Events().On(SettingsRequest, func(ctx sdk.Context, _ any) error {
-				return ctx.Events().Emit(SettingsChannel, page)
-			})
-		})
-
-		_ = ctx.Events().Emit(SettingsChannel, page)
+		pages.Announce(ctx, page)
 	}
 }
 

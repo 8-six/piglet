@@ -3,16 +3,20 @@
 
 package crushcheckpoints
 
+import (
+	"github.com/8-six/pig-crush/extensions/crush-shared/settingspage"
+)
+
 // Channels on the event bus. The crush extension relays the report and the pages into the live file.
 const (
 	// CheckpointsChannel carries checkpoint reports to the live file.
 	CheckpointsChannel = "pig-crush:checkpoints"
 	// CheckpointsRequest requests a fresh checkpoint report.
 	CheckpointsRequest = "pig-crush:checkpoints:request" // asks for the report again
-	// SettingsChannel carries settings pages to the live file.
-	SettingsChannel = "pig-crush:settings"
-	// SettingsRequest requests the settings pages again.
-	SettingsRequest = "pig-crush:settings:request" // asks for the pages again
+	// SettingsChannel carries the settings page, [settingspage.Channel].
+	SettingsChannel = settingspage.Channel
+	// SettingsRequest asks for the pages again, [settingspage.Request].
+	SettingsRequest = settingspage.Request
 )
 
 // Names of what checkpoints puts into PiG: the custom message that tells the model, and the commands.
@@ -88,47 +92,11 @@ type CheckpointFile struct {
 	After  string `json:"after,omitempty"`
 }
 
-// Tab is the page's schema. The frontend writes each change into File under the dotted Key (the default clears the key)
-// and reads the values from File; this extension reads File at the next prompt.
-type Tab struct {
-	// ID identifies the item.
-	ID string `json:"id"`
-	// Title names the settings group or page.
-	Title string `json:"title"`
-	// Order places the page among settings tabs.
-	Order int `json:"order"`
-	// File names the settings file.
-	File string `json:"file"`
-	// Note explains how the settings apply.
-	Note string `json:"note,omitempty"`
-	// Groups holds the settings groups.
-	Groups []TabGroup `json:"groups"`
-}
+// Tab is the settings page's schema, [settingspage.Tab].
+type Tab = settingspage.Tab
 
-// TabGroup is a titled group of fields.
-type TabGroup struct {
-	// Title names the settings group or page.
-	Title string `json:"title"`
-	// Fields holds the settings in the group.
-	Fields []TabField `json:"fields"`
-}
+// TabGroup is a titled group of settings, [settingspage.Group].
+type TabGroup = settingspage.Group
 
-// TabField is one setting. Type is "bool", "int" or "list" (a JSON array of strings, typed as comma separated text).
-type TabField struct {
-	// Key names the setting in the file.
-	Key string `json:"key"`
-	// Label describes the item to the user.
-	Label string `json:"label"`
-	// Help explains the setting.
-	Help string `json:"help"`
-	// Type selects the field editor.
-	Type string `json:"type"`
-	// Min sets the minimum numeric value.
-	Min int `json:"min,omitempty"`
-	// Max sets the maximum numeric value.
-	Max int `json:"max,omitempty"`
-	// Step sets the numeric increment.
-	Step int `json:"step,omitempty"`
-	// Default is the value used when the setting is absent.
-	Default any `json:"default"`
-}
+// TabField is one setting, [settingspage.Field].
+type TabField = settingspage.Field

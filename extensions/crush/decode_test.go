@@ -2,6 +2,8 @@ package crush
 
 import (
 	"testing"
+
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 )
 
 func TestStrReadsOnlyStrings(t *testing.T) {
@@ -11,8 +13,8 @@ func TestStrReadsOnlyStrings(t *testing.T) {
 	}{{"x", "x"}, {nil, ""}, {5, ""}, {[]string{"x"}, ""}}
 
 	for _, tt := range tests {
-		if got := str(tt.in); got != tt.want {
-			t.Errorf("str(%v) = %q, want %q", tt.in, got, tt.want)
+		if got := value.As[string](tt.in); got != tt.want {
+			t.Errorf("value.As[string](%v) = %q, want %q", tt.in, got, tt.want)
 		}
 	}
 }

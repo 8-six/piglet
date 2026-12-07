@@ -181,3 +181,9 @@ func TestSwatchPaintsOneCellPerParsedColour(t *testing.T) {
 		t.Errorf("Swatch = %q, want %q", got, want)
 	}
 }
+
+func TestStrongWrapsInBoldOnly(t *testing.T) {
+	if got := Strong("x"); got != "\x1b[1mx\x1b[22m" {
+		t.Errorf("Strong = %q", got)
+	}
+}

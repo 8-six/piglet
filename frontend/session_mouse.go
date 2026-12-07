@@ -465,7 +465,7 @@ func (s *session) overlayClick(p pane, at mousePoint, count int) bool {
 // whether the screen changed.
 func (s *session) ownClick(p pane, at mousePoint, count int) (handled, changed bool) {
 	switch {
-	case s.viewer.takesClicks():
+	case s.takesClicks():
 		return true, s.viewerClick(p, at)
 	case s.choose.open && p.id.kind != paneModal:
 		return true, s.closeChooser()

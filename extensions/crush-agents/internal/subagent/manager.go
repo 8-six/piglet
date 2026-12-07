@@ -8,6 +8,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-agents/internal/mode"
@@ -148,7 +149,7 @@ func (m *Manager) startRun(
 	cwd := ctx.Cwd()
 
 	if cfg.WorktreesEnabled() && pick(req.Worktree, md.Worktree, cfg.Worktrees.Default) {
-		wt, err := worktree.Create(runContext(ctx), cwd, run.ID)
+		wt, err := worktree.Create(RunContext(ctx), cwd, run.ID)
 		if err != nil {
 			return m.failStart(run, fmt.Errorf("worktree: %w", err))
 		}
@@ -390,7 +391,7 @@ func closeDone(done chan struct{}) {
 // listener follows the child's events for the panel, the turn limit, and wake-ups after the run ended.
 func (m *Manager) listener(run *Run) sdk.AgentSessionEventListener {
 	return func(event map[string]any) {
-		kind := str(event, "type")
+		kind := value.As[string](event["type"])
 
 		run.mu.Lock()
 		result := m.updateEvent(run, event, kind)
@@ -436,7 +437,7 @@ func (m *Manager) updateEvent(run *Run, event map[string]any, kind string) event
 		result.settled = run.woken && !run.prompting && run.status == Running
 
 	case "tool_execution_start":
-		run.currentTool = str(event, "toolName")
+		run.currentTool = value.As[string](event["toolName"])
 
 	case "tool_execution_end":
 		run.currentTool = ""
@@ -593,9 +594,9 @@ func pick(call, fromMode *bool, fallback bool) bool {
 	}
 }
 
-// runContext is ctx's run context, or context.Background when ctx has none (outside a run Signal is nil, and a nil
+// RunContext is ctx's run context, or context.Background when ctx has none (outside a run Signal is nil, and a nil
 // context panics in exec.CommandContext).
-func runContext(ctx sdk.Context) context.Context {
+func RunContext(ctx sdk.Context) context.Context {
 	c := ctx.Signal()
 	if c != nil {
 		return c
@@ -608,7 +609,7 @@ func runContext(ctx sdk.Context) context.Context {
 // Anything else leaves tokens and output as they were.
 func usageOf(event map[string]any, tokens, output int) (contextTokens, outputTokens int) {
 	message, ok := event["message"].(map[string]any)
-	if !ok || str(message, "role") != "assistant" {
+	if !ok || value.As[string](message["role"]) != "assistant" {
 		return tokens, output
 	}
 

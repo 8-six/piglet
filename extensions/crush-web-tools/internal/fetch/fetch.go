@@ -12,6 +12,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"syscall"
 	"time"
 	"unicode/utf8"
 )
@@ -48,21 +49,7 @@ func Get(ctx context.Context, client *http.Client, raw string, opts Options) (Pa
 		return Page{}, err
 	}
 
-	if client == nil {
-		client = &http.Client{}
-	}
-
-	bounded := *client
-	bounded.Timeout = timeout
-	bounded.CheckRedirect = func(next *http.Request, via []*http.Request) error {
-		if len(via) >= maxRedirects {
-			return fmt.Errorf("%w: too many redirects", ErrStatus)
-		}
-
-		_, err := Check(next.URL.String())
-
-		return err
-	}
+	bounded := boundedClient(client)
 
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, u.String(), nil)
 	if err != nil {
@@ -104,6 +91,33 @@ func Get(ctx context.Context, client *http.Client, raw string, opts Options) (Pa
 	return page, nil
 }
 
+// boundedClient is client with Get's timeout, redirect limit and checks, and the dial guard unless it brings its own
+// transport.
+func boundedClient(client *http.Client) *http.Client {
+	if client == nil {
+		client = &http.Client{}
+	}
+
+	bounded := *client
+	bounded.Timeout = timeout
+
+	if bounded.Transport == nil {
+		bounded.Transport = guardedTransport()
+	}
+
+	bounded.CheckRedirect = func(next *http.Request, via []*http.Request) error {
+		if len(via) >= maxRedirects {
+			return fmt.Errorf("%w: too many redirects", ErrStatus)
+		}
+
+		_, err := Check(next.URL.String())
+
+		return err
+	}
+
+	return &bounded
+}
+
 // MaxBytes is the most text a fetch returns.
 const MaxBytes = 50 << 10
 
@@ -129,12 +143,51 @@ func Check(raw string) (*url.URL, error) {
 		return nil, fmt.Errorf("%w: %s", ErrPrivate, host)
 	}
 
-	if ip := net.ParseIP(host); ip != nil &&
-		(ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() || ip.IsUnspecified()) {
+	if ip := net.ParseIP(host); ip != nil && local(ip) {
 		return nil, fmt.Errorf("%w: %s", ErrPrivate, host)
 	}
 
 	return u, nil
+}
+
+// local reports whether ip is an address Get must never reach: loopback, private, link-local, unspecified or CGNAT.
+func local(ip net.IP) bool {
+	return ip.IsLoopback() || ip.IsPrivate() || ip.IsLinkLocalUnicast() || ip.IsLinkLocalMulticast() ||
+		ip.IsUnspecified() || cgnat(ip)
+}
+
+// cgnat reports an address in 100.64.0.0/10, the shared space of carrier NAT and of VPN meshes such as Tailscale.
+func cgnat(ip net.IP) bool {
+	v4 := ip.To4()
+
+	return v4 != nil && v4[0] == 100 && v4[1]&0xc0 == 64
+}
+
+// guardedTransport dials only public addresses. Check sees the host as written; this sees the address a name resolves
+// to, so a public name that points at a local address, or one that changes between the check and the dial, is refused.
+func guardedTransport() *http.Transport {
+	dialer := &net.Dialer{Timeout: timeout, Control: refuseLocal}
+
+	t, _ := http.DefaultTransport.(*http.Transport) //nolint:revive // the standard library's own type
+	guarded := t.Clone()
+	guarded.Proxy = nil // a proxy would dial the target itself, past the guard
+	guarded.DialContext = dialer.DialContext
+
+	return guarded
+}
+
+// refuseLocal is the dialer's Control hook: it runs after name resolution, on the address about to be dialled.
+func refuseLocal(_, address string, _ syscall.RawConn) error {
+	host, _, err := net.SplitHostPort(address)
+	if err != nil {
+		return fmt.Errorf("%w: %s", ErrPrivate, address)
+	}
+
+	if ip := net.ParseIP(host); ip == nil || local(ip) {
+		return fmt.Errorf("%w: %s", ErrPrivate, host)
+	}
+
+	return nil
 }
 
 func textual(ct string) bool {

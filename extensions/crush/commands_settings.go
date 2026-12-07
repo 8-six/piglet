@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
@@ -32,7 +33,7 @@ func settingsCommand(ctx sdk.Context, _ string) error {
 			return fmt.Errorf("pick a setting: %w", err)
 		}
 
-		at := slices.Index(labels, str(picked))
+		at := slices.Index(labels, value.As[string](picked))
 		if !ok || at < 0 {
 			return nil
 		}

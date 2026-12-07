@@ -26,16 +26,86 @@ const (
 	viewerTodo
 )
 
-// takesClicks reports a viewer whose rows take clicks: a click outside it closes it, a click inside goes to it.
-func (v viewerKind) takesClicks() bool {
-	switch v {
-	case viewerQuota, viewerCheckpoints, viewerAgents, viewerContext, viewerPruned:
-		return true
-	case viewerNone, viewerSkill, viewerKeys, viewerTodo:
-		return false
-	}
+// viewer is what the session needs of a full-screen viewer: its keys, how it scrolls, how it draws, and its clicks.
+// Keys is nil for the viewers that share the scrolling keys; Click is nil for the viewers whose rows take no clicks.
+type viewer struct {
+	Keys   func(input string) bool
+	Scroll scroller
+	Render func() dialog.Block
+	Click  func(at mousePoint) bool
+}
 
-	return false
+// scroller is how every viewer scrolls.
+type scroller interface {
+	Scroll(delta int)
+	Page(pages int)
+	Top()
+	Bottom()
+}
+
+// viewerOf is the registry of viewers: the one place a new overlay is added. viewerNone has no entry.
+func (s *session) viewerOf(kind viewerKind) (viewer, bool) {
+	hot := s.hotIndex
+
+	switch kind { //nolint:exhaustive // viewerNone, the default, has no viewer
+	case viewerSkill:
+		return viewer{Scroll: &s.skill, Render: func() dialog.Block {
+			return s.skill.Render(s.palette, &s.md, s.theme, s.columns, s.rows)
+		}}, true
+	case viewerKeys:
+		return viewer{Scroll: &s.keysView, Render: func() dialog.Block {
+			return s.keysView.Render(s.palette, s.columns, s.rows)
+		}}, true
+	case viewerContext:
+		return viewer{Keys: s.contextInput, Scroll: &s.ctx, Click: s.contextClick, Render: func() dialog.Block {
+			s.syncContext()
+
+			return s.ctx.Render(s.palette, s.columns, s.rows, hot())
+		}}, true
+	case viewerQuota:
+		return viewer{Keys: s.quotaInput, Scroll: &s.quota, Click: s.quotaClick, Render: func() dialog.Block {
+			s.syncQuota()
+
+			return s.quota.Render(s.palette, s.columns, s.rows, hot())
+		}}, true
+	case viewerCheckpoints:
+		return viewer{
+			Keys: s.checkpointsInput, Scroll: &s.checkpoints, Click: s.checkpointsClick,
+			Render: func() dialog.Block {
+				s.syncCheckpoints()
+
+				return s.checkpoints.Render(s.palette, s.columns, s.rows, hot())
+			},
+		}, true
+	case viewerAgents:
+		return viewer{Keys: s.agentsInput, Scroll: &s.agents, Click: s.agentsClick, Render: func() dialog.Block {
+			s.syncAgents()
+
+			return s.agents.Render(s.palette, s.columns, s.rows, hot())
+		}}, true
+	case viewerPruned:
+		return viewer{Keys: s.prunedInput, Scroll: &s.pruned, Click: s.prunedClick, Render: func() dialog.Block {
+			s.syncPruned()
+
+			return s.pruned.Render(s.palette, s.columns, s.rows, hot())
+		}}, true
+	case viewerTodo:
+		return viewer{Keys: s.todoInput, Scroll: &s.todos, Render: func() dialog.Block {
+			s.todos.Tasks = s.live.state.Tasks
+
+			return s.todos.Render(s.palette, s.columns, s.rows)
+		}}, true
+	default:
+		return viewer{}, false
+	}
+}
+
+// takesClicks reports whether the open viewer's rows take clicks: a click outside it closes it, a click inside goes to
+// it.
+func (s *session) takesClicks() bool {
+	v, ok := s.viewerOf(s.viewer)
+
+	return ok && v.Click != nil
 }
 
 // openSkill reads the skill's SKILL.md and shows it in the viewer; it reports whether the screen changed. A skill with
@@ -74,23 +144,11 @@ func (s *session) closeViewer() bool {
 	return was
 }
 
-// viewerInput handles a key while a viewer is open and reports whether it took it. The Context, Quota, Checkpoints and
-// Agents overlays have their own keys; the skill and keybinds viewers share the scrolling keys.
+// viewerInput handles a key while a viewer is open and reports whether it took it. A viewer with keys of its own takes
+// them; the others share the scrolling keys.
 func (s *session) viewerInput(input string) bool {
-	switch s.viewer { //nolint:exhaustive // default covers the scrolling viewers
-	case viewerContext:
-		return s.contextInput(input)
-	case viewerQuota:
-		return s.quotaInput(input)
-	case viewerCheckpoints:
-		return s.checkpointsInput(input)
-	case viewerAgents:
-		return s.agentsInput(input)
-	case viewerPruned:
-		return s.prunedInput(input)
-	case viewerTodo:
-		return s.todoInput(input)
-	default: // the skill and keybinds viewers share the scrolling keys below
+	if v, ok := s.viewerOf(s.viewer); ok && v.Keys != nil {
+		return v.Keys(input)
 	}
 
 	key, taken := skills.KeyOf(input)
@@ -127,95 +185,40 @@ func (s *session) skillKey(key skills.Key) {
 }
 
 // scroller is the open viewer, which scrolls the same way whichever it is; the skill viewer while none is open.
-func (s *session) scroller() interface {
-	Scroll(delta int)
-	Page(pages int)
-	Top()
-	Bottom()
-} {
-	switch s.viewer {
-	case viewerContext:
-		return &s.ctx
-	case viewerQuota:
-		return &s.quota
-	case viewerCheckpoints:
-		return &s.checkpoints
-	case viewerAgents:
-		return &s.agents
-	case viewerPruned:
-		return &s.pruned
-	case viewerTodo:
-		return &s.todos
-	case viewerKeys:
-		return &s.keysView
-	case viewerNone, viewerSkill:
-		return &s.skill
+func (s *session) scroller() scroller {
+	if v, ok := s.viewerOf(s.viewer); ok {
+		return v.Scroll
 	}
 
 	return &s.skill
 }
 
-// putViewer draws the open full-size viewer (keybinds, Context, Quota, Checkpoints or skill) over the grid, and reports
-// whether there was one.
+// putViewer draws the open full-size viewer over the grid, and reports whether there was one.
 func (s *session) putViewer(grid [][]segment) bool {
-	var block dialog.Block
-
-	switch s.viewer { //nolint:exhaustive // default is viewerNone
-	case viewerKeys:
-		block = s.keysView.Render(s.palette, s.columns, s.rows)
-	case viewerContext:
-		s.syncContext()
-		block = s.ctx.Render(s.palette, s.columns, s.rows, s.hotIndex())
-	case viewerQuota:
-		s.syncQuota()
-		block = s.quota.Render(s.palette, s.columns, s.rows, s.hotIndex())
-	case viewerCheckpoints:
-		s.syncCheckpoints()
-		block = s.checkpoints.Render(s.palette, s.columns, s.rows, s.hotIndex())
-	case viewerAgents:
-		s.syncAgents()
-		block = s.agents.Render(s.palette, s.columns, s.rows, s.hotIndex())
-	case viewerPruned:
-		s.syncPruned()
-		block = s.pruned.Render(s.palette, s.columns, s.rows, s.hotIndex())
-	case viewerTodo:
-		s.todos.Tasks = s.live.state.Tasks
-		block = s.todos.Render(s.palette, s.columns, s.rows)
-	case viewerSkill:
-		block = s.skill.Render(s.palette, &s.md, s.theme, s.columns, s.rows)
-	default: // viewerNone
+	v, ok := s.viewerOf(s.viewer)
+	if !ok {
 		return false
 	}
 
-	s.putBlocks(grid, []dialog.Block{block})
+	s.putBlocks(grid, []dialog.Block{v.Render()})
 
 	return true
 }
 
-// viewerClick closes the Quota, Checkpoints, Agents or Context overlay on a click outside it, and passes a click inside
-// to it.
+// viewerClick closes the open viewer on a click outside it, and passes a click inside to it.
 func (s *session) viewerClick(p pane, at mousePoint) bool {
 	if p.id.kind != paneModal {
 		return s.closeViewer()
 	}
 
-	switch s.viewer { //nolint:exhaustive // default covers the viewers without clicks
-	case viewerQuota:
-		return s.quotaClick(at)
-	case viewerCheckpoints:
-		return s.checkpointsClick(at)
-	case viewerAgents:
-		return s.agentsClick(at)
-	case viewerPruned:
-		return s.prunedClick(at)
-	case viewerContext:
-		return s.contextClick(at)
-	default: // the skill and keybinds viewers take no clicks
-		return false
+	if v, ok := s.viewerOf(s.viewer); ok && v.Click != nil {
+		return v.Click(at)
 	}
+
+	return false
 }
 
-// viewerOpen reports whether the skill viewer, the keybinds overlay or the Context overlay shows; they scroll alike.
+// viewerOpen reports whether a viewer shows over the chat.
 func (s *session) viewerOpen() bool {
 	return s.viewer != viewerNone
 }

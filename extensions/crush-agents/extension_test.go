@@ -4,11 +4,12 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/hosttest"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
 func TestExtensionRegistersItsSurface(t *testing.T) {
-	reg := serve(t, Extension()).reg
+	reg := hosttest.Serve(t, Extension()).Reg
 
 	if reg.Name != "crush-agents" {
 		t.Errorf("name = %q", reg.Name)
@@ -60,9 +61,9 @@ func TestExtensionRegistersItsSurface(t *testing.T) {
 }
 
 func TestRegisteredAgentToolOffersEveryAction(t *testing.T) {
-	reg := serve(t, Extension()).reg
+	reg := hosttest.Serve(t, Extension()).Reg
 
-	properties := reg.Tools[0].properties(t)
+	properties := reg.Tools[0].Properties(t)
 	for _, name := range []string{"action", "prompt", "id", "message", "wait"} {
 		if properties[name] == nil {
 			t.Errorf("agent tool has no %q parameter", name)

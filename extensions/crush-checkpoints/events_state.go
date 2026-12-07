@@ -8,7 +8,7 @@ import (
 
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 
-	"github.com/8-six/pig-crush/extensions/crush-checkpoints/store"
+	"github.com/8-six/pig-crush/extensions/crush-checkpoints/internal/store"
 )
 
 // labelRunes is the longest turn label kept from a prompt.

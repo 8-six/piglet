@@ -2,9 +2,13 @@ package crushpermissions
 
 import (
 	"fmt"
+	"os"
+	"strconv"
 	"strings"
 	"sync"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/settingspage"
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
@@ -27,16 +31,77 @@ func Title(tool, subject, rule string) string {
 		subject = "(no arguments)"
 	}
 
-	return fmt.Sprintf("Allow %s? %s (rule %s)", tool, subject, rule)
+	return fmt.Sprintf("Allow %s? %s (rule %s)", visible(tool), visible(subject), visible(rule))
 }
+
+// visible is s with every control character shown in caret notation ("^[" for ESC, "^J" for a newline, "^?" for DEL),
+// so the text the model wrote cannot move the cursor, recolour or rewrite the approval dialog: the user sees exactly
+// what will run.
+func visible(s string) string {
+	var b strings.Builder
+
+	for _, r := range s {
+		switch {
+		case r < firstPrintable:
+			_, _ = b.WriteString("^" + string(r+caretOffset))
+		case r == del:
+			_, _ = b.WriteString("^?")
+		case r >= firstC1 && r < afterC1: // C1 controls, CSI among them
+			_, _ = fmt.Fprintf(&b, "\\u%04x", r)
+		default:
+			_, _ = b.WriteRune(r)
+		}
+	}
+
+	return b.String()
+}
+
+// The control ranges visible shows: C0 below a space, DEL, and C1.
+const (
+	firstPrintable = 0x20
+	caretOffset    = 0x40 // ^A is 0x01 + 0x40
+	del            = 0x7f
+	firstC1        = 0x80
+	afterC1        = 0xa0
+)
 
 // gate decides each tool call of the main session. It holds the approvals given "for this session".
 type gate struct {
-	path string    // the policy file; "" reads it from the agent directory
-	once sync.Once // subscribes the settings page once
+	path  string                 // the policy file; "" reads it from the agent directory
+	pages settingspage.Announcer // publishes the settings page
 
-	mu      sync.Mutex // guards granted
+	mu      sync.Mutex // guards granted and the cache below
 	granted map[string]bool
+
+	// The policy read last, kept until the file's modification time or size changes.
+	cached  Policy
+	loadErr error
+	stamp   string
+}
+
+// policy is the policy file's rules, read again only when the file changed. fresh reports a read made by this call, so
+// a broken file warns once per change instead of on every call.
+func (g *gate) policy() (p Policy, fresh bool, err error) {
+	path := g.file()
+
+	stamp := "missing"
+
+	info, statErr := os.Stat(path)
+	if statErr == nil {
+		stamp = info.ModTime().String() + "/" + strconv.FormatInt(info.Size(), 10)
+	}
+
+	g.mu.Lock()
+	defer g.mu.Unlock()
+
+	if stamp == g.stamp {
+		return g.cached, false, g.loadErr
+	}
+
+	g.cached, g.loadErr = Load(path)
+	g.stamp = stamp
+
+	return g.cached, true, g.loadErr
 }
 
 // toolCall is the tool_call handler: nil lets the call run, a block result stops it with a reason for the model.
@@ -45,16 +110,16 @@ func (g *gate) toolCall(ctx sdk.Context, data map[string]any) (any, error) {
 		return nil, nil //nolint:nilnil // no agent directory, no policy
 	}
 
-	policy, err := Load(g.file())
+	policy, fresh, err := g.policy()
 	if err != nil {
-		if ctx.HasUI() {
+		if fresh && ctx.HasUI() {
 			ctx.Notify("permissions: "+err.Error()+"; every call is allowed until the file is fixed", "warning")
 		}
 
 		return nil, nil //nolint:nilnil // a broken file must not stop the session
 	}
 
-	tool := text(data["toolName"])
+	tool := strings.TrimSpace(value.As[string](data["toolName"]))
 	input, _ := data["input"].(map[string]any) //nolint:revive // a call without input has none
 
 	d := policy.Decide(tool, input)

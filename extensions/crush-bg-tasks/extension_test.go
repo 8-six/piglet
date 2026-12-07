@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/hosttest"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
@@ -27,7 +28,7 @@ func agentDir(t *testing.T) string {
 }
 
 // textResult is the text a tool answered with.
-func textResult(t *testing.T, res *frameResponse) string {
+func textResult(t *testing.T, res *hosttest.Response) string {
 	t.Helper()
 
 	if res.Error != nil {
@@ -56,7 +57,7 @@ func textResult(t *testing.T, res *frameResponse) string {
 func TestExtensionRegistersItsSurface(t *testing.T) {
 	agentDir(t)
 
-	reg := serve(t, Extension()).reg
+	reg := hosttest.Serve(t, Extension()).Reg
 
 	if reg.Name != "crush-bg-tasks" {
 		t.Errorf("name = %q", reg.Name)
@@ -79,7 +80,7 @@ func TestExtensionRegistersItsSurface(t *testing.T) {
 	}
 
 	for _, event := range []string{sdk.EventSessionStart, sdk.EventSessionShutdown} {
-		if reg.handlerID(event) < 0 {
+		if len(reg.HandlerIDs(event)) == 0 {
 			t.Errorf("no handler for %s", event)
 		}
 	}
@@ -88,15 +89,15 @@ func TestExtensionRegistersItsSurface(t *testing.T) {
 func TestSessionStartAnnouncesTheSettingsPage(t *testing.T) {
 	agentDir(t)
 
-	h := serve(t, Extension())
+	h := hosttest.Serve(t, Extension())
 
-	if res := h.event(sdk.EventSessionStart, map[string]any{"reason": "startup"}); res.Error != nil {
+	if res := h.Event(sdk.EventSessionStart, map[string]any{"reason": "startup"}); res.Error != nil {
 		t.Fatalf("handler failed: %s", res.Error.Message)
 	}
 
 	var page Tab
 
-	for _, call := range h.called("events.emit") {
+	for _, call := range h.Called("events.emit") {
 		var args struct {
 			Channel string `json:"channel"`
 			JSON    Tab    `json:"json"`
@@ -141,7 +142,7 @@ func TestSessionStartRemovesOldLogsOnly(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	serve(t, Extension()).event(sdk.EventSessionStart, map[string]any{"reason": "startup"})
+	hosttest.Serve(t, Extension()).Event(sdk.EventSessionStart, map[string]any{"reason": "startup"})
 
 	_, err = os.Stat(fresh)
 	if err != nil {

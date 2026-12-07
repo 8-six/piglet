@@ -124,7 +124,7 @@ func shimmer(p style.Palette, label string, tick int) string {
 		case 0:
 			text = p.Bold(style.FgBase, text)
 		case 1:
-			text = "\x1b[1m" + p.Mix(style.Primary, style.FgBase, glowShare, text) + "\x1b[22m"
+			text = style.Strong(p.Mix(style.Primary, style.FgBase, glowShare, text))
 		default:
 			text = p.Mix(style.Primary, style.Secondary, ramp(i, len(cells)), text)
 		}
@@ -216,7 +216,7 @@ func pulse(p style.Palette, label string, tick int) string {
 
 	if _, ok := p[style.Primary]; !ok {
 		if at > pulseHalf/2 {
-			return "\x1b[1m" + text + "\x1b[22m"
+			return style.Strong(text)
 		}
 
 		return text

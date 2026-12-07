@@ -1,6 +1,8 @@
 package crushpermissions
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 )
@@ -46,5 +48,44 @@ func TestGrantsLastUntilReset(t *testing.T) {
 func TestChoicesStartWithAllow(t *testing.T) {
 	if c := Choices(); len(c) != 4 || c[0] != AllowOnce {
 		t.Errorf("choices = %v", c)
+	}
+}
+
+func TestTitleShowsControlCharactersInsteadOfSendingThem(t *testing.T) {
+	got := Title("bash", "rm x\x1b[2K\x1b[1Gls\necho\u009b", "bash *")
+
+	want := "Allow bash? rm x^[[2K^[[1Gls^Jecho\\u009b (rule bash *)"
+	if got != want {
+		t.Errorf("Title = %q, want %q", got, want)
+	}
+}
+
+func TestPolicyIsReadAgainOnlyWhenTheFileChanges(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "permissions.json")
+	g := &gate{path: path}
+
+	err := os.WriteFile(path, []byte(`{"enabled": true, "permission": {"bash": "nope"}}`), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	_, fresh, err := g.policy()
+	if err == nil || !fresh {
+		t.Fatalf("first read = %v, fresh %v, want the error once", err, fresh)
+	}
+
+	_, fresh, err = g.policy()
+	if err == nil || fresh {
+		t.Errorf("second read = %v, fresh %v, want the cached error, not fresh", err, fresh)
+	}
+
+	err = os.WriteFile(path, []byte(`{"enabled": true, "permission": {"bash": "ask"}}`), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	p, fresh, err := g.policy()
+	if err != nil || !fresh || len(p.Rules) != 1 {
+		t.Errorf("after the fix = %+v, %v, fresh %v, want the new rule", p, err, fresh)
 	}
 }

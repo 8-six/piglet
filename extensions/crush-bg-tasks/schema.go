@@ -1,28 +1,14 @@
 package crushbash
 
-// Tab describes a settings page written by the frontend.
-type Tab struct {
-	ID     string     `json:"id"`
-	Title  string     `json:"title"`
-	Order  int        `json:"order"`
-	File   string     `json:"file"`
-	Note   string     `json:"note,omitempty"`
-	Groups []TabGroup `json:"groups"`
-}
+import (
+	"github.com/8-six/pig-crush/extensions/crush-shared/settingspage"
+)
 
-// TabGroup groups related fields on a settings page.
-type TabGroup struct {
-	Title  string     `json:"title"`
-	Fields []TabField `json:"fields"`
-}
+// Tab is the settings page's schema, [settingspage.Tab].
+type Tab = settingspage.Tab
 
-// TabField describes one editable setting.
-type TabField struct {
-	Key     string `json:"key"`
-	Label   string `json:"label"`
-	Help    string `json:"help"`
-	Type    string `json:"type"`
-	Min     int    `json:"min,omitempty"`
-	Max     int    `json:"max,omitempty"`
-	Default any    `json:"default"`
-}
+// TabGroup is a titled group of settings, [settingspage.Group].
+type TabGroup = settingspage.Group
+
+// TabField is one setting, [settingspage.Field].
+type TabField = settingspage.Field

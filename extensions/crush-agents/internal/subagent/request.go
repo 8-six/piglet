@@ -1,6 +1,10 @@
 package subagent
 
-import "github.com/8-six/pig-crush/extensions/crush-agents/internal/permission"
+import (
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
+
+	"github.com/8-six/pig-crush/extensions/crush-agents/internal/permission"
+)
 
 // Request is a parsed agent tool call.
 type Request struct {
@@ -27,25 +31,15 @@ type Request struct {
 // ParseRequest reads the tool parameters.
 func ParseRequest(params map[string]any) Request {
 	return Request{
-		Prompt:      str(params, "prompt"),
-		Description: str(params, "description"),
-		Mode:        str(params, "subagent_type"),
-		Model:       str(params, "model"),
-		Thinking:    str(params, "thinking"),
+		Prompt:      value.As[string](params["prompt"]),
+		Description: value.As[string](params["description"]),
+		Mode:        value.As[string](params["subagent_type"]),
+		Model:       value.As[string](params["model"]),
+		Thinking:    value.As[string](params["thinking"]),
 		Background:  boolPtr(params, "run_in_background"),
 		Worktree:    boolPtr(params, "worktree"),
-		Resume:      str(params, "resume"),
+		Resume:      value.As[string](params["resume"]),
 	}
-}
-
-// str is params[key] when it is a string.
-func str(params map[string]any, key string) string {
-	s, ok := params[key].(string)
-	if !ok {
-		return ""
-	}
-
-	return s
 }
 
 // boolPtr is params[key] when it is a bool, else nil.

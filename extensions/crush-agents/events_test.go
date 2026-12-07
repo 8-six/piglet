@@ -6,18 +6,19 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/hosttest"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
 // startSession serves the extension with a project settings file in its workspace and dispatches session_start, so the
 // settings are loaded the way a real session loads them.
-func startSession(t *testing.T, projectSettings string) *fakeHost {
+func startSession(t *testing.T, projectSettings string) *hosttest.Host {
 	t.Helper()
 
 	t.Setenv("PI_CODING_AGENT_DIR", t.TempDir())
 
-	host := serve(t, Extension())
-	cwd := host.cwd
+	host := hosttest.Serve(t, Extension())
+	cwd := host.Cwd
 
 	if projectSettings != "" {
 		dir := filepath.Join(cwd, ".pi")
@@ -33,7 +34,7 @@ func startSession(t *testing.T, projectSettings string) *fakeHost {
 		}
 	}
 
-	host.event(sdk.EventSessionStart, map[string]any{"reason": "startup"})
+	host.Event(sdk.EventSessionStart, map[string]any{"reason": "startup"})
 
 	return host
 }
@@ -53,7 +54,7 @@ func TestToolCallEventLeavesTheMainSessionToCrush(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			host := startSession(t, tt.settings)
 
-			resp := host.event(sdk.EventToolCall, map[string]any{"toolName": tt.tool, "input": map[string]any{}})
+			resp := host.Event(sdk.EventToolCall, map[string]any{"toolName": tt.tool, "input": map[string]any{}})
 			if resp.Error != nil {
 				t.Fatalf("handler failed: %s", resp.Error.Message)
 			}
@@ -74,7 +75,7 @@ func TestEventsThatChangeNothingReturnNoResult(t *testing.T) {
 	host := startSession(t, "")
 
 	for _, event := range []string{sdk.EventToolExecutionStart, sdk.EventSessionShutdown} {
-		resp := host.event(event, map[string]any{})
+		resp := host.Event(event, map[string]any{})
 		if resp.Error != nil || string(resp.Result) != "" && string(resp.Result) != "null" {
 			t.Errorf("%s = %s, %v; want no result", event, resp.Result, resp.Error)
 		}

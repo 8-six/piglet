@@ -7,6 +7,7 @@ import (
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/cards"
 	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 )
 
 // symbolHead matches the first line of a symbol read: "function Run  pkg/x.go:12-30".
@@ -49,7 +50,7 @@ var diagnosticLine = regexp.MustCompile(`^\s*(\d+):(\d+)\s+(?:(error|warning)\s+
 
 // diagnosticsBody marks each diagnostic with Crush's error or warning icon; other lines (file names) stay as they are.
 func diagnosticsBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
-	if mode := str(args["mode"]); mode != "" && mode != "full" && mode != "delta" {
+	if mode := value.As[string](args["mode"]); mode != "" && mode != "full" && mode != "delta" {
 		return cards.Output(p, args, r)
 	}
 

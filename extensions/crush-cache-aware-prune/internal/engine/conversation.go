@@ -5,6 +5,8 @@ import (
 	"maps"
 	"math"
 	"unicode/utf16"
+
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 )
 
 const (
@@ -38,12 +40,6 @@ func isTrue(v any) bool {
 	return b
 }
 
-func str(v any) string {
-	s, _ := v.(string) //nolint:revive // any other shape reads as empty
-
-	return s
-}
-
 // call is one tool call and its result.
 type call struct {
 	ID, Tool string
@@ -71,13 +67,13 @@ func index(messages []any) *conversation {
 		m := object(raw)
 		c.Tokens[i] = estimate(m)
 
-		switch str(m["role"]) {
+		switch value.As[string](m["role"]) {
 		case roleUser:
 			c.Turns++
 		case roleAssistant:
 			c.addCalls(m)
 		case roleToolResult:
-			id := str(m["toolCallId"])
+			id := value.As[string](m["toolCallId"])
 			if found := c.ByID[id]; found != nil {
 				found.Result = i
 				found.IsError = isTrue(m["isError"])
@@ -93,11 +89,11 @@ func index(messages []any) *conversation {
 func (c *conversation) addCalls(m map[string]any) {
 	for _, b := range list(m["content"]) {
 		block := object(b)
-		if str(block[keyType]) != "toolCall" {
+		if value.As[string](block[keyType]) != "toolCall" {
 			continue
 		}
 
-		id, name := str(block["id"]), str(block["name"])
+		id, name := value.As[string](block["id"]), value.As[string](block["name"])
 
 		if id == "" {
 			continue
@@ -137,18 +133,18 @@ func estimate(m map[string]any) int {
 			block := object(b)
 
 			for _, key := range []string{keyText, "thinking"} {
-				chars += utf16Len(str(block[key]))
+				chars += utf16Len(value.As[string](block[key]))
 			}
 
 			if block[keyType] == "toolCall" {
 				data, _ := json.Marshal(block["arguments"]) //nolint:errchkjson // arguments came from JSON
-				chars += utf16Len(str(block["name"])) + len(data)
+				chars += utf16Len(value.As[string](block["name"])) + len(data)
 			}
 		}
 	default:
 	}
 
-	chars += utf16Len(str(m["summary"]))
+	chars += utf16Len(value.As[string](m["summary"]))
 
 	return int(math.Ceil(float64(chars) / charsPerToken))
 }

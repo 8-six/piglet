@@ -6,6 +6,7 @@ import (
 
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 
+	"github.com/8-six/pig-crush/extensions/crush-agents/internal/subagent"
 	"github.com/8-six/pig-crush/extensions/crush-agents/internal/worktree"
 )
 
@@ -112,7 +113,7 @@ func cleanCommand(a *agents) sdk.CommandFunc {
 	return func(ctx sdk.Context, args string) error {
 		a.touch(ctx)
 
-		list, err := worktree.List(runContext(ctx), ctx.Cwd())
+		list, err := worktree.List(subagent.RunContext(ctx), ctx.Cwd())
 		if err != nil {
 			ctx.Notify(err.Error(), "error")
 
@@ -145,7 +146,7 @@ func (a *agents) cleanWorktrees(ctx sdk.Context, list []*worktree.Worktree, targ
 			continue // still in use
 		}
 
-		err := worktree.Remove(runContext(ctx), wt, true)
+		err := worktree.Remove(subagent.RunContext(ctx), wt, true)
 		if err != nil {
 			ctx.Notify(err.Error(), "error")
 

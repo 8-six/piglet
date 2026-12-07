@@ -1,7 +1,6 @@
 package crushagents
 
 import (
-	"context"
 	"errors"
 	"os"
 	"sync"
@@ -164,15 +163,4 @@ func (a *agents) depth(ctx sdk.Context) int {
 	}
 
 	return 0
-}
-
-// runContext is the run's cancellation context, or context.Background outside a run: ctx.Signal is nil there (commands,
-// session start), and a nil context panics in exec.CommandContext and context.WithTimeout.
-func runContext(ctx sdk.Context) context.Context {
-	c := ctx.Signal()
-	if c != nil {
-		return c
-	}
-
-	return context.Background()
 }

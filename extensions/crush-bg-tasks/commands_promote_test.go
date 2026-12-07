@@ -6,6 +6,8 @@ import (
 	"testing"
 	"time"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/hosttest"
+
 	"github.com/8-six/pig-crush/extensions/crush-bg-tasks/internal/jobs"
 )
 
@@ -42,13 +44,13 @@ func TestPromote(t *testing.T) {
 func TestPromoteShortcutNotifiesWhenNothingRuns(t *testing.T) {
 	agentDir(t)
 
-	h := serve(t, Extension())
+	h := hosttest.Serve(t, Extension())
 
-	if res := h.shortcut("ctrl+shift+b"); res.Error != nil {
+	if res := h.Shortcut("ctrl+shift+b"); res.Error != nil {
 		t.Fatalf("shortcut failed: %s", res.Error.Message)
 	}
 
-	notes := h.called("ui.notify")
+	notes := h.Called("ui.notify")
 	if len(notes) != 1 || !strings.Contains(string(notes[0].Args), "No foreground bash command is running.") {
 		t.Fatalf("notify calls = %+v, want the warning", notes)
 	}

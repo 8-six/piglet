@@ -5,6 +5,7 @@ import (
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/cards"
 	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 )
 
 // todoBody is the to-do list a todo call sent, completed first, then in progress, then pending, each with its glyph.
@@ -24,13 +25,13 @@ func todoBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
 			continue
 		}
 
-		label := text(fields["content"])
+		label := value.As[string](fields["content"])
 
-		switch text(fields["status"]) {
+		switch value.As[string](fields["status"]) {
 		case "completed":
 			entries = append(entries, entry{0, mark(p, rowtext.TokenSuccess, rowtext.GlyphDone, label)})
 		case "in_progress":
-			if form := text(fields["activeForm"]); form != "" {
+			if form := value.As[string](fields["activeForm"]); form != "" {
 				label = form
 			}
 
@@ -57,11 +58,4 @@ func todoBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
 // mark is one to-do row: the glyph in its status colour, then the text.
 func mark(p rowtext.Paint, token, glyph, text string) string {
 	return p.Do(token, glyph) + " " + p.Do(rowtext.TokenText, text)
-}
-
-// text is v as a string, or "" when it is not one.
-func text(v any) string {
-	s, _ := v.(string) //nolint:revive // anything else reads as empty
-
-	return s
 }

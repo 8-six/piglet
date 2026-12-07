@@ -6,13 +6,14 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/hosttest"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-cache-aware-prune/internal/engine"
 )
 
 func TestExtensionRegistersItsSurface(t *testing.T) {
-	reg := serve(t, Extension()).reg
+	reg := hosttest.Serve(t, Extension()).Reg
 
 	if reg.Name != "crush-cache-aware-prune" {
 		t.Errorf("name = %q", reg.Name)
@@ -56,24 +57,24 @@ func TestExtensionRegistersItsSurface(t *testing.T) {
 }
 
 func TestPruneCommandOverTheWire(t *testing.T) {
-	h := serve(t, Extension())
+	h := hosttest.Serve(t, Extension())
 
 	for _, args := range []string{"off", "on", "now"} {
-		if res := h.command("prune", args); res.Error != nil {
+		if res := h.Command("prune", args); res.Error != nil {
 			t.Errorf("/prune %s failed: %s", args, res.Error.Message)
 		}
 	}
 
-	res := h.command("prune", "sideways")
+	res := h.Command("prune", "sideways")
 	if res.Error == nil || !strings.Contains(res.Error.Message, engine.ErrSubcommand.Error()) {
 		t.Errorf("/prune sideways = %+v, want the unknown-subcommand error", res.Error)
 	}
 }
 
 func TestCompressToolOverTheWire(t *testing.T) {
-	h := serve(t, Extension())
+	h := hosttest.Serve(t, Extension())
 
-	res := h.tool(engine.CompressTool, map[string]any{"tool_call_ids": []any{"a", "b"}, "summary": "found X"})
+	res := h.Tool(engine.CompressTool, map[string]any{"tool_call_ids": []any{"a", "b"}, "summary": "found X"})
 	if res.Error != nil {
 		t.Fatalf("compress failed: %s", res.Error.Message)
 	}
@@ -85,16 +86,16 @@ func TestCompressToolOverTheWire(t *testing.T) {
 		t.Errorf("result = %s, %v", res.Result, err)
 	}
 
-	res = h.tool(engine.CompressTool, map[string]any{"summary": "no ids"})
+	res = h.Tool(engine.CompressTool, map[string]any{"summary": "no ids"})
 	if res.Error == nil {
 		t.Error("compress without tool call IDs succeeded")
 	}
 }
 
 func TestContextEventLeavesAnEmptyRequestAlone(t *testing.T) {
-	h := serve(t, Extension())
+	h := hosttest.Serve(t, Extension())
 
-	res := h.event(sdk.EventContext, map[string]any{"messages": []any{}})
+	res := h.Event(sdk.EventContext, map[string]any{"messages": []any{}})
 	if res.Error != nil {
 		t.Fatalf("context event failed: %s", res.Error.Message)
 	}

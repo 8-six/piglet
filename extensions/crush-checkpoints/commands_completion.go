@@ -3,7 +3,7 @@ package crushcheckpoints
 import (
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 
-	"github.com/8-six/pig-crush/extensions/crush-checkpoints/store"
+	"github.com/8-six/pig-crush/extensions/crush-checkpoints/internal/store"
 )
 
 func forceCompletions(prefix string) ([]sdk.AutocompleteItem, error) {

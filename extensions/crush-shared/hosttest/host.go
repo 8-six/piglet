@@ -317,6 +317,28 @@ func (h *Host) Called(method string) []Call {
 	return out
 }
 
+// Await reads what the extension sends, answering its calls, until it has made a call to method, and returns that call.
+func (h *Host) Await(method string) Call {
+	h.t.Helper()
+
+	if calls := h.Called(method); len(calls) > 0 {
+		return calls[len(calls)-1]
+	}
+
+	for {
+		in := h.Read()
+		if in.Type != "call" {
+			continue
+		}
+
+		h.write(Frame{Type: "call_result", ID: in.ID, CallResult: json.RawMessage(h.answer(in))})
+
+		if in.Call.Method == method {
+			return *in.Call
+		}
+	}
+}
+
 // Read takes the next frame the extension sent.
 func (h *Host) Read() Frame {
 	h.t.Helper()

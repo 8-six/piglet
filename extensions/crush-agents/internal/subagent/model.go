@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
@@ -48,9 +49,9 @@ func selectModel(registry modelRegistry, spec string) (model any, name string, e
 	want := strings.ToLower(spec)
 
 	for _, m := range available {
-		id := str(m, "id")
+		id := value.As[string](m["id"])
 
-		provider := str(m, "provider")
+		provider := value.As[string](m["provider"])
 		if strings.ToLower(id) == want || strings.ToLower(provider+"/"+id) == want {
 			return m, provider + "/" + id, nil
 		}

@@ -3,12 +3,16 @@
 
 package crushclaudeagent
 
+import (
+	"github.com/8-six/pig-crush/extensions/crush-shared/settingspage"
+)
+
 // Channels on the event bus. The crush extension relays the settings pages and the quota into the live file.
 const (
-	// SettingsChannel carries settings pages to the frontend.
-	SettingsChannel = "pig-crush:settings"
-	// SettingsRequest asks extensions to publish their settings pages again.
-	SettingsRequest = "pig-crush:settings:request"
+	// SettingsChannel carries the settings page, [settingspage.Channel].
+	SettingsChannel = settingspage.Channel
+	// SettingsRequest asks for the pages again, [settingspage.Request].
+	SettingsRequest = settingspage.Request
 	// QuotaChannel carries one provider's quota. The contract lives in docs/quota.md.
 	QuotaChannel = "pig-crush:quota"
 	// RateLimitChannel carries each rate-limit event of Claude Code as it arrived, for footers and other extensions.
@@ -67,31 +71,11 @@ type ModelLimit struct {
 	Windows []Window `json:"windows,omitempty"`
 }
 
-// Tab is the settings page's schema. The frontend writes each change into File under the dotted Key (the default clears
-// the key) and reads the values from File; this extension reads File when a session starts.
-type Tab struct {
-	ID     string     `json:"id"`
-	Title  string     `json:"title"`
-	Order  int        `json:"order"`
-	File   string     `json:"file"`
-	Note   string     `json:"note,omitempty"`
-	Groups []TabGroup `json:"groups"`
-}
+// Tab is the settings page's schema, [settingspage.Tab].
+type Tab = settingspage.Tab
 
-// TabGroup is a titled group of fields.
-type TabGroup struct {
-	Title  string     `json:"title"`
-	Fields []TabField `json:"fields"`
-}
+// TabGroup is a titled group of settings, [settingspage.Group].
+type TabGroup = settingspage.Group
 
-// TabField is one setting. Type is "bool", "int", "string" or "list".
-type TabField struct {
-	Key     string `json:"key"`
-	Label   string `json:"label"`
-	Help    string `json:"help"`
-	Type    string `json:"type"`
-	Min     int    `json:"min,omitempty"`
-	Max     int    `json:"max,omitempty"`
-	Step    int    `json:"step,omitempty"`
-	Default any    `json:"default"`
-}
+// TabField is one setting, [settingspage.Field].
+type TabField = settingspage.Field

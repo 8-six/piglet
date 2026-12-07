@@ -44,3 +44,46 @@ func TestSubjectsReadTheToolsInput(t *testing.T) {
 		t.Errorf("todo = %q", got)
 	}
 }
+
+func TestCommandsListWrappedCommandsBare(t *testing.T) {
+	tests := []struct {
+		line string
+		want string
+	}{
+		{line: "/bin/rm x", want: "rm x"},
+		{line: "sudo -u root rm -rf x", want: "rm -rf x"},
+		{line: "env FOO=1 rm x", want: "rm x"},
+		{line: "command rm x", want: "rm x"},
+		{line: "timeout 5 rm x", want: "rm x"},
+		{line: "nice -n 5 nohup rm x", want: "rm x"},
+		{line: `bash -c 'cd /tmp && rm x'`, want: "rm x"},
+		{line: `sh -ec "rm x"`, want: "rm x"},
+		{line: `eval "rm x"`, want: "rm x"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.line, func(t *testing.T) {
+			got := Commands(tt.line)
+			if !slices.Contains(got, tt.want) {
+				t.Errorf("Commands(%q) = %q, want it to hold %q", tt.line, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestADenyRuleCatchesAWrappedCommand(t *testing.T) {
+	p := Policy{Enabled: true, Rules: []Rule{{Tool: "bash", Pattern: "rm *", Action: Deny}}}
+
+	for _, line := range []string{"sudo rm -rf /", "/usr/bin/rm x", `bash -c "rm x"`} {
+		if d := p.Decide("bash", map[string]any{"command": line}); d.Action != Deny {
+			t.Errorf("Decide(%q) = %s, want deny", line, d.Action)
+		}
+	}
+}
+
+func TestPlainCommandsAreListedOnce(t *testing.T) {
+	got := Commands("git status")
+	if len(got) != 1 {
+		t.Errorf("Commands = %q, want one command", got)
+	}
+}

@@ -7,6 +7,7 @@ import (
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/cards"
 	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 )
 
 // numbered puts a dim line number before each line, numbering from first.
@@ -55,7 +56,7 @@ func splitReadNote(text string) (code, note string) {
 
 // writeBody is the content the call wrote, numbered.
 func writeBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
-	content := str(args["content"])
+	content := value.As[string](args["content"])
 	if content == "" {
 		return cards.Output(p, args, r)
 	}
@@ -68,7 +69,7 @@ func writeBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
 func editBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
 	details, _ := r.Details.(map[string]any) //nolint:revive // absent details are fine
 
-	diff := str(details["diff"])
+	diff := value.As[string](details["diff"])
 	if diff == "" {
 		return cards.Output(p, args, r)
 	}

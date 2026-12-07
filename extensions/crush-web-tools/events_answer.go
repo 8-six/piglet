@@ -43,8 +43,9 @@ func (a *answers) deliver(ans Answer) {
 }
 
 // claimed asks whether the provider ran the call id itself and waits for its result. ok is false when nobody claims the
-// call within claimTimeout, and the extension then runs it.
-func (a *answers) claimed(ctx context.Context, sctx sdk.Context, id string) (Answer, bool) {
+// call within claimTimeout, and the extension then runs it. A claimed call whose result does not come within
+// resultTimeout, or whose ctx ends, is answered with an error, so a call never waits forever.
+func (a *answers) claimed(ctx context.Context, emit func(channel string, data any) error, id string) (Answer, bool) {
 	ch := make(chan Answer, 2) //nolint:mnd // the claim and the result
 
 	a.mu.Lock()
@@ -61,12 +62,14 @@ func (a *answers) claimed(ctx context.Context, sctx sdk.Context, id string) (Ans
 		a.mu.Unlock()
 	}()
 
-	if sctx.Events().Emit(AskChannel, Ask{ToolCallID: id}) != nil {
+	if emit(AskChannel, Ask{ToolCallID: id}) != nil {
 		return Answer{}, false
 	}
 
 	timer := time.NewTimer(claimTimeout)
 	defer timer.Stop()
+
+	claimed := false
 
 	for {
 		select {
@@ -79,8 +82,14 @@ func (a *answers) claimed(ctx context.Context, sctx sdk.Context, id string) (Ans
 				return ans, true
 			}
 
-			timer.Stop()
+			claimed = true
+
+			timer.Reset(resultTimeout)
 		case <-timer.C:
+			if claimed {
+				return Answer{ToolCallID: id, Handled: true, Text: "web tool: no result from the provider", IsError: true}, true
+			}
+
 			return Answer{}, false
 		case <-ctx.Done():
 			return Answer{ToolCallID: id, Handled: true, Text: "web tool cancelled", IsError: true}, true
@@ -88,8 +97,13 @@ func (a *answers) claimed(ctx context.Context, sctx sdk.Context, id string) (Ans
 	}
 }
 
-// claimTimeout is how long a call waits for a provider to say whether it ran the call.
-const claimTimeout = 2 * time.Second
+// How long a call waits for a provider to say whether it ran the call, and then for the result of a claimed call.
+//
+//nolint:gochecknoglobals // tests shorten them
+var (
+	claimTimeout  = 2 * time.Second
+	resultTimeout = 2 * time.Minute
+)
 
 func decodeAnswer(data any) Answer {
 	var ans Answer

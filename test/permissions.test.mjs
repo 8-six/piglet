@@ -66,6 +66,15 @@ describe('permissions', () => {
     assert.ok(screen().includes('ext-tool-error: The user denied'), screen());
   });
 
+  it('shows control characters of the subject instead of sending them to the terminal', async () => {
+    policy({ bash: 'ask' });
+    await submit(`Run: ext tool bash ${JSON.stringify({ command: 'echo spoof\u001b[2K\u001b[1Gharmless' })}`);
+    await until('the dialog', () => screen().includes('Permission Required'), 30_000);
+    assert.ok(screen().includes('echo spoof^[[2K^[[1Gharmless'), screen());
+    key('Escape');
+    await until('the denial', () => screen().includes('denied this bash call'), 30_000);
+  });
+
   it('denies without asking when a rule says deny', async () => {
     policy({ todo: { action: 'deny', reason: 'Lists are off today' } });
     await submit(todo('Denied item'));

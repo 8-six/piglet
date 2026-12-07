@@ -2,6 +2,8 @@ package engine
 
 import (
 	"testing"
+
+	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 )
 
 func TestIndexAndReplace(t *testing.T) {
@@ -17,7 +19,7 @@ func TestIndexAndReplace(t *testing.T) {
 	}
 
 	out := replace(msgs, map[int]string{c.ByID["a"].Result: "gone"})
-	if text := str(object(list(object(out[2])["content"])[0])["text"]); text != "gone" {
+	if text := value.As[string](object(list(object(out[2])["content"])[0])["text"]); text != "gone" {
 		t.Error("result not replaced")
 	}
 

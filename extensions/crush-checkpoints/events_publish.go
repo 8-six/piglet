@@ -7,7 +7,7 @@ import (
 
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 
-	"github.com/8-six/pig-crush/extensions/crush-checkpoints/store"
+	"github.com/8-six/pig-crush/extensions/crush-checkpoints/internal/store"
 )
 
 // MaxListed is the most checkpoints the report lists; the live file stays small however long the session is.

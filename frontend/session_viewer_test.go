@@ -43,3 +43,25 @@ func TestPutViewerDrawsOnlyWhileOneIsOpen(t *testing.T) {
 		t.Fatal("the keybinds viewer was not drawn")
 	}
 }
+
+func TestEveryViewerIsRegistered(t *testing.T) {
+	s := &session{columns: 120, rows: 40}
+	clicks := map[viewerKind]bool{
+		viewerContext: true, viewerQuota: true, viewerCheckpoints: true, viewerAgents: true, viewerPruned: true,
+	}
+
+	for kind := viewerSkill; kind <= viewerTodo; kind++ {
+		v, ok := s.viewerOf(kind)
+		if !ok || v.Scroll == nil || v.Render == nil {
+			t.Errorf("viewer %d is not registered with a scroller and a renderer", kind)
+		}
+
+		if (v.Click != nil) != clicks[kind] {
+			t.Errorf("viewer %d takes clicks = %v, want %v", kind, v.Click != nil, clicks[kind])
+		}
+	}
+
+	if _, ok := s.viewerOf(viewerNone); ok {
+		t.Error("viewerNone must have no viewer")
+	}
+}
