@@ -69,7 +69,7 @@ func TestUnclaimedCallFallsBackToTheExtension(t *testing.T) {
 	}
 }
 
-// The full exchange as crush-claude-agent sends it: the claim, then the result, each as it reaches the bus, a map.
+// The full exchange as crush-provider-claude sends it: the claim, then the result, each as it reaches the bus, a map.
 func TestClaimedCallReturnsTheProvidersResult(t *testing.T) {
 	a := &answers{}
 	emit := func(string, any) error {

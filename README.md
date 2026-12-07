@@ -7,13 +7,14 @@ Piglet: a frontend plus extensions, built into one binary:
 
 - `crush`: the Crush tool cards, the live file the frontend reads, the context and cost reports, and the settings relay.
 - `crush-ask`: the ask tool and its question dialog.
+- `crush-provider-subq`: SubQ (docs.subq.ai) as the model provider `subq` (`docs/subq.md`).
 - `crush-todo`: the todo tool, its card, the pill above the editor and the list the sidebar shows.
 - `crush-base24`: the Base24 themes.
 - `crush-quota`: plan usage from the providers' usage endpoints, published as `pig-crush:quota`.
 - `crush-checkpoints`: file checkpoints with undo, redo and restore.
 - `crush-permissions`: allow, ask and deny rules over each tool call (see [Permissions](docs/permissions.md)).
 - `crush-web-tools`: `web_search` and `web_fetch` for every model (see [Web tools](docs/web-tools.md)).
-- `crush-agents`, `crush-bg-tasks`, `crush-cache-aware-prune` and `crush-claude-agent`, described below.
+- `crush-agents`, `crush-bg-tasks`, `crush-cache-aware-prune` and `crush-provider-claude`, described below.
 
 `extensions/crush-shared` is not an extension: it holds the helpers the extensions share (row text, Crush cards, the
 settings page and its announcer, the web tools' bus types, typed reads of loose JSON values, and the test host).
@@ -153,12 +154,12 @@ later whole-file read or write, an old failed call) with a short placeholder, bu
 prompt-cache rebuild: the cache is cold, something else already rebuilds it (compaction, a model change), `/prune now`,
 or the reads saved over the next requests clearly exceed the rebuild
 (`horizon x removed x read >= margin x tail x (write - read)`, prices as multiples of the input price). Applied prunes
-stay applied and are saved in the session, so the cached prefix never changes back. It knows the cache of claude-bridge,
-the Anthropic API, OpenCode Zen and Go (Claude models) and any provider with cache prices in PiG's model registry, and
-reads the TTL in use from each response. It also caps the context of models whose window exceeds `contextCap.maxTokens`
-(350k) by compacting at the end of a run, unless the model has a `compaction.modelOverrides` entry. The optional
-`crush_compress` tool lets the model replace finished explorations with its own summary; it is off until
-`compress.enabled`.
+stay applied and are saved in the session, so the cached prefix never changes back. It knows the cache of the Claude
+provider, the Anthropic API, OpenCode Zen and Go (Claude models) and any provider with cache prices in PiG's model
+registry, and reads the TTL in use from each response. It also caps the context of models whose window exceeds
+`contextCap.maxTokens` (350k) by compacting at the end of a run, unless the model has a `compaction.modelOverrides`
+entry. The optional `crush_compress` tool lets the model replace finished explorations with its own summary; it is off
+until `compress.enabled`.
 
 `/prune now`, `/prune on` and `/prune off` are the only commands: they are silent and show in the footer status
 (`pruned 12.3k . pending 4.1k`, or `prune off`). Everything that shows information belongs to the Context overlay.
@@ -213,8 +214,7 @@ The sidebar's "Plan usage" block, the help row's quota chip (compact mode) and t
 - For Codex (`openai-codex`), from the ChatGPT usage endpoint, with GET only and the login PiG already stores. This is
   off by default: turn on "Fetch quota from Codex" in the Crush tab of `/settings`. "Quota refresh" is the time between
   fetches (1 to 60 minutes, default 5).
-- For Claude Code, from `crush-claude-agent`, which publishes its own usage as `pig-crush:quota` (provider
-  `claude-bridge`).
+- For Claude Code, from `crush-provider-claude`, which publishes its own usage as `pig-crush:quota` (provider `claude`).
 
 Any other extension can publish `pig-crush:quota` for its provider. The block follows the current model's provider; with
 no quota for it the block is absent.
@@ -272,13 +272,12 @@ or `/bg` or `ctrl+shift+b` to background a running command. See [Bash](docs/bg-t
 
 ## Claude
 
-`crush-claude-agent` is a bridge to Claude Code. It descends from pigpen's `pig-claude-bridge` (same author, copied and
-restructured; pigpen keeps its own copy) and registers the provider `claude-bridge`, whose Claude models run through the
+`crush-provider-claude` is a bridge to Claude Code. It descends from pigpen's `pig-claude-bridge` (same author, copied
+and restructured; pigpen keeps its own copy) and registers the provider `claude`, whose Claude models run through the
 local `claude` command under your own Claude Code login (install it and log in first; Claude Code's own traffic is the
 only network use). PiG's tools are served to Claude Code, so every call runs under PiG's approvals; Claude Code's web
 search and fetch answer `crush-web-tools`' `web_search` and `web_fetch` on its models, so the tools look the same on
-every provider. `/claude-fast [on|off]` toggles fast mode and `/account [name]` chooses the Claude account of the
-workspace. Its options are the "Claude Code" page of `/settings`, stored in `<agent dir>/pig-crush/claude.json`; the old
+every provider. `/claude fast|account|add|remove` toggles fast mode and manages the Claude accounts of the workspace.
+Its options are the "Claude Code" page of `/settings`, stored in `<agent dir>/pig-crush/claude.json`; the old
 `claude-bridge.json` is read until that file exists. The plan's usage is published as the `pig-crush:quota` event for
-the provider `claude-bridge`, so the Plan usage block and the Quota overlay show it. See
-[Claude Code bridge](docs/claude.md).
+the provider `claude`, so the Plan usage block and the Quota overlay show it. See [Claude Code bridge](docs/claude.md).

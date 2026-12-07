@@ -1,5 +1,5 @@
 // Package webbus is the protocol of the web tools' event bus: crush-web-tools asks whether a provider already ran a
-// web_search or web_fetch call, and crush-claude-agent answers for the calls Claude Code ran itself. Both sides use
+// web_search or web_fetch call, and crush-provider-claude answers for the calls Claude Code ran itself. Both sides use
 // these types, so the two cannot drift apart. docs/web-tools.md describes the exchange.
 package webbus
 

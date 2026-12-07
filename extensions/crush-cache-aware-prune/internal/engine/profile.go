@@ -30,7 +30,7 @@ const (
 	anthropicWrite5m = 1.25
 	anthropicWrite1h = 2.0
 
-	providerClaudeBridge = "claude-bridge"
+	providerClaudeBridge = "claude"
 )
 
 // anthropicRead is the cache read multiple of the Claude families whose rate is not the usual 0.1x.
@@ -73,7 +73,7 @@ func resolveDefault(m Model) profile {
 		// Claude Code on a subscription caches the main conversation for one hour within plan usage; the bridge reports
 		// no prices, so the Claude table is used.
 		return profile{
-			Name: "claude-bridge (subscription, 1h)", Read: claudeRead(m.ID), Write: anthropicWrite1h, TTL: longTTL,
+			Name: "claude (subscription, 1h)", Read: claudeRead(m.ID), Write: anthropicWrite1h, TTL: longTTL,
 			Known: true,
 		}
 	case isClaude(m):

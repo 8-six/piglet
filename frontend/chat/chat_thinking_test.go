@@ -79,3 +79,38 @@ func TestThinkingIsPlainMarkdown(t *testing.T) {
 		t.Errorf("the reasoning keeps Markdown colours: %q", got)
 	}
 }
+
+func TestEncryptedReasoningTokensAreNotShown(t *testing.T) {
+	token := "rt1.0." + strings.Repeat("QmFzZTY0+/=", 8)
+	usage := &fe.TurnUsage{Duration: 3 * time.Second}
+
+	tests := []struct {
+		name     string
+		thinking fe.Thinking
+		want     string
+		absent   []string
+	}{
+		{name: "token only", thinking: fe.Thinking{Text: token}, absent: []string{"rt1.0", "Thought for", "Thinking..."}},
+		{name: "token while streaming", thinking: fe.Thinking{Text: token, Streaming: true}, want: "Thinking..."},
+		{name: "text and token", thinking: fe.Thinking{Text: "weigh the clause\n\n" + token}, want: "weigh the clause"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			var c Chat
+
+			c.Apply(fe.Op{Kind: fe.Insert, ID: "a", Node: thinkingTurn(tt.thinking, usage)})
+
+			text := plain(c.Render(60, 40))
+			if tt.want != "" && !strings.Contains(text, tt.want) {
+				t.Errorf("rows = %q, want %q", text, tt.want)
+			}
+
+			for _, bad := range append(tt.absent, "rt1.0", "QmFz") {
+				if strings.Contains(text, bad) {
+					t.Errorf("rows = %q, want no %q", text, bad)
+				}
+			}
+		})
+	}
+}

@@ -20,8 +20,8 @@ const (
 	keyDescription = "description"
 )
 
-// claudeProvider is crush-claude-agent's provider; on its models Claude Code may run the calls itself.
-const claudeProvider = "claude-bridge"
+// claudeProvider is crush-provider-claude's provider; on its models Claude Code may run the calls itself.
+const claudeProvider = "claude"
 
 // Nothing is required: PiG validates before Execute, and a call Claude Code already ran must reach Execute to be
 // answered. Execute checks the arguments itself.
@@ -114,7 +114,7 @@ func fetchTool(a *answers) sdk.ToolDefinition {
 }
 
 // byProvider is the result of a call Claude Code ran itself, when the model is a claude-bridge one and
-// crush-claude-agent claims the call.
+// crush-provider-claude claims the call.
 func byProvider(ctx sdk.Context, a *answers) (sdk.ToolResult, bool) {
 	if ctx.ModelProvider() != claudeProvider {
 		return sdk.ToolResult{}, false

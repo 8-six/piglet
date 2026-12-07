@@ -41,8 +41,6 @@ type Live struct {
 	Checkpoints *checkpoints.Data `json:"checkpoints,omitempty"`
 	// Agents is the crush-agents report; nil until that extension published one.
 	Agents *agents.Data `json:"agents,omitempty"`
-	// Claude is crush-claude-agent's state; nil until that extension published it.
-	Claude *Claude `json:"claude,omitempty"`
 	// Commands are the slash commands extensions registered; nil until the crush extension wrote them.
 	Commands []string `json:"commands,omitempty"`
 	// SettingsTabs are the pages extensions add to /settings after the Crush tab.

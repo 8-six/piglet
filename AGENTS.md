@@ -72,7 +72,7 @@ Standing requirements from the owner. Follow them without being asked again.
   other analytics, taken from the provider and never computed by us. The schema has optional sections for these, and the
   quota overlay shows each section that has data. The schema is `docs/quota.md`; the `crush` extension's `quota` package
   publishes it (Codex from its usage endpoint behind the `quotaFetch` setting and the other providers behind theirs);
-  `crush-claude-agent` publishes Claude Code usage itself.
+  `crush-provider-claude` publishes Claude Code usage itself.
 - **Live usage.** The sidebar's context, speed and cache update live while a turn streams: first a prediction (for
   example streamed characters ÷ 4 for tokens, elapsed time for speed), then replaced by the provider's real figures when
   they arrive. Predicted values are marked (for example `~`) until corrected.
@@ -87,12 +87,12 @@ Standing requirements from the owner. Follow them without being asked again.
 - **Migrated components.** Components moved in from `pigpen/components` become pig-crush modules and pig-crush owns them
   from then on: `pig-cache-aware-prune` → `crush-cache-aware-prune`, `pig-checkpoints` → `crush-checkpoints`,
   `pig-agents` → `crush-agents`, `pig-bg-tasks` → `crush-bg-tasks` (renamed from `crush-bash`: it is a background-task
-  runner, as in xoviat/pig-bg-tasks), `pig-claude-bridge` → `crush-claude-agent` (name approved by the owner; it is only
-  a bridge to Claude Code and keeps the reference's exact functionality, including its use of Claude Code's own login,
-  an owner-approved exception to the privacy rule; it publishes its usage as `pig-crush:quota`, see the quota rule).
-  Each gets a sidebar section, an overlay on the shared standard, a `ctrl+p` entry, a settings page of its own, and
-  Crush-style tool blocks. Slash commands stay only for silent actions. Pruning is a core feature: the context overlay
-  and the sidebar show its figures.
+  runner, as in xoviat/pig-bg-tasks), `pig-claude-bridge` → `crush-provider-claude` (name approved by the owner; it is
+  only a bridge to Claude Code and keeps the reference's exact functionality, including its use of Claude Code's own
+  login, an owner-approved exception to the privacy rule; it publishes its usage as `pig-crush:quota`, see the quota
+  rule). Each gets a sidebar section, an overlay on the shared standard, a `ctrl+p` entry, a settings page of its own,
+  and Crush-style tool blocks. Slash commands stay only for silent actions. Pruning is a core feature: the context
+  overlay and the sidebar show its figures.
 - **Small frontend code stays in the root.** A frontend concept small enough for one or two files, and used only by the
   root package, lives in the root as `session_<topic>.go` (the old `hot`, `todo`, `themes`, `commands`, `helpbar` and
   `mouse` packages), its names prefixed by the concept (`hotMap`, `themeIndex`). A folder is for a concept that has
@@ -143,31 +143,37 @@ Standing requirements from the owner. Follow them without being asked again.
 - **Subagents** stay under 350k tokens of context.
 - **No delegation since 2026-12-06.** The owner switched the orchestrator to Opus 5.5 and ordered it to do the work
   itself, with no subagents; the delegation rules above apply only if the owner turns delegation back on.
+- **Owner answers of 2026-12-07, Claude.** No Claude footer status ("Claude Team") and no Claude sidebar section. One
+  `/claude` command replaces `/claude-fast` and `/account`: `fast [on|off]`, `account [name]` (switch from the next
+  session, or now with `account <name> now`), `add <name>` and `remove <name>`. Accounts are Claude config directories,
+  always run through Claude's own binary, never by copying tokens. Usage is not a command: `crush-provider-claude` asks
+  Claude Code for `/usage` after every Claude turn and publishes it as `pig-crush:quota`, since Claude Code's
+  `rate_limit_event` carries utilization only near a threshold.
 - **Owner answers of 2026-12-07.** Every item of the review in `REPORT.md` is approved, including the frontend `viewer`
   registry, tracking `TODO.md` in git, and widening `crush-shared` with an any-to-string helper (`value.As`) and a typed
   settings page with its announcer (`settingspage`). `crush-shared` now holds `cards`, `hosttest`, `rowtext`,
-  `settingspage`, `value` and `webbus` (the web tools' bus types, which `crush-claude-agent` imports too); every
-  extension test uses `hosttest` except `crush-claude-agent`'s, kept as ported.
+  `settingspage`, `value` and `webbus` (the web tools' bus types, which `crush-provider-claude` imports too); every
+  extension test uses `hosttest` except `crush-provider-claude`'s, kept as ported.
 - **Owner answers of 2026-12-06, fifth round.** `ask`, `base24`, `checkpoints`, `permissions`, `quota` and `todo` are
   their own extensions again, `extensions/crush-<name>`, each with an `Extension()` factory. The helpers they share
   (`rowtext`, `hosttest`) live in the shared module `extensions/crush-shared`, which is not an extension; it is the one
   exception to "an extension never imports another". crush reads the quota only from the `pig-crush:quota` event. The
   main session's permission gate is `crush-permissions` (pigpen's format, `<agent>/pig-crush/permissions.json`);
   crush-agents keeps rule evaluation only for its modes and the subagent handoff. `crush-web-tools` owns `web_search`
-  and `web_fetch` for every model; on a Claude model `crush-claude-agent` answers them over the `pig-crush:web:*` bus.
-  PiG is pinned to main at `0494c0c9bae9951eaf8ab745a42450352a9b8e79` (`pig_commit` in the `Justfile`).
+  and `web_fetch` for every model; on a Claude model `crush-provider-claude` answers them over the `pig-crush:web:*`
+  bus. PiG is pinned to main at `0494c0c9bae9951eaf8ab745a42450352a9b8e79` (`pig_commit` in the `Justfile`).
 - **Owner answers of 2026-12-06, third round (replaced by the fifth).** `crush-ask`, `crush-todo`, `crush-quota` and
   `crush-base24` are packages of `extensions/crush` (`ask`, `todo`, `quota`, `base24`), each with a `Register(e)` the
   crush factory calls; the Base24 schemes are plain files, no submodule, with a `pig-crush-dark` scheme of the default
-  theme. `crush-prune` is `crush-cache-aware-prune` and `crush-claude` is `crush-claude-agent`. pigpen's checkpoints are
-  imported.
+  theme. `crush-prune` is `crush-cache-aware-prune` and `crush-claude` is `crush-provider-claude`. pigpen's checkpoints
+  are imported.
 - **Owner answers of 2026-12-06, second round.** The prune overlay restores only: it lists pruned tool results and enter
   or a click restores one; pruning stays automatic. A file row of a checkpoint opens a unified diff on a reading page,
-  in diff theme tokens. `crush-claude-agent` gets a settings page and a sidebar row with its login and session state, no
-  overlay of its own; its usage shows in the quota overlay and its tool calls use the existing blocks.
+  in diff theme tokens. `crush-provider-claude` gets a settings page and a sidebar row with its login and session state,
+  no overlay of its own; its usage shows in the quota overlay and its tool calls use the existing blocks.
 - **Owner answers of 2026-12-06.** Settings and sessions roads: keep whatever is easier as long as it looks the same as
   the other settings. The status dot and the quota separator are one glyph. `frontend/context` becomes
-  `frontend/ctxwindow`. The quota chip shows the reset time. `crush-claude-agent` lint: fix the safe findings and
+  `frontend/ctxwindow`. The quota chip shows the reset time. `crush-provider-claude` lint: fix the safe findings and
   exclude the style-only linters (funlen, cyclop and the like) for that module, so the ported logic stays as the
   reference.
 

@@ -33,10 +33,6 @@ const (
 	// crush-agents publishes its modes and subagent runs on agentsChannel.
 	agentsChannel = "pig-crush:agents"
 	agentsRequest = "pig-crush:agents:request"
-
-	// crush-claude-agent publishes its plan, fast mode and account on claudeChannel.
-	claudeChannel = "pig-crush:claude"
-	claudeRequest = "pig-crush:claude:request"
 )
 
 // settingsTab is a /settings page an extension announced; only its id and order are read here, the rest is relayed.
@@ -58,20 +54,18 @@ func (s *state) listen(ctx sdk.Context) {
 }
 
 // listenRelayed follows what other extensions publish for the live file: the reports of crush-cache-aware-prune,
-// checkpoints and crush-agents, crush-claude-agent's state and the pages for /settings. Extensions that started before
+// checkpoints and crush-agents, and the pages for /settings. Extensions that started before
 // this one listened announce again when asked.
 func (s *state) listenRelayed(ctx sdk.Context) {
 	s.on(ctx, pruneChannel, func(data any) error { return s.storeRaw(&s.prune, "prune report", data) })
 	s.on(ctx, checkpointsChannel, func(data any) error { return s.storeRaw(&s.checkpoints, "checkpoints report", data) })
 	s.on(ctx, agentsChannel, func(data any) error { return s.storeRaw(&s.agents, "agents report", data) })
-	s.on(ctx, claudeChannel, func(data any) error { return s.storeRaw(&s.claude, "claude state", data) })
 	s.on(ctx, settingsChannel, s.storeSettingsTab)
 
 	_ = ctx.Events().Emit(settingsRequest, nil)
 	_ = ctx.Events().Emit(pruneRequest, nil)
 	_ = ctx.Events().Emit(checkpointsRequest, nil)
 	_ = ctx.Events().Emit(agentsRequest, nil)
-	_ = ctx.Events().Emit(claudeRequest, nil)
 }
 
 // on listens on channel; store keeps the payload and the live file is republished after it.

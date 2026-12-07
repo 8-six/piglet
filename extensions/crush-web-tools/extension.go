@@ -1,6 +1,6 @@
 // Package crushwebtools is the crush-web-tools extension of pig-crush: web_search and web_fetch for every model, after
-// pigpen's rpiv-web-tools. On a Claude model crush-claude-agent may run the calls with Claude Code's own WebSearch and
-// WebFetch; the tools and their cards stay the same, and only the side that runs them changes.
+// pigpen's rpiv-web-tools. On a Claude model crush-provider-claude may run the calls with Claude Code's own WebSearch
+// and WebFetch; the tools and their cards stay the same, and only the side that runs them changes.
 package crushwebtools
 
 import (

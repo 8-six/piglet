@@ -15,10 +15,10 @@ func TestProfiles(t *testing.T) {
 		pTTL  time.Duration
 		known bool
 	}{
-		{"bridge opus 5.5", Model{Provider: "claude-bridge", ID: "claude-opus-5-5[1m]"}, 0, 0.05, 2, time.Hour, true},
+		{"bridge opus 5.5", Model{Provider: "claude", ID: "claude-opus-5-5[1m]"}, 0, 0.05, 2, time.Hour, true},
 		{
 			"bridge observed 5m",
-			Model{Provider: "claude-bridge", ID: "claude-fable-5-2"},
+			Model{Provider: "claude", ID: "claude-fable-5-2"},
 			5 * time.Minute, 0.025, 1.25,
 			5 * time.Minute, true,
 		},

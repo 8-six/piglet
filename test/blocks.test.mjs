@@ -10,7 +10,7 @@ import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, 
 let session = '';
 let dir = '';
 
-function start(width, height, { settings, live, thinking } = {}) {
+function start(width, height, { settings, live, thinking, history } = {}) {
   session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
   dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
@@ -33,6 +33,14 @@ function start(width, height, { settings, live, thinking } = {}) {
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
     ...goCaches(),
   };
+  let resume = '';
+  if (history) {
+    const file = join(dir, 'history.jsonl');
+    const header = { type: 'session', version: 3, id: '0190f000-0000-7000-8000-000000000001',
+      timestamp: '2026-12-07T00:00:00.000Z', cwd: join(dir, 'work') };
+    writeFileSync(file, [header, ...history].map((entry) => JSON.stringify(entry)).join('\n') + '\n');
+    resume = ` --session '${file}'`;
+  }
   if (live) {
     writeFileSync(join(dir, 'live.json'), JSON.stringify(live));
     env.PIG_CRUSH_LIVE_FILE = join(dir, 'live.json');
@@ -40,7 +48,7 @@ function start(width, height, { settings, live, thinking } = {}) {
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
   tmux('new-session', '-d', '-s', session, '-x', String(width), '-y', String(height), '-c', join(dir, 'work'),
-    `env ${exports} '${binary}' --model ${thinking ? 'test-reasoner' : 'test-faux'}/faux-1${thinking ? ` --thinking ${thinking}` : ''}`);
+    `env ${exports} '${binary}' --model ${thinking ? 'test-reasoner' : 'test-faux'}/faux-1${thinking ? ` --thinking ${thinking}` : ''}${resume}`);
 }
 
 const open = async (options, width = 140, height = 40) => {
@@ -237,5 +245,31 @@ describe('model overlay', () => {
     key('Enter');
     await until('the overlay closes', () => !screen().includes('Reasoning Effort'), 10_000);
     await until('the composer is back', () => { type('x'); return has('x')(); });
+  });
+});
+
+describe('encrypted reasoning', () => {
+  afterEach(stop);
+
+  it('leaves a provider\'s encrypted reasoning token out of the thinking block', async () => {
+    const token = `rt1.0.${'QmFzZTY0+/='.repeat(12)}`;
+    const at = '2026-12-07T00:00:01.000Z';
+    await open({ history: [
+      { type: 'message', id: 'u1', parentId: null, timestamp: at,
+        message: { role: 'user', content: 'say hi', timestamp: 1796601601000 } },
+      { type: 'message', id: 'a1', parentId: 'u1', timestamp: at, message: {
+        role: 'assistant', api: 'openai-completions', provider: 'test-faux', model: 'faux-1', stopReason: 'stop',
+        timestamp: 1796601602000, usage: { input: 1, output: 1, cacheRead: 0, cacheWrite: 0, totalTokens: 2,
+          cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0, total: 0 } },
+        content: [
+          { type: 'thinking', thinking: `greet them back\n\n${token}`, thinkingSignature: 'reasoning' },
+          { type: 'text', text: 'Hello from the stored turn' },
+        ],
+      } },
+    ] });
+    await until('the stored turn', has('Hello from the stored turn'));
+    const text = screen();
+    assert.ok(text.includes('greet them back'), `the readable reasoning shows\n${text}`);
+    assert.ok(!text.includes('rt1.0') && !text.includes('QmFz'), `the token stays hidden\n${text}`);
   });
 });

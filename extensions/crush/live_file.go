@@ -36,8 +36,6 @@ type liveFile struct {
 	Checkpoints json.RawMessage `json:"checkpoints,omitempty"`
 	// Agents is crush-agents' report, relayed as it came (see its report type for the keys).
 	Agents json.RawMessage `json:"agents,omitempty"`
-	// Claude is crush-claude-agent's state, relayed as it came (see its schema for the keys).
-	Claude json.RawMessage `json:"claude,omitempty"`
 	// Commands are the names of the slash commands extensions registered, so ctrl+p can hide an entry whose extension
 	// is not installed; nil when PiG did not answer.
 	Commands []string `json:"commands,omitempty"`

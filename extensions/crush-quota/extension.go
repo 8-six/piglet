@@ -5,7 +5,7 @@ import (
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
-// Extension is the factory PiG calls. It registers quota fetching. Claude Code usage comes from crush-claude-agent,
+// Extension is the factory PiG calls. It registers quota fetching. Claude Code usage comes from crush-provider-claude,
 // which publishes the same event itself.
 func Extension() *sdk.Extension {
 	e := sdk.New("crush-quota")

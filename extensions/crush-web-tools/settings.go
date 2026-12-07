@@ -128,7 +128,7 @@ func settingsPage(file string) Tab {
 		ID: "crush-web-tools", Title: pageTitle, Order: pageOrder, File: file,
 		Note: "Saved to " + file + ". Keys come from PiG's credential store or the environment (" +
 			strings.Join([]string{keyEnv(search.Brave), keyEnv(search.Jina), keyEnv(search.SearXNG)}, ", ") +
-			"). On Claude models with crush-claude-agent's web tools on, Claude Code runs the calls itself.",
+			"). On Claude models with crush-provider-claude's web tools on, Claude Code runs the calls itself.",
 		Groups: []TabGroup{{Title: pageTitle, Fields: []TabField{
 			{
 				Key: "enabled", Label: "Web search and fetch", Type: typeBool, Default: false,

@@ -9,7 +9,7 @@ import (
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
-// reportSections adds the sections of the extensions that publish a report: checkpoints, agents, then Claude Code. add
+// reportSections adds the sections of the extensions that publish a report: checkpoints, then agents. add
 // draws one.
 func (b *built) reportSections(p style.Palette, in Input, width int, add func(string, []string, bool)) {
 	if in.Live.Checkpoints.Shown() {
@@ -26,10 +26,6 @@ func (b *built) reportSections(p style.Palette, in Input, width int, add func(st
 		b.agRows = len(rows)
 
 		add(titleAgents, rows, true)
-	}
-
-	if in.Live.Claude != nil {
-		add(titleClaude, claudeRows(p, in.Live.Claude, width), true)
 	}
 }
 

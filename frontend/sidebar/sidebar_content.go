@@ -39,7 +39,6 @@ const (
 	titlePlan        = "Plan usage"
 	titleCheckpoints = "Checkpoints"
 	titleAgents      = "Agents"
-	titleClaude      = "Claude Code"
 	titleTodo        = "To-do"
 	titleLSPs        = "LSPs"
 	titleMCPs        = "MCPs"

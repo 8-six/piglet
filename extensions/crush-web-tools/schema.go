@@ -7,7 +7,7 @@ import (
 
 // Channels on the event bus. docs/web-tools.md describes them; the web bus's own live in crush-shared/webbus.
 const (
-	// AskChannel carries an [Ask] from this extension to whoever ran the call itself, crush-claude-agent today.
+	// AskChannel carries an [Ask] from this extension to whoever ran the call itself, crush-provider-claude today.
 	AskChannel = webbus.AskChannel
 	// AnswerChannel carries the [Answer] to an [Ask].
 	AnswerChannel = webbus.AnswerChannel
@@ -17,7 +17,7 @@ const (
 	SettingsRequest = settingspage.Request
 )
 
-// Tool names, shared with crush-claude-agent, which shows Claude Code's own WebSearch and WebFetch under them.
+// Tool names, shared with crush-provider-claude, which shows Claude Code's own WebSearch and WebFetch under them.
 const (
 	SearchTool = "web_search"
 	FetchTool  = "web_fetch"

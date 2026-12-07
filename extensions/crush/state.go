@@ -24,7 +24,6 @@ type state struct {
 	prune       json.RawMessage
 	checkpoints json.RawMessage
 	agents      json.RawMessage
-	claude      json.RawMessage
 	tabs        map[string]settingsTab // by id
 	git         *git.Status
 	speed       stats.SpeedLog
@@ -82,7 +81,7 @@ func (s *state) write(ctx sdk.Context) {
 
 	s.mu.Lock()
 	live := liveFile{
-		Prune: s.prune, Checkpoints: s.checkpoints, Agents: s.agents, Claude: s.claude, SettingsTabs: s.settingsTabs(),
+		Prune: s.prune, Checkpoints: s.checkpoints, Agents: s.agents, SettingsTabs: s.settingsTabs(),
 		Quota: s.quotaRaw(provider), LSPs: s.lsps, MCPs: prompt.mcps(), Skills: prompt.skills, Todos: s.todos, Git: s.git,
 		Stats: s.speed.File(branchSum), Models: models, Context: contextReport, Commands: extensionCommands(ctx),
 	}

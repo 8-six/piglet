@@ -34,6 +34,10 @@ extensions:
     origins: [local:extensions/crush-quota]
     tools: []
 
+  - name: crush-provider-subq
+    origins: [local:extensions/crush-provider-subq]
+    tools: []
+
   - name: crush-todo
     origins: [local:extensions/crush-todo]
     tools: [todo]
@@ -46,8 +50,8 @@ extensions:
     origins: [local:extensions/crush-bg-tasks]
     tools: [bash]
 
-  - name: crush-claude-agent
-    origins: [local:extensions/crush-claude-agent]
+  - name: crush-provider-claude
+    origins: [local:extensions/crush-provider-claude]
     tools: []
 
   - name: crush-cache-aware-prune

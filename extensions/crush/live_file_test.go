@@ -161,25 +161,3 @@ func TestAgentsReportReachesTheLiveFile(t *testing.T) {
 		t.Errorf("agents = %+v", got.Agents)
 	}
 }
-
-func TestClaudeStateReachesTheLiveFileAsItCame(t *testing.T) {
-	state := `{"plan":"max","fast":true,"account":"work"}`
-
-	data, err := json.Marshal(liveFile{Claude: json.RawMessage(state)})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var got struct {
-		Claude json.RawMessage `json:"claude"`
-	}
-
-	err = json.Unmarshal(data, &got)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if string(got.Claude) != state {
-		t.Errorf("claude = %s, want %s", got.Claude, state)
-	}
-}

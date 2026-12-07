@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"regexp"
 	"strings"
 	"time"
 
@@ -18,7 +19,16 @@ func (c *Chat) thinkingLines(id string, t fe.Thinking, width int) []string {
 		return prefixed([]string{c.palette.Fg(style.FgMoreSubtle, "Thinking...")}, strings.Repeat(" ", messagePad))
 	}
 
-	lines := c.plainMarkdown(inner, strings.TrimSpace(t.Text))
+	text := readableThinking(t.Text)
+	if text == "" {
+		if !t.Streaming {
+			return nil
+		}
+
+		return prefixed([]string{c.palette.Fg(style.FgMoreSubtle, "Thinking...")}, strings.Repeat(" ", messagePad))
+	}
+
+	lines := c.plainMarkdown(inner, text)
 
 	if !c.expanded[id] {
 		kept, hidden := collapseTail(lines, limit(c.thinkingRows))
@@ -33,6 +43,16 @@ func (c *Chat) thinkingLines(id string, t fe.Thinking, width int) []string {
 
 	return prefixed(lines, strings.Repeat(" ", messagePad))
 }
+
+// readableThinking is the reasoning a person can read: the text without the encrypted reasoning tokens some providers
+// stream in the same field (SubQ sends "rt1.0.<base64>" in delta.reasoning). The token stays in the stored block, since
+// PiG sends it back to the provider on the next turn; only the chat leaves it out.
+func readableThinking(text string) string {
+	return strings.TrimSpace(opaqueReasoning.ReplaceAllString(text, ""))
+}
+
+// opaqueReasoning matches an encrypted reasoning token: "rt", a version, and its base64 body.
+var opaqueReasoning = regexp.MustCompile(`rt\d+\.\d+\.[A-Za-z0-9+/=]+`)
 
 // plainMarkdown is src laid out as Markdown (lists, quotes, code blocks, no emphasis marks) without colours, so the box
 // paints it in one muted tone as Crush's plain renderer does for reasoning.

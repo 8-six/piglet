@@ -57,7 +57,9 @@ func (c *Chat) turnLines(id string, turn fe.AssistantTurn, width int) []string {
 }
 
 // finishedThought reports whether the reasoning is whole and shows, so the turn ends with its duration.
-func finishedThought(t *fe.Thinking) bool { return !t.Streaming && !t.Hidden && t.Text != "" }
+func finishedThought(t *fe.Thinking) bool {
+	return !t.Streaming && !t.Hidden && readableThinking(t.Text) != ""
+}
 
 // turnText draws one text part of a turn; header, when set, is the block header to put above the first one.
 func (c *Chat) turnText(text fe.MarkdownText, width int, header string) []string {

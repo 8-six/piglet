@@ -10,7 +10,7 @@ func TestPickFollowsTheProvider(t *testing.T) {
 		"provider": "openai-codex", "updatedAt": 5, "windows": []any{map[string]any{"label": "5h", "used": 3}},
 	})
 	bridge, _ := parseQuota(map[string]any{
-		"provider": "claude-bridge", "updatedAt": 9, "windows": []any{map[string]any{"label": "5h", "used": 8}},
+		"provider": "claude", "updatedAt": 9, "windows": []any{map[string]any{"label": "5h", "used": 8}},
 	})
 
 	all := map[string]quotaEntry{codex.Provider: codex, bridge.Provider: bridge}
@@ -18,7 +18,7 @@ func TestPickFollowsTheProvider(t *testing.T) {
 	tests := []struct {
 		provider string
 		want     string
-	}{{"openai-codex", "openai-codex"}, {"claude-bridge", "claude-bridge"}, {"openrouter", ""}, {"", "claude-bridge"}}
+	}{{"openai-codex", "openai-codex"}, {"claude", "claude"}, {"openrouter", ""}, {"", "claude"}}
 
 	for _, tt := range tests {
 		got := pickQuota(all, tt.provider)
