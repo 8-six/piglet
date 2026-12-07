@@ -1,0 +1,86 @@
+package crushclaudeagent
+
+import (
+	"errors"
+	"reflect"
+	"regexp"
+	"strings"
+	"testing"
+
+	"github.com/MichaelKinsy/PiG/extensions/sdk"
+
+	"github.com/8-six/pig-crush/extensions/crush-claude-agent/internal/bridge"
+	"github.com/8-six/pig-crush/extensions/crush-claude-agent/internal/config"
+	"github.com/8-six/pig-crush/extensions/crush-claude-agent/internal/models"
+)
+
+func TestRegisteredModelsComeFromTheCatalog(t *testing.T) {
+	plan := "max"
+	list := providerModels(&config.ProviderConfig{Plan: &plan})
+
+	if len(list) == 0 {
+		t.Fatal("no models")
+	}
+
+	dated := regexp.MustCompile(`-\d{8}$`)
+
+	for _, m := range list {
+		if m["provider"] != ProviderID {
+			t.Errorf("%v: provider = %v", m["id"], m["provider"])
+		}
+
+		if id, _ := m["id"].(string); dated.MatchString(id) {
+			t.Errorf("dated alias %v", id)
+		}
+	}
+
+	want := models.ApplyLongContext(models.BuildModels(models.Catalog()), models.LongContextSettings{Plan: "max"})
+	if !reflect.DeepEqual(list, want) {
+		t.Error("models do not reflect ApplyLongContext for plan max")
+	}
+}
+
+func TestProviderIsRegisteredUnderItsWireNames(t *testing.T) {
+	cfg := newApp().provider()
+
+	for key, want := range map[string]any{"baseUrl": "claude-bridge", "api": "claude-bridge", "apiKey": "not-used"} {
+		if cfg[key] != want {
+			t.Errorf("%s = %v, want %v", key, cfg[key], want)
+		}
+	}
+
+	if _, ok := cfg["streamSimple"]; !ok {
+		t.Error("no streamSimple")
+	}
+
+	if list, _ := cfg["models"].([]map[string]any); len(list) == 0 {
+		t.Error("no models")
+	}
+}
+
+// A panic inside the bridge must reach PiG as a failed stream, not take the extension down.
+func TestStreamSimpleTurnsAPanicIntoAFailedStream(t *testing.T) {
+	a := &app{} // no bridge, so the call panics
+
+	stream, err := a.streamSimple(sdk.Context{}, nil, nil, nil)
+	if stream != nil {
+		t.Errorf("stream = %v", stream)
+	}
+
+	var panicked panicError
+	if !errors.As(err, &panicked) || !strings.HasPrefix(err.Error(), "claude-bridge: panic: ") {
+		t.Errorf("err = %v", err)
+	}
+}
+
+func TestPanicErrorNamesTheValue(t *testing.T) {
+	if got := (panicError{"boom"}).Error(); got != "claude-bridge: panic: boom" {
+		t.Errorf("Error = %q", got)
+	}
+}
+
+func TestTheProviderIDIsTheBridgesOwn(t *testing.T) {
+	if ProviderID != "claude-bridge" || bridge.RateLimitChannel != RateLimitChannel {
+		t.Errorf("provider %q, rate-limit channel %q vs %q", ProviderID, RateLimitChannel, bridge.RateLimitChannel)
+	}
+}

@@ -137,9 +137,9 @@ func shimmer(p style.Palette, label string, tick int) string {
 
 //nolint:gochecknoglobals // the glyph sets of the presets
 var (
-	barLevels = []rune("▁▂▃▄▅▆▇")
-	dotFrames = []rune("⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏")
-	dnaFrames = []rune("⠋⠉⠙⠚⠒⠂⠂⠒⠲⠴⠤⠄⠄⠤⠠⠠⠤⠦⠖⠒⠐⠐⠒⠓⠋")
+	barLevels = []rune(style.SpinnerBars)
+	dotFrames = []rune(style.SpinnerDots)
+	dnaFrames = []rune(style.SpinnerPulse)
 )
 
 const indicatorCells = 7
@@ -179,7 +179,7 @@ func cylon(p style.Palette, tick int) string {
 	for i := range cylonCells {
 		switch distance(i, head) {
 		case 0:
-			_, _ = out.WriteString(p.Fg(style.Primary, "█"))
+			_, _ = out.WriteString(p.Fg(style.Primary, style.CylonHead))
 		case 1:
 			_, _ = out.WriteString(p.Fg(style.Secondary, "="))
 		default:
@@ -208,11 +208,11 @@ func snake(p style.Palette, tick int) string {
 
 const pulseHalf = 10 // frames from the muted to the accent colour
 
-// pulse fades the label, and a dot before it, between a muted and the accent colour; without colours it alternates
-// bold and plain.
+// pulse fades the label, and a dot before it, between a muted and the accent colour; without colours it alternates bold
+// and plain.
 func pulse(p style.Palette, label string, tick int) string {
 	at := bounce(tick, pulseHalf)
-	text := "●" + " " + label
+	text := style.StatusDot + " " + label
 
 	if _, ok := p[style.Primary]; !ok {
 		if at > pulseHalf/2 {
@@ -229,7 +229,7 @@ func pulse(p style.Palette, label string, tick int) string {
 // colours. The still preset keeps a static dot.
 func Spinner(p style.Palette, preset string, tick int) string {
 	if !Animated(preset) {
-		return p.Fg(style.Primary, style.ToolPending)
+		return p.Fg(style.Primary, style.StatusDot)
 	}
 
 	const span = 10

@@ -4,86 +4,88 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sync"
 	"testing"
 )
 
-func TestLivePath(t *testing.T) {
-	if livePath("", "s.jsonl") != "" || livePath("/agent", "") != "" {
-		t.Error("a missing input should give no path")
+func TestConcurrentLiveWritersKeepLatestSnapshot(t *testing.T) {
+	var s state
+
+	path := filepath.Join(t.TempDir(), "live.json")
+
+	const writers = 20
+
+	var wg sync.WaitGroup
+
+	for range writers {
+		wg.Go(func() {
+			s.mu.Lock()
+			defer s.mu.Unlock()
+
+			s.last.Todos = append(s.last.Todos, todoItem{Content: "entry"})
+
+			err := s.publish(path, s.last)
+			if err != nil {
+				t.Errorf("publish: %v", err)
+			}
+		})
 	}
 
-	// The value frontend/sidebar TestPath pins: writer and reader must agree.
-	want := "/agent/pig-crush/live/97b4892a2cfd3e40.json"
-	if got := livePath("/agent", "/s/a.jsonl"); got != want {
-		t.Errorf("livePath = %q, want %q", got, want)
+	wg.Wait()
+
+	data, err := os.ReadFile(path) //nolint:gosec // path is in the test directory
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var got liveFile
+
+	err = json.Unmarshal(data, &got)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if len(got.Todos) != writers {
+		t.Errorf("got %d entries, want %d", len(got.Todos), writers)
 	}
 }
 
-func TestWriteLiveMatchesTheSidebarReader(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "live", "x.json")
+func TestFailedLiveWriteCanBeRetried(t *testing.T) {
+	var s state
 
-	limits := []planLimit{{ID: "5h", Label: "5h", Group: "session", Utilization: 3}}
-	live := liveFile{
-		UpdatedAt: 7,
-		Usage:     &planUsage{Provider: "anthropic", Limits: limits},
-		MCPs:      []mcpState{{Name: "fs", Tools: 4}},
-		LSPs:      []lspState{{Name: "gopls", State: "ready", Errors: 2}},
-		Skills:    []skillRef{{Name: "commit", Path: "/s/commit/SKILL.md"}},
-		Todos:     []todoItem{{Content: "Ship", Status: "pending"}},
-		Git:       &gitStatus{State: "merge", Ahead: 1, Behind: 2, Stashes: 3, Conflicts: 4, Staged: 5},
-		Stats:     &statsFile{Speeds: []float64{19.7}, Avg: 56.2, Out: 2700, CacheRead: 100, NewInput: 2, EndedAt: 9},
-	}
+	dir := t.TempDir()
+	path := filepath.Join(dir, "file", "live.json")
 
-	err := writeLive(path, live)
+	err := os.WriteFile(filepath.Join(dir, "file"), []byte("x"), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	data, err := os.ReadFile(path) //nolint:gosec // a temp file of the test
+	live := liveFile{Todos: []todoItem{{Content: "test"}}}
+
+	s.mu.Lock()
+	err = s.publish(path, live)
+	s.mu.Unlock()
+
+	if err == nil {
+		t.Fatal("expected failed write")
+	}
+
+	err = os.Remove(filepath.Join(dir, "file"))
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	var fields map[string]json.RawMessage
+	s.mu.Lock()
+	err = s.publish(path, live)
+	s.mu.Unlock()
 
-	err = json.Unmarshal(data, &fields)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	for _, name := range []string{"updatedAt", "usage", "mcps", "lsps", "skills", "todos", "git", "stats"} {
-		if _, ok := fields[name]; !ok {
-			t.Errorf("live file lacks %q: %s", name, data)
-		}
-	}
-
-	var back liveFile
-
-	err = json.Unmarshal(data, &back)
-
-	wantSkill := skillRef{Name: "commit", Path: "/s/commit/SKILL.md"}
-
-	if err != nil || back.Usage.Limits[0].Utilization != 3 || back.Skills[0] != wantSkill {
-		t.Errorf("round trip = %+v, %v", back, err)
-	}
-
-	entries, _ := os.ReadDir(filepath.Dir(path))
-	if len(entries) != 1 {
-		t.Errorf("temp files left behind: %v", entries)
-	}
-}
-
-func TestMCPs(t *testing.T) {
-	p := prompt{tools: []tool{
-		{Name: "mcp__fs__read", Active: true, MCP: true},
-		{Name: "mcp__fs__write", Active: true, MCP: true},
-		{Name: "mcp__fs__off", MCP: true},
-		{Name: "mcp__git__log", Active: true, MCP: true},
-		{Name: "read", Active: true},
-	}}
-
-	got := p.mcps()
-	if len(got) != 2 || got[0] != (mcpState{"fs", 2}) || got[1] != (mcpState{"git", 1}) {
-		t.Errorf("mcps = %+v", got)
+	_, err = os.Stat(path)
+	if err != nil {
+		t.Fatal(err)
 	}
 }

@@ -6,16 +6,18 @@ import (
 	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/pig-crush/frontend/style"
 )
 
 // imageIcon is the glyph of an image block, next to the text attachment's icon.
-const imageIcon = "▣"
+const imageIcon = style.ImageIcon
 
 // imagePath is the file PiG writes for an image pasted from the clipboard and inserts into the text as its path.
 var imagePath = regexp.MustCompile(`(?:/(?:[^\s/]+/)*)?pi-clipboard-[0-9a-fA-F-]{36}\.(?:png|jpe?g|gif|webp)`)
 
-// Block is a pasted image's path in the editor text. The text keeps the real path; the display shows Label in its
-// place and every edit treats the path as one cell.
+// Block is a pasted image's path in the editor text. The text keeps the real path; the display shows Label in its place
+// and every edit treats the path as one cell.
 type Block struct {
 	// From and To are the path's UTF-16 range in the text.
 	From, To int
@@ -32,6 +34,9 @@ func (b Block) Label() string { return " " + imageIcon + " image #" + strconv.It
 
 // Width is the cells of Label.
 func (b Block) Width() int { return ansi.StringWidth(b.Label()) }
+
+// Token is the label as one word, with no breaking space, for text that passes through a wrapping renderer.
+func (b Block) Token() string { return imageIcon + " image #" + strconv.Itoa(b.N) }
 
 // Blocks finds the image paths in text, in order.
 func Blocks(text string) []Block {
@@ -51,8 +56,6 @@ func Blocks(text string) []Block {
 
 	return blocks
 }
-
-func utf16Units(s string) []uint16 { return units16([]rune(s)) }
 
 // BlockAt is the block that contains the UTF-16 offset, counting its start and not its end.
 func BlockAt(blocks []Block, offset int) (Block, bool) {
@@ -104,18 +107,6 @@ func BlockAtCell(text string, cursor, width, row, col int) (Block, bool) {
 
 	return Block{}, false
 }
-
-// TextRow is how many rows above the first text row the editor draws: one for the attachment chip row.
-func TextRow(text string) int {
-	if len(Chips(text)) > 0 {
-		return 1
-	}
-
-	return 0
-}
-
-// Token is the label as one word, with no breaking space, for text that passes through a wrapping renderer.
-func (b Block) Token() string { return imageIcon + " image #" + strconv.Itoa(b.N) }
 
 // ReplaceBlocks swaps each image path of text for the string label returns, numbering the blocks from 1.
 func ReplaceBlocks(text string, label func(Block) string) string {

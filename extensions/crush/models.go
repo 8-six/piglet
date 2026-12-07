@@ -2,8 +2,6 @@ package crush
 
 import (
 	"cmp"
-	"errors"
-	"fmt"
 	"slices"
 	"strings"
 	"time"
@@ -11,15 +9,10 @@ import (
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 )
 
-var (
-	errNoModel      = errors.New("crush-model: no model given")
-	errUnknownLevel = errors.New("crush-thinking: unknown level")
-)
-
 // modelsLife is how long the list of available models is reused before the registry is asked again.
 const modelsLife = time.Minute
 
-// thinkingLevels are PiG's levels from the lowest; PiG clamps a level the model does not take.
+// thinkingLevels are PiG's levels from the lowest; the frontend sends the pick to PiG's own /thinking.
 //
 //nolint:gochecknoglobals // read-only table
 var thinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh"}
@@ -27,6 +20,7 @@ var thinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh"
 // modelFile is the `models` object of the live file, read by frontend/models.List.
 type modelFile struct {
 	Current   string       `json:"current,omitempty"`
+	Default   string       `json:"default,omitempty"`
 	Thinking  string       `json:"thinking,omitempty"`
 	Levels    []string     `json:"levels,omitempty"`
 	Available []modelEntry `json:"available,omitempty"`
@@ -34,15 +28,25 @@ type modelFile struct {
 }
 
 type modelEntry struct {
-	Provider  string `json:"provider"`
-	ID        string `json:"id"`
-	Name      string `json:"name,omitempty"`
-	Reasoning bool   `json:"reasoning,omitempty"`
+	Provider      string `json:"provider"`
+	ID            string `json:"id"`
+	Name          string `json:"name,omitempty"`
+	ProviderName  string `json:"providerName,omitempty"`
+	ContextWindow int    `json:"contextWindow,omitempty"`
+	Reasoning     bool   `json:"reasoning,omitempty"`
 }
 
 // entryOf reads a model object of PiG's registry; ok is false for one without a provider or an id.
 func entryOf(model map[string]any) (entry modelEntry, ok bool) {
 	entry = modelEntry{Provider: str(model["provider"]), ID: str(model["id"]), Name: str(model["name"])}
+	switch n := model["contextWindow"].(type) {
+	case float64:
+		entry.ContextWindow = int(n)
+	case int:
+		entry.ContextWindow = n
+	default:
+	}
+
 	reasoning, _ := model["reasoning"].(bool) //nolint:revive // anything but true is a model that does not reason
 	entry.Reasoning = reasoning
 
@@ -58,8 +62,17 @@ func modelList(ctx sdk.Context) []modelEntry {
 
 	entries := make([]modelEntry, 0, len(available))
 
+	names := map[string]string{}
+
 	for _, model := range available {
 		if entry, ok := entryOf(model); ok {
+			name, seen := names[entry.Provider]
+			if !seen {
+				name, _ = ctx.ModelRegistry().GetProviderDisplayName(entry.Provider)
+				names[entry.Provider] = name
+			}
+
+			entry.ProviderName = name
 			entries = append(entries, entry)
 		}
 	}
@@ -93,6 +106,11 @@ func (s *state) modelFile(ctx sdk.Context) *modelFile {
 
 	file := &modelFile{Current: ctx.ModelQualified(), Available: available}
 
+	settings, err := ctx.GetSettings()
+	if err == nil {
+		file.Default = defaultModel(settings)
+	}
+
 	level, err := ctx.GetThinkingLevel()
 	if err == nil {
 		file.Thinking = level
@@ -106,29 +124,12 @@ func (s *state) modelFile(ctx sdk.Context) *modelFile {
 	return file
 }
 
-// modelCommand switches the model to the `provider/id` it is given. It opens nothing: the sidebar's overlay sends it.
-func modelCommand(ctx sdk.Context, args string) error {
-	spec := strings.TrimSpace(args)
-	if spec == "" {
-		return errNoModel
+// defaultModel is the saved provider-qualified default, when both settings are present.
+func defaultModel(settings sdk.Settings) string {
+	provider, model := str(settings["defaultProvider"]), str(settings["defaultModel"])
+	if provider == "" || model == "" {
+		return ""
 	}
 
-	_, err := ctx.SetModelNamed(spec)
-	if err != nil {
-		ctx.Notify("pig-crush: "+err.Error(), "error")
-	}
-
-	return nil
-}
-
-// thinkingCommand sets the thinking level it is given, and opens nothing.
-func thinkingCommand(ctx sdk.Context, args string) error {
-	level := strings.TrimSpace(args)
-	if !slices.Contains(thinkingLevels, level) {
-		return fmt.Errorf("%w %q", errUnknownLevel, level)
-	}
-
-	ctx.SetThinkingLevel(level)
-
-	return nil
+	return provider + "/" + model
 }

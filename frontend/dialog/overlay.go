@@ -20,7 +20,7 @@ func Overlay(palette style.Palette, o fe.Overlay, columns, rows int) Block {
 		return Block{Lines: o.Lines, X: x, Y: y}
 	}
 
-	width := min(columns, max(o.Width, widest(o.Lines))+borderCells)
+	width := min(columns, max(o.Width, widest(o.Lines))+BorderCells)
 	lines := Render(palette, width, Frame{Parts: o.Lines})
 	x, y := Place(o.Anchor, columns, rows, width, len(lines))
 

@@ -3,17 +3,6 @@
 // looked before the file existed.
 package settings
 
-import (
-	"cmp"
-	"encoding/json"
-	"os"
-	"path/filepath"
-	"strings"
-	"time"
-
-	"github.com/8-six/pig-crush/frontend/working"
-)
-
 // Defaults of the rows and times a setting leaves unset.
 const (
 	DefaultToolLines     = 10 // Crush's responseContextHeight
@@ -66,6 +55,42 @@ type Settings struct {
 	ToolBlocks string `json:"toolBlocks,omitempty"`
 	// ContextGrid is "blocks" (also ""), "compact" or "off".
 	ContextGrid string `json:"contextGrid,omitempty"`
+	// QuotaFetch lets the crush extension's quota package ask a provider for its quota; off unless the file turns it
+	// on.
+	QuotaFetch *bool `json:"quotaFetch,omitempty"`
+	// QuotaOpenRouter enables OpenRouter quota requests.
+	QuotaOpenRouter *bool `json:"quotaOpenRouter,omitempty"`
+	// QuotaAnthropic enables Anthropic quota requests.
+	QuotaAnthropic *bool `json:"quotaAnthropic,omitempty"`
+	// QuotaKimi, QuotaZai, QuotaSynthetic, QuotaGrok, QuotaOllama, QuotaOpenCodeGo and QuotaCommandCode enable the
+	// quota requests of those providers; off unless the file turns them on.
+	QuotaKimi        *bool `json:"quotaKimi,omitempty"`
+	QuotaZai         *bool `json:"quotaZai,omitempty"`
+	QuotaSynthetic   *bool `json:"quotaSynthetic,omitempty"`
+	QuotaGrok        *bool `json:"quotaGrok,omitempty"`
+	QuotaOllama      *bool `json:"quotaOllama,omitempty"`
+	QuotaOpenCodeGo  *bool `json:"quotaOpenCodeGo,omitempty"`
+	QuotaCommandCode *bool `json:"quotaCommandCode,omitempty"`
+	// QuotaChipColour controls warning colours in the help row.
+	QuotaChipColour *bool `json:"quotaChipColour,omitempty"`
+	// QuotaChipResets shows each window's time to reset in the help row chip; on unless the file turns it off.
+	QuotaChipResets *bool `json:"quotaChipResets,omitempty"`
+	// QuotaWarnAt and QuotaCriticalAt are usage percentages for chip warnings.
+	QuotaWarnAt     int `json:"quotaWarnAt,omitempty"`
+	QuotaCriticalAt int `json:"quotaCriticalAt,omitempty"`
+	// QuotaMinutes is the time between two fetches; 0 is the default.
+	QuotaMinutes int `json:"quotaMinutes,omitempty"`
+	// QuotaCredits, QuotaModels, QuotaHistory and QuotaAnalytics show those sections of the Quota overlay; on unless
+	// the file turns them off.
+	QuotaCredits   *bool `json:"quotaCredits,omitempty"`
+	QuotaModels    *bool `json:"quotaModels,omitempty"`
+	QuotaHistory   *bool `json:"quotaHistory,omitempty"`
+	QuotaAnalytics *bool `json:"quotaAnalytics,omitempty"`
+	// LiveUsage updates the sidebar's context, speed and cache while a message streams; on unless turned off. Only the
+	// crush extension reads it.
+	LiveUsage *bool `json:"liveUsage,omitempty"`
+	// PinnedModels are the `provider/id` specs the model overlay lists first and Next and Previous Model cycle first.
+	PinnedModels []string `json:"pinnedModels,omitempty"`
 }
 
 // Choices of SidebarContrast and UsageStyle.
@@ -80,140 +105,3 @@ const (
 	GridCompact    = "compact"
 	GridOff        = "off"
 )
-
-// Grid is ContextGrid, never empty or unknown.
-func (s Settings) Grid() string {
-	switch s.ContextGrid {
-	case GridCompact, GridOff:
-		return s.ContextGrid
-	default:
-		return GridBlocks
-	}
-}
-
-// ImageChips reports whether a pasted image's path shows as one block.
-func (s Settings) ImageChips() bool { return s.ImageBlocks == nil || *s.ImageBlocks }
-
-// ShowSwatches reports whether the theme picker shows each theme's colours.
-func (s Settings) ShowSwatches() bool { return s.ThemeSwatches == nil || *s.ThemeSwatches }
-
-// Blocks is ToolBlocks, never empty.
-func (s Settings) Blocks() string {
-	if s.ToolBlocks == BlocksFull {
-		return BlocksFull
-	}
-
-	return BlocksCompact
-}
-
-// Contrast is SidebarContrast, never empty.
-func (s Settings) Contrast() string {
-	if s.SidebarContrast == ContrastNormal {
-		return ContrastNormal
-	}
-
-	return ContrastDim
-}
-
-// Usage is UsageStyle, never empty.
-func (s Settings) Usage() string {
-	if s.UsageStyle == UsageCard {
-		return UsageCard
-	}
-
-	return UsageCompact
-}
-
-// ToolRows is ToolLines or its default.
-func (s Settings) ToolRows() int { return rows(s.ToolLines, DefaultToolLines) }
-
-// ThinkingRows is ThinkingLines or its default.
-func (s Settings) ThinkingRows() int { return rows(s.ThinkingLines, DefaultThinkingLines) }
-
-// SidebarAllowed reports whether the sidebar may show.
-func (s Settings) SidebarAllowed() bool { return s.Sidebar != SidebarNever }
-
-// SidebarCells is SidebarWidth within its bounds, or the default.
-func (s Settings) SidebarCells() int {
-	if s.SidebarWidth <= 0 {
-		return DefaultSidebarWidth
-	}
-
-	return min(max(s.SidebarWidth, MinSidebarWidth), MaxSidebarWidth)
-}
-
-// ShowGit reports whether git marks show.
-func (s Settings) ShowGit() bool { return s.GitMarks == nil || *s.GitMarks }
-
-// ShowStatuses reports whether extension statuses show in the help row.
-func (s Settings) ShowStatuses() bool { return s.HelpStatus == nil || *s.HelpStatus }
-
-// Animation is the working indicator's preset, never empty.
-func (s Settings) Animation() string { return working.Normalize(s.WorkingAnimation) }
-
-// Label is the working indicator's text, never empty.
-func (s Settings) Label() string {
-	return cmp.Or(strings.TrimSpace(s.WorkingLabel), working.DefaultLabel)
-}
-
-// ToastLife is how long a notice stays.
-func (s Settings) ToastLife() time.Duration {
-	if s.ToastSeconds <= 0 {
-		return DefaultToastSeconds * time.Second
-	}
-
-	return time.Duration(min(s.ToastSeconds, maxSeconds)) * time.Second
-}
-
-func rows(set, fallback int) int {
-	if set <= 0 {
-		return fallback
-	}
-
-	return min(set, maxLines)
-}
-
-// Path is the settings file under the agent directory; "" when the directory is unknown.
-func Path(agentDir string) string {
-	if agentDir == "" {
-		return ""
-	}
-
-	return filepath.Join(agentDir, "pig-crush", "settings.json")
-}
-
-// Reader parses the file again only when its time or size changed. The zero value is ready.
-type Reader struct {
-	path    string
-	modTime time.Time
-	size    int64
-	current Settings
-	loaded  bool // a file was read since the path last had none
-}
-
-// Read returns the settings at path, the defaults when the file is missing or broken, and whether they differ from the
-// previous call's.
-func (r *Reader) Read(path string) (Settings, bool) {
-	info, err := os.Stat(path)
-	if path == "" || err != nil {
-		had := r.loaded
-		*r = Reader{path: path}
-
-		return Settings{}, had
-	}
-
-	if r.path == path && r.modTime.Equal(info.ModTime()) && r.size == info.Size() {
-		return r.current, false
-	}
-
-	var next Settings
-
-	data, err := os.ReadFile(path) //nolint:gosec // pig-crush's own settings file
-	if err == nil {
-		_ = json.Unmarshal(data, &next)
-	}
-
-	*r = Reader{path: path, modTime: info.ModTime(), size: info.Size(), current: next, loaded: true}
-
-	return next, true
-}

@@ -1,9 +1,8 @@
 package editor
 
 import (
+	"strings"
 	"testing"
-
-	"github.com/8-six/pig-crush/frontend/keys"
 )
 
 const imgPath = "/tmp/pi-clipboard-123e4567-e89b-12d3-a456-426614174000.png"
@@ -46,71 +45,107 @@ func TestBlocks(t *testing.T) {
 	}
 }
 
-func TestWrapBlocksMapsOffsetsToColumns(t *testing.T) {
-	label := Block{N: 1}.Width()
-	end := len("a ") + len(imgPath)
+func TestBlockLabelAndToken(t *testing.T) {
+	block := Block{N: 3}
 
-	tests := []struct {
-		name    string
-		cursor  int
-		wantCol int
-	}{
-		{"before the block", 2, 2},
-		{"inside shows at the start", 10, 2},
-		{"after the block", end, 2 + label},
-		{"after the text", end + 2, 2 + label + 2},
+	if got, want := block.Label(), " ▣ image #3 "; got != want {
+		t.Errorf("Label = %q, want %q", got, want)
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			lay := WrapBlocks("a "+imgPath+" b", tt.cursor, 40)
-			if len(lay.Rows) != 1 || lay.CursorRow != 0 || lay.CursorCol != tt.wantCol {
-				t.Errorf("rows %q cursor (%d,%d), want col %d", lay.Rows, lay.CursorRow, lay.CursorCol, tt.wantCol)
-			}
-		})
+	if got, want := block.Width(), 12; got != want {
+		t.Errorf("Width = %d, want %d", got, want)
 	}
 
-	if lay := Wrap(imgPath, 0, 100); lay.Rows[0] != imgPath {
-		t.Errorf("blocks off must keep the path, got %q", lay.Rows[0])
+	if got, want := block.Token(), "▣ image #3"; got != want || strings.Contains(got, "\u00a0") {
+		t.Errorf("Token = %q, want %q", got, want)
 	}
 }
 
-func TestFieldTreatsBlockAsOneCell(t *testing.T) {
-	text := "ab" + imgPath + "cd"
-	end := 2 + len([]rune(imgPath))
+func TestBlockAtCountsStartNotEnd(t *testing.T) {
+	blocks := Blocks("ab " + imgPath)
+	end := 3 + len(imgPath)
 
 	tests := []struct {
-		name       string
-		cursor     int
-		key        keys.Key
-		wantText   string
-		wantCursor int
+		name   string
+		offset int
+		want   bool
 	}{
-		{"right jumps over", 2, keys.Key{Name: keys.Right}, text, end},
-		{"left jumps over", end, keys.Key{Name: keys.Left}, text, 2},
-		{"backspace removes all", end, keys.Key{Name: keys.Backspace}, "abcd", 2},
-		{"delete removes all", 2, keys.Key{Name: keys.Delete}, "abcd", 2},
-		{"ctrl+backspace removes it", end, keys.Key{Name: keys.Backspace, Ctrl: true}, "abcd", 2},
-		{"backspace elsewhere is one rune", 2, keys.Key{Name: keys.Backspace}, "a" + imgPath + "cd", 1},
-		{"shift right selects whole", 2, keys.Key{Name: keys.Right, Shift: true}, text, end},
+		{"before", 2, false},
+		{"at the start", 3, true},
+		{"inside", 10, true},
+		{"last unit", end - 1, true},
+		{"at the end", end, false},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			f := Field{Text: []rune(text), Cursor: tt.cursor, Anchor: tt.cursor, Blocks: true}
-			f.Press(tt.key)
-
-			if f.String() != tt.wantText || f.Cursor != tt.wantCursor {
-				t.Errorf("text %q cursor %d, want %q cursor %d", f.String(), f.Cursor, tt.wantText, tt.wantCursor)
+			block, ok := BlockAt(blocks, tt.offset)
+			if ok != tt.want || (ok && block.N != 1) {
+				t.Errorf("BlockAt(%d) = %+v, %v, want found=%v", tt.offset, block, ok, tt.want)
 			}
 		})
 	}
+}
 
-	selected := Field{Text: []rune(text), Cursor: 2, Anchor: 2, Blocks: true}
-	selected.Press(keys.Key{Name: keys.Right, Shift: true})
-	selected.Press(keys.Key{Name: keys.Backspace})
+func TestSnapMovesInsideOffsetsToTheEdge(t *testing.T) {
+	blocks := Blocks("ab" + imgPath + "cd")
+	end := 2 + len([]rune(imgPath))
 
-	if selected.String() != "abcd" {
-		t.Errorf("deleting a selected block left %q", selected.String())
+	tests := []struct {
+		name    string
+		at, dir int
+		want    int
+	}{
+		{"outside stays", 1, 1, 1},
+		{"block start stays", 2, 1, 2},
+		{"inside going left", 10, -1, 2},
+		{"inside going right", 10, 1, end},
+		{"block end stays", end, -1, end},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := snap(blocks, tt.at, tt.dir); got != tt.want {
+				t.Errorf("snap(%d, %d) = %d, want %d", tt.at, tt.dir, got, tt.want)
+			}
+		})
+	}
+}
+
+func TestBlockAtCellFindsTheBlockUnderTheCell(t *testing.T) {
+	text := "a " + imgPath + " b"
+	width := Block{N: 1}.Width()
+
+	tests := []struct {
+		name     string
+		row, col int
+		want     bool
+	}{
+		{"on the text before", 0, 0, false},
+		{"first cell of the block", 0, 2, true},
+		{"last cell of the block", 0, 2 + width - 1, true},
+		{"just after the block", 0, 2 + width, false},
+		{"another row", 1, 2, false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			block, ok := BlockAtCell(text, 0, 80, tt.row, tt.col)
+			if ok != tt.want || (ok && block.N != 1) {
+				t.Errorf("BlockAtCell = %+v, %v, want found=%v", block, ok, tt.want)
+			}
+		})
+	}
+}
+
+func TestReplaceBlocksNumbersFromOne(t *testing.T) {
+	got := ReplaceBlocks("x "+imgPath+" y "+imgPath, Block.Token)
+
+	if want := "x ▣ image #1 y ▣ image #2"; got != want {
+		t.Errorf("ReplaceBlocks = %q, want %q", got, want)
+	}
+
+	if got := ReplaceBlocks("no images", Block.Token); got != "no images" {
+		t.Errorf("text without images changed to %q", got)
 	}
 }

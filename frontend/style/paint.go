@@ -112,8 +112,8 @@ const hoverShare = 35
 
 const percent = 100
 
-// FgHover is Fg with the token's colour shifted toward fgBase (toward primary for fgBase itself), how a clickable
-// thing looks under the pointer. A colour left at the terminal's paints as Fg does.
+// FgHover is Fg with the token's colour shifted toward fgBase (toward primary for fgBase itself), how a clickable thing
+// looks under the pointer. A colour left at the terminal's paints as Fg does.
 func (p Palette) FgHover(token Token, s string) string {
 	target := FgBase
 	if token == FgBase {
@@ -154,8 +154,8 @@ func (p Palette) Mix(from, to Token, share int, s string) string {
 // dimKey marks a palette that has no colours to mix: its text tokens paint as dim (SGR 2) instead.
 const dimKey Token = "~dim"
 
-// recedeShare is how far, in percent, Recede moves each token toward the background: labels and rules far, accents
-// and the base text less.
+// recedeShare is how far, in percent, Recede moves each token toward the background: labels and rules far, accents and
+// the base text less.
 //
 //nolint:gochecknoglobals,mnd // the table of shares
 var recedeShare = map[Token]int{
@@ -231,7 +231,7 @@ func Swatch(hexes []string) string {
 			continue
 		}
 
-		fmt.Fprintf(&b, "\x1b[38;2;%d;%d;%dm■\x1b[39m", r, g, bl)
+		fmt.Fprintf(&b, "\x1b[38;2;%d;%d;%dm"+SwatchCell+"\x1b[39m", r, g, bl)
 	}
 
 	return b.String()

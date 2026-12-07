@@ -1,0 +1,157 @@
+package quota
+
+import (
+	"strings"
+)
+
+// Data is one provider's quota. Only Provider and Windows are needed; every other section is optional and shows only
+// when the provider returned it.
+type Data struct {
+	Provider string `json:"provider"`
+	Plan     string `json:"plan,omitempty"`
+	// UpdatedAt is when the figures were read, Unix seconds.
+	UpdatedAt int64        `json:"updatedAt"`
+	Windows   []Window     `json:"windows"`
+	Credits   *Credits     `json:"credits,omitempty"`
+	Spend     *Spend       `json:"spend,omitempty"`
+	Models    []ModelLimit `json:"models,omitempty"`
+	History   []Series     `json:"history,omitempty"`
+	Cache     *Cache       `json:"cache,omitempty"`
+	Analytics []Metric     `json:"analytics,omitempty"`
+}
+
+// Window is one rate limit: the share of it used and when it resets.
+type Window struct {
+	ID    string `json:"id,omitempty"`
+	Label string `json:"label"`
+	// Used is the percent used, 0 to 100; values outside are clamped when drawn.
+	Used float64 `json:"used"`
+	// ResetsAt is Unix seconds, 0 when unknown.
+	ResetsAt int64 `json:"resetsAt,omitempty"`
+	// Seconds is the length of the window, 0 when unknown.
+	Seconds int64 `json:"seconds,omitempty"`
+}
+
+// Credits is the provider's prepaid balance. Balance is the provider's own text, with its unit.
+type Credits struct {
+	Has       bool   `json:"has"`
+	Unlimited bool   `json:"unlimited,omitempty"`
+	Balance   string `json:"balance,omitempty"`
+}
+
+// Spend is what was spent against a spending limit, in Currency; a nil figure is one the provider did not give.
+type Spend struct {
+	Used     *float64 `json:"used,omitempty"`
+	Limit    *float64 `json:"limit,omitempty"`
+	Currency string   `json:"currency,omitempty"`
+	Period   string   `json:"period,omitempty"`
+	Reached  bool     `json:"reached,omitempty"`
+}
+
+// ModelLimit is what the provider says about one model: whether it can be used now, when it can again, and limits of
+// its own.
+type ModelLimit struct {
+	Model       string   `json:"model"`
+	Status      string   `json:"status,omitempty"`
+	AvailableAt int64    `json:"availableAt,omitempty"`
+	Windows     []Window `json:"windows,omitempty"`
+}
+
+// Series is a history the provider returned, oldest point first.
+type Series struct {
+	Label  string  `json:"label"`
+	Unit   string  `json:"unit,omitempty"`
+	Points []Point `json:"points"`
+}
+
+// Point is one sample of a Series; At is Unix seconds.
+type Point struct {
+	At    int64   `json:"at,omitempty"`
+	Value float64 `json:"value"`
+}
+
+// Cache is prompt-cache figures the provider returned, in tokens.
+type Cache struct {
+	Read  int `json:"read,omitempty"`
+	Write int `json:"write,omitempty"`
+	Input int `json:"input,omitempty"`
+	// HitRate is the provider's own percentage, nil when it gave none.
+	HitRate *float64 `json:"hitRate,omitempty"`
+}
+
+// Metric is any other figure the provider returned, as a label and the text to show.
+type Metric struct {
+	Label string `json:"label"`
+	Value string `json:"value"`
+}
+
+// Section names, in the order the overlay draws them.
+const (
+	SectionWindows   = "windows"
+	SectionCredits   = "credits"
+	SectionModels    = "models"
+	SectionHistory   = "history"
+	SectionAnalytics = "analytics"
+)
+
+// Usable reports whether d has anything to draw: a provider and at least one window.
+func (d *Data) Usable() bool { return d != nil && d.Provider != "" && len(d.Windows) > 0 }
+
+// Sections are the sections of d that have data, in drawing order. Cache figures join the analytics section.
+func (d *Data) Sections() []string {
+	if !d.Usable() {
+		return nil
+	}
+
+	out := []string{SectionWindows}
+
+	if d.Credits != nil || d.Spend != nil {
+		out = append(out, SectionCredits)
+	}
+
+	if len(d.Models) > 0 {
+		out = append(out, SectionModels)
+	}
+
+	if len(d.History) > 0 {
+		out = append(out, SectionHistory)
+	}
+
+	if d.Cache != nil || len(d.Analytics) > 0 {
+		out = append(out, SectionAnalytics)
+	}
+
+	return out
+}
+
+// Pick chooses the quota to show for provider from those published, by provider id. With no provider known it takes the
+// most recently updated one; with one known and no match it takes none, so another provider's limits never show.
+func Pick(all map[string]*Data, provider string) *Data {
+	if d, ok := all[provider]; ok && d.Usable() {
+		return d
+	}
+
+	if provider != "" {
+		return nil
+	}
+
+	var best *Data
+
+	for _, d := range all {
+		if d.Usable() && (best == nil || d.UpdatedAt > best.UpdatedAt) {
+			best = d
+		}
+	}
+
+	return best
+}
+
+// Title is a provider id as a name: "openai-codex" reads "Openai Codex".
+func Title(id string) string {
+	words := strings.FieldsFunc(id, func(r rune) bool { return r == '-' || r == '_' })
+	for i, w := range words {
+		words[i] = strings.ToUpper(w[:1]) + w[1:]
+	}
+
+	return strings.Join(words, " ")
+}

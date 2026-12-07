@@ -1,0 +1,1 @@
+{"usage":{"limit":"100","used":"40","resetTime":"2027-01-15T08:00:00Z"},"limits":[{"detail":{"limit":"20","used":"5","resetTime":"2027-01-12T10:00:00Z"},"window":{"duration":300,"timeUnit":"TIME_UNIT_MINUTE"}},{"detail":{"limit":"0","used":"1"},"window":{"duration":1,"timeUnit":"TIME_UNIT_HOUR"}}]}

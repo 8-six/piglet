@@ -5,14 +5,19 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+
+	"github.com/8-six/pig-crush/frontend/dialog"
+	"github.com/8-six/pig-crush/frontend/style"
 )
 
 // Model is one model PiG can use. Reasoning reports a model that thinks, so the thinking levels apply to it.
 type Model struct {
-	Provider  string `json:"provider"`
-	ID        string `json:"id"`
-	Name      string `json:"name,omitempty"`
-	Reasoning bool   `json:"reasoning,omitempty"`
+	Provider      string `json:"provider"`
+	ID            string `json:"id"`
+	Name          string `json:"name,omitempty"`
+	ProviderName  string `json:"providerName,omitempty"`
+	ContextWindow int    `json:"contextWindow,omitempty"`
+	Reasoning     bool   `json:"reasoning,omitempty"`
 }
 
 // Spec is `provider/id`, the form the model command takes.
@@ -25,11 +30,12 @@ func (m Model) Title() string { return cmp.Or(m.Name, m.ID) }
 type List struct {
 	// Current is the spec of the model in use, Thinking its thinking level.
 	Current  string `json:"current,omitempty"`
+	Default  string `json:"default,omitempty"`
 	Thinking string `json:"thinking,omitempty"`
 	// Levels are the thinking levels the current model takes, from the lowest.
 	Levels    []string `json:"levels,omitempty"`
 	Available []Model  `json:"available,omitempty"`
-	// Pinned are specs shown before the others, under a dim `pinned` tag. The extension does not write any yet.
+	// Pinned are specs shown before the others, under a dim `pinned` tag. The frontend fills it from the settings file.
 	Pinned []string `json:"pinned,omitempty"`
 }
 
@@ -40,37 +46,67 @@ type Entry struct {
 	Detail  string // the provider, dim
 	Tag     string // `pinned`, dim
 	Current bool
+	Default bool
+	Header  bool
+	Info    string
 }
 
 // PinnedTag is the tag of a pinned model.
 const PinnedTag = "pinned"
 
-// Entries lists the models whose name, id or provider contains every word of query, case-insensitively: pinned ones
-// first, then by provider and name.
+// Entries lists the models that fuzzily match query in their name, id or provider: pinned ones first, then by provider,
+// then the best match (see [dialog.Fuzzy]) and the name.
 func (l List) Entries(query string) []Entry {
-	words := strings.Fields(strings.ToLower(query))
-	entries := make([]Entry, 0, len(l.Available))
+	type scored struct {
+		entry Entry
+		score int
+	}
+
+	found := make([]scored, 0, len(l.Available))
 
 	for _, m := range l.Available {
-		haystack := strings.ToLower(m.Title() + " " + m.ID + " " + m.Provider)
-		if !slices.ContainsFunc(words, func(w string) bool { return !strings.Contains(haystack, w) }) {
-			entries = append(entries, l.entry(m))
+		score, ok := bestScore(query, m.Title(), m.ID, m.ProviderName+" "+m.Title(), m.Provider+" "+m.ID)
+		if ok {
+			found = append(found, scored{l.entry(m), score})
 		}
 	}
 
-	slices.SortStableFunc(entries, func(a, b Entry) int {
-		if c := cmp.Compare(rank(a), rank(b)); c != 0 {
+	slices.SortStableFunc(found, func(a, b scored) int {
+		if c := cmp.Compare(rank(a.entry), rank(b.entry)); c != 0 {
 			return c
 		}
 
-		if c := cmp.Compare(a.Detail, b.Detail); c != 0 {
+		if c := cmp.Compare(a.entry.Detail, b.entry.Detail); c != 0 {
 			return c
 		}
 
-		return cmp.Compare(strings.ToLower(a.Title), strings.ToLower(b.Title))
+		if c := cmp.Compare(b.score, a.score); c != 0 {
+			return c
+		}
+
+		return cmp.Compare(strings.ToLower(a.entry.Title), strings.ToLower(b.entry.Title))
 	})
 
+	entries := make([]Entry, len(found))
+	for i, f := range found {
+		entries[i] = f.entry
+	}
+
 	return entries
+}
+
+// bestScore is the best [dialog.Fuzzy] score of query over the texts, and false when none matches.
+func bestScore(query string, texts ...string) (int, bool) {
+	best, matched := 0, false
+
+	for _, text := range texts {
+		score, _, ok := dialog.Fuzzy(text, query)
+		if ok && (!matched || score > best) {
+			best, matched = score, true
+		}
+	}
+
+	return best, matched
 }
 
 func rank(e Entry) int {
@@ -81,8 +117,21 @@ func rank(e Entry) int {
 	return 1
 }
 
-// LevelEntries lists the thinking levels that contain query, in the order the list has them; the current one is
-// marked. A model that does not reason has none.
+// Neighbour is the model step places after the current one in the order of Entries (-1 for the one before), wrapping
+// round; ok is false when the list has no other model.
+func (l List) Neighbour(step int) (entry Entry, ok bool) {
+	entries := l.Entries("")
+	if len(entries) < 2 { //nolint:mnd // one model has no neighbour
+		return Entry{}, false
+	}
+
+	at := slices.IndexFunc(entries, func(e Entry) bool { return e.Current })
+
+	return entries[((at+step)%len(entries)+len(entries))%len(entries)], true
+}
+
+// LevelEntries lists the thinking levels that contain query, in the order the list has them; the current one is marked.
+// A model that does not reason has none.
 func (l List) LevelEntries(query string) []Entry {
 	var entries []Entry
 
@@ -98,12 +147,28 @@ func (l List) LevelEntries(query string) []Entry {
 }
 
 func (l List) entry(m Model) Entry {
-	e := Entry{Value: m.Spec(), Title: m.Title(), Detail: m.Provider, Current: m.Spec() == l.Current}
+	e := Entry{
+		Value: m.Spec(), Title: m.Title(), Detail: cmp.Or(m.ProviderName, m.Provider),
+		Info: m.ID, Current: m.Spec() == l.Current, Default: m.Spec() == l.Default,
+	}
+	if m.ContextWindow > 0 {
+		e.Info = style.Compact(m.ContextWindow) + " " + e.Info
+	}
+
 	if slices.Contains(l.Pinned, m.Spec()) {
 		e.Tag = PinnedTag
 	}
 
 	return e
+}
+
+// Toggle returns pinned with spec added at the end, or removed when it is there. The slice it was given is not changed.
+func Toggle(pinned []string, spec string) []string {
+	if slices.Contains(pinned, spec) {
+		return slices.DeleteFunc(slices.Clone(pinned), func(s string) bool { return s == spec })
+	}
+
+	return append(slices.Clone(pinned), spec)
 }
 
 // Capitalise is a level as Crush writes it: `X-High` for `xhigh`, a capital first letter otherwise.

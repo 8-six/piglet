@@ -87,3 +87,43 @@ func TestFieldSelected(t *testing.T) {
 		t.Errorf("Selected = %q", got)
 	}
 }
+
+func TestFieldTreatsBlockAsOneCell(t *testing.T) {
+	text := "ab" + imgPath + "cd"
+	end := 2 + len([]rune(imgPath))
+
+	tests := []struct {
+		name       string
+		cursor     int
+		key        keys.Key
+		wantText   string
+		wantCursor int
+	}{
+		{"right jumps over", 2, keys.Key{Name: keys.Right}, text, end},
+		{"left jumps over", end, keys.Key{Name: keys.Left}, text, 2},
+		{"backspace removes all", end, keys.Key{Name: keys.Backspace}, "abcd", 2},
+		{"delete removes all", 2, keys.Key{Name: keys.Delete}, "abcd", 2},
+		{"ctrl+backspace removes it", end, keys.Key{Name: keys.Backspace, Ctrl: true}, "abcd", 2},
+		{"backspace elsewhere is one rune", 2, keys.Key{Name: keys.Backspace}, "a" + imgPath + "cd", 1},
+		{"shift right selects whole", 2, keys.Key{Name: keys.Right, Shift: true}, text, end},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			f := Field{Text: []rune(text), Cursor: tt.cursor, Anchor: tt.cursor, Blocks: true}
+			f.Press(tt.key)
+
+			if f.String() != tt.wantText || f.Cursor != tt.wantCursor {
+				t.Errorf("text %q cursor %d, want %q cursor %d", f.String(), f.Cursor, tt.wantText, tt.wantCursor)
+			}
+		})
+	}
+
+	selected := Field{Text: []rune(text), Cursor: 2, Anchor: 2, Blocks: true}
+	selected.Press(keys.Key{Name: keys.Right, Shift: true})
+	selected.Press(keys.Key{Name: keys.Backspace})
+
+	if selected.String() != "abcd" {
+		t.Errorf("deleting a selected block left %q", selected.String())
+	}
+}

@@ -17,6 +17,9 @@ const (
 
 	placeholder = "Type to filter"
 
+	detailSep = " " + style.DetailSeparator + " "
+	minParts  = 2
+
 	promptCells = 3 // " > "
 	cursorCells = 1
 	minTabs     = 2 // a single view needs no tab strip
@@ -24,8 +27,9 @@ const (
 
 // Modal keeps what a dialog remembers between frames: its scroll position, reset when PiG shows another node.
 type Modal struct {
-	id     string
-	scroll Scroll
+	TabHover string
+	id       string
+	scroll   Scroll
 
 	// Hover is the id of the item under the pointer, set before each draw.
 	Hover string
@@ -37,30 +41,6 @@ type Modal struct {
 	Swatches map[string]string
 }
 
-// Block is a drawn dialog and where it goes.
-type Block struct {
-	Lines []string
-	X, Y  int
-	// List is the clickable list of a selector or settings dialog; nil for every other block.
-	List *ListHit
-	// Tabs are the clickable tab labels of a tabbed dialog: the row of the block and the cell range of each label,
-	// relative to the block.
-	TabRow int
-	Tabs   [][2]int
-	// Node is the id of the extension overlay this block draws, whose component takes clicks and the wheel through
-	// Env.Click and Env.Wheel; "" for every other block.
-	Node string
-}
-
-// ListHit tells where a dialog's rows are and which item each one is.
-type ListHit struct {
-	Node     string   // id of the node to Act on; "" for a list the frontend owns, whose items are row numbers
-	Top      int      // line of the block holding the first drawn row
-	Rows     []string // item id of each drawn row
-	Items    []string // item id of every row, drawn or not
-	Selected int      // index into Items, -1 for none
-}
-
 // Selector draws a PiG selector as Crush's picker dialog, centred in a columns x rows screen.
 func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, columns, rows int) Block {
 	list := make([]Row, 0, len(sel.Items))
@@ -70,7 +50,7 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, colu
 		list = append(list, Row{
 			Title:  strings.Repeat("  ", item.Depth) + item.Label,
 			Note:   mark(item),
-			Info:   item.Detail,
+			Info:   providerLast(item.Detail),
 			Swatch: m.Swatches[item.ID],
 			Match:  Matches(item.Label, sel.Query),
 		})
@@ -78,13 +58,15 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, colu
 	}
 
 	selected := slices.IndexFunc(sel.Items, func(item fe.SelectorItem) bool { return item.ID == sel.Selected })
-	hints := []Hint{{keyEnter, "select"}, {keyEsc, "cancel"}, {keyArrows, descChoose}}
+	hints := []Hint{HintChoose, {KeyEnter, "select"}}
 
 	if len(sel.Tabs) >= minTabs {
 		hints = append(hints, Hint{"tab", "switch"})
 	}
 
-	return m.picker(palette, id, picker{
+	hints = append(hints, HintClose)
+
+	return m.picker(palette, id, permission(palette, picker{
 		node:       id,
 		ids:        ids,
 		title:      sel.Title,
@@ -96,7 +78,7 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, colu
 		selected:   selected,
 		loading:    sel.Loading,
 		hints:      hints,
-	}, columns, rows)
+	}), columns, rows)
 }
 
 // Settings draws PiG's settings list the same way, each value in the info column.
@@ -119,7 +101,7 @@ func (m *Modal) Settings(palette style.Palette, id string, set fe.Settings, colu
 		query:      set.Query,
 		rows:       list,
 		selected:   selected,
-		hints:      []Hint{{keyEnter, "change"}, {keyEsc, descClose}, {keyArrows, descChoose}},
+		hints:      []Hint{HintChoose, {KeyEnter, "change"}, HintClose},
 	}, columns, rows)
 }
 
@@ -136,24 +118,40 @@ type picker struct {
 	loading     bool
 	hints       []Hint
 	dim         bool // the rows recede: the keys are elsewhere
+	settings    bool
+	below       string
 }
 
+//nolint:cyclop,funlen // the shared picker assembles optional chrome and list states in one place
 func (m *Modal) picker(palette style.Palette, id string, p picker, columns, rows int) Block {
 	if m.id != id {
 		m.id, m.scroll = id, Scroll{}
 	}
 
 	width := max(0, min(MaxWidth, columns))
-	inner := max(0, width-borderCells)
+	inner := max(0, width-BorderCells)
 
 	space := chromeNoInput
 	if p.searchable {
 		space = chrome
 	}
 
-	space += len(p.heading)
+	compact := p.settings && rows <= chrome+len(p.heading)+2
+	if compact {
+		space--
+	}
 
-	height := min(len(p.rows), max(1, min(MaxHeight, rows)-space))
+	space += len(p.heading)
+	if p.below != "" {
+		space++
+	}
+
+	limit := min(MaxHeight, rows)
+	if p.settings {
+		limit = max(1, rows-BorderCells)
+	}
+
+	height := min(len(p.rows), max(1, limit-space))
 	offset := m.scroll.Follow(len(p.rows), p.selected, height)
 
 	for i := range p.rows {
@@ -184,7 +182,13 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, columns, rows
 		parts = append(parts, List(p.rowPalette(palette), p.rows, p.selected, offset, height, inner)...)
 	}
 
-	parts = append(parts, "")
+	if p.below != "" {
+		parts = append(parts, ansi.Truncate(p.below, inner, style.Ellipsis))
+	}
+
+	if !compact {
+		parts = append(parts, "")
+	}
 
 	lines := Render(palette, width, Frame{
 		Title:     p.title,
@@ -215,12 +219,19 @@ func (p picker) hit(listTop, offset, height int) *ListHit {
 
 	top := listTop + 1 // the top border
 	if p.title != "" {
-		top++
+		top = listTop + FrameTop - 1 // Render absorbs the first blank part into the frame spacer.
+	}
+
+	ids := slices.Clone(p.ids)
+	for i, row := range p.rows {
+		if row.Header {
+			ids[i] = ""
+		}
 	}
 
 	return &ListHit{
-		Node: p.node, Top: top, Items: p.ids, Selected: p.selected,
-		Rows: p.ids[offset:min(len(p.ids), offset+height)],
+		Node: p.node, Top: top, Items: ids, Selected: p.selected,
+		Rows: ids[offset:min(len(ids), offset+height)],
 	}
 }
 
@@ -243,6 +254,17 @@ func (m *Modal) filter(palette style.Palette, query string, width int) string {
 }
 
 // mark is the check of the current choice, drawn before the detail so the detail column ends every row alike.
+// providerLast moves the first part of a detail written "provider · marker" to the end, so the provider is always the
+// last thing on the row: "openrouter · default" reads "default · openrouter".
+func providerLast(detail string) string {
+	parts := strings.Split(detail, detailSep)
+	if len(parts) < minParts {
+		return detail
+	}
+
+	return strings.Join(slices.Concat(parts[1:], parts[:1]), detailSep)
+}
+
 func mark(item fe.SelectorItem) string {
 	if item.Checked {
 		return style.Check

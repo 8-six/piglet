@@ -12,19 +12,61 @@ import (
 // Row is one list entry.
 type Row struct {
 	Title, Info string
+	Modified    bool
+	// Header marks a noninteractive section label.
+	Header bool
+	// InfoTag is a dim marker inserted before the final word of Info when it fits.
+	InfoTag string
 	// Tag is dim text after the title, such as the owner of a setting. Note is a marker kept before Info, on the right:
-	// a check for the current choice or a word such as "default". Info is always the last column, so on every row it ends
-	// at the same cell.
+	// a check for the current choice or a word such as "default". Info is always the last column, so on every row it
+	// ends at the same cell.
 	Tag, Note string
 	// Match are the rune indexes of Title the filter matched.
 	Match []int
 	// Swatch is a run of coloured blocks (style.Swatch) of SwatchCells cells, drawn after Info; the author-like Info is
 	// cut first when the column is narrow, and the swatch is dropped when it cannot fit at all.
 	Swatch string
+	// Pin, when not PinNone, reserves a star column before the title: filled when pinned, hollow and dim on the
+	// selected or hovered row only, so unpinned rows stay clean.
+	Pin Pin
 	// Hover marks the row under the pointer.
 	Hover bool
 	// Edit, when set, replaces Info with a text input and paints the row in the primary colour.
 	Edit *Input
+}
+
+// Pin is the pinned state of a row that can be pinned.
+type Pin int
+
+// The pinned states of a row.
+const (
+	PinNone Pin = iota
+	PinOff
+	PinOn
+)
+
+// PinCells is the width of the star column of a pinnable row: the star and a space.
+const PinCells = 2
+
+// star is the lead of the title for the state: a filled star in the warning colour, a hollow dim one when lit, blanks
+// otherwise.
+func (r Row) star(palette style.Palette, state rowState) string {
+	lit := state == focused || r.Hover
+
+	switch {
+	case r.Pin == PinNone:
+		return ""
+	case r.Pin == PinOn && state == focused:
+		return style.StarOn + " "
+	case r.Pin == PinOn:
+		return palette.Fg(style.Warning, style.StarOn) + " "
+	case lit && state == focused:
+		return style.StarOff + " "
+	case lit:
+		return palette.Fg(style.FgMostSubtle, style.StarOff) + " "
+	default:
+		return strings.Repeat(" ", PinCells)
+	}
 }
 
 // split fits a row into width cells: one cell of padding on each side, the info column capped at half the line, the
@@ -58,11 +100,18 @@ const (
 
 // paint draws a row exactly width cells wide; the selected one is primary with onPrimary text.
 func (r Row) paint(palette style.Palette, width int, state rowState) string {
+	if r.Header {
+		title := ansi.Truncate(r.Title, max(0, width-padCells-1), style.Ellipsis)
+
+		return " " + SectionHeader(palette, title, max(0, width-padCells)) + " "
+	}
+
 	if r.Edit != nil {
 		return r.paintEdit(palette, width)
 	}
 
 	title, info := underline(r.Title, r.Match), r.Info
+	info = r.taggedInfo(palette, info, width, state)
 	info = r.withSwatch(info, width)
 	tag, note := r.Tag, r.Note
 
@@ -75,7 +124,16 @@ func (r Row) paint(palette style.Palette, width int, state rowState) string {
 		title += " " + tag
 	}
 
+	title = r.star(palette, state) + title
+
 	info = joinNote(note, info)
+
+	if r.Modified {
+		marker := r.subtle(palette, " *")
+		_, cutInfo, _ := split("", info, width)
+		room := max(0, width-padCells-ansi.StringWidth(cutInfo)-ansi.StringWidth(" *"))
+		title = ansi.Truncate(title, room, style.Ellipsis) + marker
+	}
 
 	title, info, gap := split(title, info, width)
 
@@ -86,6 +144,29 @@ func (r Row) paint(palette style.Palette, width int, state rowState) string {
 	return " " + title + strings.Repeat(" ", gap) + info + " "
 }
 
+// taggedInfo inserts the marker only when the entire detail still fits.
+func (r Row) taggedInfo(palette style.Palette, info string, width int, state rowState) string {
+	if r.InfoTag == "" {
+		return info
+	}
+
+	if ansi.StringWidth(joinNote(r.Note, info))+ansi.StringWidth(r.InfoTag)+1 > max(0, width-padCells)/halves-padCells {
+		return info
+	}
+
+	before, last, found := strings.Cut(info, " ")
+	if !found {
+		last, before = before, ""
+	}
+
+	tag := r.InfoTag
+	if state != focused {
+		tag = palette.Fg(style.FgMostSubtle, tag)
+	}
+
+	return strings.TrimSpace(before + " " + tag + " " + last)
+}
+
 // joinNote puts the marker before the info: a check and a space, a word and a dot.
 func joinNote(note, info string) string {
 	switch {
@@ -94,7 +175,7 @@ func joinNote(note, info string) string {
 	case ansi.Strip(note) == style.Check:
 		return note + " " + info
 	default:
-		return note + " · " + info
+		return note + " " + style.DetailSeparator + " " + info
 	}
 }
 
@@ -176,21 +257,9 @@ func Matches(text, query string) []int {
 		return nil
 	}
 
-	want := []rune(strings.ToLower(query))
+	_, match, _ := Fuzzy(text, query)
 
-	var found []int
-
-	for i, r := range []rune(strings.ToLower(text)) {
-		if len(found) < len(want) && r == want[len(found)] {
-			found = append(found, i)
-		}
-	}
-
-	if len(found) < len(want) {
-		return nil
-	}
-
-	return found
+	return match
 }
 
 // Scroll keeps the selected row inside a window of rows; the zero value starts at the top.

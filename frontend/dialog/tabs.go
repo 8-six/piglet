@@ -20,8 +20,10 @@ type Tabs struct {
 	// Filter is the filter row, nil for none.
 	Filter *Input
 	Status string // a line under the tabs, such as a validation error; "" for none
-	// OnTabs gives the keys to the tab strip: the open tab is filled and the rows recede with no selected row. Otherwise
-	// the open tab is only underlined and the selected row is filled.
+	// Note is a dim line under the tabs while there is no Status, such as the help of the picked row; "" for none.
+	Note string
+	// OnTabs gives the keys to the tab strip: the open tab is filled and the rows recede with no selected row.
+	// Otherwise the open tab is only underlined and the selected row is filled.
 	OnTabs bool
 	Hints  []Hint
 }
@@ -34,14 +36,16 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, columns, rows int
 		ids[i] = strconv.Itoa(i)
 	}
 
-	strip, spans := tabStrip(palette, t.Names, t.Current, t.OnTabs)
+	width := max(0, min(MaxWidth, columns)-BorderCells)
+	strip, spans := tabStripWindow(palette, t.Names, t.Current, t.OnTabs, width, m.TabHover)
 	heading := []string{strip}
 
+	below := ""
 	if t.Status != "" {
-		heading = append(heading, palette.Fg(style.Warning, " "+t.Status))
+		below = palette.Fg(style.Warning, " "+t.Status)
+	} else if t.Note != "" {
+		below = palette.Fg(style.FgMostSubtle, " "+t.Note)
 	}
-
-	heading = append(heading, "")
 
 	query := ""
 	m.Query = t.Filter
@@ -60,10 +64,13 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, columns, rows int
 		selected:   t.Selected,
 		hints:      t.Hints,
 		dim:        t.OnTabs,
+		settings:   true,
+		below:      below,
 	}, columns, rows)
 
-	// The strip follows the top border, the title and a blank row, then the filter row and a blank row when there is one.
-	block.TabRow = 3
+	// The strip follows the top border, the title and a blank row, then the filter row and a blank row when there is
+	// one.
+	block.TabRow = FrameTop
 	if t.Title == "" {
 		block.TabRow--
 	}
@@ -73,8 +80,10 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, columns, rows int
 	}
 
 	for i := range spans {
-		spans[i][0]++ // the left border
-		spans[i][1]++
+		if spans[i][1] > spans[i][0] {
+			spans[i][0]++ // the left border
+			spans[i][1]++
+		}
 	}
 
 	block.Tabs = spans
@@ -82,33 +91,113 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, columns, rows int
 	return block
 }
 
-// tabStrip paints the tab labels, the current one filled while the strip has the keys and underlined otherwise, and
-// returns the cell range [from, to) of each inside the dialog's inner width.
-func tabStrip(palette style.Palette, names []string, current int, focused bool) (string, [][2]int) {
+// tabStripWindow keeps complete labels around the active tab and returns their painted cell spans.
+//
+//nolint:cyclop,funlen,gocognit // window selection and painting must share the same cell positions
+func tabStripWindow(
+	palette style.Palette, names []string, current int, focused bool, width int, hover string,
+) (string, [][2]int) {
+	spans := make([][2]int, len(names))
+	if len(names) == 0 || width <= 0 {
+		return "", spans
+	}
+
+	current = min(max(current, 0), len(names)-1)
+	start, end := current, current+1
+
+	cost := func(a, b int) int {
+		n := 1
+		if a > 0 {
+			n += 2
+		}
+
+		if b < len(names) {
+			n += 2
+		}
+
+		for i := a; i < b; i++ {
+			n += ansi.StringWidth(names[i]) + len("   ")
+		}
+
+		return n
+	}
+	for {
+		if start > 0 && cost(start-1, end) <= width {
+			start--
+
+			continue
+		}
+
+		if end < len(names) && cost(start, end+1) <= width {
+			end++
+
+			continue
+		}
+
+		break
+	}
+
 	var out strings.Builder
 
-	_, _ = out.WriteString(" ")
+	column := 0
+	write := func(text string) { _, _ = out.WriteString(text); column += ansi.StringWidth(text) }
+	write(" ")
 
-	column := 1
-	spans := make([][2]int, 0, len(names))
+	control := func(label string, index int) {
+		if column+2 > width {
+			return
+		}
 
-	for i, name := range names {
-		label := " " + name + " "
-		width := ansi.StringWidth(label)
+		begin := column
+
+		text := label
+		if hover == strconv.Itoa(index) {
+			text = palette.FgHover(style.FgSubtle, text)
+		} else {
+			text = palette.Fg(style.FgSubtle, text)
+		}
+
+		write(text)
+
+		spans[index] = [2]int{begin, column}
+
+		write(" ")
+	}
+	if start > 0 {
+		control(style.PreviousMarker, start-1)
+	}
+
+	for i := start; i < end; i++ {
+		reserve := 0
+		if end < len(names) {
+			reserve = 2
+		}
+
+		available := max(0, width-column-reserve)
+		label := ansi.Truncate(" "+names[i]+" ", available, style.Ellipsis)
+		begin := column
 
 		switch {
 		case i == current && focused:
-			_, _ = out.WriteString(palette.Fill(style.Primary, style.OnPrimary, label))
+			label = palette.Fill(style.Primary, style.OnPrimary, label)
 		case i == current:
-			_, _ = out.WriteString("\x1b[4m" + palette.Fg(style.Primary, label) + "\x1b[24m")
+			label = "\x1b[4m" + palette.Fg(style.Primary, label) + "\x1b[24m"
+		case hover == strconv.Itoa(i):
+			label = palette.FgHover(style.FgSubtle, label)
 		default:
-			_, _ = out.WriteString(palette.Fg(style.FgSubtle, label))
+			label = palette.Fg(style.FgSubtle, label)
 		}
 
-		spans = append(spans, [2]int{column, column + width})
-		column += width + 1
+		write(label)
 
-		_, _ = out.WriteString(" ")
+		spans[i] = [2]int{begin, column}
+		if column < width-reserve {
+			write(" ")
+		}
+	}
+
+	if end < len(names) {
+		control(style.FocusMarker, end)
 	}
 
 	return out.String(), spans

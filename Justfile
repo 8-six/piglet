@@ -1,7 +1,7 @@
 set default-list
 set shell := ["bash", "-euo", "pipefail", "-c"]
 
-pig_commit := "68250b35c0038eae49a7a381f29d5ff5beb5a87c"
+pig_commit := "0494c0c9bae9951eaf8ab745a42450352a9b8e79"
 pig_source := absolute_path(".pig/src")
 pig := absolute_path(".pig/bin/pig")
 modules := `ls -d extensions/*/ frontend/ 2>/dev/null | tr '\n' ' '`
@@ -9,7 +9,7 @@ out := "dist/pig-crush"
 
 export PIG_SOURCE_ROOT := pig_source
 
-build: pig schemes
+build: pig
     mkdir -p dist
     rm -f {{ out }}
     {{ pig }} piglet build piglet.yaml --format binary --targets linux/amd64 --out {{ out }}
@@ -29,32 +29,19 @@ pig:
 run: build
     ./{{ out }}
 
-schemes:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    schemes=extensions/crush-base24/schemes
-    if [ ! -d "$schemes/base24" ]; then
-        git submodule update --init --depth 1 "$schemes"
-    fi
-    git -C "$schemes" sparse-checkout set base24
-
-schemes-update:
-    git submodule update --init --remote --depth 1 extensions/crush-base24/schemes
-    git -C extensions/crush-base24/schemes sparse-checkout set base24
-
 [group('Go')]
-check: pig schemes lint test
+check: pig lint test
     test -z "$(gofmt -l {{ modules }})"
-    uvx --with mdformat-gfm mdformat --wrap 120 --check $(git ls-files --cached --others --exclude-standard '*.md')
+    uvx --with mdformat-gfm mdformat --wrap 120 --check $(git ls-files --cached --others --exclude-standard '*.md' | while read -r markdown; do [ -e "$markdown" ] && echo "$markdown"; done)
     {{ pig }} piglet validate piglet.yaml
 
 [group('Go')]
 fmt:
     gofmt -w {{ modules }}
-    uvx --with mdformat-gfm mdformat --wrap 120 $(git ls-files --cached --others --exclude-standard '*.md')
+    uvx --with mdformat-gfm mdformat --wrap 120 $(git ls-files --cached --others --exclude-standard '*.md' | while read -r markdown; do [ -e "$markdown" ] && echo "$markdown"; done)
 
 [group('Go')]
-lint: schemes
+lint:
     for module in {{ modules }}; do (cd "$module" && GOWORK=off golangci-lint run --config {{ absolute_path(".golangci.yml") }} ./...); done
 
 [group('Go')]
@@ -62,7 +49,7 @@ tidy:
     for module in {{ modules }}; do (cd "$module" && GOWORK=off go mod tidy); done
 
 [group('Test')]
-test: schemes
+test:
     #!/usr/bin/env bash
     set -euo pipefail
     export PIG_CRUSH_THEMES="$(mktemp -d)"
@@ -72,4 +59,4 @@ test: schemes
 
 [group('Test')]
 test-e2e: build
-    PIG_CRUSH_BINARY={{ absolute_path(out) }} node --test --test-timeout=240000 tests/*.test.mjs
+    PIG_CRUSH_BINARY={{ absolute_path(out) }} node --test --test-timeout=240000 test/*.test.mjs

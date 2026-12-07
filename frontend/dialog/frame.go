@@ -16,9 +16,13 @@ const (
 	// MaxHeight is the tallest standard dialog, border included.
 	MaxHeight = 20
 
-	borderCells = 2 // one cell on each side, or one row on top and bottom
-	halves      = 2 // centring divides the free room by this
-	padCells    = 2 // one cell of padding on each side of a title, row or help line
+	// BorderCells is the cells the frame's border takes across or down: one on each side.
+	BorderCells = 2
+	// FrameTop is the rows above a titled frame's body: the top border, the title and a blank row.
+	FrameTop = 3
+
+	halves   = 2 // centring divides the free room by this
+	padCells = 2 // one cell of padding on each side of a title, row or help line
 )
 
 // Frame is the content of one dialog; every part is already painted and no wider than the inner width.
@@ -47,15 +51,22 @@ func TitleLine(palette style.Palette, title string, width int) string {
 
 // Render draws f in a frame width cells wide, border included, and returns its rows.
 func Render(palette style.Palette, width int, f Frame) []string {
-	inner := max(0, width-borderCells)
+	inner := max(0, width-BorderCells)
 
 	var body []string
 
 	if f.Title != "" {
-		body = append(body, titleRow(palette, f, inner))
+		body = append(body, titleRow(palette, f, inner), "")
 	}
 
-	for _, part := range f.Parts {
+	for i, part := range f.Parts {
+		if i == 0 && f.Title != "" {
+			part = strings.TrimPrefix(part, "\n")
+			if part == "" && len(f.Parts) > 1 {
+				continue
+			}
+		}
+
 		body = append(body, strings.Split(part, "\n")...)
 	}
 
@@ -64,14 +75,14 @@ func Render(palette style.Palette, width int, f Frame) []string {
 	}
 
 	edge := func(s string) string { return palette.Fg(style.Primary, s) }
-	out := make([]string, 0, len(body)+borderCells)
-	out = append(out, edge("╭"+strings.Repeat("─", inner)+"╮"))
+	out := make([]string, 0, len(body)+BorderCells)
+	out = append(out, edge(style.FrameTopLeft+strings.Repeat(style.FrameHorizontal, inner)+style.FrameTopRight))
 
 	for _, row := range body {
-		out = append(out, edge("│")+padTo(row, inner)+edge("│"))
+		out = append(out, edge(style.FrameVertical)+PadTo(row, inner)+edge(style.FrameVertical))
 	}
 
-	return append(out, edge("╰"+strings.Repeat("─", inner)+"╯"))
+	return append(out, edge(style.FrameBottomLeft+strings.Repeat(style.FrameHorizontal, inner)+style.FrameBottomRight))
 }
 
 // titleRow pads the title by one cell on each side, as Crush does.
@@ -88,8 +99,8 @@ func titleRow(palette style.Palette, f Frame, inner int) string {
 	return " " + TitleLine(palette, title, max(0, room-ansi.StringWidth(info))) + info + " "
 }
 
-// padTo cuts or pads row to exactly width cells.
-func padTo(row string, width int) string {
+// PadTo cuts or pads row to exactly width cells.
+func PadTo(row string, width int) string {
 	if w := ansi.StringWidth(row); w > width {
 		return ansi.Truncate(row, width, "")
 	} else if w < width {

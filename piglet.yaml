@@ -22,9 +22,41 @@ extensions:
     origins: [local:extensions/crush-base24]
     tools: []
 
+  - name: crush-checkpoints
+    origins: [local:extensions/crush-checkpoints]
+    tools: []
+
+  - name: crush-permissions
+    origins: [local:extensions/crush-permissions]
+    tools: []
+
+  - name: crush-quota
+    origins: [local:extensions/crush-quota]
+    tools: []
+
   - name: crush-todo
     origins: [local:extensions/crush-todo]
     tools: [todo]
+
+  - name: crush-agents
+    origins: [local:extensions/crush-agents]
+    tools: [agent]
+
+  - name: crush-bg-tasks
+    origins: [local:extensions/crush-bg-tasks]
+    tools: [bash]
+
+  - name: crush-claude-agent
+    origins: [local:extensions/crush-claude-agent]
+    tools: []
+
+  - name: crush-cache-aware-prune
+    origins: [local:extensions/crush-cache-aware-prune]
+    tools: [crush_compress]
+
+  - name: crush-web-tools
+    origins: [local:extensions/crush-web-tools]
+    tools: [web_fetch, web_search]
 
 skills: []
 

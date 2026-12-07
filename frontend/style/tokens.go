@@ -34,6 +34,12 @@ const (
 	Info              Token = "info"
 	InfoMoreSubtle    Token = "infoMoreSubtle"
 	InfoMostSubtle    Token = "infoMostSubtle"
+
+	// DiffAdded, DiffRemoved and DiffContext colour the lines of a diff as PiG's tool cards do: added, removed, and the
+	// unchanged context around them.
+	DiffAdded   Token = "diffAdded"
+	DiffRemoved Token = "diffRemoved"
+	DiffContext Token = "diffContext"
 )
 
 // roles is the one place Crush tokens meet PiG theme tokens. onPrimary has no PiG counterpart: the page background is
@@ -65,6 +71,10 @@ var roles = map[Token]string{
 	Info:              "mdLink",
 	InfoMoreSubtle:    "thinkingLow",
 	InfoMostSubtle:    "infoBg",
+
+	DiffAdded:   "toolDiffAdded",
+	DiffRemoved: "toolDiffRemoved",
+	DiffContext: "toolDiffContext",
 }
 
 // Tokens lists every Crush token.

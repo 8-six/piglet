@@ -3,8 +3,20 @@
 [PiG](https://github.com/MichaelKinsy/PiG) in the layout of [Charm's Crush](https://github.com/charmbracelet/crush):
 chat with Crush's message and tool cards on the left, a sidebar on the right (logo, path, context, speed and cache,
 cost, LSPs, MCPs, skills, plan usage, to-dos), Crush's dialogs, question dialog, to-do list and context screens. It is a
-Piglet: a frontend plus four small extensions (`crush`, `crush-ask`, `crush-base24`, `crush-todo`), built into one
-Binary.
+Piglet: a frontend plus extensions, built into one binary:
+
+- `crush`: the Crush tool cards, the live file the frontend reads, the context and cost reports, and the settings relay.
+- `crush-ask`: the ask tool and its question dialog.
+- `crush-todo`: the todo tool, its card, the pill above the editor and the list the sidebar shows.
+- `crush-base24`: the Base24 themes.
+- `crush-quota`: plan usage from the providers' usage endpoints, published as `pig-crush:quota`.
+- `crush-checkpoints`: file checkpoints with undo, redo and restore.
+- `crush-permissions`: allow, ask and deny rules over each tool call (see [Permissions](docs/permissions.md)).
+- `crush-web-tools`: `web_search` and `web_fetch` for every model (see [Web tools](docs/web-tools.md)).
+- `crush-agents`, `crush-bg-tasks`, `crush-cache-aware-prune` and `crush-claude-agent`, described below.
+
+`extensions/crush-shared` is not an extension: it holds the helpers the extensions share (row text, Crush cards, the
+test host).
 
 Linux amd64 only. Built on PiG 0.9.5 (the commit is pinned in the `Justfile` as `pig_commit`). Crush is a visual and
 behavioural reference only; no Crush code is used. Where pig-crush differs from Crush, `docs/inconsistencies.md` says
@@ -28,11 +40,16 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
   `ctrl+end` jump to its top and bottom while the editor is empty.
 - `enter` sends; `ctrl+j` or `shift+enter` inserts a newline.
 - `ctrl+l` opens the model selector; `ctrl+c` quits. `esc` closes a dialog.
+- `ctrl+p` opens the commands overlay (like opencode's command palette), which the frontend takes before PiG sees the
+  key: a filterable list of Switch Model, Reasoning Effort, Next Model, Previous Model, Context, Sessions, Settings,
+  Keybinds, To-Do List, Tools, Cost and System Prompt, each with its key, run with `enter` or a double click. It works
+  like the model overlay. Next and Previous Model replace PiG's `ctrl+p` model cycling.
 - `?` on an empty composer, or `ctrl+/` in a terminal with the kitty keyboard protocol, opens the keybinds overlay:
-  every key and mouse gesture in two columns by category (Editing, Navigation, Overlays, Mouse, Session), scrolled with
-  the same keys and wheel as the other overlays. A `?` typed after other text types a question mark. A legacy `ctrl+/`
-  is byte `0x1f`, which PiG reads as undo (`ctrl+-`), so only the kitty form opens it. The help row lists `? keys` and
-  drops its hints by priority when narrow: send, keys, newline, quit.
+  every key and mouse gesture from one table, as an accent-coloured key column and a description column under category
+  headers (Overlays, Editing, Chat, Dialogs, Mouse, Session), scrolled with the same keys and wheel as the other
+  overlays. A `?` typed after other text types a question mark. A legacy `ctrl+/` is byte `0x1f`, which PiG reads as
+  undo (`ctrl+-`), so only the kitty form opens it. The help row lists `? keys` and drops its hints by priority when
+  narrow: send, keys, newline, commands, quit.
 - A click on a skill in the sidebar opens the skill viewer: its frontmatter as a table, then the body as Markdown.
   Wheel, arrow keys, `pgup`/`pgdn`, `home`/`end` and `j`/`k` scroll; `esc`, `q` or a click outside closes it.
 - The slash autocomplete list opens above the editor, over the bottom of the chat, at most eight rows tall.
@@ -40,8 +57,8 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
 - Extra shortcuts, which need the kitty keyboard protocol (a terminal without it has the slash commands): `ctrl+,` opens
   the Crush settings picker and `ctrl+shift+j` the session list. They are not listed in the help row. PiG's own overlays
   (its settings, tree, thinking and model selectors) cannot be opened by an extension, and `Env.Send` leaves such an
-  overlay without input, so they have no extra key; `ctrl+l` opens the model selector. `ctrl+h`, `ctrl+k` and `ctrl+p`
-  stay with PiG (backspace, kill line, next model).
+  overlay without input, so they have no extra key; `ctrl+l` opens the model selector. `ctrl+h` and `ctrl+k` stay with
+  PiG (backspace, kill line).
 - A click on CONTEXT in the sidebar (or `ctrl+shift+c` with the kitty keyboard protocol, which also reaches it when the
   sidebar is hidden) opens the Context overlay: the model and `127.1k/272k (47%)` in the title, a grid of cells for the
   window (each cell is window/cells tokens, `░` free space, `▞` the auto-compact buffer, one glyph and theme colour per
@@ -53,7 +70,7 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
   start of each; `esc` or `backspace` returns); `w` switches percentages between window and content; `c` copies the
   table as text; `z` zooms the grid and drops the legend and notes; `r` asks the extension for fresh figures; the wheel
   scrolls. Figures are estimates (4 characters per token) scaled to PiG's own total when it has one.
-- Slash commands from the extensions: `/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, `/todos`, plus PiG's own.
+- Slash commands from the extensions: `/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, plus PiG's own.
 - Overlays (PiG's selectors and settings, the skill viewer) share one key decoder and keymap: `up`/`down`,
   `pgup`/`pgdn`, `home`/`end`, `enter`, `esc`, `tab`/`shift+tab`, `left`/`right`; the wheel scrolls them wherever the
   pointer is. Text inputs take word moves, `ctrl+u`, `ctrl+w`, `shift` selection, `ctrl+c` and `ctrl+x`.
@@ -74,8 +91,8 @@ cards and dialog rows change colour under the pointer, and a click on a card tog
 header (`LSPs`, `Skills`, ...) folds it; a double or triple click on a header only toggles, it selects nothing. A click
 on an image block in the composer selects it. A click on the model or the thinking level at the right of the help row
 opens an overlay to switch the model or the reasoning effort (filter, `up`/`down`, `enter`, `esc`, clicks and the
-wheel); the choice is sent as the silent command `/crush-model provider/id` or `/crush-thinking level`, so it applies
-only while the composer takes input.
+wheel); the choice is sent as PiG's own `/model provider/id` or `/thinking level`, so it applies only while the composer
+takes input.
 
 ## Settings and live file
 
@@ -125,20 +142,58 @@ The sidebar's plan usage, LSP, MCP and skill sections read a live file the `crus
 speed samples, cache read, write and new tokens, end of the last message) feeds the SPEED and CACHE columns of the
 sidebar's usage block. Its `context` object (model, window, used, buffer, categories with children and a capped preview
 of five items of 400 characters each) feeds the Context overlay; the extension rewrites it on turn end, message end,
-compaction and model change, and on `/crush-context-refresh`, which the overlay sends when PiG takes input.
-`PIG_CRUSH_LIVE_FILE` points the sidebar at another file; the end-to-end tests use it for fixtures. Sections without
-data read `None`.
+compaction and model change. `PIG_CRUSH_LIVE_FILE` points the sidebar at another file; the end-to-end tests use it for
+fixtures. Sections without data read `None`.
+
+## Context pruning
+
+`crush-cache-aware-prune` descends from pigpen's `pig-cache-aware-prune` (same author, copied and restructured; pigpen
+keeps its own copy). It replaces stale tool output (a result repeated by a later identical call, a read replaced by a
+later whole-file read or write, an old failed call) with a short placeholder, but only at moments when that costs no
+prompt-cache rebuild: the cache is cold, something else already rebuilds it (compaction, a model change), `/prune now`,
+or the reads saved over the next requests clearly exceed the rebuild
+(`horizon x removed x read >= margin x tail x (write - read)`, prices as multiples of the input price). Applied prunes
+stay applied and are saved in the session, so the cached prefix never changes back. It knows the cache of claude-bridge,
+the Anthropic API, OpenCode Zen and Go (Claude models) and any provider with cache prices in PiG's model registry, and
+reads the TTL in use from each response. It also caps the context of models whose window exceeds `contextCap.maxTokens`
+(350k) by compacting at the end of a run, unless the model has a `compaction.modelOverrides` entry. The optional
+`crush_compress` tool lets the model replace finished explorations with its own summary; it is off until
+`compress.enabled`.
+
+`/prune now`, `/prune on` and `/prune off` are the only commands: they are silent and show in the footer status
+(`pruned 12.3k . pending 4.1k`, or `prune off`). Everything that shows information belongs to the Context overlay.
+
+Its options are the "Pruning" page of `/settings`, stored in `<agent dir>/pig-crush/prune.json`; a workspace
+`.pi/crush-cache-aware-prune.json` wins key by key. The settings page and the figures reach the frontend through the
+live file; the schema is in `docs/prune.md`.
+
+## Checkpoints
+
+`crush-checkpoints` descends from pigpen's `pig-checkpoints` (same author, copied and restructured; pigpen keeps its own
+copy). Before each `edit` or `write` call it keeps the file as it was, grouped by the prompt that led to it, in
+`<agent dir>/pig-crush/checkpoints/<session id>/` (contents once each by hash, with an `index.json`, so `/resume` keeps
+them). `/undo` puts the last prompt's files back (removing files it created), `/redo` reapplies them and `/restore N`
+restores the files as they were before checkpoint N, undoing every newer prompt too. A file the user changed since the
+agent did is listed and never overwritten without a confirmation (`force` skips it). The model is told on its next turn
+which files came back. `bash` changes are not tracked. The three commands are silent: they show a toast and a compact
+block. The list of checkpoints is the Checkpoints overlay (`ctrl+shift+k`, a click on the sidebar's Checkpoints rows, or
+`ctrl+p`), and `ctrl+p` also has Undo and Redo.
+
+Its options are the "Checkpoints" page of `/settings`, stored in `<agent dir>/pig-crush/checkpoints.json`; a workspace
+`.pi/crush-checkpoints.json` may turn it on or off. The page and the list reach the frontend through the live file; the
+schema is in `docs/checkpoints.md`.
 
 ## Base24 themes
 
-The `crush-base24` extension turns every scheme of [tinted-theming/schemes](https://github.com/tinted-theming/schemes)
-(`base24/`, branch `spec-0.11`, a git submodule at `extensions/crush-base24/schemes` with a sparse checkout) into a PiG
-theme with the id `base24-<file name>`. Run `just schemes` after a fresh clone (`just build` and `just check` do it when
-the folder is missing) and `just schemes-update` to pull newer schemes. The YAML is embedded in the binary; on start the
-extension writes the theme JSON files and an `index.json` into `<agent dir>/pig-crush/themes/` and hands the files to
-PiG, so `{"theme": "base24-catppuccin-mocha"}` in PiG's `settings.json` works (a first run applies it a moment after the
-start, because PiG reads the setting before any extension runs). In `/settings`, Theme lists automatic, system, dark and
-light first, then the Base24 themes by scheme name with the author and a swatch on the right.
+The `crush` extension's `base24` package turns every scheme of
+[tinted-theming/schemes](https://github.com/tinted-theming/schemes) (`base24/`, branch `spec-0.11`, copied as plain
+files into `extensions/crush-base24/schemes` with its `LICENSE`) into a PiG theme with the id `base24-<file name>`, plus
+`pig-crush-dark`, PiG's built-in dark theme as a Base24 scheme. To take newer schemes, copy the upstream `base24/` files
+over the folder. The YAML is embedded in the binary; on start the extension writes the theme JSON files and an
+`index.json` into `<agent dir>/pig-crush/themes/` and hands the files to PiG, so `{"theme": "base24-catppuccin-mocha"}`
+in PiG's `settings.json` works (a first run applies it a moment after the start, because PiG reads the setting before
+any extension runs). In `/settings`, Theme lists automatic, system, dark and light first, then the Base24 themes by
+scheme name with the author and a swatch on the right.
 
 Mapping (base24 slot, Crush role, PiG tokens; the table lives in `extensions/crush-base24/base24.go`): base05 is
 `fgBase` (`text`), base04 `fgSubtle` (`muted`, comments), base04 and base03 mixed `fgMoreSubtle` (`dim`), base03
@@ -149,11 +204,24 @@ the diff and thinking variants, base09 numbers. The tinted tones of the tool car
 the status colour. Text, muted and accent colours that would read below 4.5:1 and 3:1 on base00 are moved toward black
 or white until they do, so no scheme gives unreadable text.
 
-## Plan usage
+## Quota
 
-The plan usage rows (`5h 3% · 4h`, in the sidebar, the help row and `/cost`) come from the `pig-claude-bridge:usage`
-event. Install the `pig-claude-bridge` Piglet separately; pig-crush does not bundle it. Without it the section is
-hidden.
+The sidebar's "Plan usage" block, the help row's quota chip (compact mode) and the Quota overlay (`ctrl+shift+u`, the
+`ctrl+p` list, a click on the plan rows) read one event, `pig-crush:quota`; the schema is in `docs/quota.md`. The
+`crush` extension's `quota` package publishes it:
+
+- For Codex (`openai-codex`), from the ChatGPT usage endpoint, with GET only and the login PiG already stores. This is
+  off by default: turn on "Fetch quota from Codex" in the Crush tab of `/settings`. "Quota refresh" is the time between
+  fetches (1 to 60 minutes, default 5).
+- For Claude Code, from `crush-claude-agent`, which publishes its own usage as `pig-crush:quota` (provider
+  `claude-bridge`).
+
+Any other extension can publish `pig-crush:quota` for its provider. The block follows the current model's provider; with
+no quota for it the block is absent.
+
+The Crush tab also has "Quota: credits and spend", "Quota: models", "Quota: history" and "Quota: analytics" to hide
+those overlay sections, and "Live sidebar figures" (on by default): while a message streams, the sidebar's context and
+speed follow the streamed text, marked with `~` until the provider's own count arrives.
 
 ## License
 
@@ -172,3 +240,45 @@ Everything clickable is one `hot.Map` target, registered while a frame is drawn:
 chat cards, dialog rows and tabs, and the model and thinking level on the help row. The pointer hover, the lit colour
 and the click dispatch all read that map, which is rebuilt every frame and drops its hover when the screen under the
 pointer changes (a resize, an overlay opening or closing).
+
+## Agents
+
+`crush-agents` descends from pigpen's `pig-agents` (same author, copied and restructured; pigpen keeps its own copy). It
+keeps agent modes (Markdown files with frontmatter; the built-in `plan`, `general` and `explore` are embedded as `.mode`
+files), subagent runs as child sessions behind the `agent` tool, with `run`, `status`, `steer` and `stop` actions,
+permission rules with micromatch globs, optional copy-on-write worktrees, `@` mentions and the mode cycle key. The
+silent commands are `/agent [name]`, `/agent-stop <id>`, `/agent-clean` and `/agent-reload`; the lists are the Agents
+overlay (`ctrl+shift+a`, the sidebar's Agents rows, or `ctrl+p`). Its options are the "Agents" page of `/settings`,
+stored in `<agent dir>/pig-crush/agents.json`; the schema is `docs/agents.md`. Legacy agent tool names map to their
+corresponding actions in permission rules. Child reports are framed as untrusted data, and run IDs include a
+session-specific prefix to avoid collisions after restart.
+
+## Permissions
+
+`crush-permissions` asks before the tool calls its rules mark "ask", in Crush's Permission Required dialog, and blocks
+the ones they deny. It is off until `<agent dir>/pig-crush/permissions.json` enables it, in pigpen's format. See
+[Permissions](docs/permissions.md).
+
+## Web tools
+
+`crush-web-tools` gives every model `web_search` (Brave, Jina or SearXNG) and `web_fetch`, with GET requests only, once
+its "Web tools" setting is on. On Claude models Claude Code's own search answers the same tools. See
+[Web tools](docs/web-tools.md).
+
+## Bash
+
+`bash` can run commands in the background and returns a log path for the read tool. Use `/bg stop <id>` to stop a job,
+or `/bg` or `ctrl+shift+b` to background a running command. See [Bash](docs/bg-tasks.md) for settings and limits.
+
+## Claude
+
+`crush-claude-agent` is a bridge to Claude Code. It descends from pigpen's `pig-claude-bridge` (same author, copied and
+restructured; pigpen keeps its own copy) and registers the provider `claude-bridge`, whose Claude models run through the
+local `claude` command under your own Claude Code login (install it and log in first; Claude Code's own traffic is the
+only network use). PiG's tools are served to Claude Code, so every call runs under PiG's approvals; Claude Code's web
+search and fetch answer `crush-web-tools`' `web_search` and `web_fetch` on its models, so the tools look the same on
+every provider. `/claude-fast [on|off]` toggles fast mode and `/account [name]` chooses the Claude account of the
+workspace. Its options are the "Claude Code" page of `/settings`, stored in `<agent dir>/pig-crush/claude.json`; the old
+`claude-bridge.json` is read until that file exists. The plan's usage is published as the `pig-crush:quota` event for
+the provider `claude-bridge`, so the Plan usage block and the Quota overlay show it. See
+[Claude Code bridge](docs/claude.md).

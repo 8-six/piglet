@@ -16,7 +16,7 @@ const (
 )
 
 // textIcon is Crush's icon for a text attachment.
-const textIcon = "≡"
+const textIcon = style.TextIcon
 
 var pasteMarker = regexp.MustCompile(`\[paste #(\d+)(?: (\+\d+ lines|\d+ chars))?\]`)
 
@@ -74,4 +74,13 @@ func ChipRow(palette style.Palette, labels []string, width int) string {
 	}
 
 	return row.String()
+}
+
+// TextRow is how many rows above the first text row the editor draws: one for the attachment chip row.
+func TextRow(text string) int {
+	if len(Chips(text)) > 0 {
+		return 1
+	}
+
+	return 0
 }

@@ -1,4 +1,4 @@
-package base24
+package crushbase24
 
 import (
 	"errors"

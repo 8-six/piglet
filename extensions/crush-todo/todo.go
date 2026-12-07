@@ -1,5 +1,5 @@
-// Package crushtodo is the crush-todo extension of pig-crush: the todo tool, the pill above the editor, the list
-// the sidebar shows (published on an event the crush extension relays) and /todos.
+// Package crushtodo is the crush-todo extension of pig-crush, the to-do list: the todo tool, the pill above the editor,
+// and the list the sidebar and the frontend's To-Do overlay show, published on an event the crush extension relays.
 package crushtodo
 
 import (
@@ -7,10 +7,8 @@ import (
 	"fmt"
 	"slices"
 	"strings"
-	"sync"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
-	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
+	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
 )
 
 const (
@@ -25,13 +23,6 @@ const (
 	pending    = "pending"
 	inProgress = "in_progress"
 	completed  = "completed"
-)
-
-// Crush's to-do glyphs.
-const (
-	glyphDone    = "✓"
-	glyphPending = "•"
-	glyphCurrent = "→"
 )
 
 // Theme tokens the pill and the screen paint with.
@@ -186,11 +177,11 @@ func (it item) label() string {
 func glyph(status string) string {
 	switch status {
 	case completed:
-		return glyphDone
+		return rowtext.GlyphDone
 	case inProgress:
-		return glyphCurrent
+		return rowtext.GlyphCurrent
 	default:
-		return glyphPending
+		return rowtext.GlyphPending
 	}
 }
 
@@ -208,193 +199,4 @@ func (l list) summary() string {
 	}
 
 	return strings.Join(lines, "\n")
-}
-
-// app is the session's list; a handler may run while another reads it.
-type app struct {
-	mu   sync.Mutex // guards list
-	list list
-}
-
-func (a *app) get() list {
-	a.mu.Lock()
-	defer a.mu.Unlock()
-
-	return a.list
-}
-
-func (a *app) set(l list) {
-	a.mu.Lock()
-	a.list = l
-	a.mu.Unlock()
-}
-
-// show publishes the list for the sidebar and draws the pill above the editor while an item is open.
-func (a *app) show(ctx sdk.Context) {
-	l := a.get()
-
-	_ = ctx.Events().Emit(channel, l)
-
-	if !ctx.HasUI() {
-		return
-	}
-
-	if !l.open() {
-		_ = ctx.SetWidget(widgetKey, nil)
-
-		return
-	}
-
-	// Lines, not SetWidgetRenderer: renderer rows are painted at the terminal's width, which pig-crush's dock never has.
-	lines := []string{" " + pill(painter(ctx), l, pillWidth(ctx))}
-	_ = ctx.SetWidget(widgetKey, lines, sdk.WidgetOptions{"placement": "aboveEditor"})
-}
-
-const (
-	sidebarCells = 36 // the sidebar and the margins around the dock
-	minPill      = 24
-)
-
-// pillWidth is the room the dock column leaves the pill.
-func pillWidth(ctx sdk.Context) int {
-	return max(ctx.Width()-sidebarCells, minPill)
-}
-
-// Extension is the factory PiG calls.
-func Extension() *sdk.Extension {
-	e := sdk.New("crush-todo")
-	a := &app{}
-
-	e.RegisterTool(tool(a))
-	e.Command("todos", "Show the to-do list", todosCommand(a))
-
-	// The branch holds the last list, so a start, a tree move or a compaction rebuilds it; every turn publishes it
-	// again, since the crush extension may subscribe after the start.
-	for _, event := range []string{sdk.EventSessionStart, sdk.EventSessionTree, sdk.EventSessionCompact} {
-		e.OnEvent(event, func(ctx sdk.Context, _ map[string]any) (any, error) {
-			entries, err := ctx.SessionManager().GetBranch(nil)
-			if err == nil {
-				a.set(fromEntries(entries))
-			}
-
-			a.show(ctx)
-
-			return nil, nil //nolint:nilnil // PiG's handler signature
-		})
-	}
-
-	e.OnEvent(sdk.EventTurnEnd, func(ctx sdk.Context, _ map[string]any) (any, error) {
-		_ = ctx.Events().Emit(channel, a.get())
-
-		return nil, nil //nolint:nilnil // PiG's handler signature
-	})
-
-	return e
-}
-
-// Schema words used more than once.
-const (
-	typeString    = "string"
-	keyType       = "type"
-	keyDesc       = "description"
-	guidelineList = "`todo`"
-)
-
-// tool is todo. Its arguments follow the shape models are trained on: {"todos": [{content, status,
-// activeForm}]}, the whole list each call.
-func tool(a *app) sdk.ToolDefinition {
-	entry := map[string]any{
-		keyType:    "object",
-		"required": []any{"content", "status", "activeForm"},
-		"properties": map[string]any{
-			"content": map[string]any{
-				keyType: typeString, "minLength": 1, keyDesc: `The item, imperative: "Run the tests"`,
-			},
-			"status": map[string]any{keyType: typeString, "enum": []any{pending, inProgress, completed}},
-			"activeForm": map[string]any{
-				keyType: typeString, "minLength": 1,
-				keyDesc: `Present continuous, shown while in progress: "Running the tests"`,
-			},
-		},
-	}
-
-	return sdk.ToolDefinition{
-		Name:  toolName,
-		Label: "To-Do",
-		Description: "Write the session's to-do list: pass the whole list each time, in order. Use it to plan and " +
-			"track work with three or more steps, or a list of tasks the user gave. The user sees the list above " +
-			"the prompt and in the sidebar.",
-		PromptSnippet: "Write the to-do list that tracks multi-step work",
-		PromptGuidelines: []string{
-			"Use " + guidelineList + " for work with 3+ steps or when the user gives a list of tasks; skip it for single " +
-				"trivial tasks and conversation.",
-			guidelineList + " replaces the whole list: send every item each time, completed ones included, in their order.",
-			"In " + guidelineList + ", mark an item in_progress before starting it and completed as soon as it is done; " +
-				"keep exactly one in_progress.",
-			"In " + guidelineList + ", never mark an item completed while tests fail or the work is partial; add an " +
-				"item for the blocker instead.",
-			guidelineList + " items: content is imperative (\"Run the tests\"), activeForm is present continuous " +
-				"(\"Running the tests\") and shows while the item is in progress.",
-		},
-		Parameters: sdk.Schema{
-			keyType:    "object",
-			"required": []any{"todos"},
-			"properties": map[string]any{
-				"todos": map[string]any{keyType: "array", "items": entry, keyDesc: "The whole updated list"},
-			},
-		},
-		ExecutionMode: "sequential",
-		Execute: func(ctx sdk.Context, params map[string]any) (any, error) {
-			l, err := parse(params)
-			if err != nil {
-				//nolint:nilerr // the model reads the problem in the result
-				return sdk.ToolResult{Content: toolName + ": " + err.Error(), IsError: true}, nil
-			}
-
-			a.set(l)
-			a.show(ctx)
-
-			return sdk.ToolResult{Content: l.summary(), Details: l}, nil
-		},
-	}
-}
-
-const screenWidth = 50 // columns of the /todos dialog, border excluded
-
-// todosCommand is /todos: the list in a dialog (esc, enter or q closes it), or a notice without a UI.
-func todosCommand(a *app) sdk.CommandFunc {
-	return func(ctx sdk.Context, _ string) error {
-		l := a.get()
-
-		if !ctx.HasUI() || ctx.Mode() == "rpc" {
-			ctx.Notify(l.summary(), "info")
-
-			return nil
-		}
-
-		_, err := ctx.Custom(&todosScreen{paint: painter(ctx), list: l}, sdk.RemoteOverlayOptions{
-			Overlay:        true,
-			OverlayOptions: &sdk.OverlayOptions{Width: sdk.OverlayCells(screenWidth), Anchor: "center"},
-		})
-		if err != nil {
-			return fmt.Errorf("show the to-do list: %w", err)
-		}
-
-		return nil
-	}
-}
-
-type todosScreen struct {
-	paint paint
-	list  list
-}
-
-// Render draws the dialog rows at width.
-func (s *todosScreen) Render(width int) []string { return screen(s.paint, s.list, width) }
-
-// HandleInput closes the dialog on esc, enter or q.
-func (s *todosScreen) HandleInput(data string) (sdk.RemoteComponentResult, error) {
-	done := tui.MatchesKey(data, tui.Key.Escape) || tui.MatchesKey(data, tui.Key.Enter) || data == "q"
-
-	return sdk.RemoteComponentResult{Done: done}, nil
 }

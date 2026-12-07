@@ -34,3 +34,32 @@ func Step(total, at int, cmd Command) int {
 		return max(at, 0)
 	}
 }
+
+// StepOver is [Step] for a list with section headers: the move goes on in its direction past rows that header reports,
+// so the selection only lands on rows that take it. It is -1 when every row is a header.
+func StepOver(total, at int, cmd Command, header func(int) bool) int {
+	at = Step(total, at, cmd)
+	if at < 0 {
+		return -1
+	}
+
+	step := 1
+	if cmd == CmdUp || cmd == CmdPageUp || cmd == CmdBottom {
+		step = -1
+	}
+
+	for checked := 0; header(at); checked++ {
+		if checked == total {
+			return -1
+		}
+
+		next := at + step
+		if next < 0 && cmd != CmdUp {
+			next = at + 1
+		}
+
+		at = (next + total) % total
+	}
+
+	return at
+}

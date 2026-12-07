@@ -3,200 +3,9 @@ package chat
 import (
 	"strings"
 	"testing"
-	"time"
 
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 )
-
-func TestFormatDuration(t *testing.T) {
-	tests := []struct {
-		d    time.Duration
-		want string
-	}{
-		{0, "0s"},
-		{3 * time.Second, "3s"},
-		{65 * time.Second, "1m 5s"},
-		{2*time.Hour + 3*time.Minute, "2h 3m"},
-	}
-
-	for _, tt := range tests {
-		if got := formatDuration(tt.d); got != tt.want {
-			t.Errorf("formatDuration(%v) = %q, want %q", tt.d, got, tt.want)
-		}
-	}
-}
-
-func user(text string) fe.Node { return fe.MarkdownText{Role: fe.RoleUser, Text: text} }
-
-func TestRenderStartsAtTheTopAndSkipsBanner(t *testing.T) {
-	var c Chat
-
-	c.Apply(fe.Op{Kind: fe.Insert, ID: "banner", Node: fe.Lines{Lines: []string{"logo"}}})
-	c.Apply(fe.Op{Kind: fe.Insert, ID: "u1", Index: 1, Node: user("hello")})
-
-	rows := c.Render(40, 20)
-	if len(rows) == 0 || !strings.Contains(rows[0], "hello") {
-		t.Fatalf("rows = %q, want the user message first", rows)
-	}
-}
-
-func TestRenderFollowsTheBottomUntilScrolledUp(t *testing.T) {
-	var c Chat
-
-	for i := range 30 {
-		id := string(rune('a' + i))
-		c.Apply(fe.Op{Kind: fe.Insert, ID: id, Index: i, Node: user(id + "-msg")})
-	}
-
-	rows := c.Render(40, 10)
-	if !strings.Contains(strings.Join(rows, "\n"), string(rune('a'+29))+"-msg") {
-		t.Fatalf("following view misses the newest message: %q", rows)
-	}
-
-	c.Scroll(-1000)
-
-	rows = c.Render(40, 10)
-	if !strings.Contains(rows[0], "a-msg") {
-		t.Errorf("scrolled view starts with %q, want the first message", rows[0])
-	}
-}
-
-func TestToolBodyPrefersRenderedResult(t *testing.T) {
-	tests := []struct {
-		name string
-		card fe.ToolCard
-		want []string
-	}{
-		{name: "output only", card: fe.ToolCard{Output: "a\nb\n"}, want: []string{"a", "b"}},
-		{
-			name: "rendered result wins",
-			card: fe.ToolCard{Output: "raw", Result: []string{"1  x", "2  y"}},
-			want: []string{"1  x", "2  y"},
-		},
-		{name: "empty result falls back", card: fe.ToolCard{Output: "raw", Result: []string{}}, want: []string{"raw"}},
-		{name: "nothing", card: fe.ToolCard{}, want: nil},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			got := toolBody(tt.card)
-			if strings.Join(got, "|") != strings.Join(tt.want, "|") {
-				t.Errorf("toolBody = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
-func TestTargetFindsHeaderAndHint(t *testing.T) {
-	var c Chat
-
-	c.SetLook(Look{Full: true})
-
-	out := make([]string, 30)
-	for i := range out {
-		out[i] = "line"
-	}
-
-	c.Apply(fe.Op{Kind: fe.Insert, ID: "card", Node: fe.ToolCard{
-		Name: "bash", Status: fe.ToolDone, Output: strings.Join(out, "\n"),
-	}})
-	rows := c.Render(80, 30)
-
-	var hint int
-
-	for i, row := range rows {
-		if strings.Contains(row, clickMarker) {
-			hint = i
-		}
-	}
-
-	tests := []struct {
-		name string
-		row  int
-		want bool
-	}{
-		{name: "header", row: 0, want: true},
-		{name: "gap under the header", row: 1, want: false},
-		{name: "body", row: 3, want: false},
-		{name: "hint", row: hint, want: true},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			id, ok := c.Target(tt.row)
-			if ok != tt.want || (ok && id != "card") {
-				t.Errorf("Target(%d) = %q, %v, want ok %v", tt.row, id, ok, tt.want)
-			}
-		})
-	}
-}
-
-func TestSetHoverReportsChange(t *testing.T) {
-	var c Chat
-
-	if !c.SetHover("a") || c.SetHover("a") || !c.SetHover("") {
-		t.Error("SetHover must report true only when the hovered entry changes")
-	}
-}
-
-func TestToolTitleAndTodoHeader(t *testing.T) {
-	tests := []struct{ name, got, want string }{
-		{"read", toolTitle("read"), "View"},
-		{"find", toolTitle("find"), "Glob"},
-		{"own", toolTitle("lsp_outline"), "Lsp Outline"},
-		{"plain", toolTitle("bash"), "Bash"},
-		{"todo", todoParams([]any{
-			map[string]any{"content": "a", "status": "completed"},
-			map[string]any{"content": "b", "status": "in_progress", "activeForm": "Doing b"},
-		}), "1/2 · Doing b"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if tt.got != tt.want {
-				t.Errorf("got %q, want %q", tt.got, tt.want)
-			}
-		})
-	}
-}
-
-func TestHandleKeyScrollsOnEveryPageKeyForm(t *testing.T) {
-	tests := []struct {
-		name  string
-		input string
-		want  bool // the key was taken
-		up    bool // the view left the bottom
-	}{
-		{name: "legacy", input: "\x1b[5~", want: true, up: true},
-		{name: "kitty modifier", input: "\x1b[5;1~", want: true, up: true},
-		{name: "kitty keypad", input: "\x1b[57421u", want: true, up: true},
-		{name: "kitty event", input: "\x1b[5;1:1~", want: true, up: true},
-		{name: "release is swallowed", input: "\x1b[5;1:3~", want: true},
-		{name: "down alone stays", input: "\x1b[6~", want: true},
-		{name: "ctrl+home is the editor's", input: "\x1b[1;5H", want: false},
-		{name: "arrow", input: "\x1b[A", want: false},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			var c Chat
-
-			for i := range 30 {
-				c.Apply(fe.Op{Kind: fe.Insert, ID: strings.Repeat("a", i+1), Index: i, Node: user("line")})
-			}
-
-			c.Render(40, 10)
-
-			if got := c.HandleKey(tt.input); got != tt.want {
-				t.Errorf("HandleKey = %v, want %v", got, tt.want)
-			}
-
-			if c.view.detached != tt.up {
-				t.Errorf("detached = %v, want %v", c.view.detached, tt.up)
-			}
-		})
-	}
-}
 
 func TestWorkingRowSitsUnderTheLastMessage(t *testing.T) {
 	var c Chat
@@ -216,48 +25,100 @@ func TestWorkingRowSitsUnderTheLastMessage(t *testing.T) {
 	}
 }
 
-func TestPressJumpsToTheEnds(t *testing.T) {
+func TestSpinnerReplacesTheIconOfARunningCard(t *testing.T) {
 	var c Chat
 
-	for i := range 30 {
-		c.Apply(fe.Op{Kind: fe.Insert, ID: strings.Repeat("a", i+1), Index: i, Node: user("line")})
+	c.SetSpinner("S")
+	c.Apply(fe.Op{Kind: fe.Insert, ID: "r", Node: fe.ToolCard{
+		Name: "bash", Status: fe.ToolRunning, Arguments: map[string]any{"command": "sleep 9"},
+	}})
+
+	if text := plain(c.Render(80, 10)); !strings.HasPrefix(strings.TrimSpace(text), "S Bash sleep 9") {
+		t.Errorf("running card = %q", text)
 	}
 
-	c.Render(40, 10)
-	c.Press(KeyTop)
+	c.SetSpinner("T")
 
-	if !c.view.detached || c.view.offset != 0 {
-		t.Errorf("top: detached %v, offset %d", c.view.detached, c.view.offset)
-	}
-
-	c.Press(KeyBottom)
-
-	if c.view.detached {
-		t.Error("bottom still detached")
+	if text := plain(c.Render(80, 10)); !strings.HasPrefix(strings.TrimSpace(text), "T Bash") {
+		t.Errorf("spinner frame not redrawn: %q", text)
 	}
 }
 
-func TestTurnFigures(t *testing.T) {
-	tests := []struct {
-		name  string
-		usage fe.TurnUsage
-		want  string
-	}{
-		{
-			"everything",
-			fe.TurnUsage{Input: 3900, Output: 275, CacheRead: 52_000, Duration: 12 * time.Second},
-			"in 12s · 22.9 tok/s · in 3.9k · out 275 · cache 93%",
-		},
-		{"only the time", fe.TurnUsage{Duration: 0}, "in 0s"},
-		{"too short for a speed", fe.TurnUsage{Output: 5, Duration: 50 * time.Millisecond}, "in 0s · out 5"},
-		{"no cache read", fe.TurnUsage{Input: 100, Duration: time.Second}, "in 1s · in 100 · cache 0%"},
+func TestApplyInsertsUpdatesAndRemoves(t *testing.T) {
+	var c Chat
+
+	c.Apply(fe.Op{Kind: fe.Insert, ID: "a", Node: user("first")})
+	c.Apply(fe.Op{Kind: fe.Insert, ID: "b", Index: 1, Node: user("second")})
+	c.Apply(fe.Op{Kind: fe.Update, ID: "a", Node: user("changed")})
+
+	text := plain(c.Render(40, 20))
+	if !strings.Contains(text, "changed") || strings.Contains(text, "first") || !strings.Contains(text, "second") {
+		t.Errorf("after an update: %q", text)
 	}
 
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := strings.Join(turnFigures(&tt.usage), " · "); got != tt.want {
-				t.Errorf("figures = %q, want %q", got, tt.want)
-			}
-		})
+	if strings.Index(text, "changed") > strings.Index(text, "second") {
+		t.Errorf("an update moved the entry: %q", text)
+	}
+
+	c.Apply(fe.Op{Kind: fe.Remove, ID: "a"})
+
+	if text = plain(c.Render(40, 20)); strings.Contains(text, "changed") || !strings.Contains(text, "second") {
+		t.Errorf("after a remove: %q", text)
+	}
+}
+
+func TestUpdateOfAnUnknownIDInserts(t *testing.T) {
+	var c Chat
+
+	c.Apply(fe.Op{Kind: fe.Update, ID: "new", Node: user("hello")})
+
+	if text := plain(c.Render(40, 20)); !strings.Contains(text, "hello") {
+		t.Errorf("rows = %q, want the inserted entry", text)
+	}
+}
+
+func TestStartedIgnoresStartupNotices(t *testing.T) {
+	var c Chat
+
+	c.Apply(fe.Op{Kind: fe.Insert, ID: "banner", Node: fe.Lines{Lines: []string{"logo"}}})
+
+	if c.Started() {
+		t.Error("a startup notice counts as a started chat")
+	}
+
+	c.Apply(fe.Op{Kind: fe.Insert, ID: "u", Index: 1, Node: user("hi")})
+
+	if !c.Started() {
+		t.Error("a message does not start the chat")
+	}
+}
+
+func TestSetLimitsChangesWhereCardsCollapse(t *testing.T) {
+	var c Chat
+
+	c.Apply(fe.Op{Kind: fe.Insert, ID: "t", Node: fe.ToolCard{Name: "other", Status: fe.ToolDone, Output: manyLines(30)}})
+
+	if text := plain(c.Render(80, 60)); !strings.Contains(text, "(20 lines hidden)") {
+		t.Errorf("default limit: %q", text)
+	}
+
+	c.SetLimits(3, 0)
+
+	if text := plain(c.Render(80, 60)); !strings.Contains(text, "(27 lines hidden)") {
+		t.Errorf("limit 3 not applied: %q", text)
+	}
+}
+
+func TestFooterReturnsTheMountedNode(t *testing.T) {
+	var c Chat
+
+	if _, ok := c.Footer(); ok {
+		t.Error("an empty chat has a footer")
+	}
+
+	c.Apply(fe.Op{Kind: fe.Insert, ID: "f", Node: fe.Footer{GitBranch: "m"}})
+
+	if f, ok := c.Footer(); !ok || f.GitBranch != "m" {
+		t.Errorf("Footer = %+v, %v", f, ok)
 	}
 }

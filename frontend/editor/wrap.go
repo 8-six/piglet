@@ -1,5 +1,3 @@
-// Package editor paints Crush's prompt: glyphs, placeholders, a height that grows with the text, the cursor, attachment
-// chips and the help row under it.
 package editor
 
 import (
@@ -42,8 +40,8 @@ type Atom struct {
 // Wrap breaks text into rows of at most width cells; cursor is a UTF-16 offset into text.
 func Wrap(text string, cursor, width int) Layout { return layOut(text, cursor, width, nil) }
 
-// WrapBlocks is Wrap with each image path drawn as one block of its label's width. A cursor inside a block shows at
-// its start.
+// WrapBlocks is Wrap with each image path drawn as one block of its label's width. A cursor inside a block shows at its
+// start.
 func WrapBlocks(text string, cursor, width int) Layout {
 	return layOut(text, cursor, width, Blocks(text))
 }

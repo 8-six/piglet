@@ -1,0 +1,79 @@
+// Agent tool e2e: the status action, an invalid action, /agent completion and the silent mode switch.
+import { afterEach, describe, it } from 'node:test';
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { binary, use, tmux, type, enter, key, screen, rows, sleep, has, rowOf, until, goCaches, stop } from './tmux.mjs';
+
+let session = '';
+let dir = '';
+
+// start opens pig-crush in a fresh temporary home.
+function start(width, height) {
+  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
+  writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark' }));
+  const env = {
+    HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
+    PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
+    TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
+    ...goCaches(),
+  };
+  const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
+  use(session, dir);
+  tmux('new-session', '-d', '-s', session, '-x', String(width), '-y', String(height), '-c', join(dir, 'work'),
+    `env ${exports} '${binary}' --model test-faux/faux-1`);
+}
+
+const open = async () => {
+  start(160, 45);
+  await until('the editor', () => rows().some((row) => / > Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+  await sleep(1500);
+};
+
+const ask = async (text) => {
+  type(text);
+  await sleep(150);
+  enter();
+};
+
+const hasRow = (pattern) => () => rows().some((row) => pattern.test(row));
+
+describe('agent tool and /agent', () => {
+  afterEach(stop);
+
+  it('titles a status call with no runs Agent', async () => {
+    await open();
+    await ask('Run: ext tool agent {"action":"status"}');
+    await until('the agent card', hasRow(/\bAgent\b(?!s)/), 30_000);
+    assert.ok(!screen().includes('unknown agent action'), screen());
+  });
+
+  it('shows an error result for an invalid action', async () => {
+    await open();
+    await ask('Run: ext tool agent {"action":"bogus"}');
+    await until('the error', has('Validation failed for tool "agent"'), 30_000);
+    assert.ok(screen().includes('expected one of ["run","status","steer","stop"]'), screen());
+    assert.ok(rows().some((row) => /× Agent\b/.test(row)), screen());
+  });
+
+  it('lists the modes when completing /agent', async () => {
+    await open();
+    type('/agent ');
+    await until('the modes', hasRow(/default\s+Leave the current mode/), 30_000);
+    assert.ok(rows().some((row) => /\bplan\s+Plans without changing files/.test(row)), screen());
+  });
+
+  it('switches the mode with /agent plan', async () => {
+    await open();
+    type('/agent plan');
+    await sleep(300);
+    key('Escape'); // dismiss the argument completion before submitting the command
+    await sleep(500);
+    enter();
+    await until('the sidebar mode', has('mode plan'), 30_000);
+  });
+});

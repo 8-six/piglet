@@ -14,10 +14,11 @@ import (
 // State is what the agent is doing, which changes the placeholder and the hints.
 type State int
 
-// The states of the editor.
+// The states of the editor: Drafting is an idle editor that holds text, where ctrl+d does not quit.
 const (
 	Ready State = iota
 	Working
+	Drafting
 )
 
 // Hint is one key and what it does. Rank orders what is kept when the row is narrow: lower ranks stay longest.
@@ -28,7 +29,13 @@ type Hint struct {
 
 // Hints are the keys the help row lists, in the order it shows them; a narrow row keeps them by Rank.
 func Hints(state State) []Hint {
-	hints := []Hint{{"enter", "send", 0}, {"ctrl+j", "newline", 2}, {"?", "keys", 1}, {"ctrl+c", "quit", 3}}
+	hints := []Hint{
+		{"enter", "send", 0}, {"ctrl+j", "newline", 2}, {"ctrl+p", "commands", 2}, {"?", "keys", 1}, {"ctrl+c", "clear", 3},
+	}
+	if state == Ready {
+		hints = append(hints, Hint{"ctrl+d", "quit", 4})
+	}
+
 	if state == Working {
 		hints = append([]Hint{{"esc", "cancel", 0}}, hints...)
 	}
@@ -68,8 +75,9 @@ func fitHints(hints []Hint, room int, shown int, sepWidth int) []bool {
 // Item is a status split into a bold key and a dim value.
 type Item struct{ Key, Value string }
 
-// StatusItems turns extension statuses into items: "·" and "•" split a status, and the first word of each part is its
-// key. Leading icons are dropped; an icon between words (a reset marker) becomes "·" so the numbers stay apart.
+// StatusItems turns extension statuses into items: a middle dot and a bullet split a status, and the first word of each
+// part is its key. Leading icons are dropped; an icon between words (a reset marker) becomes style.DetailSeparator so
+// the numbers stay apart.
 func StatusItems(statuses []string) []Item {
 	var items []Item
 
@@ -82,9 +90,11 @@ func StatusItems(statuses []string) []Item {
 			return r
 		}, ansi.Strip(status))
 
-		for _, part := range strings.FieldsFunc(clean, func(r rune) bool { return r == '·' || r == '•' }) {
+		for _, part := range strings.FieldsFunc(clean, func(r rune) bool {
+			return string(r) == style.DetailSeparator || string(r) == style.Bullet
+		}) {
 			part = strings.Join(strings.Fields(strings.TrimLeft(part, "\x01 ")), " ")
-			part = strings.Join(strings.Fields(strings.ReplaceAll(part, "\x01", " · ")), " ")
+			part = strings.Join(strings.Fields(strings.ReplaceAll(part, "\x01", " "+style.DetailSeparator+" ")), " ")
 
 			key, value, _ := strings.Cut(part, " ")
 			if key != "" {

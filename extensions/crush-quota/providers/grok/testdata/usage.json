@@ -1,0 +1,1 @@
+{"config":{"currentPeriod":{"start":"2027-01-12T00:00:00Z","end":"2027-01-19T00:00:00Z","type":"USAGE_PERIOD_TYPE_WEEKLY"},"creditUsagePercent":42,"productUsage":[{"product":"GrokBuild","usagePercent":30},{"product":"GrokChat","usagePercent":"high"},{"product":"GrokImagine"}],"onDemandCap":{"val":"5000"},"onDemandUsed":{"val":"1250"}}}

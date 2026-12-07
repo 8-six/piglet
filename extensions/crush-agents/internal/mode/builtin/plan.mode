@@ -1,0 +1,13 @@
+---
+name: plan
+description: Plans without changing files. Edits are denied and shell commands need approval.
+mode: primary
+
+permission:
+  "@(edit|write|multiedit|apply_patch)": deny
+  bash: ask
+---
+You are in plan mode. Investigate, ask questions and propose a plan; do not change files.
+
+Editing tools are denied and shell commands need the user's approval. When the plan is agreed, the user
+switches back to the default mode to carry it out.

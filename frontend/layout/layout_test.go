@@ -1,13 +1,6 @@
 package layout
 
-import (
-	"strings"
-	"testing"
-
-	"github.com/charmbracelet/x/ansi"
-
-	"github.com/8-six/pig-crush/frontend/style"
-)
+import "testing"
 
 func TestComputeSizes(t *testing.T) {
 	tests := []struct {
@@ -89,29 +82,6 @@ func TestComputeNeverNegativeNorOutside(t *testing.T) {
 				t.Fatalf("%dx%d: chat %+v overlaps editor %+v", width, height, geo.Chat, geo.Editor)
 			}
 		}
-	}
-}
-
-func TestHeaderFitsWidth(t *testing.T) {
-	details := []string{"~/Projects/pig-crush", "12%"}
-
-	for _, width := range []int{0, 1, 4, 5, 10, 30, 80, 117} {
-		line := Header(style.Palette{}, width, details)
-		if got := ansi.StringWidth(line); got > width {
-			t.Errorf("width %d: header is %d cells: %q", width, got, line)
-		}
-	}
-}
-
-func TestHeaderContent(t *testing.T) {
-	line := ansi.Strip(Header(style.Palette{}, 40, []string{"a", "b"}))
-
-	if !strings.HasPrefix(line, "PIG ╱") || !strings.HasSuffix(line, "a • b") {
-		t.Errorf("header = %q, want wordmark, diagonals, then details joined by bullets", line)
-	}
-
-	if got := ansi.StringWidth(line); got != 40 {
-		t.Errorf("header is %d cells, want 40", got)
 	}
 }
 

@@ -1,3 +1,5 @@
+// Package editor paints Crush's prompt: glyphs, placeholders, a height that grows with the text, the cursor, attachment
+// chips and the help row under it.
 package editor
 
 import (
@@ -28,8 +30,7 @@ func Placeholder(state State, pick int) string {
 
 // View paints the editor in width cells: a chip row only when there are chips, then the text rows padded to the minimum
 // height with `:::` rows as Crush's textarea does, and a blank row below. pick selects Crush's placeholder text and
-// state switches to its
-// working texts.
+// state switches to its working texts.
 func View(palette style.Palette, ed fe.Editor, width, pick int, state State) []string {
 	return ViewSelected(palette, ed, width, pick, state, 0, 0)
 }

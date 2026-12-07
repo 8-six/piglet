@@ -13,3 +13,24 @@ func TestCompactCounts(t *testing.T) {
 		}
 	}
 }
+
+func TestShortAndPercent(t *testing.T) {
+	tests := []struct {
+		got, want string
+	}{
+		{Short(842), "842"},
+		{Short(1_100), "1.1k"},
+		{Short(272_000), "272k"},
+		{Short(127_100), "127.1k"},
+		{Short(1_200_000), "1.2M"},
+		{Percent(0.4), "0.4%"},
+		{Percent(47.2), "47%"},
+		{Percent(0), "0%"},
+	}
+
+	for _, tt := range tests {
+		if tt.got != tt.want {
+			t.Errorf("got %q, want %q", tt.got, tt.want)
+		}
+	}
+}

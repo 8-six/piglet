@@ -105,8 +105,8 @@ func Popup(geo Geometry, rows int) Rect {
 	return Rect{X: geo.Editor.X, Y: geo.Editor.Y - height, W: geo.Editor.W, H: height}
 }
 
-// ClipPopup keeps at most PopupRows lines of an autocomplete list; when it is cut, the last line (the position
-// counter) is kept and the rows before it give way.
+// ClipPopup keeps at most PopupRows lines of an autocomplete list; when it is cut, the last line (the position counter)
+// is kept and the rows before it give way.
 func ClipPopup(lines []string) []string {
 	if len(lines) <= PopupRows {
 		return lines

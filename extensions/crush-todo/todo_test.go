@@ -92,34 +92,6 @@ func TestFromEntriesTakesTheLastGoodWrite(t *testing.T) {
 	}
 }
 
-func TestPill(t *testing.T) {
-	l := list{Items: []item{
-		{Content: "Plan", Status: completed},
-		{Content: "Write tests", Status: inProgress, ActiveForm: "Writing tests"},
-		{Content: "Ship", Status: pending},
-	}}
-
-	tests := []struct {
-		name  string
-		list  list
-		width int
-		want  string
-	}{
-		{"current task", l, 60, "To-Do 1/3  → Writing tests"},
-		{"cut task", l, 25, "To-Do 1/3  → Writing tes…"},
-		{"no room", l, 16, "To-Do 1/3"},
-		{"nothing in progress", list{Items: []item{{Content: "a", Status: pending}}}, 60, "To-Do 0/1"},
-	}
-
-	for _, tt := range tests {
-		t.Run(tt.name, func(t *testing.T) {
-			if got := pill(nil, tt.list, tt.width); got != tt.want {
-				t.Errorf("pill = %q, want %q", got, tt.want)
-			}
-		})
-	}
-}
-
 func TestOpenAndSummary(t *testing.T) {
 	done := list{Items: []item{{Content: "a", Status: completed}}}
 	if done.open() {
@@ -139,16 +111,5 @@ func TestOpenAndSummary(t *testing.T) {
 
 	if got := (list{}).summary(); got != "To-do list cleared." {
 		t.Errorf("empty summary = %q", got)
-	}
-}
-
-func TestScreen(t *testing.T) {
-	l := list{Items: []item{{Content: "a", Status: completed}, {Content: "b", Status: inProgress, ActiveForm: "Doing b"}}}
-	text := strings.Join(screen(nil, l, 40), "\n")
-
-	for _, want := range []string{"To-do ╱", "1 of 2 done", "✓ a", "→ Doing b"} {
-		if !strings.Contains(text, want) {
-			t.Errorf("screen lacks %q:\n%s", want, text)
-		}
 	}
 }

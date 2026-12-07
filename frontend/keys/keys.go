@@ -50,6 +50,7 @@ const (
 	modShift = 1
 	modAlt   = 2
 	modCtrl  = 4
+	modCaps  = 64
 
 	csiPrefix = "\x1b["
 	ss3Prefix = "\x1bO"
@@ -62,7 +63,43 @@ const (
 	codeEscape     = 27
 	codeBackspace  = 127
 	codeBackspace8 = 8
+
+	keypadFirst = 57399 // KP_0; the keypad block runs to KP_Delete
+	keypadLast  = 57426
+
+	keypadEnter     = 57414
+	keypadEqual     = 57415
+	keypadSeparator = 57416
+	keypadLeft      = 57417 // KP_Left; the named keys follow
 )
+
+// keypadText are the keypad keys that type a character, from KP_0.
+const keypadText = "0123456789./*-+"
+
+// keypadNamed are the keypad keys that act as the key of the same name, from KP_Left.
+//
+//nolint:gochecknoglobals // fixed table
+var keypadNamed = []Name{Left, Right, Up, Down, PageUp, PageDown, Home, End, Insert, Delete}
+
+// keypadKey maps a kitty keypad code to the key it stands for; ok is false for the ones with no use here.
+func keypadKey(code int) (Key, bool) {
+	switch {
+	case code < keypadFirst || code > keypadLast:
+		return Key{}, false
+	case code-keypadFirst < len(keypadText):
+		return Key{Name: Text, Text: string(keypadText[code-keypadFirst])}, true
+	case code == keypadEnter:
+		return Key{Name: Enter}, true
+	case code == keypadEqual:
+		return Key{Name: Text, Text: "="}, true
+	case code == keypadSeparator:
+		return Key{Name: Text, Text: ","}, true
+	case code >= keypadLeft:
+		return Key{Name: keypadNamed[code-keypadLeft]}, true
+	default:
+		return Key{}, false
+	}
+}
 
 //nolint:gochecknoglobals // the CSI u codes of the named keys
 var codeNames = map[int]Name{
@@ -147,6 +184,7 @@ func parseCSI(body string) (Key, bool) {
 	}
 
 	codes, mods, _ := strings.Cut(params, ";")
+	mods, _, _ = strings.Cut(mods, ";") // a third field is the text of the key, which flag 8 would send
 
 	if final == 'Z' {
 		k := Key{Name: Tab, Shift: true}
@@ -238,6 +276,10 @@ func parseCode(codes, mods string) (Key, bool) {
 
 	k := Key{Name: codeNames[code]}
 
+	if kp, ok := keypadKey(code); ok {
+		k = kp
+	}
+
 	if k.Name == Unknown {
 		r, ok := printable(first)
 		if !ok {
@@ -284,6 +326,11 @@ func withMods(k Key, field string) (Key, bool) {
 	bits := n - 1
 	k.Shift, k.Alt, k.Ctrl = bits&modShift != 0, bits&modAlt != 0, bits&modCtrl != 0
 	k.Release = event == strconv.Itoa(eventRel)
+
+	// Caps lock is a lock bit: it makes a bare letter a capital, as the terminal would have typed it.
+	if bits&modCaps != 0 && k.Name == Text && !k.Shift && !k.Ctrl && !k.Alt {
+		k.Text = strings.ToUpper(k.Text)
+	}
 
 	return k, true
 }

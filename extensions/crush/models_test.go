@@ -13,9 +13,11 @@ func TestEntryOf(t *testing.T) {
 		ok    bool
 	}{
 		{
-			name:  "full",
-			model: map[string]any{"provider": "anthropic", "id": "opus", "name": "Opus", "reasoning": true},
-			want:  modelEntry{Provider: "anthropic", ID: "opus", Name: "Opus", Reasoning: true}, ok: true,
+			name: "full",
+			model: map[string]any{
+				"provider": "anthropic", "id": "opus", "name": "Opus", "contextWindow": float64(272000), "reasoning": true,
+			},
+			want: modelEntry{Provider: "anthropic", ID: "opus", Name: "Opus", ContextWindow: 272000, Reasoning: true}, ok: true,
 		},
 		{
 			name: "no name", model: map[string]any{"provider": "p", "id": "m"},
@@ -46,5 +48,17 @@ func TestModelFileJSONFormat(t *testing.T) {
 	})
 	if err != nil || string(data) != want {
 		t.Errorf("json = %s, %v; want %s", data, err, want)
+	}
+}
+
+func TestDefaultModelSettings(t *testing.T) {
+	tests := []struct{ provider, model, want string }{
+		{"openai", "gpt", "openai/gpt"}, {"", "gpt", ""}, {"openai", "", ""},
+	}
+
+	for _, tt := range tests {
+		if got := defaultModel(map[string]any{"defaultProvider": tt.provider, "defaultModel": tt.model}); got != tt.want {
+			t.Errorf("default = %q, want %q", got, tt.want)
+		}
 	}
 }

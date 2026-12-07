@@ -15,13 +15,19 @@ import (
 	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/pig-crush/frontend/agents"
 	"github.com/8-six/pig-crush/frontend/chat"
+	"github.com/8-six/pig-crush/frontend/checkpoints"
+	"github.com/8-six/pig-crush/frontend/ctxwindow"
 	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/editor"
-	"github.com/8-six/pig-crush/frontend/hot"
+	"github.com/8-six/pig-crush/frontend/keybinds"
 	"github.com/8-six/pig-crush/frontend/layout"
-	"github.com/8-six/pig-crush/frontend/mouse"
+	"github.com/8-six/pig-crush/frontend/models"
+	"github.com/8-six/pig-crush/frontend/prune"
+	"github.com/8-six/pig-crush/frontend/quota"
 	"github.com/8-six/pig-crush/frontend/sidebar"
+	"github.com/8-six/pig-crush/frontend/skills"
 	"github.com/8-six/pig-crush/frontend/style"
 	"github.com/8-six/pig-crush/frontend/working"
 )
@@ -46,25 +52,34 @@ type session struct {
 
 	mu                sync.Mutex // guards every field below; PiG's owner loop and the resize goroutine both paint
 	dock, overlay     nodes
+	dockArea          layout.Rect // where the editor sits this frame, which a docked overlay takes over
 	chat              chat.Chat
 	bar               sidebar.Sidebar
-	hot               hot.Map // every clickable run of the last frame
+	hot               hotMap // every clickable run of the last frame
 	live              liveState
 	foot              fe.Footer // the last footer PiG sent; an extension overlay replaces the dock that carries it
 	mouse             mouseState
 	modal             dialog.Modal
-	skill             dialog.SkillView
-	skillOpen         bool
-	keysView          dialog.KeysView
-	keysOpen          bool // the keybinds overlay is showing
-	ctx               dialog.ContextView
-	ctxOpen           bool      // the Context overlay is showing
-	typedAt           time.Time // when a key last went to PiG's editor, before any frame could show it
+	skill             skills.View
+	keysView          keybinds.View
+	ctx               ctxwindow.View
+	quota             quota.View
+	pruned            prune.Restore
+	todos             todoView
+	checkpoints       checkpoints.View
+	agents            agents.View
+	viewer            viewerKind // the full-screen viewer showing, one at a time
+	compact           bool       // the last frame had no sidebar
+	typedAt           time.Time  // when a key last went to PiG's editor, before any frame could show it
 	redo              redoState
 	sel               composerSel
 	picker            pickerState
 	fedUntil          time.Time // until when plain keys are the ones PiG fed for an action
 	choose            chooser   // the model or thinking overlay
+	localSettings     bool      // the frontend's own settings dialog shows (no PiG node behind it)
+	ctxReport         string    // overlay id of the extension's /context report, taken over by the Context overlay
+	skipNative        string    // PiG selector our overlay does not take over (nothing to list) or has just closed
+	hideNative        string    // PiG selector closed by our overlay, undrawn until its frame goes
 	editorRow         int       // the dock row where the editor starts, as of the last frame
 	md                style.Markdown
 	theme             *fe.Theme
@@ -91,6 +106,14 @@ func newSession(env fe.Env) *session {
 
 	s.stopResize = s.watchResize()
 	s.stopLive = s.watchLive()
+
+	clock := time.NewTicker(clockInterval)
+
+	go func() {
+		defer clock.Stop()
+
+		s.runClock(clock.C)
+	}()
 
 	return s
 }
@@ -140,6 +163,8 @@ func (s *session) Apply(frame fe.Frame) error {
 		}
 	}
 
+	s.adoptNative()
+	s.adoptContext()
 	s.noteUndo()
 	s.typedAt = time.Time{}
 
@@ -164,7 +189,7 @@ func (s *session) HandleInput(input string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if events, ok := mouse.Parse(input); ok {
+	if events, ok := mouseParse(input); ok {
 		s.handleMouse(events)
 
 		return true
@@ -172,6 +197,10 @@ func (s *session) HandleInput(input string) bool {
 
 	if s.overlayOpen() {
 		return s.overlayInput(input)
+	}
+
+	if _, ok := s.dockedOverlay(); ok {
+		return false
 	}
 
 	if _, _, open := s.pickerNode(); open {
@@ -258,21 +287,26 @@ func (s *session) Close() error {
 	return nil
 }
 
-// shortcut carries out a key the frontend owns outside any overlay: the keybinds overlay on "?" in an empty composer
-// or ctrl+/, and a newline. It reports whether it took the key.
+// shortcut carries out a key the frontend owns outside any overlay: the commands overlay on ctrl+p, the keybinds
+// overlay on "?" in an empty composer or ctrl+/, and a newline. It reports whether it took the key.
 func (s *session) shortcut(input string) bool {
 	ed, hasEditor := editorNode(s.dock)
 
 	empty := hasEditor && ed.Text == "" && time.Since(s.typedAt) > typedWindow
 
-	if dialog.OpensContext(input) {
-		s.openContext()
+	if s.openByKey(input) {
 		_ = s.paint()
 
 		return true
 	}
 
-	if dialog.OpensKeybinds(input, empty) {
+	if keybinds.OpensCommands(input) {
+		s.openCommands()
+
+		return true
+	}
+
+	if keybinds.Opens(input, empty) {
 		s.openKeybinds()
 
 		return true
@@ -284,6 +318,32 @@ func (s *session) shortcut(input string) bool {
 
 	s.env.Edit(editor.NewlineEdit(ed.Text, ed.Cursor))
 	s.sel = composerSel{}
+
+	return true
+}
+
+// openByKey opens the overlay whose own key input is, and reports whether there was one.
+func (s *session) openByKey(input string) bool {
+	switch {
+	case keybinds.OpensContext(input):
+		s.openContext()
+	case keybinds.OpensQuota(input):
+		s.openQuota()
+	case keybinds.OpensCheckpoints(input):
+		s.openCheckpoints()
+	case keybinds.OpensAgents(input):
+		s.openAgents()
+	case keybinds.OpensPruned(input):
+		s.openPruned()
+	case keybinds.OpensTodo(input):
+		s.openTodo()
+	case keybinds.OpensModel(input):
+		s.openChooser(models.PickModel)
+	case keybinds.OpensSettings(input):
+		s.openSettings()
+	default:
+		return false
+	}
 
 	return true
 }
@@ -330,12 +390,18 @@ func (s *session) refreshSize() bool {
 	return true
 }
 
-// frame is the geometry for the dock's current height, with the dock's lines. The dock never shrinks below the
-// editor's default height, so opening a selector does not jump the chat.
+// frame is the geometry for the dock's current height, with the dock's lines. The dock never shrinks below the editor's
+// default height, so opening a selector does not jump the chat.
 func (s *session) frame() (geo layout.Geometry, lines, popup []string) {
 	width := layout.ComputeFor(s.columns, s.rows, 0, s.sidebarWidth()).Chat.W
 	lines, popup = s.dockView(width)
+
+	if o, ok := s.dockedOverlay(); ok {
+		lines = make([]string, len(dialog.Overlay(s.palette, o, s.columns, s.rows).Lines))
+	}
+
 	geo = layout.ComputeFor(s.columns, s.rows, max(len(lines), layout.EditorRows), s.sidebarWidth())
+	s.compact = geo.Compact
 
 	return geo, lines, popup
 }
@@ -386,6 +452,7 @@ func (s *session) paint() error {
 func (s *session) compose() []string {
 	geo, dockRows, popup := s.frame()
 	grid := make([][]segment, s.rows)
+	s.dockArea = geo.Editor
 
 	put := func(r layout.Rect, lines []string, tail bool) {
 		shown := fit(r, lines)
@@ -460,17 +527,29 @@ func (s *session) prepareChat(foot fe.Footer) {
 func (s *session) registerHot(column, bar layout.Rect) {
 	for row := range column.H {
 		if id, ok := s.chat.Target(row); ok {
-			s.hot.Add(hot.Target{ID: hot.ID(kindCard, id), Row: column.Y + row, From: column.X, To: column.X + column.W})
+			s.hot.Add(hotTarget{ID: hotID(kindCard, id), Row: column.Y + row, From: column.X, To: column.X + column.W})
 		}
 	}
 
 	for _, hit := range s.bar.Hits() {
-		id := hot.ID(kindSection, hit.Section)
+		id := hotID(kindSection, hit.Section)
 		if hit.Skill != "" {
-			id = hot.ID(kindSkill, hit.Skill)
+			id = hotID(kindSkill, hit.Skill)
 		}
 
-		s.hot.Add(hot.Target{ID: id, Row: bar.Y + hit.Row, From: bar.X + hit.From, To: bar.X + min(hit.To, bar.W)})
+		if hit.Quota {
+			id = hotID(kindQuota, quotaTarget)
+		}
+
+		if hit.Checkpoints {
+			id = hotID(kindCheckpoints, checkpointsTarget)
+		}
+
+		if hit.Agents {
+			id = hotID(kindAgents, agentsTarget)
+		}
+
+		s.hot.Add(hotTarget{ID: id, Row: bar.Y + hit.Row, From: bar.X + hit.From, To: bar.X + min(hit.To, bar.W)})
 	}
 }
 
@@ -507,8 +586,8 @@ func joinRows(grid [][]segment) []string {
 const hostSource = "host"
 
 // surfaceWarning shows an extension's warning or error notice as a toast, once, while the transcript has no
-// conversation yet: the chat leaves those notices out. Info notices are the startup lists and PiG's own (source
-// "host", such as the tmux hint) stay out.
+// conversation yet: the chat leaves those notices out. Info notices are the startup lists and PiG's own (source "host",
+// such as the tmux hint) stay out.
 func (s *session) surfaceWarning(op fe.Op) {
 	toast, ok := op.Node.(fe.Toast)
 	if !ok || toast.Level == fe.ToastInfo || toast.Source == "" || toast.Source == hostSource {

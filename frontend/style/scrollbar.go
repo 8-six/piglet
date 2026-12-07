@@ -68,8 +68,8 @@ func (b Scrollbar) Cells(p Palette, active bool) []string {
 	return cells
 }
 
-// quiet paints s a share percent of the way from the background to the subtle text; a palette without colours paints
-// it dim.
+// quiet paints s a share percent of the way from the background to the subtle text; a palette without colours paints it
+// dim.
 func (p Palette) quiet(share int, s string) string {
 	if _, ok := p.rgb(BgBase); !ok {
 		return "\x1b[2m" + s + "\x1b[22m"

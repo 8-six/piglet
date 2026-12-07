@@ -1,9 +1,9 @@
 package crushask
 
 import (
-	"slices"
 	"strings"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
 	"github.com/MichaelKinsy/PiG/extensions/sdk"
 	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
 )
@@ -21,14 +21,12 @@ const (
 )
 
 const (
-	dialogWidth = 68 // columns of the dialog, border excluded
-	padCells    = 2  // a cell of padding on each side
-	indentCells = 4  // option descriptions sit under the label
-	tabCells    = 4  // a tab's padding and mark
-	minHeader   = 3  // the least of a header a tab keeps
+	padCells    = 2 // a cell of padding on each side
+	indentCells = 4 // option descriptions sit under the label
+	tabCells    = 4 // a tab's padding and mark
 
 	reviewRowsEach = 3 // question, answer and a blank row
-	typeHint       = "Type something…"
+	typeHint       = "Type something" + rowtext.GlyphEllipsis
 )
 
 // paint colours text with a theme token; the zero painter leaves it plain.
@@ -105,7 +103,9 @@ func (m *model) view(p paint, width int) []string {
 	if m.review() {
 		rows = append(rows, m.reviewRows(p, inner)...)
 
-		return pad(append(rows, p.fg(tokenDim, "enter submit • ←→ tabs • esc dismiss")))
+		rows = append(rows, footer(p, []hint{{enterKey, "submit"}, tabsHint(), dismissHint()}, inner)...)
+
+		return pad(rows)
 	}
 
 	q := m.questions[m.tab]
@@ -129,29 +129,42 @@ func (m *model) view(p paint, width int) []string {
 		rows = append(rows, "", p.fg(tokenMuted, "Preview"))
 
 		for line := range strings.SplitSeq(strings.TrimRight(q.Options[c].Preview, "\n"), "\n") {
-			rows = append(rows, p.fg(tokenCode, cut(line, inner)))
+			characters := []rune(line)
+			for len(characters) > inner {
+				rows = append(rows, p.fg(tokenCode, string(characters[:inner])))
+				characters = characters[inner:]
+			}
+
+			rows = append(rows, p.fg(tokenCode, string(characters)))
 		}
 	}
 
-	return pad(append(rows, "", p.fg(tokenDim, m.hints())))
+	rows = append(rows, "")
+	rows = append(rows, footer(p, m.hints(), inner)...)
+
+	return pad(rows)
 }
 
-func (m *model) hints() string {
+func (m *model) hints() []hint {
+	move := hint{"↑↓", "move"}
+
 	switch {
 	case m.typing:
-		return "type your answer • enter done • esc back"
+		return []hint{{"type", "your answer"}, {enterKey, "done"}, {"esc", "back"}}
 	case m.questions[m.tab].MultiSelect:
-		return "↑↓ move • space toggle • enter next • ←→ tabs • esc dismiss"
+		return []hint{move, {"space", "toggle"}, {enterKey, "next"}, tabsHint(), dismissHint()}
 	case len(m.questions) > 1:
-		return "↑↓ move • enter choose • ←→ tabs • esc dismiss"
+		return []hint{move, {enterKey, "choose"}, tabsHint(), dismissHint()}
 	default:
-		return "↑↓ move • enter choose • esc dismiss"
+		return []hint{move, {enterKey, "choose"}, dismissHint()}
 	}
 }
 
 // title is Crush's dialog title: the words, then diagonals up to width.
 func title(p paint, text string, width int) string {
-	return p.fg(tokenAccent, text) + " " + p.fg(tokenBorder, strings.Repeat("╱", max(width-len([]rune(text))-1, 0)))
+	fill := strings.Repeat(rowtext.GlyphDiagonal, max(width-len([]rune(text))-1, 0))
+
+	return p.fg(tokenAccent, text) + " " + p.fg(tokenBorder, fill)
 }
 
 func pad(rows []string) []string {
@@ -162,20 +175,20 @@ func pad(rows []string) []string {
 	return rows
 }
 
-// tabLine is one tab per question, a check once answered, then Submit; the open one is highlighted. Headers are cut
-// so the row fits. The spans are the cells of each tab, first cell and end, as the row is drawn (one cell short of the
+// tabLine is one tab per question, a check once answered, then Submit; the open one is highlighted. Headers are cut so
+// the row fits. The spans are the cells of each tab, first cell and end, as the row is drawn (one cell short of the
 // padded row).
 func (m *model) tabLine(p paint, width int) (string, [][2]int) {
 	if len(m.questions) == 1 {
-		return p.fg(tokenAccent, m.questions[0].Header), nil
+		return p.fg(tokenAccent, rowtext.Cut(m.questions[0].Header, width)), nil
 	}
 
 	n := len(m.questions)
-	room := max((width-len("Submit")-(n+1)*tabCells)/n, minHeader)
+	room := max((width-len("Submit")-2-n-n*tabCells)/n, 1)
 	parts := make([]string, 0, n+1)
 
 	for i, q := range m.questions {
-		parts = append(parts, m.tabLabel(p, i, cut(q.Header, room)))
+		parts = append(parts, m.tabLabel(p, i, rowtext.Cut(q.Header, room)))
 	}
 
 	parts = append(parts, m.tabLabel(p, n, "Submit"))
@@ -198,9 +211,9 @@ func (m *model) tabLabel(p paint, i int, label string) string {
 	switch {
 	case i == len(m.questions):
 	case m.answered(i):
-		mark = p.fg(tokenSuccess, "✓ ")
+		mark = p.fg(tokenSuccess, rowtext.GlyphDone+" ")
 	default:
-		mark = p.fg(tokenDim, "○ ")
+		mark = p.fg(tokenDim, rowtext.GlyphOff+" ")
 	}
 
 	if i == m.tab {
@@ -233,22 +246,35 @@ func (m *model) optionRows(p paint, i, width int) []string {
 		glyphToken = tokenSuccess
 	}
 
-	label = cut(label, width-indentCells)
-	line := "  " + p.fg(glyphToken, glyph) + " " + p.fg(tokenText, label)
+	labels := labelLines(label, width-indentCells)
+	line := "  " + p.fg(glyphToken, glyph) + " " + p.fg(tokenText, labels[0])
 
 	if focused {
-		line = p.fg(tokenAccent, "▸") + " " + p.fg(glyphToken, glyph) + " " + p.bold(tokenAccent, label)
+		line = p.fg(tokenAccent, rowtext.GlyphFocus) + " " + p.fg(glyphToken, glyph) + " " + p.bold(tokenAccent, labels[0])
 	}
 
 	described := wrap(desc, width-indentCells)
 	rows := make([]string, 1, 1+len(described))
 	rows[0] = line
 
+	for _, text := range labels[1:] {
+		rows = append(rows, strings.Repeat(" ", indentCells)+p.fg(tokenText, text))
+	}
+
 	for _, text := range described {
 		rows = append(rows, strings.Repeat(" ", indentCells)+p.fg(tokenMuted, text))
 	}
 
 	return rows
+}
+
+func labelLines(label string, width int) []string {
+	lines := wrap(label, max(1, width))
+	if len(lines) == 0 {
+		return []string{""}
+	}
+
+	return lines
 }
 
 func radio(multi, chosen bool) string {
@@ -258,9 +284,9 @@ func radio(multi, chosen bool) string {
 	case multi:
 		return "☐"
 	case chosen:
-		return "●"
+		return rowtext.GlyphOn
 	default:
-		return "○"
+		return rowtext.GlyphOff
 	}
 }
 
@@ -269,10 +295,11 @@ func (m *model) reviewRows(p paint, width int) []string {
 	rows := make([]string, 0, len(answers)*reviewRowsEach)
 
 	for _, a := range answers {
-		rows = append(rows, p.bold(tokenText, cut(a.Question, width)))
+		rows = append(rows, p.bold(tokenText, rowtext.Cut(a.Question, width)))
 
 		if choice := a.choice(); choice != "" {
-			rows = append(rows, "  "+p.fg(tokenSuccess, "→ ")+p.fg(tokenText, cut(choice, width-indentCells)))
+			mark := p.fg(tokenSuccess, rowtext.GlyphCurrent+" ")
+			rows = append(rows, "  "+mark+p.fg(tokenText, rowtext.Cut(choice, width-indentCells)))
 		} else {
 			rows = append(rows, "  "+p.fg(tokenDim, "not answered"))
 		}
@@ -314,47 +341,4 @@ func wrap(text string, width int) []string {
 	}
 
 	return lines
-}
-
-// cut shortens text to width runes, ending in an ellipsis when it was cut.
-func cut(text string, width int) string {
-	r := []rune(text)
-	if len(r) <= width {
-		return text
-	}
-
-	return string(r[:max(width-1, 0)]) + "…"
-}
-
-// keyNames maps what the terminal sends to a model key, one list of matchers per key.
-//
-//nolint:gochecknoglobals // read-only table
-var keyNames = []struct {
-	key     key
-	matches []string
-}{
-	{keyUp, []string{tui.Key.Up}},
-	{keyDown, []string{tui.Key.Down}},
-	{keyLeft, []string{tui.Key.Left, tui.Key.Shift(tui.Key.Tab)}},
-	{keyRight, []string{tui.Key.Right, tui.Key.Tab}},
-	{keySpace, []string{tui.Key.Space}},
-	{keyEnter, []string{tui.Key.Enter}},
-	{keyBackspace, []string{tui.Key.Backspace}},
-	{keyEscape, []string{tui.Key.Escape, tui.Key.Ctrl("c")}},
-}
-
-// keyOf names terminal input for the model; printable text comes back as keyText with the text. Mouse reports are
-// ignored: the frontend swallows them before they reach an overlay.
-func keyOf(data string) (key, string) {
-	for _, name := range keyNames {
-		if slices.ContainsFunc(name.matches, func(id string) bool { return tui.MatchesKey(data, id) }) {
-			return name.key, ""
-		}
-	}
-
-	if data != "" && data[0] >= 0x20 && data[0] != 0x7f {
-		return keyText, data
-	}
-
-	return keyNone, ""
 }

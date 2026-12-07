@@ -72,9 +72,9 @@ func config(theme *fe.Theme) ansi.StyleConfig {
 	return cfg
 }
 
-// chromaTheme registers the syntax colours of the theme with chroma and returns the style's name. glamour registers
-// its own Chroma style once per process under one name, so a theme switch would keep the first theme's colours; a
-// style named after its colours changes with the theme. A token the theme leaves out keeps the terminal's colour.
+// chromaTheme registers the syntax colours of the theme with chroma and returns the style's name. glamour registers its
+// own Chroma style once per process under one name, so a theme switch would keep the first theme's colours; a style
+// named after its colours changes with the theme. A token the theme leaves out keeps the terminal's colour.
 func chromaTheme(theme *fe.Theme, palette Palette) string {
 	background := palette.Color(BgLeastVisible)
 

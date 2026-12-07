@@ -1,7 +1,7 @@
+// Package sidebar draws Crush's sidebar: logo, session title, working directory, model info and resource sections.
 package sidebar
 
 import (
-	"slices"
 	"time"
 
 	"github.com/charmbracelet/x/ansi"
@@ -25,6 +25,12 @@ type Sidebar struct {
 	width          int // of the pane, scrollbar column included
 	skills         []Skill
 	heads          map[string]int // line of each section header in the content
+	planTop        int            // line of the first plan usage row, 0 when the rows are absent or folded
+	planCount      int
+	checkpointTop  int // line of the first checkpoint row, 0 when the rows are absent or folded
+	checkpointRows int
+	agentsTop      int // line of the first agents row, 0 when the rows are absent or folded
+	agentsRows     int
 
 	collapsed map[string]bool // titles of the sections folded to their header
 	open      map[string]bool // SPEED and CACHE titles unfolded to their details
@@ -61,93 +67,6 @@ func (s *Sidebar) Toggle(title string) {
 	}
 }
 
-// SectionAt is the title of the section, or the SPEED or CACHE block, whose header is drawn on a cell of the sidebar
-// pane (col counted from its left), as of the last Render.
-func (s *Sidebar) SectionAt(row, col int) (string, bool) {
-	if row < s.head || row >= s.head+s.view {
-		return "", false
-	}
-
-	line := row - s.head + s.offset
-
-	for _, sp := range s.spots {
-		if sp.line == line && col >= sp.from && col < sp.to {
-			return sp.name, true
-		}
-	}
-
-	for title, at := range s.heads {
-		if at == line {
-			return title, true
-		}
-	}
-
-	return "", false
-}
-
-// SkillAt is the skill drawn on a row of the sidebar pane, counted from its top, as of the last Render.
-func (s *Sidebar) SkillAt(row int) (Skill, bool) {
-	if row < s.head || row >= s.head+s.view || len(s.skills) == 0 {
-		return Skill{}, false
-	}
-
-	index := row - s.head + s.offset - s.skillTop
-	if index < 0 || index >= len(s.skills) {
-		return Skill{}, false
-	}
-
-	return s.skills[index], true
-}
-
-// Hit is a clickable run of the sidebar as of the last Render: a section header, or a skill row when Skill is set. Row
-// and the cells [From, To) are counted from the pane's top left.
-type Hit struct {
-	Section, Skill string
-	Row            int
-	From, To       int
-}
-
-// Hits are the clickable runs on the visible rows, top to bottom: skill rows, section headers and the SPEED and CACHE
-// headers.
-func (s *Sidebar) Hits() []Hit {
-	var hits []Hit
-
-	for row := s.head; row < s.head+s.view; row++ {
-		if skill, ok := s.SkillAt(row); ok {
-			hits = append(hits, Hit{Skill: skill.Name, Row: row, To: s.width})
-
-			continue
-		}
-
-		line := row - s.head + s.offset
-
-		for _, sp := range s.spots {
-			if sp.line == line {
-				hits = append(hits, Hit{Section: sp.name, Row: row, From: sp.from, To: min(sp.to, s.width)})
-			}
-		}
-
-		for title, at := range s.heads {
-			if at == line && !slices.ContainsFunc(hits, func(h Hit) bool { return h.Row == row && h.Section != "" }) {
-				hits = append(hits, Hit{Section: title, Row: row, To: s.width})
-			}
-		}
-	}
-
-	return hits
-}
-
-// SkillNamed is the skill with that name, as of the last Render.
-func (s *Sidebar) SkillNamed(name string) (Skill, bool) {
-	for _, skill := range s.skills {
-		if skill.Name == name {
-			return skill, true
-		}
-	}
-
-	return Skill{}, false
-}
-
 // Scroll moves the content by delta rows and shows the scrollbar for a moment.
 func (s *Sidebar) Scroll(delta int, now time.Time) {
 	s.offset = clamp(s.offset+delta, s.total, s.view)
@@ -180,12 +99,27 @@ func (s *Sidebar) Render(p style.Palette, in Input, width, height int) []string 
 	body, heads := laid.lines, laid.heads
 	view := height - len(lines)
 
+	atBottom := s.total > s.view && s.offset == s.total-s.view
 	s.total, s.view, s.width = len(body), view, width
+
+	if atBottom {
+		s.offset = max(0, s.total-s.view)
+	}
+
 	s.head, s.skills, s.skillTop, s.heads, s.spots = len(lines), in.Live.Skills, laid.skillTop, heads, laid.spots
 
 	if s.collapsed["Skills"] {
 		s.skills = nil
 	}
+
+	s.planTop, s.planCount = laid.planTop, 0
+	if laid.planTop > 0 && !s.collapsed[titlePlan] {
+		s.planCount = len(in.Live.Quota.Windows)
+	}
+
+	s.checkpointTop, s.checkpointRows = laid.cpTop, s.shownRows(titleCheckpoints, laid.cpTop, laid.cpRows)
+
+	s.agentsTop, s.agentsRows = laid.agTop, s.shownRows(titleAgents, laid.agTop, laid.agRows)
 
 	s.offset = clamp(s.offset, s.total, s.view)
 
