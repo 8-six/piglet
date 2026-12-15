@@ -6,7 +6,7 @@
 package crushproviderclaude
 
 import (
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // Name is the extension's name, which PiG requires to equal its directory.

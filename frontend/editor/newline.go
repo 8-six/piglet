@@ -4,7 +4,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
 // IsNewline reports whether input is ctrl+j or shift+enter: a raw line feed, CSI u (with optional event type and

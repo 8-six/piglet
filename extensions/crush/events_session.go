@@ -3,7 +3,7 @@ package crush
 import (
 	"fmt"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // sessionStart starts the live state and puts the skills in the `@` list.

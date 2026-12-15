@@ -5,7 +5,7 @@ package settingspage
 import (
 	"sync"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // The bus channels of the settings pages.

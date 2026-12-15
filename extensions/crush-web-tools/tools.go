@@ -8,7 +8,7 @@ import (
 	"strings"
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/value"
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-web-tools/internal/fetch"
 	"github.com/8-six/pig-crush/extensions/crush-web-tools/internal/search"

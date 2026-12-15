@@ -3,7 +3,7 @@ package frontend
 import (
 	"time"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
 // wheelTurn gathers a wheel notch at a cell; the first notch of a window schedules flushWheel, so a fast wheel scrolls

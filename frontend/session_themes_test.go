@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
 func TestArrangeKeepsBuiltinsFirstAndNamesTheRest(t *testing.T) {

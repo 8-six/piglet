@@ -2,7 +2,7 @@
 package crushagents
 
 import (
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // Extension is the factory PiG calls. PiG gives every session its own instance, child sessions included.

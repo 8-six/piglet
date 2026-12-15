@@ -3,7 +3,7 @@ package crushproviderclaude
 import (
 	"testing"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // A context that is gone (the session was replaced) panics in the SDK; the host must swallow that, since a notice must

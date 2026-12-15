@@ -1,6 +1,6 @@
 package crushask
 
-import "github.com/MichaelKinsy/PiG/extensions/sdk"
+import "github.com/Pi-in-Go/PiG/extensions/sdk"
 
 // tool is ask. Its arguments keep the shape of Claude Code's AskUserQuestion, which models are trained on.
 func tool() sdk.ToolDefinition {

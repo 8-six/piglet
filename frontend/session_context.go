@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"time"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/pig-crush/frontend/ctxwindow"
 	"github.com/8-six/pig-crush/frontend/keybinds"

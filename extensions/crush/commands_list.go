@@ -1,6 +1,6 @@
 package crush
 
-import "github.com/MichaelKinsy/PiG/extensions/sdk"
+import "github.com/Pi-in-Go/PiG/extensions/sdk"
 
 // extensionCommands are the names of the slash commands extensions registered, nil when PiG did not answer.
 func extensionCommands(ctx sdk.Context) []string {

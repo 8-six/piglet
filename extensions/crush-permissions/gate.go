@@ -9,7 +9,7 @@ import (
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/settingspage"
 	"github.com/8-six/pig-crush/extensions/crush-shared/value"
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // The approval dialog's choices, in its order. The frontend draws the dialog as Crush's permission dialog when the

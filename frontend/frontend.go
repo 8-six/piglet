@@ -1,7 +1,7 @@
 // Package frontend is pig-crush's frontend member: the Crush layout PiG fuses into the Piglet Binary.
 package frontend
 
-import fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+import fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 type crush struct{}
 

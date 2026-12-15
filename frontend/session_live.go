@@ -4,8 +4,8 @@ import (
 	"os"
 	"time"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/pig-crush/frontend/chat"
 	"github.com/8-six/pig-crush/frontend/layout"

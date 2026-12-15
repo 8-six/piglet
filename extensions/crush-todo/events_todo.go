@@ -1,6 +1,6 @@
 package crushtodo
 
-import "github.com/MichaelKinsy/PiG/extensions/sdk"
+import "github.com/Pi-in-Go/PiG/extensions/sdk"
 
 // onEvents registers the handlers that keep the list in step with the session.
 //

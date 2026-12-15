@@ -1,6 +1,6 @@
 package crushprovidersubq
 
-import "github.com/MichaelKinsy/PiG/extensions/sdk"
+import "github.com/Pi-in-Go/PiG/extensions/sdk"
 
 // providerName is the provider ID models show under, as "subq/subq-savant-latest".
 const providerName = "subq"

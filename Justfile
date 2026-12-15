@@ -1,62 +1,79 @@
+set minimum-version := '1.59.0'
+
+set lazy
+
 set default-list
-set shell := ["bash", "-euo", "pipefail", "-c"]
+set default-script
 
-pig_commit := "0494c0c9bae9951eaf8ab745a42450352a9b8e79"
-pig_source := absolute_path(".pig/src")
-pig := absolute_path(".pig/bin/pig")
-modules := `ls -d extensions/*/ frontend/ 2>/dev/null | tr '\n' ' '`
-out := "dist/pig-crush"
+set shell := ['bash', '-euo', 'pipefail', '-c']
+set script-interpreter := ['bash', '-euo', 'pipefail']
 
-export PIG_SOURCE_ROOT := pig_source
+pig := require('pig')
+out := justfile_directory() / 'dist/pig-crush'
+golangci_config := justfile_directory() / '.golangci.yml'
+modules := `ls -d extensions/*/ frontend/ | tr '\n' ' '`
+markdown := `git ls-files --cached --others --exclude-standard '*.md' | while read -r file; do [ -e "$file" ] && echo "$file"; done | tr '\n' ' '`
 
-build: pig
+# Build the Binary into dist/pig-crush
+[group('build')]
+build:
     mkdir -p dist
-    rm -f {{ out }}
-    {{ pig }} piglet build piglet.yaml --format binary --targets linux/amd64 --out {{ out }}
+    rm -f {{ quote(out) }}
+    {{ pig }} piglet build piglet.yaml --format binary --targets linux/amd64 --out {{ quote(out) }}
 
-pig:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    if [ "$(git -C {{ pig_source }} rev-parse HEAD 2>/dev/null)" != "{{ pig_commit }}" ]; then
-        rm -rf {{ pig_source }}
-        git clone --quiet --filter=blob:none --no-checkout https://github.com/MichaelKinsy/PiG {{ pig_source }}
-        git -C {{ pig_source }} checkout --quiet {{ pig_commit }}
-    fi
-    if [ ! -x {{ pig }} ] || [ {{ pig_source }}/.git/HEAD -nt {{ pig }} ]; then
-        go -C {{ pig_source }} build -trimpath -o {{ pig }} ./cmd/pig
-    fi
-
+# Build the Binary and start it
+[group('build')]
 run: build
-    ./{{ out }}
+    {{ quote(out) }}
 
-[group('Go')]
-check: pig lint test
-    test -z "$(gofmt -l {{ modules }})"
-    uvx --with mdformat-gfm mdformat --wrap 120 --check $(git ls-files --cached --others --exclude-standard '*.md' | while read -r markdown; do [ -e "$markdown" ] && echo "$markdown"; done)
-    {{ pig }} piglet validate piglet.yaml
+# Run the CI checks: lint, unit tests, go.mod tidiness, Markdown format and manifest validation
+[group('verify')]
+check: lint test validate
+    for dir in {{ modules }}; do
+        (cd "$dir" && GOWORK=off go mod tidy -diff)
+    done
+    uvx --with mdformat-gfm mdformat --wrap 120 --check {{ markdown }}
 
-[group('Go')]
-fmt:
-    gofmt -w {{ modules }}
-    uvx --with mdformat-gfm mdformat --wrap 120 $(git ls-files --cached --others --exclude-standard '*.md' | while read -r markdown; do [ -e "$markdown" ] && echo "$markdown"; done)
+# Check formatting and run the linters on the given module directories, default all
+[group('verify')]
+lint *dirs=modules:
+    for dir in {{ dirs }}; do
+        (cd "$dir" && golangci-lint fmt --config {{ quote(golangci_config) }} --diff)
+        (cd "$dir" && GOWORK=off golangci-lint run --config {{ quote(golangci_config) }} ./...)
+    done
 
-[group('Go')]
-lint:
-    for module in {{ modules }}; do (cd "$module" && GOWORK=off golangci-lint run --config {{ absolute_path(".golangci.yml") }} ./...); done
-
-[group('Go')]
-tidy:
-    for module in {{ modules }}; do (cd "$module" && GOWORK=off go mod tidy); done
-
-[group('Test')]
-test:
-    #!/usr/bin/env bash
-    set -euo pipefail
-    export PIG_CRUSH_THEMES="$(mktemp -d)"
+# Run the Go unit tests with the race detector on the given module directories, default all
+[group('verify')]
+test *dirs=modules:
+    PIG_CRUSH_THEMES="$(mktemp -d)"
+    export PIG_CRUSH_THEMES
     trap 'rm -rf "$PIG_CRUSH_THEMES"' EXIT
     (cd extensions/crush-base24 && GOWORK=off go test -run TestExportThemes .)
-    for module in {{ modules }}; do (cd "$module" && GOWORK=off go test -race ./...); done
+    for dir in {{ dirs }}; do
+        (cd "$dir" && GOWORK=off go test -race ./...)
+    done
 
-[group('Test')]
+# Build the Binary and run the end-to-end tests in tmux
+[group('verify')]
 test-e2e: build
-    PIG_CRUSH_BINARY={{ absolute_path(out) }} node --test --test-timeout=240000 test/*.test.mjs
+    PIG_CRUSH_BINARY={{ quote(out) }} node --test --test-timeout=240000 test/*.test.mjs
+
+# Validate piglet.yaml
+[group('verify')]
+validate:
+    {{ pig }} piglet validate piglet.yaml
+
+# Rewrite Go and Markdown files to the project format
+[group('maintain')]
+fmt *dirs=modules:
+    for dir in {{ dirs }}; do
+        (cd "$dir" && golangci-lint fmt --config {{ quote(golangci_config) }})
+    done
+    uvx --with mdformat-gfm mdformat --wrap 120 {{ markdown }}
+
+# Run go mod tidy on the given module directories, default all
+[group('maintain')]
+tidy *dirs=modules:
+    for dir in {{ dirs }}; do
+        (cd "$dir" && GOWORK=off go mod tidy)
+    done

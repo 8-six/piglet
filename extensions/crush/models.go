@@ -7,7 +7,7 @@ import (
 	"time"
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/value"
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // modelsLife is how long the list of available models is reused before the registry is asked again.

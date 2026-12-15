@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/hosttest"
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // startSession serves the extension with a project settings file in its workspace and dispatches session_start, so the

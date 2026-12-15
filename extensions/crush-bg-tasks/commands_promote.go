@@ -1,7 +1,7 @@
 package crushbash
 
 import (
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-bg-tasks/internal/jobs"
 )

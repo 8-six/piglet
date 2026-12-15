@@ -3,7 +3,7 @@ package crushtodo
 import (
 	"sync"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // app is the session's list. A handler may run while another reads it, so every access goes through [app.get] and

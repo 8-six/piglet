@@ -5,7 +5,7 @@ import (
 	"reflect"
 	"testing"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/promptcapture"
 )

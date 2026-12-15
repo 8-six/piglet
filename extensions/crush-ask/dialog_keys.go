@@ -3,7 +3,7 @@ package crushask
 import (
 	"slices"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk/tui"
+	"github.com/Pi-in-Go/PiG/extensions/sdk/tui"
 )
 
 // key is a key the screen acts on.

@@ -5,7 +5,7 @@
 package crushcheckpoints
 
 import (
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // Extension is the factory PiG calls. It keeps a checkpoint of every file the agent's edit and write tools change and

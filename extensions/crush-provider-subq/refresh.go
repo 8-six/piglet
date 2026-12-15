@@ -9,7 +9,7 @@ import (
 	"net/http"
 	"time"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // refresh asks SubQ which models the key can use (GET /v1/models) and replaces the list with them. It runs only when

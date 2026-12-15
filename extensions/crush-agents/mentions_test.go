@@ -3,7 +3,7 @@ package crushagents
 import (
 	"testing"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 func TestMentionProviderPreservesExistingTriggers(t *testing.T) {

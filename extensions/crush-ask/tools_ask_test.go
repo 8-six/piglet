@@ -3,7 +3,7 @@ package crushask
 import (
 	"testing"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 func TestToolRejectsInvalidArguments(t *testing.T) {

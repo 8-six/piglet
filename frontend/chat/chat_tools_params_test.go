@@ -3,7 +3,7 @@ package chat
 import (
 	"testing"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
 func TestTodoParams(t *testing.T) {

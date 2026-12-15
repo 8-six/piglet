@@ -8,7 +8,7 @@ import (
 	"slices"
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/settingspage"
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // Channels the extension listens on. The quota package publishes quotas (quotaChannel) and pig-lsp the language

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // sessionStart loads the settings, opens the session's store, announces the settings page and publishes the report.

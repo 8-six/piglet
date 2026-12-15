@@ -1,6 +1,6 @@
 package sidebar
 
-import fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+import fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 // Streaming is the assistant message being written, as the extension reports it while it streams: what the provider has
 // counted so far, or a prediction when it has counted nothing yet. The extension removes it once the message ends and

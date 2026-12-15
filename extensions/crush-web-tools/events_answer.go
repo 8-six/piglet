@@ -6,7 +6,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // answers routes the [Answer]s on the bus to the calls waiting for them.

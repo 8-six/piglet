@@ -2,7 +2,7 @@
 package crushquota
 
 import (
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // Extension is the factory PiG calls. It registers quota fetching. Claude Code usage comes from crush-provider-claude,

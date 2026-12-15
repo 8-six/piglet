@@ -1,6 +1,6 @@
 package crushproviderclaude
 
-import "github.com/MichaelKinsy/PiG/extensions/sdk"
+import "github.com/Pi-in-Go/PiG/extensions/sdk"
 
 // bashTimeout is the timeout in seconds a bash call on a Claude model gets when it names none, which is Claude
 // Code's default.

@@ -2,8 +2,10 @@ name: CI
 
 on:
   pull_request:
+
   push:
     branches: [main]
+
   workflow_dispatch:
 
 permissions:
@@ -15,10 +17,10 @@ concurrency:
 
 env:
   PIG_HOME: ${{ github.workspace }}/.pig-home
-  PIG_SOURCE_ROOT: ${{ github.workspace }}/.pig/src
 
 jobs:
   check:
+    name: Lint, test and validate
     runs-on: ubuntu-24.04
     timeout-minutes: 30
 
@@ -27,28 +29,7 @@ jobs:
         with:
           persist-credentials: false
 
-      - uses: extractions/setup-just@v3
-
-      - name: Read the PiG commit from the Justfile
-        run: echo "PIG_COMMIT=$(just --evaluate pig_commit)" >> "$GITHUB_ENV"
-
-      - name: Check out PiG
-        uses: actions/checkout@v4
-        with:
-          repository: MichaelKinsy/PiG
-          ref: ${{ env.PIG_COMMIT }}
-          path: .pig/src
-          persist-credentials: false
-
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: .pig/src/.go-version
-          cache-dependency-path: "**/go.sum"
-
-      - name: Build pig
-        run: |
-          just pig
-          echo "$PWD/.pig/bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/setup
 
       - uses: astral-sh/setup-uv@v6
 
@@ -60,5 +41,20 @@ jobs:
       - name: Check
         run: just check
 
-      - name: Build the Binary
-        run: just build
+  e2e:
+    name: End-to-end tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: ./.github/actions/setup
+
+      - name: Install tmux
+        run: sudo apt-get install --yes --no-install-recommends tmux
+
+      - name: Test
+        run: just test-e2e

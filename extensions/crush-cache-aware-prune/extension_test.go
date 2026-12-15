@@ -7,7 +7,7 @@ import (
 	"testing"
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/hosttest"
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-cache-aware-prune/internal/engine"
 )

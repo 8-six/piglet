@@ -1,7 +1,7 @@
 package crush
 
 import (
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // The live file's "context" object feeds the frontend's Context overlay (frontend/contextview.Data reads it). Tokens

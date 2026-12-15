@@ -1,6 +1,6 @@
 package crushtodo
 
-import "github.com/MichaelKinsy/PiG/extensions/sdk"
+import "github.com/Pi-in-Go/PiG/extensions/sdk"
 
 // Schema words used more than once.
 const (

@@ -1,6 +1,6 @@
 package crush
 
-import "github.com/MichaelKinsy/PiG/extensions/sdk"
+import "github.com/Pi-in-Go/PiG/extensions/sdk"
 
 // overlayShortcuts are the extra keys that open an overlay. PiG's own overlays (its /settings, tree and model selector)
 // cannot be opened from an extension, and Env.Send leaves them without input, so these open pig-crush's own: the

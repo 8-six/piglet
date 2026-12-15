@@ -4,7 +4,7 @@ import (
 	"fmt"
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // paint colours text with a theme token; the zero painter leaves it plain.

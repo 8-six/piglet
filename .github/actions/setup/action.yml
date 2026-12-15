@@ -1,0 +1,31 @@
+name: Set up the toolchain
+description: Install Go, just and the pinned PiG release.
+
+inputs:
+  pig-version:
+    description: PiG release to install, without the leading v.
+    default: "0.9.5"
+
+runs:
+  using: composite
+
+  steps:
+    - uses: actions/setup-go@v6
+      with:
+        go-version: "1.27"
+        cache-dependency-path: "**/go.sum"
+
+    - uses: extractions/setup-just@v3
+
+    - name: Install pig
+      shell: bash
+      env:
+        PIG_VERSION: ${{ inputs.pig-version }}
+      run: |
+        archive="pig-$PIG_VERSION-linux-amd64"
+        base="https://github.com/Pi-in-Go/PiG/releases/download/v$PIG_VERSION"
+        cd "$RUNNER_TEMP"
+        curl -fsSL -O "$base/$archive.tar.gz" -O "$base/SHA256SUMS"
+        sha256sum --ignore-missing --check SHA256SUMS
+        tar xzf "$archive.tar.gz"
+        echo "$RUNNER_TEMP/$archive" >> "$GITHUB_PATH"

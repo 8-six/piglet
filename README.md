@@ -1,8 +1,8 @@
 # pig-crush
 
-[PiG](https://github.com/MichaelKinsy/PiG) in the layout of [Charm's Crush](https://github.com/charmbracelet/crush):
-chat with Crush's message and tool cards on the left, a sidebar on the right (logo, path, context, speed and cache,
-cost, LSPs, MCPs, skills, plan usage, to-dos), Crush's dialogs, question dialog, to-do list and context screens. It is a
+[PiG](https://github.com/Pi-in-Go/PiG) in the layout of [Charm's Crush](https://github.com/charmbracelet/crush): chat
+with Crush's message and tool cards on the left, a sidebar on the right (logo, path, context, speed and cache, cost,
+LSPs, MCPs, skills, plan usage, to-dos), Crush's dialogs, question dialog, to-do list and context screens. It is a
 Piglet: a frontend plus extensions, built into one binary:
 
 - `crush`: the Crush tool cards, the live file the frontend reads, the context and cost reports, and the settings relay.
@@ -19,13 +19,13 @@ Piglet: a frontend plus extensions, built into one binary:
 `extensions/crush-shared` is not an extension: it holds the helpers the extensions share (row text, Crush cards, the
 settings page and its announcer, the web tools' bus types, typed reads of loose JSON values, and the test host).
 
-Linux amd64 only. Built on PiG 0.9.5 (the commit is pinned in the `Justfile` as `pig_commit`). Crush is a visual and
+Linux amd64 only. Built on PiG 0.9.5 (pinned in `.github/actions/setup/action.yml`). Crush is a visual and
 behavioural reference only; no Crush code is used. Where pig-crush differs from Crush, `docs/inconsistencies.md` says
 how and why.
 
 ## Build and run
 
-- `just pig` clones the pinned PiG source into `.pig/src` and builds the `pig` tool into `.pig/bin/pig`.
+- The recipes use the `pig` on your `$PATH`; install the PiG release from its GitHub releases page.
 - `just build` builds the Binary into `dist/pig-crush`.
 - `just run` builds and starts it.
 

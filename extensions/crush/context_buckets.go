@@ -8,7 +8,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush/internal/stats"
 )

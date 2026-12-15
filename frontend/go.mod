@@ -4,7 +4,7 @@ go 1.26.0
 
 require (
 	charm.land/glamour/v2 v2.0.1
-	github.com/MichaelKinsy/PiG/extensions/sdk v0.9.0
+	github.com/Pi-in-Go/PiG/extensions/sdk v0.9.5
 	github.com/alecthomas/chroma/v2 v2.14.0
 	github.com/aymanbagabas/go-udiff v0.4.1
 	github.com/charmbracelet/x/ansi v0.11.7

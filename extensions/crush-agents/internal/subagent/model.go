@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/value"
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // resolveModel finds a model object for spec ("provider/id" or a bare id). An empty spec is the parent session's

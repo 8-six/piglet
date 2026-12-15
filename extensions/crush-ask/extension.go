@@ -3,7 +3,7 @@
 // a running turn refuses.
 package crushask
 
-import "github.com/MichaelKinsy/PiG/extensions/sdk"
+import "github.com/Pi-in-Go/PiG/extensions/sdk"
 
 // Extension is the factory PiG calls. It registers the ask tool, which shows the model's multiple-choice questions to
 // the user and returns the answers.

@@ -13,7 +13,6 @@ concurrency:
 
 env:
   PIG_HOME: ${{ github.workspace }}/.pig-home
-  PIG_SOURCE_ROOT: ${{ github.workspace }}/.pig/src
 
 jobs:
   release:
@@ -38,28 +37,7 @@ jobs:
           version="$(sed -n 's/^  version: //p' piglet.yaml)"
           test "$GITHUB_REF_NAME" = "v$version"
 
-      - uses: extractions/setup-just@v3
-
-      - name: Read the PiG commit from the Justfile
-        run: echo "PIG_COMMIT=$(just --evaluate pig_commit)" >> "$GITHUB_ENV"
-
-      - name: Check out PiG
-        uses: actions/checkout@v4
-        with:
-          repository: MichaelKinsy/PiG
-          ref: ${{ env.PIG_COMMIT }}
-          path: .pig/src
-          persist-credentials: false
-
-      - uses: actions/setup-go@v6
-        with:
-          go-version-file: .pig/src/.go-version
-          cache-dependency-path: "**/go.sum"
-
-      - name: Build pig
-        run: |
-          just pig
-          echo "$PWD/.pig/bin" >> "$GITHUB_PATH"
+      - uses: ./.github/actions/setup
 
       - name: Build the signed Binary
         env:

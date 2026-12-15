@@ -1,6 +1,6 @@
 package crushask
 
-import "github.com/MichaelKinsy/PiG/extensions/sdk"
+import "github.com/Pi-in-Go/PiG/extensions/sdk"
 
 // screen is the overlay component: it draws the model and feeds it keys.
 type screen struct {

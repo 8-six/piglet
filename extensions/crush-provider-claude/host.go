@@ -1,6 +1,6 @@
 package crushproviderclaude
 
-import "github.com/MichaelKinsy/PiG/extensions/sdk"
+import "github.com/Pi-in-Go/PiG/extensions/sdk"
 
 // host adapts one request's sdk.Context to bridge.Host. It is built fresh in every handler and stream call and never
 // stored.

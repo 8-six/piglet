@@ -4,7 +4,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // addSkillCompletion puts the skills first in the `@` list, above PiG's file entries.

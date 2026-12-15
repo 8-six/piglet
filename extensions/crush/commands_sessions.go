@@ -9,7 +9,7 @@ import (
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
 	"github.com/8-six/pig-crush/extensions/crush-shared/value"
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // sessionsCommand lists the workspace's sessions, newest first, and switches to the one picked.

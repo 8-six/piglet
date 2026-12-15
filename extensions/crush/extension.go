@@ -4,7 +4,7 @@ package crush
 
 import (
 	"github.com/8-six/pig-crush/extensions/crush-shared/cards"
-	"github.com/MichaelKinsy/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 // Extension is the factory PiG calls. It registers the screens (/sessions, /context, /tools, /cost, /prompts), the tool

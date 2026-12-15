@@ -10,7 +10,7 @@ import (
 	"strings"
 	"testing"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
 const themeDir = "coding/extension/host/subprocess/runtime-node/shims/pi-dist/pi-coding-agent/modes/interactive/theme"

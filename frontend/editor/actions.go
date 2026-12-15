@@ -5,7 +5,7 @@ import (
 	"strings"
 	"unicode/utf16"
 
-	fe "github.com/MichaelKinsy/PiG/extensions/sdk/frontend"
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
 // Action is an editing key that PiG's editor does not take but the frontend carries out with Env.Edit and Env.Undo.
