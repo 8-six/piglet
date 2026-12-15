@@ -16,7 +16,9 @@ const CatalogSource = "@earendil-works/pi-ai@1.7.0"
 var catalogJSON []byte
 
 var (
-	catalogOnce    sync.Once
+	//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
+	catalogOnce sync.Once
+	//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 	catalogEntries []map[string]any
 )
 

@@ -36,7 +36,7 @@ type Record struct {
 // chainEntry reports whether r is a link in the uuid parent chain.
 func (r Record) chainEntry() bool {
 	switch r.Type {
-	case "user", "assistant", "attachment", "system":
+	case roleUser, roleAssistant, typeAttachment, "system":
 	default:
 		return false
 	}
@@ -45,6 +45,8 @@ func (r Record) chainEntry() bool {
 }
 
 // auditTypes are Claude Code's per-request log records, which it never reads back.
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var auditTypes = map[string]bool{"api-request": true, "api-request-shape": true, "api-request-blob": true}
 
 func decodeRecord(line []byte) (Record, error) {
@@ -52,10 +54,12 @@ func decodeRecord(line []byte) (Record, error) {
 		Type       string          `json:"type"`
 		UUID       string          `json:"uuid"`
 		ParentUUID json.RawMessage `json:"parentUuid"`
+		//nolint:revive // the shape follows the reference
 		Attachment struct {
 			Type       string `json:"type"`
-			SourceUUID string `json:"source_uuid"`
+			SourceUUID string `json:"source_uuid"` //nolint:tagliatelle // wire format of the Claude Code CLI
 		} `json:"attachment"`
+		//nolint:revive // the shape follows the reference
 		Message struct {
 			Content json.RawMessage `json:"content"`
 		} `json:"message"`
@@ -75,12 +79,12 @@ func decodeRecord(line []byte) (Record, error) {
 		if bytes.Equal(head.ParentUUID, []byte("null")) {
 			r.parentNull = true
 		} else {
-			_ = json.Unmarshal(head.ParentUUID, &r.ParentUUID)
+			_ = json.Unmarshal(head.ParentUUID, &r.ParentUUID) // malformed input keeps the zero value
 		}
 	}
 
 	if len(head.Message.Content) > 0 && head.Message.Content[0] == '[' {
-		_ = json.Unmarshal(head.Message.Content, &r.Content)
+		_ = json.Unmarshal(head.Message.Content, &r.Content) // malformed input keeps the zero value
 	}
 
 	return r, nil
@@ -92,6 +96,7 @@ func decodeRecord(line []byte) (Record, error) {
 func ReadTranscript(sessionID, projectPath, claudeDir string) ([]Record, error) {
 	path := SessionPath(claudeDir, projectPath, sessionID)
 
+	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("ccsession: read transcript: %w", err)
@@ -117,7 +122,8 @@ func ReadTranscript(sessionID, projectPath, claudeDir string) ([]Record, error) 
 	}
 
 	if tail := bytes.TrimSpace(data[end:]); len(tail) > 0 {
-		if r, err := decodeRecord(tail); err == nil && !auditTypes[r.Type] {
+		r, err := decodeRecord(tail)
+		if err == nil && !auditTypes[r.Type] {
 			records = append(records, r)
 		}
 	}
@@ -129,7 +135,7 @@ func ReadTranscript(sessionID, projectPath, claudeDir string) ([]Record, error) 
 // uuid; -1 when absent.
 func FindBoundary(records []Record, uuid string) int {
 	for i, r := range records {
-		if r.UUID == uuid || (r.Type == "attachment" && r.AttachmentType == "queued_command" && r.SourceUUID == uuid) {
+		if r.UUID == uuid || (r.Type == typeAttachment && r.AttachmentType == "queued_command" && r.SourceUUID == uuid) {
 			return i
 		}
 	}
@@ -139,11 +145,13 @@ func FindBoundary(records []Record, uuid string) int {
 
 func boundaryIndex(records []Record, uuid string) (int, error) {
 	if uuid == "" {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return -1, errors.New("cannot resolve a null or empty session boundary")
 	}
 
 	i := FindBoundary(records, uuid)
 	if i < 0 {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return -1, fmt.Errorf("session boundary %s is absent from the transcript", uuid)
 	}
 
@@ -159,6 +167,8 @@ type Cut struct {
 // ResolveCut resolves the boundary at uuid on the primary parent chain, then extends it over the chain records that
 // follow before the next input or output (an attachment, a system record), so the cut keeps what belongs to that
 // boundary.
+//
+//nolint:cyclop,funlen,gocognit // port of the reference; its control flow stays comparable
 func ResolveCut(records []Record, uuid string) (Cut, error) {
 	index, err := boundaryIndex(records, uuid)
 	if err != nil {
@@ -187,6 +197,7 @@ func ResolveCut(records []Record, uuid string) (Cut, error) {
 
 	for leaf != nil && leaf.UUID != "" {
 		if path[leaf.UUID] {
+			//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 			return Cut{}, fmt.Errorf("cycle in session parent chain at %s", leaf.UUID)
 		}
 
@@ -205,13 +216,14 @@ func ResolveCut(records []Record, uuid string) (Cut, error) {
 
 	resolved := records[index].UUID
 	if !path[resolved] {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return Cut{}, fmt.Errorf("cut boundary %s is not on the primary parent chain", resolved)
 	}
 
 	end := index
 	for i := index + 1; i < len(records); i++ {
 		r := records[i]
-		if r.Type == "user" || r.Type == "assistant" || r.AttachmentType == "queued_command" {
+		if r.Type == roleUser || r.Type == roleAssistant || r.AttachmentType == "queued_command" {
 			break
 		}
 
@@ -228,16 +240,16 @@ func ToolResultBlocks(records []Record) map[string]json.RawMessage {
 	byID := map[string]json.RawMessage{}
 
 	for _, r := range records {
-		if r.Type != "user" {
+		if r.Type != roleUser {
 			continue
 		}
 
 		for _, block := range r.Content {
 			var head struct {
 				Type string `json:"type"`
-				ID   string `json:"tool_use_id"`
+				ID   string `json:"tool_use_id"` //nolint:tagliatelle // wire format of the Claude Code CLI
 			}
-			if json.Unmarshal(block, &head) == nil && head.Type == "tool_result" {
+			if json.Unmarshal(block, &head) == nil && head.Type == blockToolResult {
 				byID[head.ID] = block
 			}
 		}
@@ -266,7 +278,9 @@ func SavePrefixSession(s *Session, prefix []Record, parentUUID string) (int, err
 
 		if i == 0 {
 			var err error
-			if line, err = withField(line, "parentUuid", parentUUID); err != nil {
+
+			line, err = withField(line, "parentUuid", parentUUID)
+			if err != nil {
 				return 0, fmt.Errorf("ccsession: save prefix: %w", err)
 			}
 		}
@@ -274,10 +288,13 @@ func SavePrefixSession(s *Session, prefix []Record, parentUUID string) (int, err
 		out = append(out, line)
 	}
 
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
+	//nolint:gosec // G301: Claude Code reads these directories as the user, so the CLI's own mode stays
+	err := os.MkdirAll(filepath.Dir(s.path), 0o755)
+	if err != nil {
 		return 0, fmt.Errorf("ccsession: save prefix: %w", err)
 	}
 
+	//nolint:gosec // G302: the CLI's own file mode stays, so Claude Code can read it
 	f, err := os.OpenFile(s.path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
 	if err != nil {
 		return 0, fmt.Errorf("ccsession: save prefix: %w", err)
@@ -286,7 +303,7 @@ func SavePrefixSession(s *Session, prefix []Record, parentUUID string) (int, err
 	for _, line := range out {
 		_, err := f.Write(append(line, '\n'))
 		if err != nil {
-			f.Close()
+			_ = f.Close()
 
 			return 0, fmt.Errorf("ccsession: save prefix: %w", err)
 		}
@@ -314,8 +331,10 @@ func withField(line []byte, key, value string) ([]byte, error) {
 		return nil, err
 	}
 
+	//nolint:errchkjson // plain values, so encoding cannot fail
 	encoded, _ := json.Marshal(value)
 
+	//nolint:errchkjson // plain values, so encoding cannot fail
 	quoted, _ := json.Marshal(key)
 	if old, ok := fields[key]; ok {
 		needle := append(append(append([]byte{}, quoted...), ':'), bytes.TrimSpace(old)...)
@@ -326,6 +345,7 @@ func withField(line []byte, key, value string) ([]byte, error) {
 
 	trimmed := bytes.TrimRight(line, " \t\r\n")
 	if !bytes.HasSuffix(trimmed, []byte("}")) {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return nil, errors.New("record is not a JSON object")
 	}
 

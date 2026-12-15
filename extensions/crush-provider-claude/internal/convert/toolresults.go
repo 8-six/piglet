@@ -12,11 +12,11 @@ type McpResult struct {
 
 // ToolResultToMcpContent converts a pi toolResult message's content to MCP content, never returning an empty array.
 func ToolResultToMcpContent(msg map[string]any) McpContent {
-	empty := McpContent{{"type": "text", "text": ""}}
+	empty := McpContent{{fieldType: blockText, blockText: ""}}
 
 	content := msg["content"]
 	if s, ok := content.(string); ok {
-		return McpContent{{"type": "text", "text": s}}
+		return McpContent{{fieldType: blockText, blockText: s}}
 	}
 
 	flat, isArray := flatBlocks(content)
@@ -27,10 +27,10 @@ func ToolResultToMcpContent(msg map[string]any) McpContent {
 	blocks := McpContent{}
 
 	for _, b := range flat {
-		if b.Type == "text" && b.Text != "" {
-			blocks = append(blocks, map[string]any{"type": "text", "text": b.Text})
-		} else if b.Type == "image" && b.Data != "" && b.MimeType != "" {
-			blocks = append(blocks, map[string]any{"type": "image", "data": b.Data, "mimeType": b.MimeType})
+		if b.Type == blockText && b.Text != "" {
+			blocks = append(blocks, map[string]any{fieldType: blockText, blockText: b.Text})
+		} else if b.Type == blockImage && b.Data != "" && b.MimeType != "" {
+			blocks = append(blocks, map[string]any{fieldType: blockImage, "data": b.Data, "mimeType": b.MimeType})
 		}
 	}
 
@@ -56,8 +56,9 @@ func ExtractAllToolResults(messages []map[string]any) (results []McpResult, stop
 					Content: ToolResultToMcpContent(messages[i]), IsError: isError, ToolCallID: str(messages[i]["toolCallId"]),
 				},
 			)
-		case "assistant":
+		case roleAssistant:
 			stopIdx = i
+		default:
 		}
 	}
 

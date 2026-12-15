@@ -67,7 +67,7 @@ func writeBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
 // editBody is PiG's display diff from the result details, added lines green and removed lines red; without one, the
 // result text.
 func editBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
-	details, _ := r.Details.(map[string]any) //nolint:revive // absent details are fine
+	details, _ := r.Details.(map[string]any)
 
 	diff := value.As[string](details["diff"])
 	if diff == "" {

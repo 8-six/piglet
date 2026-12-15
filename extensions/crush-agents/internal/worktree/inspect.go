@@ -24,7 +24,7 @@ func Inspect(ctx context.Context, wt *Worktree) (Changes, error) {
 		return c, err
 	}
 
-	c.Commits, _ = strconv.Atoi(count)
+	c.Commits, _ = strconv.Atoi(count) // a malformed count stays 0
 
 	status, err := git(ctx, wt.Path, "status", "--porcelain")
 	if err != nil {

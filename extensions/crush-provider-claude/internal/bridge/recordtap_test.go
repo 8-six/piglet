@@ -81,7 +81,7 @@ func TestTapRecordingIgnoresSubagentSyntheticAndAbortedFrames(t *testing.T) {
 	b.tapRecording(q, assistantFrame("a1", "msg_sub", "toolu_1", tapText("sub")))
 
 	synthetic := assistantFrame("a2", "msg_syn", nil, tapText("syn"))
-	synthetic["message"].(map[string]any)["model"] = "<synthetic>"
+	mustAs[map[string]any](t, synthetic["message"])["model"] = "<synthetic>"
 	b.tapRecording(q, synthetic)
 
 	aborted := assistantFrame("a3", "msg_abort", nil, tapText("abort"))

@@ -106,12 +106,13 @@ func paintRow(palette style.Palette, atoms []Atom, opt Options) string {
 
 	for _, a := range atoms {
 		if a.Block == nil {
+			// Writes to a [strings.Builder] cannot fail.
 			_, _ = out.WriteString(paintSpan(palette, a.Text, a.Start, opt.From, opt.To))
 
 			continue
 		}
 
-		_, _ = out.WriteString(paintBlock(palette, a, opt))
+		_, _ = out.WriteString(paintBlock(palette, a, opt)) // writes to a [strings.Builder] cannot fail
 	}
 
 	return out.String()
@@ -135,6 +136,7 @@ func paintSpan(palette style.Palette, row string, start, from, to int) string {
 
 	flush := func() {
 		if run.Len() > 0 {
+			// Writes to a [strings.Builder] cannot fail.
 			_, _ = out.WriteString(palette.Fill(style.Primary, style.OnPrimary, run.String()))
 			run.Reset()
 		}
@@ -146,11 +148,11 @@ func paintSpan(palette style.Palette, row string, start, from, to int) string {
 		width := len(utf16.Encode([]rune{r}))
 
 		if at >= from && at < to {
-			_, _ = run.WriteRune(r)
+			_, _ = run.WriteRune(r) // writes to a [strings.Builder] cannot fail
 		} else {
 			flush()
 
-			_, _ = out.WriteRune(r)
+			_, _ = out.WriteRune(r) // writes to a [strings.Builder] cannot fail
 		}
 
 		at += width

@@ -81,12 +81,12 @@ func (a *agents) follow(ctx sdk.Context, run *subagent.Run) {
 		case <-run.Wait():
 			return
 		case <-ctx.Done():
-			_ = a.manager.Stop(run.ID)
+			_ = a.manager.Stop(run.ID) // the run may have ended already
 			<-run.Wait()
 
 			return
 		case <-ticker.C:
-			_ = ctx.OnUpdate(subagent.Progress(run.Snapshot(), time.Now()))
+			_ = ctx.OnUpdate(subagent.Progress(run.Snapshot(), time.Now())) // progress updates are best effort
 		}
 	}
 }

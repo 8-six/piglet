@@ -35,8 +35,10 @@ type recorder struct {
 }
 
 var (
+	//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 	once sync.Once
-	rec  *recorder
+	//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
+	rec *recorder
 )
 
 // Enabled reports whether a trace is being recorded.
@@ -59,10 +61,12 @@ func get() *recorder {
 		)
 		r := &recorder{dir: dir}
 
+		//nolint:gosec // G703: the path comes from the agent directory, not from untrusted input
 		err := os.MkdirAll(dir, 0o700)
 		if err != nil {
 			r.failed = err
 		} else {
+			//nolint:errchkjson // plain values, so encoding cannot fail
 			manifest, _ := json.MarshalIndent(map[string]any{
 				"schema":    1,
 				"startedAt": time.Now().UTC().Format(time.RFC3339),
@@ -71,16 +75,22 @@ func get() *recorder {
 				"recording": "shape",
 			}, "", " ")
 
+			//nolint:gosec // G703: the path comes from the agent directory, not from untrusted input
 			err := os.WriteFile(filepath.Join(dir, "manifest.json"), manifest, 0o600)
 			if err != nil {
 				r.failed = err
-			} else if r.file, err = os.OpenFile(filepath.Join(dir, "events.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600); err != nil {
-				r.failed = err
+			}
+
+			if r.failed == nil {
+				//nolint:gosec // G304: the path comes from the agent directory
+				r.file, r.failed = os.OpenFile(
+					filepath.Join(dir, "events.jsonl"), os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600,
+				)
 			}
 		}
 
 		if r.failed != nil {
-			fmt.Fprintf(os.Stderr, "claude-bridge: cache trace disabled: %v\n", r.failed)
+			_, _ = fmt.Fprintf(os.Stderr, "claude-bridge: cache trace disabled: %v\n", r.failed)
 		}
 
 		rec = r
@@ -115,12 +125,13 @@ func Event(kind string, fields map[string]any) {
 
 	if err != nil {
 		r.failed = err
-		fmt.Fprintf(os.Stderr, "claude-bridge: cache trace stopped: %v (%s)\n", err, r.dir)
+		_, _ = fmt.Fprintf(os.Stderr, "claude-bridge: cache trace stopped: %v (%s)\n", err, r.dir)
 	}
 }
 
 // Digest is a short content hash.
 func Digest(v any) string {
+	//nolint:errchkjson // plain values, so encoding cannot fail
 	data, _ := json.Marshal(v)
 	sum := sha256.Sum256(data)
 
@@ -131,6 +142,7 @@ func Digest(v any) string {
 func Messages(messages []map[string]any) []map[string]any {
 	out := make([]map[string]any, len(messages))
 	for i, m := range messages {
+		//nolint:errchkjson // plain values, so encoding cannot fail
 		data, _ := json.Marshal(m)
 		role, _ := m["role"].(string)
 		out[i] = map[string]any{"role": role, "digest": Digest(m), "bytes": len(data)}

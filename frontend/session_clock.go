@@ -17,7 +17,7 @@ func (s *session) runClock(beat <-chan time.Time) {
 			s.mu.Lock()
 
 			if s.countsTime() {
-				_ = s.paint()
+				_ = s.paint() // a failed repaint is retried by the next one
 			}
 
 			s.mu.Unlock()

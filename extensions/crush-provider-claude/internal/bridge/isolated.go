@@ -141,6 +141,8 @@ func (b *Bridge) isolatedOptions(
 
 // runIsolatedSummary runs the query and returns its one terminal event. A panic becomes an error event, never an
 // escape.
+//
+//nolint:funlen // port of the reference; its control flow stays comparable
 func (b *Bridge) runIsolatedSummary(
 	ctx context.Context, host Host, model, piContext, options map[string]any, tag string, tools, allowedTools []string,
 ) (event map[string]any) {
@@ -233,6 +235,8 @@ type isolatedReply struct {
 
 // readIsolatedFrames reads the process's frames until it ends. A non-nil event is the terminal event of a query that
 // was aborted, failed to write, or died.
+//
+//nolint:gocognit // port of the reference; its control flow stays comparable
 func (b *Bridge) readIsolatedFrames(
 	ctx context.Context, client ccproto.Client, writeErr <-chan error, model map[string]any,
 ) (reply isolatedReply, early map[string]any) {
@@ -295,7 +299,7 @@ func assistantFrameText(frame map[string]any) string {
 
 	for _, block := range list(obj(frame[keyMessage])[keyContent]) {
 		if bl := obj(block); str(bl[keyType]) == kindText {
-			text.WriteString(str(bl[kindText]))
+			_, _ = text.WriteString(str(bl[kindText]))
 		}
 	}
 

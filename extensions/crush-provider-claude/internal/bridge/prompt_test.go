@@ -54,7 +54,8 @@ func TestExtractUserPromptBlocksOnlyWhenTheTurnHasAnImage(t *testing.T) {
 		t.Errorf("blocks = %v, want %v", got, want)
 	}
 
-	if got, err := b.extractUserPromptBlocks([]map[string]any{user("plain text")}); got != nil || err != nil {
+	got, err = b.extractUserPromptBlocks([]map[string]any{user("plain text")})
+	if got != nil || err != nil {
 		t.Errorf("a text-only turn = %v, %v; want nil so the caller sends text", got, err)
 	}
 }
@@ -83,7 +84,8 @@ func TestSteerBlocksKeepImagesAndFallBackToText(t *testing.T) {
 		t.Errorf("text steer = %v, %v", got, err)
 	}
 
-	if got, err := b.steerBlocks([]map[string]any{{"role": "assistant", "content": []any{}}}); got != nil || err != nil {
+	got, err = b.steerBlocks([]map[string]any{{"role": "assistant", "content": []any{}}})
+	if got != nil || err != nil {
 		t.Errorf("no trailing user turn = %v, %v", got, err)
 	}
 

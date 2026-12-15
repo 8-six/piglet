@@ -20,7 +20,8 @@ func (fakeHostForPublish) SystemPrompt() (string, error) { return "", nil }
 func (fakeHostForPublish) Mode() string                  { return "print" }
 
 func (h *publishingHost) Publish(channel string, data any) error {
-	h.channel, h.data = channel, data.(map[string]any)
+	h.channel = channel
+	h.data, _ = data.(map[string]any)
 
 	return nil
 }
@@ -45,7 +46,7 @@ func TestPublishRateLimit(t *testing.T) {
 	}
 
 	windows := h.data["windows"].(map[string]any)
-	if windows["five_hour"].(map[string]any)["utilization"] != 0.5 {
+	if mustAs[map[string]any](t, windows["five_hour"])["utilization"] != 0.5 {
 		t.Errorf("windows %v", windows)
 	}
 

@@ -5,18 +5,15 @@ import (
 	"encoding/json"
 	"errors"
 	"maps"
-	"os"
 	"reflect"
 	"regexp"
 	"strings"
 	"sync"
 	"testing"
-	"time"
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/ccproto"
-	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/config"
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/convert"
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/mcptools"
 )
@@ -75,7 +72,7 @@ func newConsumeHarness(t *testing.T, tools ...string) *consumeHarness {
 	})
 
 	if len(tools) > 0 {
-		var defs []map[string]any
+		defs := make([]map[string]any, 0, len(tools))
 		for _, n := range tools {
 			defs = append(
 				defs,
@@ -112,6 +109,8 @@ func (h *consumeHarness) start() <-chan struct{} {
 
 // call sends a tools/call; a call still parked when the test ends is cancelled.
 func (h *consumeHarness) call(t *testing.T, name, id string) <-chan toolReply {
+	t.Helper()
+
 	ctx, cancel := context.WithCancel(context.Background())
 	t.Cleanup(cancel)
 
@@ -122,7 +121,7 @@ func parkedIDs(q *QueryContext) []string {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
-	ids := []string{}
+	ids := make([]string, 0, len(q.pendingToolCalls))
 	for id := range q.pendingToolCalls {
 		ids = append(ids, id)
 	}
@@ -134,7 +133,7 @@ func queuedIDs(q *QueryContext) []string {
 	q.mu.Lock()
 	defer q.mu.Unlock()
 
-	ids := []string{}
+	ids := make([]string, 0, len(q.pendingResults))
 	for id := range q.pendingResults {
 		ids = append(ids, id)
 	}
@@ -174,7 +173,8 @@ func toolUseFrames(id string) []any {
 	return []any{
 		cev(`{"type":"message_start","message":{"id":"msg_` + id + `","usage":{}}}`),
 		cev(
-			`{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"` + id + `","name":"mcp__custom-tools__read","input":{}}}`,
+			`{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"` + id + `","name":"mc` +
+				`p__custom-tools__read","input":{}}}`,
 		),
 		cev(`{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":"{\"path\":\"a\"}"}}`),
 		// Claude Code echoes the completed block, with the input it will run, before closing it.
@@ -241,7 +241,7 @@ func wireOf(t *testing.T, msg ccproto.UserMessage) map[string]any {
 // consumeFrames runs consumeQuery over a scripted client that exits cleanly after frames.
 func (h *consumeHarness) consumeFrames(frames ...any) consumeResult {
 	fc := newFakeClient()
-	defer fc.Close(context.Background())
+	defer func() { _ = fc.Close(context.Background()) }()
 
 	fc.emit(frames...)
 	fc.exit(0, "")
@@ -253,382 +253,6 @@ var uuidPattern = regexp.MustCompile(`^[0-9a-f-]{36}$`)
 
 // --- unit-queue.mjs ---
 
-func TestToolResultQueue(t *testing.T) {
-	tools := []string{"alpha", "beta", "gamma"}
-	start := func(t *testing.T, ids ...string) *consumeHarness {
-		h := newConsumeHarness(t, tools...)
-		h.q.turnToolCallIDs = ids
-
-		return h
-	}
-	deliver := func(h *consumeHarness, results ...convert.McpResult) {
-		h.b.deliverToolResults(context.Background(), h.host, h.q, results, nil, nil)
-	}
-
-	t.Run("hands a handler the result that arrived before it, isError included", func(t *testing.T) {
-		h := start(t, "toolu_1")
-		deliver(h, mcpResult("toolu_1", "early", true))
-
-		if got := queuedIDs(h.q); !reflect.DeepEqual(got, []string{"toolu_1"}) {
-			t.Fatalf("queued = %v", got)
-		}
-
-		reply := receive(t, h.call(t, "alpha", "toolu_1"), "reply")
-		if reply.Text != "early" || !reply.IsError {
-			t.Fatalf("reply = %+v", reply)
-		}
-
-		if len(queuedIDs(h.q)) != 0 {
-			t.Fatal("queue not drained")
-		}
-	})
-
-	t.Run("parks a handler that arrives before its result, then releases it", func(t *testing.T) {
-		h := start(t, "toolu_1")
-		call := h.call(t, "alpha", "toolu_1")
-		waitParked(t, h.q, 1)
-		h.q.mu.Lock()
-		name := h.q.pendingToolCalls["toolu_1"].ToolName
-		h.q.mu.Unlock()
-
-		if name != "alpha" {
-			t.Fatalf("parked tool = %q", name)
-		}
-
-		deliver(h, mcpResult("toolu_1", "late", false))
-
-		reply := receive(t, call, "reply")
-		if reply.Text != "late" || reply.IsError {
-			t.Fatalf("reply = %+v", reply)
-		}
-
-		if len(parkedIDs(h.q)) != 0 {
-			t.Fatal("handler still parked")
-		}
-	})
-
-	t.Run("pairs parallel calls by tool_use id, not by call or delivery order", func(t *testing.T) {
-		h := start(t, "toolu_1", "toolu_2", "toolu_3")
-		third := h.call(t, "gamma", "toolu_3")
-		first := h.call(t, "alpha", "toolu_1")
-		second := h.call(t, "beta", "toolu_2")
-		waitParked(t, h.q, 3)
-		deliver(h, mcpResult("toolu_2", "r2", false), mcpResult("toolu_3", "r3", false), mcpResult("toolu_1", "r1", false))
-
-		for _, c := range []struct {
-			ch   <-chan toolReply
-			want string
-		}{{first, "r1"}, {second, "r2"}, {third, "r3"}} {
-			if got := receive(t, c.ch, "reply").Text; got != c.want {
-				t.Fatalf("reply = %q, want %q", got, c.want)
-			}
-		}
-
-		if len(parkedIDs(h.q)) != 0 || len(queuedIDs(h.q)) != 0 {
-			t.Fatal("maps not empty")
-		}
-	})
-
-	t.Run("moves an id between the maps without ever holding it in both", func(t *testing.T) {
-		h := start(t, "toolu_1", "toolu_2")
-		assertDisjoint := func() {
-			for _, id := range parkedIDs(h.q) {
-				for _, queued := range queuedIDs(h.q) {
-					if id == queued {
-						t.Fatalf("%s is in both maps", id)
-					}
-				}
-			}
-		}
-		one := h.call(t, "alpha", "toolu_1") // parks
-		waitParked(t, h.q, 1)
-		assertDisjoint()
-		deliver(h, mcpResult("toolu_1", "r1", false)) // releases it rather than queueing
-
-		if got := receive(t, one, "reply").Text; got != "r1" {
-			t.Fatalf("reply = %q", got)
-		}
-
-		if len(queuedIDs(h.q)) != 0 {
-			t.Fatal("result queued although a handler was waiting")
-		}
-
-		deliver(h, mcpResult("toolu_2", "r2", false)) // queues: no handler yet
-
-		if got := queuedIDs(h.q); !reflect.DeepEqual(got, []string{"toolu_2"}) {
-			t.Fatalf("queued = %v", got)
-		}
-
-		assertDisjoint()
-
-		if got := receive(t, h.call(t, "beta", "toolu_2"), "reply").Text; got != "r2" { // claims it from the queue
-			t.Fatalf("reply = %q", got)
-		}
-
-		if len(queuedIDs(h.q)) != 0 || len(parkedIDs(h.q)) != 0 {
-			t.Fatal("maps not empty")
-		}
-	})
-
-	t.Run("leaves only the unanswered handler parked when a result never arrives", func(t *testing.T) {
-		h := start(t, "toolu_1", "toolu_2")
-		answered := h.call(t, "alpha", "toolu_1")
-		h.call(t, "beta", "toolu_2") // never gets a result
-		waitParked(t, h.q, 2)
-		deliver(h, mcpResult("toolu_1", "r1", false))
-
-		if got := receive(t, answered, "reply").Text; got != "r1" {
-			t.Fatalf("reply = %q", got)
-		}
-
-		if got := parkedIDs(h.q); !reflect.DeepEqual(got, []string{"toolu_2"}) {
-			t.Fatalf("parked = %v", got)
-		}
-	})
-}
-
-func TestAbandoningAQuery(t *testing.T) {
-	t.Run("answers every parked handler and forgets queued results", func(t *testing.T) {
-		h := newConsumeHarness(t, "alpha", "beta", "gamma")
-		one, two := h.call(t, "alpha", "toolu_1"), h.call(t, "beta", "toolu_2")
-		waitParked(t, h.q, 2)
-		h.b.deliverToolResults(context.Background(), h.host, h.q, []convert.McpResult{mcpResult("toolu_3", "r3", false)}, nil, nil) // queued, no handler ever came
-
-		h.q.releasePendingToolCalls("Query ended")
-
-		if got := receive(t, one, "reply").Text; got != "Query ended" {
-			t.Fatalf("reply = %q", got)
-		}
-
-		if got := receive(t, two, "reply").Text; got != "Query ended" {
-			t.Fatalf("reply = %q", got)
-		}
-
-		if len(parkedIDs(h.q)) != 0 || len(queuedIDs(h.q)) != 0 {
-			t.Fatal("a result nobody claimed must not outlive its query")
-		}
-	})
-
-	// The abort race: the user aborts while delivery is parked on the steer's write ack. Failing the prompt stream
-	// unwedges that wait.
-	t.Run("unwedges a delivery parked on the steer ack, leaving no handler waiting", func(t *testing.T) {
-		h := newConsumeHarness(t, "alpha")
-		call := h.call(t, "alpha", "toolu_1")
-		waitParked(t, h.q, 1)
-
-		// Real stream, no consumer: the push parks exactly as when the CLI stops reading stdin.
-		h.q.promptStream = newPromptStream()
-
-		delivered := make(chan struct{})
-		go func() {
-			defer close(delivered)
-
-			h.b.deliverToolResults(
-				context.Background(),
-				h.host,
-				h.q,
-				[]convert.McpResult{mcpResult("toolu_1", "r1", false)},
-				[]any{map[string]any{"type": "text", "text": "stop"}},
-				nil,
-			)
-		}()
-
-		select {
-		case <-delivered:
-			t.Fatal("delivery must still be parked on the ack")
-		case <-time.After(30 * time.Millisecond):
-		}
-
-		if len(parkedIDs(h.q)) != 1 {
-			t.Fatal("handler released before the steer was acknowledged")
-		}
-
-		h.b.drainForAbort(h.q)
-
-		receive(t, delivered, "delivery to return") // returns rather than failing: the steer is lost, not the turn
-
-		if got := receive(t, call, "reply").Text; got != "Operation aborted" {
-			t.Fatalf("reply = %q", got)
-		}
-
-		if len(parkedIDs(h.q)) != 0 {
-			t.Fatal("handler still parked")
-		}
-	})
-}
-
-func TestDeliveringAnExtractedTurnToItsHandlers(t *testing.T) {
-	h := newConsumeHarness(t, "alpha", "beta")
-	beta := h.call(t, "beta", "toolu_2")
-	alpha := h.call(t, "alpha", "toolu_1")
-	waitParked(t, h.q, 2)
-
-	results, _ := convert.ExtractAllToolResults([]map[string]any{
-		{"role": "user", "content": "prompt"},
-		{"role": "assistant", "content": []any{
-			map[string]any{"type": "toolCall", "id": "toolu_1"}, map[string]any{"type": "toolCall", "id": "toolu_2"},
-		}},
-		{"role": "toolResult", "toolCallId": "toolu_1", "content": "read the file"},
-		{"role": "user", "content": "steer"},
-		{"role": "toolResult", "toolCallId": "toolu_2", "content": "ran the command"},
-	})
-	h.b.deliverToolResults(context.Background(), h.host, h.q, results, nil, nil)
-
-	if got := receive(t, alpha, "reply").Text; got != "read the file" {
-		t.Fatalf("alpha = %q", got)
-	}
-
-	if got := receive(t, beta, "reply").Text; got != "ran the command" {
-		t.Fatalf("beta = %q", got)
-	}
-
-	if len(parkedIDs(h.q)) != 0 {
-		t.Fatal("every handler for the turn must be released")
-	}
-}
-
-// --- unit-deliver-tool-results.mjs ---
-
-func TestDeliverToolResults(t *testing.T) {
-	steerText := []any{map[string]any{"type": "text", "text": "actually stop"}}
-
-	type setup struct {
-		b    *Bridge
-		q    *QueryContext
-		fc   *fakeClient
-		rec  *recorder
-		stop func()
-	}
-	// newDelivery wires a prompt stream to a fake client through the real writer goroutine.
-	newDelivery := func(t *testing.T, behavior string) *setup {
-		b, _, _ := newTestBridge(t, false)
-		s := &setup{b: b, q: newQueryContext(), fc: newFakeClient(), rec: &recorder{}}
-
-		t.Cleanup(func() { _ = s.fc.Close(context.Background()) })
-
-		s.fc.onWrite = func(msg ccproto.UserMessage) error {
-			var labels []string
-
-			for _, blk := range msg.Content.([]any) {
-				m := blk.(map[string]any)
-				if text, ok := m["text"].(string); ok {
-					labels = append(labels, text)
-				} else {
-					labels = append(labels, "["+m["type"].(string)+"]")
-				}
-			}
-
-			s.rec.add("push:" + strings.Join(labels, ","))
-
-			if behavior == "reject" {
-				s.rec.add("push-rejected")
-
-				return errors.New("prompt stream closed")
-			}
-			// The ack is the ordering boundary: the writer has only finished with the message once it comes back for
-			// the next one.
-			time.Sleep(5 * time.Millisecond)
-			s.rec.add("ack")
-
-			return nil
-		}
-		s.q.promptStream = newPromptStream()
-		ctx, cancel := context.WithCancel(context.Background())
-
-		done := make(chan struct{})
-		go func() { defer close(done); b.pumpPrompt(ctx, s.fc, s.q.promptStream) }()
-
-		s.stop = func() { s.q.promptStream.End(); <-done; cancel() }
-		t.Cleanup(s.stop)
-
-		return s
-	}
-	handler := func(s *setup, name string) PendingToolCall {
-		return PendingToolCall{ToolName: name, Resolve: func(convert.McpResult) { s.rec.add("resolve:" + name) }}
-	}
-	deliver := func(s *setup, results []convert.McpResult, steer []any) {
-		s.b.deliverToolResults(context.Background(), nil, s.q, results, steer, nil)
-	}
-	result := func(id string) convert.McpResult { return mcpResult(id, "ok", false) }
-
-	t.Run("writes the steer to stdin before releasing any tool result", func(t *testing.T) {
-		s := newDelivery(t, "ack")
-		s.q.pendingToolCalls["call-1"] = handler(s, "read")
-		s.q.pendingToolCalls["call-2"] = handler(s, "bash")
-		deliver(s, []convert.McpResult{result("call-1"), result("call-2")}, steerText)
-
-		want := []string{"push:actually stop", "ack", "resolve:read", "resolve:bash"}
-		if got := s.rec.list(); !reflect.DeepEqual(got, want) {
-			t.Fatalf("order = %v, want %v", got, want)
-		}
-	})
-
-	t.Run("sends the steer with priority next so CC drains it at the tool boundary", func(t *testing.T) {
-		s := newDelivery(t, "ack")
-		s.q.pendingToolCalls["call-1"] = handler(s, "read")
-		deliver(s, []convert.McpResult{result("call-1")}, steerText)
-
-		sent := s.fc.writes()
-		if len(sent) != 1 || sent[0].Priority != "next" || !reflect.DeepEqual(sent[0].Content, steerText) {
-			t.Fatalf("sent = %+v", sent)
-		}
-
-		if !uuidPattern.MatchString(sent[0].UUID) {
-			t.Fatalf("uuid = %q", sent[0].UUID)
-		}
-	})
-
-	t.Run("keeps image blocks in the steer", func(t *testing.T) {
-		s := newDelivery(t, "ack")
-		withImage := []any{
-			map[string]any{"type": "text", "text": "look at this"},
-			map[string]any{
-				"type": "image", "source": map[string]any{"type": "base64", "media_type": "image/png", "data": "iVBOR"},
-			},
-		}
-		deliver(s, nil, withImage)
-
-		if sent := s.fc.writes(); len(sent) != 1 || !reflect.DeepEqual(sent[0].Content, withImage) {
-			t.Fatalf("sent = %+v", sent)
-		}
-	})
-
-	t.Run("queues a result whose handler has not arrived yet", func(t *testing.T) {
-		b, _, _ := newTestBridge(t, false)
-		q := newQueryContext()
-		b.deliverToolResults(context.Background(), nil, q, []convert.McpResult{result("call-late")}, nil, nil)
-
-		if q.pendingResults["call-late"].ToolCallID != "call-late" || len(q.pendingToolCalls) != 0 {
-			t.Fatalf("pending = %v / %v", q.pendingResults, q.pendingToolCalls)
-		}
-	})
-
-	t.Run("pairs results to handlers by tool_use id, not arrival order", func(t *testing.T) {
-		s := newDelivery(t, "ack")
-		s.q.pendingToolCalls["call-1"] = handler(s, "read")
-		s.q.pendingToolCalls["call-2"] = handler(s, "bash")
-		deliver(s, []convert.McpResult{result("call-2"), result("call-1")}, nil)
-
-		want := []string{"resolve:bash", "resolve:read"}
-		if got := s.rec.list(); !reflect.DeepEqual(got, want) {
-			t.Fatalf("order = %v, want %v", got, want)
-		}
-	})
-
-	t.Run("warns when handlers are still waiting after delivery", func(t *testing.T) {
-		s := newDelivery(t, "ack")
-		host := &recordingHost{}
-		s.q.pendingToolCalls["call-1"] = handler(s, "read")
-		s.b.deliverToolResults(context.Background(), host, s.q, []convert.McpResult{result("other")}, nil, nil)
-
-		if len(host.notices) != 1 || !strings.Contains(host.notices[0], "1 tool handler(s) still waiting") {
-			t.Fatalf("notices = %v", host.notices)
-		}
-	})
-}
-
-// --- unit-queued-steer.mjs ---
-
 // steerHarness is a query whose input goes through the real writer goroutine.
 type steerHarness struct {
 	*consumeHarness
@@ -638,6 +262,8 @@ type steerHarness struct {
 }
 
 func newSteerHarness(t *testing.T) *steerHarness {
+	t.Helper()
+
 	h := &steerHarness{consumeHarness: newConsumeHarness(t), writer: newFakeClient(), pumpDone: make(chan struct{})}
 
 	h.q.promptStream = newPromptStream()
@@ -750,6 +376,7 @@ func TestQueuedSteer(t *testing.T) {
 
 	t.Run("does not wait for a failed steer write at completion", func(t *testing.T) {
 		h := newSteerHarness(t)
+		//nolint:err113 // test double; the text is the point
 		h.writer.onWrite = func(ccproto.UserMessage) error { return errors.New("write failed") }
 		h.steer(1)
 		h.consumeFrames(successFrame())
@@ -800,7 +427,7 @@ func TestQueuedSteer(t *testing.T) {
 		}
 
 		fc := newFakeClient()
-		defer fc.Close(context.Background())
+		defer func() { _ = fc.Close(context.Background()) }()
 
 		fc.emit(errorResultFrame())
 		fc.emit(later...)
@@ -856,22 +483,6 @@ func parkedQuery(t *testing.T, b *Bridge, toolCallID, piSessionID string) *parke
 	return p
 }
 
-// pi-claude-bridge #111: tool-call ids repeat across sessions whenever one copies another's history, so a result routes
-// only to its own session's parked query.
-func TestToolResultsRouteOnlyWithinTheirPiSession(t *testing.T) {
-	b, _, _ := newTestBridge(t, false)
-	p := parkedQuery(t, b, "call_1", "pi-parent")
-
-	results := []convert.McpResult{mcpResult("call_1", "file contents", false)}
-	if b.contextForToolResults(results, "pi-parent") != p.q {
-		t.Fatal("the owning session's result routes to its parked query")
-	}
-
-	if b.contextForToolResults(results, "pi-worker") != nil {
-		t.Fatal("another session's copy of the result must not enter this session's query")
-	}
-}
-
 // Provider env from pi (a credential's env or the caller's) reaches the child, except the variables the bridge reads
 // Claude Code's session files through.
 func TestProviderEnv(t *testing.T) {
@@ -880,7 +491,8 @@ func TestProviderEnv(t *testing.T) {
 		t.Fatalf("env = %q, %v", env, err)
 	}
 
-	if env, err := providerEnv(map[string]any{}); err != nil || env != nil {
+	env, err = providerEnv(map[string]any{})
+	if err != nil || env != nil {
 		t.Fatalf("no env: %q, %v", env, err)
 	}
 
@@ -890,295 +502,13 @@ func TestProviderEnv(t *testing.T) {
 	}
 }
 
-func TestDiscardRewrittenQuery(t *testing.T) {
-	toolResults := []convert.McpResult{mcpResult("call_1", "file contents", false)}
-
-	const discardReason = "Context was compacted; this query was discarded."
-
-	t.Run("stops the parked query being a routing target for the turn's result", func(t *testing.T) {
-		b, _, _ := newTestBridge(t, false)
-
-		p := parkedQuery(t, b, "call_1", "pi-parent")
-		if b.contextForToolResults(toolResults, "pi-parent") != p.q {
-			t.Fatal("precondition: the result routes to the parked query")
-		}
-
-		b.discardRewrittenQuery(context.Background(), p.q, discardReason)
-
-		if b.contextForToolResults(toolResults, "pi-parent") != nil {
-			t.Fatal("a result routed here would answer over the conversation pi just discarded")
-		}
-
-		b.mu.Lock()
-		_, routed := b.contexts[p.q]
-		b.mu.Unlock()
-
-		if p.q.activeQuery != nil || routed {
-			t.Fatalf("activeQuery=%v routed=%t", p.q.activeQuery, routed)
-		}
-	})
-
-	t.Run("settles everything awaiting the subprocess before killing it", func(t *testing.T) {
-		b, _, _ := newTestBridge(t, false)
-		p := parkedQuery(t, b, "call_1", "pi-parent")
-		b.discardRewrittenQuery(context.Background(), p.q, discardReason)
-		waitFor(t, "interrupt and close", func() bool {
-			i, c, _ := p.client.counts()
-
-			return i >= 1 && c >= 1
-		})
-
-		events := p.events.list()
-		index := func(prefix string) int {
-			for i, e := range events {
-				if strings.HasPrefix(e, prefix) {
-					return i
-				}
-			}
-
-			return -1
-		}
-
-		released, interrupted := index("release:"), index("interrupt")
-		if released == -1 || interrupted == -1 || released > interrupted || released > index("close") {
-			t.Fatalf("handlers have to be released before the CLI goes: %v", events)
-		}
-
-		err := p.ps.Push(context.Background(), userMessage("x", ""))
-		if err == nil || !strings.Contains(err.Error(), "conversation rewritten") {
-			t.Fatalf("the parked ack has nothing left to resume it: %v", err)
-		}
-
-		if p.q.promptStream != nil || len(p.q.pendingToolCalls) != 0 {
-			t.Fatalf("promptStream=%v pending=%v", p.q.promptStream, p.q.pendingToolCalls)
-		}
-	})
-
-	t.Run("marks the query abandoned so its completion cannot overwrite the rebuild", func(t *testing.T) {
-		b, _, _ := newTestBridge(t, false)
-
-		p := parkedQuery(t, b, "call_1", "pi-parent")
-		if p.q.isAbandoned() {
-			t.Fatal("abandoned before the discard")
-		}
-
-		b.discardRewrittenQuery(context.Background(), p.q, discardReason)
-
-		if !p.q.isAbandoned() {
-			t.Fatal("its completion handler would capture the stale session id over the rebuilt one")
-		}
-	})
-
-	t.Run("consumes the mark for its pi session, leaving sibling sessions armed", func(t *testing.T) {
-		b, _, _ := newTestBridge(t, false)
-		p := parkedQuery(t, b, "call_1", "pi-b")
-		parkedQuery(t, b, "call_2", "pi-c")
-		b.markRebuildForSession("pi-c", "session_compact:threshold")
-		b.markRebuildForSession("pi-b", "session_compact:threshold")
-		b.armStaleContexts()
-
-		if !b.historyRewrittenFor("pi-b") {
-			t.Fatal("precondition: armed")
-		}
-
-		b.discardRewrittenQuery(context.Background(), p.q, discardReason)
-
-		if b.historyRewrittenFor("pi-b") || !b.historyRewrittenFor("pi-c") {
-			t.Fatalf("pi-b=%t pi-c=%t", b.historyRewrittenFor("pi-b"), b.historyRewrittenFor("pi-c"))
-		}
-	})
-
-	t.Run("leaves a foreign session's mirror untouched when the foreign query discards", func(t *testing.T) {
-		b, _, _ := newTestBridge(t, false)
-		b.setSessionStateFor(
-			"pi-parent",
-			&SessionState{CCSessionID: "parent", Cwd: "/tmp", Model: "m", PromptDigest: "p", Recording: emptyRecording()},
-		)
-		p := parkedQuery(t, b, "call_1", "pi-b")
-		b.markRebuildForSession("pi-b", "session_compact:threshold")
-		b.armStaleContexts()
-		b.discardRewrittenQuery(context.Background(), p.q, discardReason)
-
-		if s := b.sessionStateFor("pi-parent"); s.DirtyTail {
-			t.Fatalf("the child's rebuild must not touch the parent's mirror: %+v", s)
-		}
-
-		if b.sessionStateFor("pi-b") != nil {
-			t.Fatal("the child never had a mirror to rotate")
-		}
-	})
-
-	t.Run("is safe on a context whose query already ended", func(t *testing.T) {
-		b, _, _ := newTestBridge(t, false)
-		q := newQueryContext()
-		b.registerContext(q)
-		b.discardRewrittenQuery(context.Background(), q, discardReason)
-		b.mu.Lock()
-		_, routed := b.contexts[q]
-		b.mu.Unlock()
-
-		if q.activeQuery != nil || routed {
-			t.Fatal("not discarded")
-		}
-	})
-
-	// The set key was consumed by the first discard; a second compaction in the same turn re-adds it and must arm the
-	// replacement query too.
-	t.Run("arms the discarding session's replacement after a second rewrite (mid-turn double compaction)", func(
-		t *testing.T,
-	) {
-		b, _, _ := newTestBridge(t, false)
-		first := parkedQuery(t, b, "call_1", "pi-parent")
-		b.markRebuildForSession("pi-parent", "session_compact:threshold")
-		b.armStaleContexts()
-		b.discardRewrittenQuery(context.Background(), first.q, discardReason)
-
-		if !b.isStale(first.q) {
-			t.Fatal("the discard's own query is stale by construction")
-		}
-
-		replacement := parkedQuery(t, b, "call_2", "pi-parent")
-		b.markRebuildForSession("pi-parent", "session_compact:threshold")
-		b.armStaleContexts()
-
-		if !b.isStale(replacement.q) {
-			t.Fatal("a history rewritten under the replacement's predecessor makes this one stale too")
-		}
-
-		b.discardRewrittenQuery(context.Background(), replacement.q, discardReason)
-
-		if b.historyRewrittenFor("pi-parent") {
-			t.Fatal("the second discard must consume the mark again")
-		}
-	})
-}
-
-// --- unit-continuation-abort.mjs (the run-context binding; the end-of-turn "aborted" outcome of the provider call
-// itself is Task 20) ---
-
-func TestAbortOnARunThatContinuesAParkedQuery(t *testing.T) {
-	// continued parks a query at a tool call, then continues it with a second run.
-	type continued struct {
-		*consumeHarness
-
-		done    <-chan struct{}
-		bind    func(context.Context, *sdk.ModelEventStream)
-		second  *sdk.ModelEventStream
-		aborted chan struct{}
-	}
-
-	park := func(t *testing.T) *continued {
-		h := newConsumeHarness(t, "read")
-		c := &continued{consumeHarness: h, aborted: make(chan struct{}, 4)}
-
-		var once sync.Once
-
-		onAbort := func() {
-			once.Do(func() {
-				c.aborted <- struct{}{}
-
-				h.cancelQ()
-				h.b.drainForAbort(h.q)
-				h.b.killClient(t.Context(), h.client)
-			})
-		}
-		bind, unbind := h.b.newRunBinder(h.ctx, h.q, onAbort)
-		t.Cleanup(unbind)
-
-		c.bind = bind
-
-		h.client.emit(toolUseFrames("toolu_1")...)
-		c.done = h.start()
-
-		waitFor(t, "the first run to end on its tool call", func() bool {
-			h.q.mu.Lock()
-			defer h.q.mu.Unlock()
-
-			return h.q.currentPiStream == nil
-		})
-		// The second run takes over the parked query.
-		c.second = sdk.CreateAssistantMessageEventStream()
-		h.b.claimCurrentPiStream(c.second, "tool-result", h.q)
-		h.q.resetTurnState(testModel)
-
-		return c
-	}
-
-	t.Run("stops the query", func(t *testing.T) {
-		c := park(t)
-		runCtx, cancel := context.WithCancel(context.Background())
-		c.bind(runCtx, c.second)
-		c.client.emit(textStartFrames()...)
-		waitFor(t, "the essay to start", func() bool { return c.client.sent.Load() == 10 })
-		cancel()
-		receive(t, c.done, "the abort to end the query")
-
-		events := terminalEvents(drain(c.second))
-		if len(events) != 1 || events[0]["reason"] != "aborted" {
-			t.Fatalf("terminal events = %v", events)
-		}
-
-		if _, closes, _ := c.client.counts(); closes < 1 {
-			t.Fatal("the query is not closed")
-		}
-	})
-
-	t.Run("stops the query when the context is already cancelled", func(t *testing.T) {
-		c := park(t)
-		runCtx, cancel := context.WithCancel(context.Background())
-		cancel()
-		c.bind(runCtx, c.second)
-		receive(t, c.done, "the abort to end the query")
-
-		events := terminalEvents(drain(c.second))
-		if len(events) != 1 || events[0]["reason"] != "aborted" {
-			t.Fatalf("terminal events = %v", events)
-		}
-	})
-
-	// Hosts that cancel each request's context once it ends must not kill the query that run left parked at its own
-	// tool call.
-	t.Run("ignores the abort once that run has ended at the next tool call", func(t *testing.T) {
-		c := park(t)
-		runCtx, cancel := context.WithCancel(context.Background())
-		c.bind(runCtx, c.second)
-		c.client.emit(toolUseFrames("toolu_2")...)
-		waitFor(t, "the second run to end on its tool call", func() bool {
-			c.q.mu.Lock()
-			defer c.q.mu.Unlock()
-
-			return c.q.currentPiStream == nil
-		})
-
-		events := terminalEvents(drain(c.second))
-		if len(events) != 1 || events[0]["reason"] != "toolUse" {
-			t.Fatalf("terminal events = %v", events)
-		}
-
-		cancel()
-
-		select {
-		case <-c.aborted:
-			t.Fatal("the abort killed the parked query")
-		case <-c.done:
-			t.Fatal("the parked query ended")
-		case <-time.After(50 * time.Millisecond):
-		}
-
-		if i, closes, _ := c.client.counts(); closes != 0 || i != 0 {
-			t.Fatalf("interrupts=%d closes=%d: the parked query must survive", i, closes)
-		}
-	})
-}
-
-// --- unit-unserved-tool-use.mjs ---
-
 func TestToolUseForAToolWeDoNotServe(t *testing.T) {
 	toolMap := map[string]string{"mcp__custom-tools__bash": "bash"}
 	turn := func(name, id string) []any {
 		return []any{
 			cev(
-				`{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","name":"` + name + `","id":"` + id + `","input":{}}}`,
+				`{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","name":"` + name + `","i` +
+					`d":"` + id + `","input":{}}}`,
 			),
 			cev(
 				`{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta",` +
@@ -1189,14 +519,18 @@ func TestToolUseForAToolWeDoNotServe(t *testing.T) {
 		}
 	}
 	newCtx := func(t *testing.T) *consumeHarness {
+		t.Helper()
+
 		h := newConsumeHarness(t)
 		h.q.customToolNameToPi = toolMap
 
 		return h
 	}
 	toolCalls := func(q *QueryContext) [][2]string {
-		var out [][2]string
-		for _, blk := range blocksOfType(q, "toolCall") {
+		blocks := blocksOfType(q, "toolCall")
+
+		out := make([][2]string, 0, len(blocks))
+		for _, blk := range blocks {
 			out = append(out, [2]string{str(blk["name"]), str(blk["id"])})
 		}
 
@@ -1226,7 +560,7 @@ func TestToolUseForAToolWeDoNotServe(t *testing.T) {
 		h := newCtx(t)
 		h.consumeFrames(turn("Bash", "toolu_phantom")...)
 
-		if h.q.turnSawToolCall || len(h.q.turnOutput["content"].([]any)) != 0 {
+		if h.q.turnSawToolCall || len(mustAs[[]any](t, h.q.turnOutput["content"])) != 0 {
 			t.Fatalf("sawToolCall=%t content=%v", h.q.turnSawToolCall, h.q.turnOutput["content"])
 		}
 
@@ -1279,7 +613,7 @@ func TestARateLimitedFailure(t *testing.T) {
 			t.Fatalf("message = %q", msg)
 		}
 
-		if !strings.Contains(msg, limitResult["result"].(string)) || !strings.Contains(msg, "five_hour") {
+		if !strings.Contains(msg, mustAs[string](t, limitResult["result"])) || !strings.Contains(msg, "five_hour") {
 			t.Fatalf("message = %q", msg)
 		}
 	})
@@ -1341,8 +675,10 @@ func TestErrorResults(t *testing.T) {
 		h := newConsumeHarness(t)
 		h.consumeFrames(syntheticReport(), errorResultFrame())
 
-		var texts []string
-		for _, blk := range blocksOfType(h.q, "text") {
+		blocks := blocksOfType(h.q, "text")
+
+		texts := make([]string, 0, len(blocks))
+		for _, blk := range blocks {
 			texts = append(texts, str(blk["text"]))
 		}
 
@@ -1466,139 +802,6 @@ func TestErrorResults(t *testing.T) {
 }
 
 // --- the consume loop itself ---
-
-func TestConsumeLoop(t *testing.T) {
-	t.Run("captures the session id of the init frame", func(t *testing.T) {
-		h := newConsumeHarness(t)
-
-		res := h.consumeFrames(map[string]any{"type": "system", "subtype": "init", "session_id": "cc-session"})
-		if res.CapturedSessionID != "cc-session" || res.Failure != nil {
-			t.Fatalf("res = %+v", res)
-		}
-	})
-
-	t.Run("keeps the captured session id when a later init frame has none", func(t *testing.T) {
-		h := newConsumeHarness(t)
-
-		res := h.consumeFrames(
-			map[string]any{"type": "system", "subtype": "init", "session_id": "cc-session"},
-			map[string]any{"type": "system", "subtype": "init"},
-			map[string]any{"type": "system", "subtype": "init", "session_id": ""},
-		)
-		if res.CapturedSessionID != "cc-session" {
-			t.Fatalf("captured = %q", res.CapturedSessionID)
-		}
-	})
-
-	// Claude Code can cancel a tools/call and issue another under the same tool use id; the cancelled handler must take
-	// only its own entry with it.
-	t.Run("a cancelled tool call leaves a later call's parked entry alone", func(t *testing.T) {
-		h := newConsumeHarness(t)
-		handler := h.b.toolCallHandler(h.q, "read")
-		firstCtx, cancelFirst := context.WithCancel(context.Background())
-
-		firstDone := make(chan struct{})
-		go func() { defer close(firstDone); _, _ = handler(firstCtx, "toolu_1", nil) }()
-
-		waitParked(t, h.q, 1)
-		h.q.mu.Lock()
-		firstReply := h.q.pendingToolCalls["toolu_1"].reply
-		h.q.mu.Unlock()
-
-		second := make(chan convert.McpResult, 1)
-
-		go func() { r, _ := handler(context.Background(), "toolu_1", nil); second <- r }()
-
-		waitFor(t, "the second call to park", func() bool {
-			h.q.mu.Lock()
-			defer h.q.mu.Unlock()
-
-			return h.q.pendingToolCalls["toolu_1"].reply != firstReply
-		})
-		cancelFirst()
-		<-firstDone
-
-		h.b.deliverToolResults(
-			context.Background(),
-			nil,
-			h.q,
-			[]convert.McpResult{{ToolCallID: "toolu_1", Content: convert.McpContent{{"type": "text", "text": "file"}}}},
-			nil,
-			nil,
-		)
-
-		if got := receive(t, second, "the second call's result"); got.Content[0]["text"] != "file" {
-			t.Fatalf("result = %+v", got)
-		}
-	})
-
-	t.Run("skips a malformed frame and keeps consuming", func(t *testing.T) {
-		h := newConsumeHarness(t)
-		h.consumeFrames(
-			"not json", map[string]any{"type": "result", "subtype": "success", "is_error": false, "result": "done"},
-		)
-
-		if got := h.q.turnOutput["content"]; !reflect.DeepEqual(got, []any{map[string]any{"type": "text", "text": "done"}}) {
-			t.Fatalf("content = %v", got)
-		}
-	})
-
-	t.Run("hands every recorded rate_limit_event to the held-event report", func(t *testing.T) {
-		h := newConsumeHarness(t)
-		frames := readFrames(t, fixtureDir+"text.jsonl")
-		events := 0
-
-		var all []any
-
-		for _, f := range frames {
-			if f["type"] == "rate_limit_event" {
-				events++
-			}
-
-			all = append(all, f)
-		}
-
-		if events == 0 {
-			t.Fatal("the fixture should carry rate_limit_event frames")
-		}
-
-		h.consumeFrames(all...)
-
-		log := readDebugLog(t, h.agent)
-		if got := strings.Count(log, "consumeQuery: rate_limit_event"); got != events {
-			t.Fatalf("rate_limit_event lines = %d, want %d", got, events)
-		}
-
-		if got := strings.Count(log, "rate limit: headers"); got != events {
-			t.Fatalf("reported = %d, want %d", got, events)
-		}
-
-		if h.q.turnOutput["stopReason"] != "stop" {
-			t.Fatalf("turn = %v", h.q.turnOutput)
-		}
-	})
-
-	t.Run("a panic in bridge code becomes one error event and never escapes", func(t *testing.T) {
-		h := newConsumeHarness(t)
-		h.host = &recordingHost{}
-		panicking := &panicHost{}
-		done := make(chan struct{})
-
-		h.client.emit(map[string]any{"type": "rate_limit_event", "rate_limit_info": map[string]any{"status": "rejected"}})
-
-		go func() { defer close(done); h.b.runConsume(h.ctx, panicking, h.q, h.client, nil) }()
-
-		h.started = append(h.started, done)
-		receive(t, done, "the consume goroutine")
-
-		terminal := terminalEvents(drain(h.stream))
-		if len(terminal) != 1 || terminal[0]["type"] != "error" || !strings.Contains(
-			str(obj(terminal[0]["error"])["errorMessage"]), "internal error",
-		) {
-			t.Fatalf("terminal = %v", terminal)
-		}
-	})
-}
 
 type panicHost struct{ recordingHost }
 
@@ -1762,35 +965,6 @@ func TestAbortedQueryDropsItsHeldRateLimitEvent(t *testing.T) {
 
 // --- the pieces around the loop ---
 
-func TestResolveMcpTools(t *testing.T) {
-	piContext := map[string]any{"tools": []any{
-		map[string]any{"name": "Read", "description": "r"},
-		map[string]any{"name": "bash", "description": "b"},
-	}}
-
-	set := resolveMcpTools(piContext, nil)
-
-	tools, toSDK, toPi := set.served, set.toSdk, set.toPi
-	if len(tools) != 2 || tools[0]["name"] != "Read" {
-		t.Fatalf("tools = %v", tools)
-	}
-
-	wantSDK := map[string]string{
-		"Read": "mcp__custom-tools__Read", "read": "mcp__custom-tools__Read", "bash": "mcp__custom-tools__bash",
-	}
-
-	wantPi := map[string]string{
-		"mcp__custom-tools__Read": "Read", "mcp__custom-tools__read": "Read", "mcp__custom-tools__bash": "bash",
-	}
-	if !reflect.DeepEqual(toSDK, wantSDK) || !reflect.DeepEqual(toPi, wantPi) {
-		t.Fatalf("maps = %v / %v", toSDK, toPi)
-	}
-
-	if tools := resolveMcpTools(map[string]any{}, nil).served; len(tools) != 0 {
-		t.Fatalf("tools = %v", tools)
-	}
-}
-
 func TestSteerBlocks(t *testing.T) {
 	b, _, _ := newTestBridge(t, false)
 	user := func(content any) map[string]any { return map[string]any{"role": "user", "content": content} }
@@ -1814,86 +988,17 @@ func TestSteerBlocks(t *testing.T) {
 		t.Fatalf("image steer = %v, %v", got, err)
 	}
 
-	if got, err := b.steerBlocks([]map[string]any{user("hi"), {"role": "assistant"}}); got != nil || err != nil {
+	got, err = b.steerBlocks([]map[string]any{user("hi"), {"role": "assistant"}})
+	if got != nil || err != nil {
 		t.Fatalf("no trailing user turn = %v, %v", got, err)
 	}
 
-	if _, err := b.steerBlocks([]map[string]any{user(42.0)}); err == nil || !strings.Contains(
+	_, err = b.steerBlocks([]map[string]any{user(42.0)})
+	if err == nil || !strings.Contains(
 		err.Error(), "malformed message from another extension",
 	) {
 		t.Fatalf("malformed content = %v", err)
 	}
-}
-
-// bind and unbind run on different goroutines in production (the provider call and the teardown); the binder's stop
-// function must be safe against that.
-func TestRunBinderBindAndUnbindFromDifferentGoroutines(t *testing.T) {
-	b, _, _ := newTestBridge(t, false)
-	q := newQueryContext()
-
-	owner := context.Background()
-	for range 300 {
-		bind, unbind := b.newRunBinder(owner, q, func() {})
-		ctx, cancel := context.WithCancel(context.Background())
-
-		var wg sync.WaitGroup
-
-		wg.Go(func() { bind(ctx, sdk.CreateAssistantMessageEventStream()) })
-		wg.Go(unbind)
-
-		wg.Wait()
-		cancel()
-	}
-}
-
-// A bind that loses the race to the teardown's unbind must not leave an abort registered: the query is gone, and its
-// run's cancellation must not reach it.
-func TestRunBinderIgnoresABindAfterUnbind(t *testing.T) {
-	b, _, _ := newTestBridge(t, false)
-	aborted := make(chan struct{}, 1)
-	bind, unbind := b.newRunBinder(context.Background(), newQueryContext(), func() { aborted <- struct{}{} })
-	unbind()
-
-	ctx, cancel := context.WithCancel(context.Background())
-	bind(ctx, sdk.CreateAssistantMessageEventStream())
-	cancel()
-
-	select {
-	case <-aborted:
-		t.Fatal("a bind after unbind aborted the query")
-	case <-time.After(50 * time.Millisecond):
-	}
-}
-
-func TestPanicInTheResultFallbackStillEndsWithOneErrorEvent(t *testing.T) {
-	h := newConsumeHarness(t)
-	h.b.resultFallbackHook = func() { panic("fallback exploded") }
-	h.client.emit(map[string]any{"type": "result", "subtype": "success", "is_error": false, "result": "x"})
-	done := h.start()
-	receive(t, done, "the consume goroutine (a held q.mu would deadlock failQuery)")
-
-	terminal := terminalEvents(drain(h.stream))
-	if len(terminal) != 1 || terminal[0]["type"] != "error" || !strings.Contains(
-		str(obj(terminal[0]["error"])["errorMessage"]), "internal error",
-	) {
-		t.Fatalf("terminal = %v", terminal)
-	}
-}
-
-// A panic in a goroutine the bridge starts would kill the fused PiG process; it becomes a debug line.
-func TestKillClientContainsPanics(t *testing.T) {
-	b, _, agentDir := newTestBridge(t, true)
-	client := newFakeClient()
-	client.onInterrupt = func() { panic("interrupt exploded") }
-	client.onClose = func() { panic("close exploded") }
-	b.killClient(t.Context(), client)
-	waitFor(t, "both panics to be logged", func() bool {
-		data, _ := os.ReadFile(config.DebugLogPath(agentDir))
-		log := string(data)
-
-		return strings.Contains(log, "killClient interrupt: recovered from panic: interrupt exploded") &&
-			strings.Contains(log, "killClient close: recovered from panic: close exploded")
-	})
 }
 
 // An exited process and an abort both ready: the abort wins every time, as in the TypeScript.

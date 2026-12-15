@@ -27,7 +27,7 @@ func cloneFile(src, dst string, perm os.FileMode) (method string, ok bool, err e
 	closeErr := out.Close()
 
 	if cloneErr != nil {
-		_ = os.Remove(dst)
+		_ = os.Remove(dst) // best-effort cleanup; the file may already be gone
 
 		if unsupported(cloneErr) {
 			return "", false, nil

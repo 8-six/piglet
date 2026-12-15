@@ -39,7 +39,7 @@ func (s *session) openCheckpoints() {
 func (s *session) checkpointsInput(input string) bool {
 	if keybinds.OpensCheckpoints(input) {
 		s.closeViewer()
-		_ = s.paint()
+		_ = s.paint() // a failed repaint is retried by the next one
 
 		return true
 	}
@@ -71,7 +71,7 @@ func (s *session) checkpointsInput(input string) bool {
 	}
 
 	s.mouse.clearSelection()
-	_ = s.paint()
+	_ = s.paint() // a failed repaint is retried by the next one
 
 	return true
 }

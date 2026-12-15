@@ -65,7 +65,8 @@ func settingsPage(file, source string) Tab {
 			{Title: "Tools and context", Fields: []TabField{
 				{
 					Key: "provider.webTools", Label: "Web search and fetch", Type: typeBool, Default: true,
-					Help: "On Claude models, Claude Code runs web_search and web_fetch with its own WebSearch and WebFetch; off, crush-web-tools runs them.",
+					Help: "On Claude models, Claude Code runs web_search and web_fetch with its own WebSearch and " +
+						"WebFetch; off, crush-web-tools runs them.",
 				},
 				{
 					Key: "provider.strictMcpConfig", Label: "Strict MCP config", Type: typeBool, Default: true,
@@ -80,7 +81,8 @@ func settingsPage(file, source string) Tab {
 	}
 
 	// Account profiles are defined by hand (a name and a Claude config directory each); the page picks the default.
-	if cfg, err := accounts.Load(source); err == nil && len(cfg.Profiles) > 0 {
+	cfg, err := accounts.Load(source)
+	if err == nil && len(cfg.Profiles) > 0 {
 		group := TabGroup{Title: "Account", Fields: []TabField{{
 			Key: "accounts.default", Label: "Default account", Type: typeString, Default: "",
 			Help: "One of " + joinNames(cfg.Names()) + ". Workspaces choose their own with /claude account.",

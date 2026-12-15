@@ -37,7 +37,7 @@ func TestQueryContextClass(t *testing.T) {
 		c.mu.Unlock()
 
 		content := c.turnOutput["content"].([]any)
-		if len(content) != 1 || content[0].(map[string]any)["text"] != "hello" {
+		if len(content) != 1 || mustAs[map[string]any](t, content[0])["text"] != "hello" {
 			t.Fatalf("content = %v", content)
 		}
 
@@ -61,7 +61,8 @@ func TestQueryContextClass(t *testing.T) {
 		c.turnStreamMessageID, c.turnStreamBlockStart = "msg_1", 3
 		c.resetTurnState(fakeModel)
 
-		if c.turnStarted || c.turnSawToolCall || c.turnStreamOpen || c.turnStreamMessageID != "" || c.turnStreamBlockStart != 0 {
+		if c.turnStarted || c.turnSawToolCall || c.turnStreamOpen || c.turnStreamMessageID != "" ||
+			c.turnStreamBlockStart != 0 {
 			t.Fatalf("turn state not reset: %+v", c)
 		}
 	})
@@ -86,7 +87,8 @@ func TestQueryContextClass(t *testing.T) {
 		beforeMs := time.Now().UnixMilli()
 
 		m := newAssistantOutput(fakeModel, "", "stop", "")
-		if m["role"] != "assistant" || m["api"] != "anthropic" || m["provider"] != "anthropic" || m["model"] != "test-model" || m["stopReason"] != "stop" {
+		if m["role"] != "assistant" || m["api"] != "anthropic" || m["provider"] != "anthropic" || m["model"] != "tes"+
+			"t-model" || m["stopReason"] != "stop" {
 			t.Fatalf("m = %v", m)
 		}
 
@@ -235,7 +237,8 @@ func TestMakePromptStream(t *testing.T) {
 			t.Fatalf("m = %+v", m)
 		}
 
-		if b, err := m.MarshalJSON(); err != nil || !strings.Contains(string(b), `"parent_tool_use_id":null`) {
+		b, err := m.MarshalJSON()
+		if err != nil || !strings.Contains(string(b), `"parent_tool_use_id":null`) {
 			t.Fatalf("json = %s, err = %v", b, err)
 		}
 	})
@@ -275,7 +278,7 @@ func TestMakePromptStream(t *testing.T) {
 			time.Sleep(time.Millisecond)
 		}
 
-		ps.Fail(errors.New("query ended"))
+		ps.Fail(errors.New("query ended")) //nolint:err113 // test double; the text is the point
 
 		for name, ch := range map[string]<-chan error{
 			"inflight": inflight, "queued": queued, "after": pushAsync(ps, textMsg("after")),
@@ -385,8 +388,8 @@ func TestMakePromptStream(t *testing.T) {
 			time.Sleep(time.Millisecond)
 		}
 
-		ps.Fail(errors.New("CLI exited with code 1"))
-		ps.Fail(errors.New("query ended"))
+		ps.Fail(errors.New("CLI exited with code 1")) //nolint:err113 // test double; the text is the point
+		ps.Fail(errors.New("query ended"))            //nolint:err113 // test double; the text is the point
 
 		for name, ch := range map[string]<-chan error{"queued": queued, "after": pushAsync(ps, textMsg("after"))} {
 			err := waitErr(t, ch)

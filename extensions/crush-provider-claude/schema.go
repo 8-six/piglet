@@ -19,7 +19,8 @@ const (
 	RateLimitChannel = "claude-bridge:rate-limit"
 )
 
-// Quota is the payload of [QuotaChannel] as docs/ref/quota.md defines it, cut to the sections Claude Code gives: the plan,
+// Quota is the payload of [QuotaChannel] as docs/ref/quota.md defines it, cut to the sections Claude Code gives: the
+// plan,
 // the windows and the windows of one model. Claude Code returns no credits, spend, history or cache figures, so those
 // sections are never published. The type matches the publisher's schema in the crush extension's quota package, which
 // this module cannot import.

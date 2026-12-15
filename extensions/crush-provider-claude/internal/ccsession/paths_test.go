@@ -89,7 +89,7 @@ func TestNormalizeProjectPathResolvesSymlinks(t *testing.T) {
 
 	target := filepath.Join(dir, "real")
 
-	err := os.Mkdir(target, 0o755)
+	err := os.Mkdir(target, 0o750)
 	if err != nil {
 		t.Fatal(err)
 	}

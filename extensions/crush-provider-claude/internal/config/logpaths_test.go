@@ -52,7 +52,8 @@ func TestLogPaths(t *testing.T) {
 
 		root := t.TempDir()
 		for _, p := range []string{GlobalConfigPath(root), DebugLogPath(root), DiagLogPath(root), CLIDebugLogDir(root)} {
-			if rel, err := filepath.Rel(root, p); err != nil || strings.HasPrefix(rel, "..") {
+			rel, err := filepath.Rel(root, p)
+			if err != nil || strings.HasPrefix(rel, "..") {
 				t.Fatalf("%q escapes %q", p, root)
 			}
 		}

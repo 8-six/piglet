@@ -145,6 +145,7 @@ func (b *Bridge) stashedPromptOptions() *promptOptions {
 
 // recoverHandler contains a panic from an event handler: it becomes a debug line.
 func (b *Bridge) recoverHandler(name string) {
+	//nolint:revive // the shape follows the reference
 	if r := recover(); r != nil {
 		b.debugf("%s: recovered from panic: %v\n%s", name, r, debug.Stack())
 	}

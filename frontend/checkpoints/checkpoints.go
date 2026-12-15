@@ -1,7 +1,7 @@
 // Package checkpoints is the Checkpoints overlay and the crush-checkpoints report behind it.
 //
-// The report is what the crush extension writes in the live file's "checkpoints" object (see docs/ref/checkpoints.md): the
-// prompts whose file changes can be undone and the ones already undone. The sidebar draws from the same report.
+// The report is what the crush extension writes in the live file's "checkpoints" object (see docs/ref/checkpoints.md):
+// the prompts whose file changes can be undone and the ones already undone. The sidebar draws from the same report.
 //
 // The overlay draws each checkpoint with its time, files and size, a page with the files of one checkpoint, and the
 // keys that restore, undo and redo.

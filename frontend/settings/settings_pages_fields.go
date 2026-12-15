@@ -79,11 +79,11 @@ func (f Field) Next(doc Doc, dir int) any {
 
 	switch f.Type {
 	case TypeBool:
-		on, _ := cur.(bool) //nolint:revive // a non-bool current counts as off
+		on, _ := cur.(bool)
 
 		return !on
 	case TypeInt:
-		n, _ := cur.(int) //nolint:revive // a non-int current counts as zero
+		n, _ := cur.(int)
 
 		return f.clamp(n + dir*max(f.Step, 1))
 	default: // a list is typed, so a step leaves it as it is
@@ -189,7 +189,7 @@ func (f Field) normal(v any) any {
 	case TypeList:
 		return asStrings(v)
 	case TypeString:
-		text, _ := v.(string) //nolint:revive // a non-string counts as empty
+		text, _ := v.(string)
 
 		return text
 	default:
@@ -214,7 +214,7 @@ func (f Field) text(v any) string {
 
 		return "none"
 	case TypeString:
-		if text, _ := v.(string); text != "" { //nolint:revive // a non-string counts as empty
+		if text, _ := v.(string); text != "" {
 			return text
 		}
 

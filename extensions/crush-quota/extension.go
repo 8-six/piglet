@@ -18,7 +18,7 @@ func Extension() *sdk.Extension {
 
 	e.OnSessionStart(func(ctx sdk.Context, data map[string]any) (any, error) {
 		for _, fetch := range fetchers {
-			_, _ = fetch.Refresh(ctx, data)
+			_, _ = fetch.Refresh(ctx, data) // the next event fetches again
 		}
 
 		return nil, nil //nolint:nilnil // PiG handler

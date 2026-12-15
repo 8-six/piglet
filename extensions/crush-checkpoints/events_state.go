@@ -32,7 +32,7 @@ type checkpoints struct {
 // refresh rereads the settings and opens or drops the session's store to match. It runs at the start of a session and
 // of every turn, so a change on the /settings page applies from the next prompt.
 func (c *checkpoints) refresh(ctx sdk.Context) {
-	dir, _ := sdk.AgentDir()
+	dir, _ := sdk.AgentDir() // without an agent directory the settings keep their defaults
 	cfg, failure := loadConfig(dir, ctx.Cwd())
 
 	id, err := ctx.GetSessionID()
@@ -97,7 +97,7 @@ func (c *checkpoints) attach(agentDir, cwd, id string) error {
 // closeStore drops the open store and the tool calls that belonged to it. The caller holds mu.
 func (c *checkpoints) closeStore() {
 	if c.store != nil {
-		_ = c.store.Close()
+		_ = c.store.Close() // nothing to do if close fails after the data is written
 	}
 
 	c.store, c.session, c.calls = nil, "", nil
@@ -171,11 +171,11 @@ func (c *checkpoints) current() *store.Store {
 
 // pathOf is the absolute path a tool call names, from input.path or input.file_path; "" when none.
 func pathOf(ctx sdk.Context, data map[string]any) string {
-	input, _ := data["input"].(map[string]any) //nolint:revive // no input is no path
+	input, _ := data["input"].(map[string]any)
 
-	p, _ := input["path"].(string) //nolint:revive // no path is looked up under file_path
+	p, _ := input["path"].(string)
 	if p == "" {
-		p, _ = input["file_path"].(string) //nolint:revive // no path means nothing to keep
+		p, _ = input["file_path"].(string)
 	}
 
 	if p == "" {

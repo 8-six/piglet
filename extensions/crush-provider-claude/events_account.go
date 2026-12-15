@@ -53,7 +53,7 @@ func (a *app) adopt(ctx sdk.Context, cfg accounts.Config, name, recorded string)
 	}
 
 	if name != recorded {
-		_ = ctx.AppendEntry(accounts.EntryType, map[string]any{"profile": name})
+		_ = ctx.AppendEntry(accounts.EntryType, map[string]any{"profile": name}) // the session entry is best effort
 	}
 }
 

@@ -17,7 +17,7 @@ func sessionStart(p *engine.State) sdk.EventFunc {
 	announce := announcer(p)
 
 	return func(ctx sdk.Context, _ map[string]any) (any, error) {
-		dir, _ := sdk.AgentDir()
+		dir, _ := sdk.AgentDir() // without an agent directory the settings keep their defaults
 		p.UseSettings(dir, ctx.Cwd())
 
 		entries, err := ctx.GetEntries()
@@ -35,6 +35,7 @@ func sessionStart(p *engine.State) sdk.EventFunc {
 		announce(ctx)
 
 		once.Do(func() {
+			// Events are best effort; without the bus the panel stays empty.
 			_, _ = ctx.Events().On(PruneRequest, func(ctx sdk.Context, _ any) error {
 				p.Forget()
 				publish(ctx, p)
@@ -52,7 +53,7 @@ func sessionStart(p *engine.State) sdk.EventFunc {
 // contextEvent rewrites the messages of each request: applied prunes always, new ones when the gate allows.
 func contextEvent(p *engine.State) sdk.EventFunc {
 	return func(ctx sdk.Context, data map[string]any) (any, error) {
-		messages, _ := data["messages"].([]any) //nolint:revive // absent messages are nothing to rewrite
+		messages, _ := data["messages"].([]any)
 
 		req := engine.Request{
 			Messages: messages, Model: modelOf(ctx), CurrentProvider: ctx.ModelProvider(), CurrentModel: ctx.Model(),

@@ -22,6 +22,8 @@ func rec(t *testing.T, v map[string]any) ccsession.RawRecord {
 }
 
 func userRec(t *testing.T, uuid, text string) ccsession.RawRecord {
+	t.Helper()
+
 	return rec(
 		t,
 		map[string]any{
@@ -33,6 +35,8 @@ func userRec(t *testing.T, uuid, text string) ccsession.RawRecord {
 }
 
 func toolResultUserRec(t *testing.T, uuid string) ccsession.RawRecord {
+	t.Helper()
+
 	return rec(
 		t,
 		map[string]any{
@@ -46,6 +50,8 @@ func toolResultUserRec(t *testing.T, uuid string) ccsession.RawRecord {
 }
 
 func attachRec(t *testing.T, uuid, parent, kind, filename string) ccsession.RawRecord {
+	t.Helper()
+
 	att := map[string]any{"type": kind}
 	if filename != "" {
 		att["filename"] = filename
@@ -55,7 +61,7 @@ func attachRec(t *testing.T, uuid, parent, kind, filename string) ccsession.RawR
 }
 
 func filenames(carried []CarriedAttachment) []any {
-	out := []any{}
+	out := make([]any, 0, len(carried))
 	for _, c := range carried {
 		out = append(out, c.Attachment["filename"])
 	}
@@ -156,11 +162,11 @@ func TestSessionRequestAuditRecords(t *testing.T) {
 		audit := func(kind string) {
 			t.Helper()
 
-			f, err := os.OpenFile(s.Path(), os.O_APPEND|os.O_WRONLY, 0o644)
+			f, err := os.OpenFile(s.Path(), os.O_APPEND|os.O_WRONLY, 0o600)
 			if err != nil {
 				t.Fatal(err)
 			}
-			defer f.Close()
+			defer func() { _ = f.Close() }()
 
 			_, err = f.WriteString(`{"type":"` + kind + `"}` + "\n")
 			if err != nil {
@@ -170,7 +176,8 @@ func TestSessionRequestAuditRecords(t *testing.T) {
 		reopen := func() {
 			t.Helper()
 
-			if s, err = ccsession.Open(id, dir, dir); err != nil {
+			s, err = ccsession.Open(id, dir, dir)
+			if err != nil {
 				t.Fatal(err)
 			}
 		}

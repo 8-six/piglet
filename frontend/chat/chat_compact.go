@@ -152,10 +152,12 @@ func (c *Chat) diffTail(sum summary, fg painter) string {
 	var out strings.Builder
 
 	if sum.added > 0 {
+		// Writes to a [strings.Builder] cannot fail.
 		_, _ = out.WriteString(" " + fg(style.Success, "+"+strconv.Itoa(sum.added)))
 	}
 
 	if sum.gone > 0 {
+		// Writes to a [strings.Builder] cannot fail.
 		_, _ = out.WriteString(" " + fg(style.Error, style.Minus+strconv.Itoa(sum.gone)))
 	}
 

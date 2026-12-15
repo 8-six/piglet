@@ -466,7 +466,9 @@ func TestIsolatedOptionsMatchSnapshot(t *testing.T) {
 		Env        map[string]string
 		Initialize json.RawMessage
 	}
-	if err := json.Unmarshal(raw, &entries); err != nil {
+
+	err = json.Unmarshal(raw, &entries)
+	if err != nil {
 		t.Fatal(err)
 	}
 

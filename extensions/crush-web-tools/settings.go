@@ -68,7 +68,7 @@ func loadConfig(path string) config {
 
 	data, err := os.ReadFile(path) //nolint:gosec // pig-crush's own settings file
 	if err == nil {
-		_ = json.Unmarshal(data, &c)
+		_ = json.Unmarshal(data, &c) // malformed input keeps the zero value
 	}
 
 	return c

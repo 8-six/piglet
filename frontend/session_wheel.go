@@ -52,7 +52,7 @@ func (s *session) flushWheel() {
 	default:
 	}
 
-	_ = s.paint()
+	_ = s.paint() // a failed repaint is retried by the next one
 }
 
 // modalWheel scrolls the dialog under the pointer by delta notches.

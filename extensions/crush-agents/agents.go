@@ -34,7 +34,7 @@ type agents struct {
 
 // newAgents loads the settings and modes for the working directory and builds the subagent machinery.
 func newAgents() *agents {
-	dir, _ := sdk.AgentDir()
+	dir, _ := sdk.AgentDir() // without an agent directory the settings keep their defaults
 
 	a := &agents{
 		registry: subagent.NewRegistry(subagent.HandoffDir(dir)),
@@ -52,7 +52,7 @@ func newAgents() *agents {
 
 // load reads the settings and mode files for cwd.
 func (a *agents) load(cwd string) {
-	dir, _ := sdk.AgentDir()
+	dir, _ := sdk.AgentDir() // without an agent directory the settings keep their defaults
 
 	s, settingsErr := settings.Load(settings.Paths(dir, cwd)...)
 	c, modesErr := mode.Load(mode.Dirs(dir, cwd)...)

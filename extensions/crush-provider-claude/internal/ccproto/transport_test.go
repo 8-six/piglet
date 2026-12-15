@@ -23,21 +23,24 @@ func TestMain(m *testing.M) {
 	}
 
 	fakeBin = filepath.Join(dir, "fakeclaude")
-	if out, err := exec.Command("go", "build", "-o", fakeBin, "./testdata/fakeclaude").CombinedOutput(); err != nil {
-		os.RemoveAll(dir)
+	//nolint:gosec,noctx // G204: the executable is the configured Claude Code CLI; the process runs to completion
+	out, err := exec.Command("go", "build", "-o", fakeBin, "./testdata/fakeclaude").CombinedOutput()
+	if err != nil {
+		_ = os.RemoveAll(dir)
+
 		panic(string(out))
 	}
 
 	m.Run()
 
-	os.RemoveAll(dir)
+	_ = os.RemoveAll(dir)
 }
 
 // startFake starts the fake binary with the given FAKECLAUDE_* knobs and returns the process and its output dir.
 func startFake(t *testing.T, knobs map[string]string, h Handlers) (*Process, string) {
 	t.Helper()
 	out := t.TempDir()
-	env := []string{"FAKECLAUDE_OUT=" + out}
+	env := append(make([]string, 0, len(knobs)+1), "FAKECLAUDE_OUT="+out)
 
 	for k, v := range knobs {
 		if k == "FAKECLAUDE_SCRIPT" {
@@ -64,7 +67,7 @@ func startFake(t *testing.T, knobs map[string]string, h Handlers) (*Process, str
 		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 		defer cancel()
 
-		p.Close(ctx)
+		_ = p.Close(ctx)
 	})
 
 	return p, out
@@ -88,6 +91,7 @@ func waitStdin(t *testing.T, out string, ok func([]map[string]any) bool) []map[s
 	for {
 		var lines []map[string]any
 
+		//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 		data, _ := os.ReadFile(filepath.Join(out, "stdin.jsonl"))
 		for l := range bytes.SplitSeq(bytes.TrimSpace(data), []byte("\n")) {
 			var m map[string]any
@@ -139,6 +143,7 @@ func TestInitializeIsFirstFrameAndAwaited(t *testing.T) {
 		t.Fatalf("second frame = %v", lines[1])
 	}
 
+	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 	argv, _ := os.ReadFile(filepath.Join(out, "argv.json"))
 	if !strings.Contains(string(argv), "--input-format") {
 		t.Fatalf("argv = %s", argv)
@@ -194,7 +199,8 @@ func TestEchoedControlResponseIsDropped(t *testing.T) {
 		}
 	}
 	// The echo went out before initialize was answered, ahead of the script's frames.
-	if _, err := os.Stat(filepath.Join(out, "echoed")); err != nil || frames != 3 {
+	_, err := os.Stat(filepath.Join(out, "echoed"))
+	if err != nil || frames != 3 {
 		t.Fatalf("vacuous run: echoed marker %v, %d script frames", err, frames)
 	}
 }
@@ -361,7 +367,7 @@ func TestWaitExitErrorTexts(t *testing.T) {
 	var forwarded strings.Builder
 
 	p, _ := startFake(t, map[string]string{"FAKECLAUDE_EXIT_CODE": "3", "FAKECLAUDE_STDERR": "boom"}, Handlers{
-		OnStderr: func(chunk string) { forwarded.WriteString(chunk) },
+		OnStderr: func(chunk string) { _, _ = forwarded.WriteString(chunk) },
 	})
 
 	_ = p.EndInput()
@@ -475,6 +481,7 @@ func TestWaitIsBoundedWhenGrandchildHoldsPipes(t *testing.T) {
 		t.Fatal("Done not closed while a grandchild holds the pipes")
 	}
 
+	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 	if argv, _ := os.ReadFile(filepath.Join(out, "argv.json")); !strings.Contains(string(argv), "--input-format") {
 		t.Fatalf("the grandchild overwrote the fake's argv.json: %s", argv)
 	}

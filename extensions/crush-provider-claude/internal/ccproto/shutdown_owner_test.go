@@ -10,6 +10,7 @@ import (
 // session_shutdown must not kill the main session's Claude Code.
 func TestShutdownOwnerKillsOnlyThatOwnersChildren(t *testing.T) {
 	start := func(owner any) (*Process, chan error) {
+		//nolint:noctx // the process runs to completion, so no context is needed
 		cmd := exec.Command("sleep", "30")
 
 		err := cmd.Start()
@@ -44,13 +45,16 @@ func TestShutdownOwnerKillsOnlyThatOwnersChildren(t *testing.T) {
 	ShutdownOwner(child)
 
 	select {
-	case <-childDone:
+	case err := <-childDone:
+		_ = err
 	case <-time.After(5 * time.Second):
 		t.Fatal("the owner's child was not killed")
 	}
 
 	select {
-	case <-mainDone:
+	case err := <-mainDone:
+		_ = err
+
 		t.Fatal("another owner's child was killed")
 	case <-time.After(200 * time.Millisecond):
 	}
@@ -58,7 +62,9 @@ func TestShutdownOwnerKillsOnlyThatOwnersChildren(t *testing.T) {
 	ShutdownOwner(nil)
 
 	select {
-	case <-mainDone:
+	case err := <-mainDone:
+		_ = err
+
 		t.Fatal("a nil owner must kill nothing")
 	case <-time.After(100 * time.Millisecond):
 	}

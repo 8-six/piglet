@@ -25,7 +25,7 @@ func symbolBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
 			return cards.Output(p, args, r)
 		}
 
-		first, _ := strconv.Atoi(m[3])
+		first, _ := strconv.Atoi(m[3]) // a malformed count stays 0
 
 		var code []string
 

@@ -31,6 +31,7 @@ func newFakeClaude(t *testing.T, knobs ...string) *fakeClaude {
 		knobs:   knobs,
 		started: make(chan *ccproto.Process, 8),
 	}
+	//nolint:gosec,noctx // G204: the build runs to completion
 	if out, err := exec.Command(
 		"go", "build", "-o", f.bin, "../ccproto/testdata/fakeclaude",
 	).CombinedOutput(); err != nil {

@@ -21,6 +21,7 @@ func beforeAgentStartInput(data map[string]any) (string, map[string]any) {
 		}
 	case string:
 		prompt = sp
+	default:
 	}
 
 	return prompt, promptOptions(data["systemPromptOptions"])
@@ -43,6 +44,7 @@ func promptOptions(raw any) map[string]any {
 		}
 	case sdk.SystemPromptSections:
 		out["sections"] = orderedSections(s)
+	default:
 	}
 
 	return out

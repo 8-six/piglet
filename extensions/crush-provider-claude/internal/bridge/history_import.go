@@ -289,10 +289,10 @@ func toolResultBlockID(b ccsession.Block) (string, bool) {
 		return tr.ToolUseID, true
 	case ccsession.RawBlock:
 		var head struct {
-			ID string `json:"tool_use_id"`
+			ID string `json:"tool_use_id"` //nolint:tagliatelle // wire format of the Claude Code CLI
 		}
 
-		_ = json.Unmarshal(tr, &head)
+		_ = json.Unmarshal(tr, &head) // malformed input keeps the zero value
 
 		return head.ID, true
 	}

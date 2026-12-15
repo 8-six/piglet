@@ -21,7 +21,7 @@ func loadFixture(t *testing.T) []map[string]any {
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	var msgs []map[string]any
 
@@ -80,7 +80,7 @@ func transcript(t *testing.T, piMessages []map[string]any) []string {
 		}
 	}
 
-	var out []string
+	out := make([]string, 0, len(session.Records()))
 
 	for _, raw := range session.Records() {
 		var r map[string]any
@@ -122,13 +122,15 @@ func settledPrefixes(messages []map[string]any) []int {
 			blocks, _ := msg["content"].([]any)
 			for _, b := range blocks {
 				if bm, _ := b.(map[string]any); bm["type"] == "toolCall" {
-					pending[bm["id"].(string)] = true
+					id, _ := bm["id"].(string)
+					pending[id] = true
 				}
 			}
 		}
 
 		if msg["role"] == "toolResult" {
-			delete(pending, msg["toolCallId"].(string))
+			id, _ := msg["toolCallId"].(string)
+			delete(pending, id)
 		}
 
 		if len(pending) == 0 {
@@ -255,7 +257,7 @@ func TestRealSessionRoundTripsWithEveryToolResultIntact(t *testing.T) {
 
 	for _, m := range corpus {
 		if m["role"] == "toolResult" {
-			wantIDs = append(wantIDs, m["toolCallId"].(string))
+			wantIDs = append(wantIDs, mustAs[string](t, m["toolCallId"]))
 		}
 	}
 
@@ -274,14 +276,18 @@ func TestMapPiToolNameToSdk(t *testing.T) {
 		want   string
 	}{
 		{"a nil map is an empty one: the prefix, never a builtin name", "bash", nil, "mcp__custom-tools__bash"},
-		{"unserved custom tool keeps its casing under the prefix", "my_Custom_tool", nil, "mcp__custom-tools__my_Custom_tool"},
+		{
+			"unserved custom tool keeps its casing under the prefix", "my_Custom_tool", nil,
+			"mcp__custom-tools__my_Custom_tool",
+		},
 		{"served tool takes its map entry", "read", custom, "mcp__custom-tools__read"},
 		{"unserved tool gets the prefix, never a builtin name", "bash", custom, "mcp__custom-tools__bash"},
 		{"empty name", "", custom, ""},
 	}
 	for _, c := range cases {
 		t.Run(c.name, func(t *testing.T) {
-			if got, err := MapPiToolNameToSdk(c.in, c.custom); err != nil || got != c.want {
+			got, err := MapPiToolNameToSdk(c.in, c.custom)
+			if err != nil || got != c.want {
 				t.Fatalf("got %q, %v, want %q", got, err, c.want)
 			}
 		})
@@ -311,7 +317,8 @@ func TestMapPiToolNameToSdk(t *testing.T) {
 
 func TestSanitizeToolID(t *testing.T) {
 	cases := map[string]string{
-		"toolu_01-ok": "toolu_01-ok", "functions.read:0": "functions_read_0", "tool call#2@x": "tool_call_2_x", "é": "_", "😀": "__",
+		"toolu_01-ok": "toolu_01-ok", "functions.read:0": "functions_read_0", "tool call#2@x": "tool_call_2_x",
+		"é": "_", "😀": "__",
 	}
 	for in, want := range cases {
 		if got := SanitizeToolID(in); got != want {
@@ -432,7 +439,10 @@ func TestPiMessages(t *testing.T) {
 			t.Fatalf("got %#v", msgs[1].Content)
 		}
 
-		if raw, _ := json.Marshal(msgs[1].Content.([]ccsession.Block)[1]); strings.Contains(string(raw), "is_error") {
+		blocks, _ := msgs[1].Content.([]ccsession.Block)
+		raw, _ := json.Marshal(blocks[1])
+
+		if strings.Contains(string(raw), "is_error") {
 			t.Fatalf("is_error is written on a success: %s", raw)
 		}
 	})

@@ -102,7 +102,8 @@ func TestLoadOfAMissingOrEmptyFileIsEmpty(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if _, err := Load(bad); err == nil || !strings.Contains(err.Error(), bad) {
+	_, err = Load(bad)
+	if err == nil || !strings.Contains(err.Error(), bad) {
 		t.Errorf("a broken file gave %v", err)
 	}
 }
@@ -125,6 +126,7 @@ func TestSetWorkspaceKeepsOtherKeys(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 	data, _ := os.ReadFile(path)
 	if !strings.Contains(string(data), `"fastMode": true`) {
 		t.Errorf("provider settings lost:\n%s", data)
@@ -160,10 +162,12 @@ func TestSetWorkspaceWritesTheNewFileAndLeavesTheSourceAlone(t *testing.T) {
 		t.Fatal(err)
 	}
 
+	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 	if got, _ := os.ReadFile(from); string(got) != original {
 		t.Errorf("the source changed: %s", got)
 	}
 
+	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 	data, _ := os.ReadFile(to)
 	if !strings.Contains(string(data), "webTools") {
 		t.Errorf("the other keys did not come along: %s", data)
@@ -193,7 +197,8 @@ func TestAddAndRemoveProfile(t *testing.T) {
 		t.Fatalf("add: %v", err)
 	}
 
-	if err := AddProfile(path, path, "work", "/x"); !errors.Is(err, ErrAccountExists) {
+	err = AddProfile(path, path, "work", "/x")
+	if !errors.Is(err, ErrAccountExists) {
 		t.Errorf("adding work twice = %v, want ErrAccountExists", err)
 	}
 
@@ -202,7 +207,8 @@ func TestAddAndRemoveProfile(t *testing.T) {
 		t.Fatalf("remove = %q, %v", dir, err)
 	}
 
-	if _, err := RemoveProfile(path, path, "home"); !errors.Is(err, ErrNoAccount) {
+	_, err = RemoveProfile(path, path, "home")
+	if !errors.Is(err, ErrNoAccount) {
 		t.Errorf("removing home twice = %v, want ErrNoAccount", err)
 	}
 
@@ -219,6 +225,7 @@ func TestAddAndRemoveProfile(t *testing.T) {
 		t.Errorf("workspaces = %v, want only home's dropped", c.Workspaces)
 	}
 
+	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 	data, _ := os.ReadFile(path)
 	if !strings.Contains(string(data), `"fastMode": true`) {
 		t.Errorf("provider settings lost:\n%s", data)

@@ -18,6 +18,8 @@ import (
 const toolUseIDMeta = "claudecode/toolUseId"
 
 // MCP SDK 1.29.0 types.js: SUPPORTED_PROTOCOL_VERSIONS, newest first.
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var supportedProtocolVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"}
 
 const (
@@ -50,12 +52,15 @@ func NewServer(name string, tools []ToolDef) (*Server, error) {
 
 	for _, t := range tools {
 		if t.InputSchema == nil {
+			//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 			return nil, fmt.Errorf("%s: MCP tool parameters must be an object schema, got undefined", t.Name)
 		}
 
 		if t.InputSchema["type"] != "object" {
+			//nolint:errchkjson // plain values, so encoding cannot fail
 			shown, _ := json.Marshal(t.InputSchema)
 
+			//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 			return nil, fmt.Errorf("%s: MCP tool parameters must be an object schema, got %s", t.Name, shown)
 		}
 	}
@@ -90,6 +95,7 @@ func (s *Server) Handle(ctx context.Context, msg json.RawMessage) (reply json.Ra
 
 	result, callErr := s.dispatch(ctx, req.Method, req.Params)
 	if ctx.Err() != nil {
+		//nolint:nilerr // a cancelled context ends the call quietly, as the reference does
 		return nil, false, nil
 	}
 
@@ -123,7 +129,7 @@ func (s *Server) dispatch(ctx context.Context, method string, params json.RawMes
 			ProtocolVersion string `json:"protocolVersion"`
 		}
 
-		_ = json.Unmarshal(params, &p)
+		_ = json.Unmarshal(params, &p) // malformed input keeps the zero value
 
 		version := supportedProtocolVersions[0]
 		for _, v := range supportedProtocolVersions {
@@ -173,19 +179,23 @@ func (s *Server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	var p struct {
 		Name      string         `json:"name"`
 		Arguments map[string]any `json:"arguments"`
-		Meta      map[string]any `json:"_meta"`
+		Meta      map[string]any `json:"_meta"` //nolint:tagliatelle // wire format of the Claude Code CLI
 	}
-	if err := json.Unmarshal(params, &p); err != nil || p.Name == "" {
+
+	err := json.Unmarshal(params, &p)
+	if err != nil || p.Name == "" {
 		return nil, &rpcError{codeInvalidParams, "Invalid tools/call request: params must be an object with a tool name"}
 	}
 
 	tool, ok := s.byName[p.Name]
 	if !ok {
+		//nolint:err113,staticcheck // the user sees this text as the reference words it, so it stays unwrapped
 		return nil, fmt.Errorf("Unknown tool: %s", p.Name)
 	}
 
 	id, ok := p.Meta[toolUseIDMeta].(string)
 	if !ok {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return nil, fmt.Errorf(
 			"%s: tools/call is missing _meta[%q] — cannot pair the result with its tool call", tool.Name, toolUseIDMeta,
 		)
@@ -196,6 +206,7 @@ func (s *Server) call(ctx context.Context, params json.RawMessage) (any, error) 
 	}
 
 	if tool.Handler == nil {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return nil, fmt.Errorf("%s: tool has no handler", tool.Name)
 	}
 

@@ -65,7 +65,7 @@ func (s *session) handleMouse(events []mouseEvent) {
 	}
 
 	if changed {
-		_ = s.paint()
+		_ = s.paint() // a failed repaint is retried by the next one
 	}
 }
 

@@ -75,7 +75,7 @@ func List(snaps []Snapshot, now time.Time) string {
 			fmt.Fprintf(&b, " transcript: %s", s.SessionFile)
 		}
 
-		_, _ = b.WriteString("\n")
+		_, _ = b.WriteString("\n") // writes to a [strings.Builder] cannot fail
 	}
 
 	return b.String()

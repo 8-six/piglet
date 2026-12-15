@@ -210,7 +210,8 @@ func update(from, to string, change func(*Config) error) error {
 		return err
 	}
 
-	if err := change(&c); err != nil {
+	err = change(&c)
+	if err != nil {
 		return err
 	}
 
@@ -226,12 +227,16 @@ func update(from, to string, change func(*Config) error) error {
 		return err
 	}
 
-	if err := os.MkdirAll(filepath.Dir(to), 0o755); err != nil {
+	//nolint:gosec // G301: Claude Code reads these directories as the user, so the CLI's own mode stays
+	err = os.MkdirAll(filepath.Dir(to), 0o755)
+	if err != nil {
 		return err
 	}
 
 	tmp := to + ".tmp"
-	if err := os.WriteFile(tmp, append(data, '\n'), 0o600); err != nil {
+
+	err = os.WriteFile(tmp, append(data, '\n'), 0o600)
+	if err != nil {
 		return err
 	}
 
@@ -239,6 +244,7 @@ func update(from, to string, change func(*Config) error) error {
 }
 
 func readObject(path string) (map[string]json.RawMessage, error) {
+	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 	data, err := os.ReadFile(path)
 	if errors.Is(err, fs.ErrNotExist) {
 		return map[string]json.RawMessage{}, nil

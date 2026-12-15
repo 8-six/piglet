@@ -75,7 +75,7 @@ func todoParams(todos []any) string {
 	done, current := 0, ""
 
 	for _, raw := range todos {
-		fields, _ := raw.(map[string]any) //nolint:revive // other shapes count as pending
+		fields, _ := raw.(map[string]any)
 
 		switch fields["status"] {
 		case "completed":

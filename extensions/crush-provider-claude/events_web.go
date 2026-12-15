@@ -13,7 +13,8 @@ import (
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/bridge"
 )
 
-// The bus of crush-web-tools, which owns web_search and web_fetch (docs/ref/web-tools.md). When Claude Code ran one of its
+// The bus of crush-web-tools, which owns web_search and web_fetch (docs/ref/web-tools.md). When Claude Code ran one of
+// its
 // own web tools, the call reaches PiG as the PiG tool of the same name, and crush-web-tools asks here for the result
 // instead of running it again. The messages are crush-shared/webbus's, the same types crush-web-tools reads.
 const (
@@ -31,6 +32,7 @@ func webAnswerer(b *bridge.Bridge) sdk.EventFunc {
 
 	return func(ctx sdk.Context, _ map[string]any) (any, error) {
 		once.Do(func() {
+			// Events are best effort; without the bus the panel stays empty.
 			_, _ = ctx.Events().On(webAskChannel, func(ctx sdk.Context, data any) error {
 				return answerWebAsk(ctx.Events(), b, askedID(data))
 			})
@@ -72,7 +74,7 @@ func answerWebAsk(bus emitter, b *bridge.Bridge, id string) error {
 			ans.Text, ans.IsError = err.Error(), true
 		}
 
-		_ = bus.Emit(webAnswerChannel, ans)
+		_ = bus.Emit(webAnswerChannel, ans) // events are best effort; without the bus the panel stays empty
 	}()
 
 	return nil
@@ -86,7 +88,7 @@ func askedID(data any) string {
 
 	raw, err := json.Marshal(data)
 	if err == nil {
-		_ = json.Unmarshal(raw, &ask)
+		_ = json.Unmarshal(raw, &ask) // malformed input keeps the zero value
 	}
 
 	return ask.ToolCallID

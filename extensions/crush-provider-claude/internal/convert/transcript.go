@@ -11,10 +11,30 @@ import (
 // renders after every built-in. Known limitation, as in the TypeScript: customs keep their replayed relative order,
 // while the builder takes theirs from systemPromptOptions.sections. Decoded JSON maps carry no key order, so customs
 // introduced by one patch sort by name.
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var sectionRank = map[string]int{
-	"preamble": 0, "tools": 1, "rules": 2, "docs": 3, "addendum": 4,
-	"project_context": 5, "skills": 6, "cwd": 7,
+	"preamble":        rankPreamble,
+	"tools":           rankTools,
+	"rules":           rankRules,
+	"docs":            rankDocs,
+	"addendum":        rankAddendum,
+	"project_context": rankProjectContext,
+	"skills":          rankSkills,
+	"cwd":             rankCwd,
 }
+
+// The built-in sections in pi's order.
+const (
+	rankPreamble = iota
+	rankTools
+	rankRules
+	rankDocs
+	rankAddendum
+	rankProjectContext
+	rankSkills
+	rankCwd
+)
 
 const customSectionRank = 8
 
@@ -72,7 +92,7 @@ func contentText(content any) string {
 	var parts []string
 
 	for _, b := range blocks {
-		if b.Type == "text" {
+		if b.Type == blockText {
 			parts = append(parts, b.Text)
 		}
 	}
@@ -92,6 +112,7 @@ func messageList(messages any) []map[string]any {
 				out = append(out, mm)
 			}
 		}
+	default:
 	}
 
 	return out
@@ -108,7 +129,7 @@ func currentTools(messages []map[string]any) []any {
 	tools := newOrderedMap[any]()
 
 	for _, m := range messages {
-		if m["role"] != "system" {
+		if m["role"] != roleSystem {
 			continue
 		}
 
@@ -133,6 +154,8 @@ func currentTools(messages []map[string]any) []any {
 
 // canonicalSystemPrompt replays the system messages and renders them in pi's section order, or reports false when there
 // is nothing to render.
+//
+//nolint:cyclop,gocognit // port of the reference; its control flow stays comparable
 func canonicalSystemPrompt(messages []map[string]any, toolCount int) (string, bool) {
 	var content []string
 
@@ -140,7 +163,7 @@ func canonicalSystemPrompt(messages []map[string]any, toolCount int) (string, bo
 	seenTimestamp := false
 
 	for _, m := range messages {
-		if m["role"] != "system" {
+		if m["role"] != roleSystem {
 			continue
 		}
 
@@ -201,14 +224,14 @@ func ToBridgeContext(context map[string]any) map[string]any {
 
 	hasSystem := false
 	for _, m := range messages {
-		hasSystem = hasSystem || m["role"] == "system"
+		hasSystem = hasSystem || m["role"] == roleSystem
 	}
 
 	if !hasSystem {
 		return context
 	}
 
-	out := make(map[string]any, len(context)+2)
+	out := make(map[string]any, len(context)+addedSections)
 	maps.Copy(out, context)
 
 	delete(out, "systemPrompt")
@@ -242,10 +265,13 @@ func NonSystemMessages(messages []any) []map[string]any {
 	out := []map[string]any{}
 
 	for _, m := range messages {
-		if mm, ok := m.(map[string]any); ok && mm["role"] != "system" {
+		if mm, ok := m.(map[string]any); ok && mm["role"] != roleSystem {
 			out = append(out, mm)
 		}
 	}
 
 	return out
 }
+
+// addedSections is the number of sections the replay adds to the decoded context.
+const addedSections = 2

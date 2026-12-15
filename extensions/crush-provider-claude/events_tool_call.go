@@ -24,8 +24,11 @@ func toolCall() sdk.EventFunc {
 // provider that names no timeout and is not a background call.
 func defaultBashTimeout(data map[string]any, provider string) bool {
 	input, _ := data["input"].(map[string]any)
+	background, _ := input["background"].(bool)
+	runInBackground, _ := input["run_in_background"].(bool)
+
 	if !sdk.IsToolCallEventType("bash", data) || input == nil || input["timeout"] != nil ||
-		input["background"] == true || input["run_in_background"] == true || provider != ProviderID {
+		background || runInBackground || provider != ProviderID {
 		return false
 	}
 

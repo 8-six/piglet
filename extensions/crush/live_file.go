@@ -109,14 +109,14 @@ func writeLive(path string, live liveFile) error {
 	}
 
 	if err != nil {
-		_ = os.Remove(tmp.Name())
+		_ = os.Remove(tmp.Name()) // best-effort cleanup; the file may already be gone
 
 		return fmt.Errorf("write %s: %w", tmp.Name(), err)
 	}
 
 	err = os.Rename(tmp.Name(), path)
 	if err != nil {
-		_ = os.Remove(tmp.Name())
+		_ = os.Remove(tmp.Name()) // best-effort cleanup; the file may already be gone
 
 		return fmt.Errorf("replace %s: %w", path, err)
 	}

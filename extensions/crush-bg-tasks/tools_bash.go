@@ -174,6 +174,7 @@ func follow(ctx sdk.Context, job *jobs.Job, timeout time.Duration, hasUI bool) (
 		case <-ticker.C:
 			tail, err := jobs.Tail(job.LogPath, foregroundReadSize)
 			if err == nil {
+				// Progress updates are best effort.
 				_ = ctx.OnUpdate(sdk.TruncateTail(tail, sdk.TruncationOptions{}).Content)
 			}
 		}

@@ -21,7 +21,7 @@ import (
 func Extension() *sdk.Extension {
 	state := engine.NewState()
 	cwd, _ := os.Getwd()
-	dir, _ := sdk.AgentDir()
+	dir, _ := sdk.AgentDir() // without an agent directory the settings keep their defaults
 	state.UseSettings(dir, cwd)
 
 	e := sdk.New("crush-cache-aware-prune")

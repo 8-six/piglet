@@ -134,7 +134,7 @@ func mouseText(rows []string, rect layout.Rect, spans []mouseSpan) string {
 
 		for _, cell := range cells {
 			if cell.Col >= from && cell.Col+cell.W <= to {
-				_, _ = row.WriteString(cell.Text)
+				_, _ = row.WriteString(cell.Text) // writes to a [strings.Builder] cannot fail
 			}
 		}
 

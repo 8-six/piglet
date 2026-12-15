@@ -12,6 +12,8 @@ import (
 // anyOf/oneOf/allOf, so the server advertises a flat object instead, built the way Claude Code's own normalizer does:
 // root properties win over branch ones, root `required` stays, allOf requirements join it, and `$ref`s into the root's
 // `$defs`/`definitions` are followed.
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var rootCombinators = []string{"anyOf", "oneOf", "allOf"}
 
 var localRef = regexp.MustCompile(`^#/(\$defs|definitions)/([^/]+)$`)
@@ -151,6 +153,8 @@ func combinatorNote(combinators []string, branchesOf func(string) []any) string 
 
 // flattenRootCombinators returns the flat schema and, when it flattened
 // anything, the note restating the lost constraint.
+//
+//nolint:cyclop,funlen,gocognit // port of the reference; its control flow stays comparable
 func flattenRootCombinators(schema map[string]any) (map[string]any, string) {
 	var combinators []string
 

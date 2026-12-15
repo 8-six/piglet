@@ -352,6 +352,7 @@ func (l *LiveRecording) Divergence(messages []map[string]any) (Divergence, error
 			return Divergence{Diverged: true, Index: i}, nil
 		}
 
+		//nolint:gosec // G602: the loop bound keeps the index in range
 		message := messages[i]
 
 		got, err := digest.Message(message)
@@ -370,6 +371,8 @@ func (l *LiveRecording) Divergence(messages []map[string]any) (Divergence, error
 // Users binds a receipt (the prompt or a steer written under uuid) to the exact user slots it delivered from start on.
 // An index already covered, or pending with other content, keeps its first snapshot; an identical pending slot is
 // shared, and whichever receipt is acknowledged first owns it.
+//
+//nolint:revive // the shape follows the reference
 func (l *LiveRecording) Users(
 	messages []map[string]any, start int, uuid string, acknowledged bool, steering bool,
 ) error {

@@ -18,14 +18,18 @@ import (
 )
 
 // claudeMdExcludes keeps Claude Code from loading instruction files pi already forwards.
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var claudeMdExcludes = []string{"**/CLAUDE.md", "**/AGENTS.md", "**/.claude/rules/**"}
 
 // The prompts a continuation query opens with: the pi turn goes on, but its last message is a tool result rather than a
 // prompt, and Claude Code cannot resume a session without one.
 const (
-	continueAfterRewritePrompt = "[Your context was compacted. What precedes this is a summary plus the most recent messages, " +
+	continueAfterRewritePrompt = "[Your context was compacted. What precedes this is a summary plus the most recent " +
+		"messages, " +
 		"ending with the tool result you were waiting for. Continue the task from there.]"
-	continueAfterResumePrompt = "[Your session was interrupted and resumed. What precedes this ends with the tool result " +
+	continueAfterResumePrompt = "[Your session was interrupted and resumed. What precedes this ends with the tool " +
+		"result " +
 		"you were waiting for. Continue the task from there.]"
 	discardedQueryReason = "Context changed; this query was discarded."
 )
@@ -35,7 +39,8 @@ const (
 func errorStream(model map[string]any, message string) *sdk.ModelEventStream {
 	stream := sdk.CreateAssistantMessageEventStream()
 	stream.Push(
-		map[string]any{keyType: kindError, keyReason: kindError, kindError: newAssistantOutput(model, "", kindError, message)},
+		map[string]any{keyType: kindError, keyReason: kindError, kindError: newAssistantOutput(model, "", kindError,
+			message)},
 	)
 
 	return stream
@@ -46,7 +51,8 @@ func abortedStream(model map[string]any) *sdk.ModelEventStream {
 	stream := sdk.CreateAssistantMessageEventStream()
 	stream.Push(
 		map[string]any{
-			keyType: kindError, keyReason: stopAborted, kindError: newAssistantOutput(model, "", stopAborted, "Operation aborted"),
+			keyType: kindError, keyReason: stopAborted, kindError: newAssistantOutput(model, "", stopAborted,
+				"Operation aborted"),
 		},
 	)
 
@@ -118,6 +124,7 @@ func (c *streamCall) lastRole() string {
 	return str(c.messages[len(c.messages)-1]["role"])
 }
 
+//nolint:cyclop,funlen,gocognit,revive // port of the reference; its control flow and names stay comparable
 func (b *Bridge) streamSimple(
 	ctx context.Context, host Host, model, piContext, options map[string]any,
 ) *sdk.ModelEventStream {
@@ -332,6 +339,7 @@ func (b *Bridge) completeQuery(
 	persist func() error,
 ) {
 	if captured := res.CapturedSessionID; captured != "" && captured != syncResult.TargetSessionID {
+		//nolint:err113,staticcheck // the user sees this text as the reference words it, so it stays unwrapped
 		err := fmt.Errorf("Claude Code initialized unexpected session %s; expected %s", captured, syncResult.TargetSessionID)
 		b.debugf("provider: %v", err)
 		b.failStream(q, err)
@@ -350,7 +358,7 @@ func (b *Bridge) completeQuery(
 	// Completion waits for the save, so a failed one ends the turn with it. The child has its stdin ended by now;
 	// closing makes sure it exits.
 	closeCtx, cancel := context.WithTimeout(context.Background(), closeTimeout)
-	_ = client.Close(closeCtx)
+	_ = client.Close(closeCtx) // nothing to do if close fails during teardown
 
 	cancel()
 
@@ -410,6 +418,8 @@ func orNone(s string) string {
 
 // sessionStorageVars are read by the bridge through PiG's own values to find Claude Code's session files; a child
 // pointed elsewhere would resume a session the bridge never wrote.
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var sessionStorageVars = []string{"CLAUDE_CONFIG_DIR", "HOME", "USERPROFILE"}
 
 // providerEnv is pi's per-request provider env (a stored credential's `env`, or the caller's), as NAME=value entries
@@ -431,6 +441,7 @@ func providerEnv(options map[string]any) ([]string, error) {
 	}
 
 	if len(storage) > 0 {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return nil, fmt.Errorf(
 			"claude-bridge: provider env can't set %s; the bridge reads Claude Code's session files through PiG's own values",
 			strings.Join(storage, ", "),
@@ -529,7 +540,11 @@ func (b *Bridge) resolveExecutable(ctx context.Context, host Host) (string, erro
 	exe, err := ccproto.ResolveExecutable(configured)
 	if err == nil {
 		var version string
-		if version, err = ccproto.Version(ctx, exe); err == nil {
+
+		version, err = ccproto.Version(ctx, exe)
+
+		switch {
+		case err == nil:
 			if ccproto.OlderThan(version, ccproto.MinVersion) {
 				host.Notify(
 					fmt.Sprintf(
@@ -541,12 +556,13 @@ func (b *Bridge) resolveExecutable(ctx context.Context, host Host) (string, erro
 					"warning",
 				)
 			}
-		} else if ctx.Err() != nil {
+		case ctx.Err() != nil:
 			return "", ctx.Err()
-		} else if !errors.Is(err, exec.ErrNotFound) && !errors.Is(err, fs.ErrNotExist) {
+		case !errors.Is(err, exec.ErrNotFound) && !errors.Is(err, fs.ErrNotExist):
 			// A version the bridge cannot read does not stop the query; spawning reports a real failure.
 			b.debugf("provider: cannot check the Claude Code version: %v", err)
 			err = nil
+		default:
 		}
 	}
 

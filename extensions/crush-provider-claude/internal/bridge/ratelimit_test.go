@@ -172,7 +172,9 @@ func TestReportHeldRateLimit(t *testing.T) {
 		}
 		b.reportHeldRateLimit(q)
 
-		want := `rate limit: headers {"anthropic-ratelimit-unified-5h-reset":"1789770600","anthropic-ratelimit-unified-5h-utilization":"0.1","anthropic-ratelimit-unified-representative-claim":"five_hour","anthropic-ratelimit-unified-status":"allowed"}`
+		want := `rate limit: headers {"anthropic-ratelimit-unified-5h-reset":"1789770600","anthropic-ratelimit-unifi` +
+			`ed-5h-utilization":"0.1","anthropic-ratelimit-unified-representative-claim":"five_hour","anthropic-rate` +
+			`limit-unified-status":"allowed"}`
 		if log := readDebugLog(t, agentDir); !strings.Contains(log, want) {
 			t.Fatalf("log = %s", log)
 		}
@@ -194,8 +196,14 @@ func TestReportHeldRateLimit(t *testing.T) {
 	t.Run("a newer event replaces a held one", func(t *testing.T) {
 		b, _, _ := newTestBridge(t, false)
 		q := newQueryContext()
-		b.handleRateLimitEvent(context.Background(), &recordingHost{}, q, RateLimitInfo{Status: "allowed", Utilization: new(0.05)})
-		b.handleRateLimitEvent(context.Background(), &recordingHost{}, q, RateLimitInfo{Status: "allowed", Utilization: new(0.1)})
+		b.handleRateLimitEvent(context.Background(), &recordingHost{}, q, RateLimitInfo{
+			Status:      "allowed",
+			Utilization: new(0.05),
+		})
+		b.handleRateLimitEvent(context.Background(), &recordingHost{}, q, RateLimitInfo{
+			Status:      "allowed",
+			Utilization: new(0.1),
+		})
 
 		if q.heldRateLimit == nil || *q.heldRateLimit.Utilization != 0.1 {
 			t.Fatalf("held = %+v", q.heldRateLimit)
@@ -224,7 +232,8 @@ func TestHandleRateLimitEvent(t *testing.T) {
 			t.Fatalf("notices = %q", h.notices)
 		}
 
-		if q.rateLimitRejection == nil || q.rateLimitRejection.RateLimitType != "five_hour" || *q.rateLimitRejection.ResetsAt != 1786141800 {
+		if q.rateLimitRejection == nil || q.rateLimitRejection.RateLimitType != "five_hour" ||
+			*q.rateLimitRejection.ResetsAt != 1786141800 {
 			t.Fatalf("rejection = %+v", q.rateLimitRejection)
 		}
 	})
@@ -240,7 +249,10 @@ func TestHandleRateLimitEvent(t *testing.T) {
 				Status: "rejected", RateLimitType: "five_hour", ResetsAt: new(float64(1786141800)), IsUsingOverage: true,
 			},
 		)
-		b.handleRateLimitEvent(context.Background(), h, newQueryContext(), RateLimitInfo{Status: "rejected", IsUsingOverage: true})
+		b.handleRateLimitEvent(context.Background(), h, newQueryContext(), RateLimitInfo{
+			Status:         "rejected",
+			IsUsingOverage: true,
+		})
 
 		want := []string{
 			"warning: Claude subscription rate limit reached (five_hour) — requests are now billed to Extra Usage until " +
@@ -309,9 +321,12 @@ func TestHandleRateLimitEvent(t *testing.T) {
 	t.Run("the usage windows are published", func(t *testing.T) {
 		b, _, _ := newTestBridge(t, false)
 		h := &usageHost{}
-		b.handleRateLimitEvent(context.Background(), h, newQueryContext(), RateLimitInfo{Status: "allowed", UnifiedWindows: map[string]*UsageWindow{
-			"seven_day": {Utilization: new(0.01)}, "five_hour": {Utilization: new(0.146)}, "seven_day_opus": nil,
-		}})
+		b.handleRateLimitEvent(context.Background(), h, newQueryContext(), RateLimitInfo{
+			Status: "allowed",
+			UnifiedWindows: map[string]*UsageWindow{
+				"seven_day": {Utilization: new(0.01)}, "five_hour": {Utilization: new(0.146)}, "seven_day_opus": nil,
+			},
+		})
 
 		if len(h.got) != 1 || len(h.got[0].Limits) != 2 {
 			t.Fatalf("published %+v", h.got)
@@ -393,6 +408,7 @@ func TestRefreshUsagePrefersTheCLIsReply(t *testing.T) {
 		b, _, _ := newTestBridge(t, false)
 		b.deps.Now = func() time.Time { return usageNow }
 		c, h := newFakeClient(), &usageHost{}
+		//nolint:err113 // test double; the text is the point
 		c.usageErr = errors.New("claude process closed before responding")
 		b.refreshUsage(context.Background(), h, c, windows)
 		b.queries.Wait()

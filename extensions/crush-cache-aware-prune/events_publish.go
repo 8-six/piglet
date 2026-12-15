@@ -24,6 +24,7 @@ func publish(ctx sdk.Context, p *engine.State) {
 		return
 	}
 
+	// Events are best effort; without the bus the panel stays empty.
 	_ = ctx.Events().Emit(PruneChannel, json.RawMessage(body))
 }
 
@@ -78,6 +79,7 @@ func noResult() (any, error) {
 // debugf writes to stderr when PIG_CRUSH_PRUNE_DEBUG is set.
 func debugf(format string, args ...any) {
 	if os.Getenv("PIG_CRUSH_PRUNE_DEBUG") != "" {
+		// Nowhere to report a failed log write.
 		_, _ = fmt.Fprintf(os.Stderr, "crush-cache-aware-prune: "+format+"\n", args...)
 	}
 }

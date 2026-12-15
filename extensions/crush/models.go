@@ -51,7 +51,7 @@ func entryOf(model map[string]any) (entry modelEntry, ok bool) {
 	default:
 	}
 
-	reasoning, _ := model["reasoning"].(bool) //nolint:revive // anything but true is a model that does not reason
+	reasoning, _ := model["reasoning"].(bool)
 	entry.Reasoning = reasoning
 
 	return entry, entry.Provider != "" && entry.ID != ""

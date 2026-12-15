@@ -33,6 +33,11 @@ jobs:
 
       - uses: astral-sh/setup-uv@v6
 
+      - name: Install dprint
+        run: |
+          curl -fsSL https://dprint.dev/install.sh | sh -s 0.67.1
+          echo "$HOME/.dprint/bin" >> "$GITHUB_PATH"
+
       - uses: golangci/golangci-lint-action@v8
         with:
           version: v2.15.0

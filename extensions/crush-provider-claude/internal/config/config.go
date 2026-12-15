@@ -52,6 +52,8 @@ type ProviderConfig struct {
 }
 
 // WebToolNames maps each PiG web tool to the Claude Code tool that runs it.
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var WebToolNames = map[string]string{
 	"web_search": "WebSearch",
 	"web_fetch":  "WebFetch",
@@ -120,6 +122,7 @@ func Load(agentDir string) Config {
 	cfg := Config{}
 	path := ReadPath(agentDir)
 
+	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 	data, err := os.ReadFile(path)
 	if err == nil {
 		err = decodeValidKeys(data, &cfg)
@@ -183,9 +186,10 @@ func decodeKeys(keys map[string]json.RawMessage, dst any) {
 			continue
 		}
 
+		//nolint:errchkjson // plain values, so encoding cannot fail
 		obj, _ := json.Marshal(map[string]json.RawMessage{k: v})
 		if json.Unmarshal(obj, reflect.New(reflect.TypeOf(dst).Elem()).Interface()) == nil {
-			_ = json.Unmarshal(obj, dst)
+			_ = json.Unmarshal(obj, dst) // malformed input keeps the zero value
 		}
 	}
 }
@@ -212,6 +216,7 @@ func setGlobalKey(agentDir, key, value string) error {
 		return err
 	}
 
+	//nolint:errchkjson // plain values, so encoding cannot fail
 	raw, _ := json.Marshal(value)
 
 	if _, exists := values[key]; !exists {
@@ -221,22 +226,24 @@ func setGlobalKey(agentDir, key, value string) error {
 	values[key] = raw
 
 	var buf bytes.Buffer
-	buf.WriteString("{")
+
+	_, _ = buf.WriteString("{")
 
 	for i, k := range keys {
 		if i > 0 {
-			buf.WriteString(",")
+			_, _ = buf.WriteString(",")
 		}
 
+		//nolint:errchkjson // plain values, so encoding cannot fail
 		kb, _ := json.Marshal(k)
 
-		buf.WriteString("\n  ")
-		buf.Write(kb)
-		buf.WriteString(": ")
-		buf.Write(values[k])
+		_, _ = buf.WriteString("\n  ")
+		_, _ = buf.Write(kb)
+		_, _ = buf.WriteString(": ")
+		_, _ = buf.Write(values[k])
 	}
 
-	buf.WriteString("\n}")
+	_, _ = buf.WriteString("\n}")
 
 	var out bytes.Buffer
 
@@ -245,13 +252,15 @@ func setGlobalKey(agentDir, key, value string) error {
 		return err
 	}
 
-	out.WriteString("\n")
+	_, _ = out.WriteString("\n")
 
+	//nolint:gosec // G301: Claude Code reads these directories as the user, so the CLI's own mode stays
 	err = os.MkdirAll(filepath.Dir(path), 0o755)
 	if err != nil {
 		return err
 	}
 
+	//nolint:gosec // G306: the CLI's own file mode stays, so Claude Code can read it
 	return os.WriteFile(path, out.Bytes(), 0o644)
 }
 
@@ -269,9 +278,9 @@ func parseObject(data []byte) (keys []string, values map[string]json.RawMessage,
 
 		var skip json.RawMessage
 
-		_ = dec.Decode(&skip)
+		_ = dec.Decode(&skip) // malformed input keeps the zero value
 
-		if name := k.(string); !slices.Contains(keys, name) {
+		if name, _ := k.(string); !slices.Contains(keys, name) {
 			keys = append(keys, name)
 		}
 	}

@@ -18,11 +18,11 @@ func TestPendingEntriesAreValidCatalogEntriesWithAnID(t *testing.T) {
 func TestPendingEntriesReachTheCatalog(t *testing.T) {
 	ids := map[string]bool{}
 	for _, e := range Catalog() {
-		ids[e["id"].(string)] = true
+		ids[mustAs[string](t, e["id"])] = true
 	}
 
 	for _, e := range pendingEntries() {
-		if !ids[e["id"].(string)] {
+		if !ids[mustAs[string](t, e["id"])] {
 			t.Errorf("%v is pending but missing from Catalog", e["id"])
 		}
 	}

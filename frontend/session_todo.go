@@ -26,7 +26,7 @@ func (s *session) todoInput(input string) bool {
 	}
 
 	s.mouse.clearSelection()
-	_ = s.paint()
+	_ = s.paint() // a failed repaint is retried by the next one
 
 	return true
 }

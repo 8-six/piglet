@@ -80,6 +80,7 @@ func (f *fakeClient) run() {
 
 				f.tail = it.exit.stderr
 				if it.exit.code != 0 {
+					//nolint:err113 // test double; the text is the point
 					f.waitErr = fmt.Errorf("Claude Code process exited with code %d. stderr: %s", it.exit.code, it.exit.stderr)
 				}
 				f.mu.Unlock()
@@ -266,7 +267,9 @@ func callTool(ctx context.Context, server mcpHandler, name, toolUseID string) <-
 			}
 			Error struct{ Message string }
 		}
-		if err := json.Unmarshal(raw, &reply); err != nil {
+
+		err = json.Unmarshal(raw, &reply)
+		if err != nil {
 			out <- toolReply{Err: err.Error()}
 
 			return

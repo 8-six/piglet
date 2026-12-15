@@ -123,6 +123,8 @@ func TestAPromptTheBridgeRefuses(t *testing.T) {
 	// The failure path writes a diag entry into an agent dir that does not exist yet: a diag write that cannot create
 	// it would fail the turn differently.
 	newHarness := func(t *testing.T) (*providerHarness, string) {
+		t.Helper()
+
 		agentDir := filepath.Join(t.TempDir(), "agent")
 		h := newProviderHarness(t, func(d *Deps) { d.AgentDir = agentDir })
 
@@ -186,13 +188,15 @@ func TestAPromptTheBridgeRefuses(t *testing.T) {
 const (
 	preWiden = "You are pi.\n# Tools\n- read: Read a file\n\npi packages (docs/packages.md)"
 	// Same prefix, then the MCP tool descriptions that only appear post-connect.
-	widened = "You are pi.\n# Tools\n- read: Read a file\n- Agent: Launch a subagent with a very long description ... \n\npi packages (docs/packages.md)"
+	widened = "You are pi.\n# Tools\n- read: Read a file\n- Agent: Launch a subagent with a very long description " +
+		"... \n\npi packages (docs/packages.md)"
 )
 
 func mustNotResolve(t *testing.T, b *Bridge, prompt, why string) {
 	t.Helper()
 
-	if _, err := b.captures.ResolveOrDerive(prompt); err == nil || !strings.Contains(err.Error(), "no capture") {
+	_, err := b.captures.ResolveOrDerive(prompt)
+	if err == nil || !strings.Contains(err.Error(), "no capture") {
 		t.Fatalf("%s: err = %v", why, err)
 	}
 }
@@ -208,7 +212,8 @@ func TestAgentStartWidenedPromptCapture(t *testing.T) {
 		host.setPrompt(widened)
 		b.OnAgentStart(host)
 
-		if c, err := b.captures.ResolveOrDerive(widened); err != nil || c == nil {
+		c, err := b.captures.ResolveOrDerive(widened)
+		if err != nil || c == nil {
 			t.Fatalf("after agent_start the widened prompt resolves exactly: %v", err)
 		}
 	})
@@ -360,7 +365,8 @@ func section(name, content string) string { return "<" + name + ">\n" + content 
 
 func TestAgentStartCaptureDocumentedGaps(t *testing.T) {
 	parentSections := []string{
-		promptcapture.PiPreamble + ", a coding agent harness. You help users by reading files, executing commands, editing code, and writing new files.",
+		promptcapture.PiPreamble + ", a coding agent harness. You help users by reading files, executing commands, " +
+			"editing code, and writing new files.",
 		section(
 			"tools",
 			"- read: Read a file\n- bash: Run commands\n\nIn addition to the tools above, you may have access to other "+
@@ -384,7 +390,8 @@ func TestAgentStartCaptureDocumentedGaps(t *testing.T) {
 	}
 	parentPrompt := strings.Join(parentSections, "\n\n")
 	strippedParent := strings.Join(parentSections[:5], "\n\n")
-	childWrapper := "<active_agent name=\"Explore\"/>\n\n# Environment\nWorking directory: /child\nGit repository: yes\nBranch: main\nPlatform: darwin"
+	childWrapper := "<active_agent name=\"Explore\"/>\n\n# Environment\nWorking directory: /child\nGit repository: " +
+		"yes\nBranch: main\nPlatform: darwin"
 	strippedChild := strippedParent + "\n\n" + childWrapper
 
 	recordParent := func(b *Bridge, host *fakeHost) {
@@ -410,7 +417,8 @@ func TestAgentStartCaptureDocumentedGaps(t *testing.T) {
 			t.Fatal("the child recorded its own prompt")
 		}
 
-		if c, err := b.captures.ResolveOrDerive(isolated); err != nil || c == nil {
+		c, err := b.captures.ResolveOrDerive(isolated)
+		if err != nil || c == nil {
 			t.Fatalf("the registry the stream resolves against resolves the child's prompt: %v", err)
 		}
 	})
@@ -493,7 +501,8 @@ func TestAgentStartCaptureDocumentedGaps(t *testing.T) {
 		host.setPrompt("turn-2 rendered prompt")
 		b.OnTurnStart(host)
 
-		if c, err := b.captures.ResolveOrDerive("turn-2 rendered prompt"); err != nil || c == nil {
+		c, err := b.captures.ResolveOrDerive("turn-2 rendered prompt")
+		if err != nil || c == nil {
 			t.Fatalf("the turn_start record resolves: %v", err)
 		}
 
@@ -733,7 +742,7 @@ func (explodingHost) Mode() string                  { panic("boom") }
 func TestSessionShutdownKillsLiveClaudeCodeChildren(t *testing.T) {
 	script := filepath.Join(t.TempDir(), "park.jsonl")
 
-	err := os.WriteFile(script, []byte(`{"type":"system","subtype":"init","session_id":"cc-shutdown"}`+"\n"), 0o644)
+	err := os.WriteFile(script, []byte(`{"type":"system","subtype":"init","session_id":"cc-shutdown"}`+"\n"), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}

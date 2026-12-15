@@ -81,7 +81,7 @@ func writeItem(path, text string) error {
 
 	err = os.Rename(tmp, path)
 	if err != nil {
-		_ = os.Remove(tmp)
+		_ = os.Remove(tmp) // best-effort cleanup; the file may already be gone
 
 		return fmt.Errorf("place %s: %w", filepath.Base(path), err)
 	}

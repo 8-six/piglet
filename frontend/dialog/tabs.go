@@ -140,6 +140,7 @@ func tabStripWindow(
 	var out strings.Builder
 
 	column := 0
+	// Writes to a [strings.Builder] cannot fail.
 	write := func(text string) { _, _ = out.WriteString(text); column += ansi.StringWidth(text) }
 	write(" ")
 

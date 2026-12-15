@@ -10,7 +10,9 @@ func TestWireNamesReadAClaudeCodeFrame(t *testing.T) {
 		`{"type":"tool_use","name":"Read","input":{"file_path":"/a"}}]}}`)
 
 	var decoded map[string]any
-	if err := json.Unmarshal(frame, &decoded); err != nil {
+
+	err := json.Unmarshal(frame, &decoded)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -33,7 +35,9 @@ func TestRateLimitWindowNames(t *testing.T) {
 	reply := []byte(`{"rate_limits":{"five_hour":{"utilization":5},"seven_day":{"utilization":7}}}`)
 
 	var decoded map[string]map[string]map[string]float64
-	if err := json.Unmarshal(reply, &decoded); err != nil {
+
+	err := json.Unmarshal(reply, &decoded)
+	if err != nil {
 		t.Fatal(err)
 	}
 

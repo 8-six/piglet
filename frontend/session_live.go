@@ -120,7 +120,7 @@ func (s *session) watchLive() func() {
 				s.syncAnimation()
 
 				if changed || refreshed || s.bar.Animating(now) || s.pruneAging() {
-					_ = s.paint()
+					_ = s.paint() // a failed repaint is retried by the next one
 				}
 				s.mu.Unlock()
 			}

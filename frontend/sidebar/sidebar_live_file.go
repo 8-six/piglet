@@ -51,7 +51,7 @@ func (r *Reader) Read(path string) (Live, bool) {
 
 	data, err := os.ReadFile(path) //nolint:gosec // the session's own live file or the fixture override
 	if err == nil {
-		_ = json.Unmarshal(data, &live)
+		_ = json.Unmarshal(data, &live) // malformed input keeps the zero value
 	}
 
 	*r = Reader{path: path, modTime: info.ModTime(), size: info.Size(), live: live, loaded: true}

@@ -19,18 +19,24 @@ import (
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/convert"
 )
 
+// Wire names the package matches in several places.
+const (
+	blockText  = "text"
+	blockImage = "image"
+)
+
 // writeString frames a string by its JavaScript length (UTF-16 code units) and writes it as UTF-16LE, as the TypeScript
 // does.
 func writeString(h hash.Hash, s string) {
 	units := utf16.Encode([]rune(s))
-	fmt.Fprintf(h, "s%d:", len(units))
+	_, _ = fmt.Fprintf(h, "s%d:", len(units))
 
-	buf := make([]byte, 2*len(units))
+	buf := make([]byte, bytesPerUnit*len(units))
 	for i, u := range units {
-		binary.LittleEndian.PutUint16(buf[2*i:], u)
+		binary.LittleEndian.PutUint16(buf[bytesPerUnit*i:], u)
 	}
 
-	h.Write(buf)
+	_, _ = h.Write(buf)
 }
 
 // jsNumber renders a float as JavaScript's String(n): decimal when 1e-6 <= |n| < 1e21, exponent form otherwise, with
@@ -54,31 +60,34 @@ func jsNumber(f float64) string {
 
 // writeJSON canonicalises a JSON value: object keys sorted, numbers as JavaScript renders them. It errors on a value
 // JSON cannot carry (the TypeScript throws).
+//
+//nolint:cyclop,funlen,gocognit // port of the reference; its control flow stays comparable
 func writeJSON(h hash.Hash, v any) error {
 	switch x := v.(type) {
 	case nil:
-		h.Write([]byte("null;"))
+		_, _ = h.Write([]byte("null;"))
 	case string:
 		writeString(h, x)
 	case bool:
 		if x {
-			h.Write([]byte("b1"))
+			_, _ = h.Write([]byte("b1"))
 		} else {
-			h.Write([]byte("b0"))
+			_, _ = h.Write([]byte("b0"))
 		}
 	case float64:
 		if math.IsNaN(x) || math.IsInf(x, 0) {
+			//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 			return errors.New("tool arguments must contain finite JSON numbers")
 		}
 
 		n := jsNumber(x)
-		fmt.Fprintf(h, "d%d:%s", len(n), n)
+		_, _ = fmt.Fprintf(h, "d%d:%s", len(n), n)
 	case int:
 		return writeJSON(h, float64(x))
 	case int64:
 		return writeJSON(h, float64(x))
 	case []any:
-		h.Write([]byte("a["))
+		_, _ = h.Write([]byte("a["))
 
 		for _, item := range x {
 			err := writeJSON(h, item)
@@ -87,7 +96,7 @@ func writeJSON(h hash.Hash, v any) error {
 			}
 		}
 
-		h.Write([]byte("]a"))
+		_, _ = h.Write([]byte("]a"))
 	case []map[string]any:
 		items := make([]any, len(x))
 		for i, m := range x {
@@ -96,7 +105,7 @@ func writeJSON(h hash.Hash, v any) error {
 
 		return writeJSON(h, items)
 	case map[string]any:
-		h.Write([]byte("o{"))
+		_, _ = h.Write([]byte("o{"))
 
 		keys := make([]string, 0, len(x))
 		for k := range x {
@@ -123,8 +132,9 @@ func writeJSON(h hash.Hash, v any) error {
 			}
 		}
 
-		h.Write([]byte("}o"))
+		_, _ = h.Write([]byte("}o"))
 	default:
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return fmt.Errorf("unsupported tool argument value: %T", v)
 	}
 
@@ -162,7 +172,10 @@ func parts(content any) ([]part, bool) {
 	out := make([]part, 0, len(raw))
 	for _, r := range raw {
 		m, _ := r.(map[string]any)
-		out = append(out, part{typ: str(m["type"]), text: str(m["text"]), data: str(m["data"]), mimeType: str(m["mimeType"])})
+		out = append(out, part{
+			typ: str(m["type"]), text: str(m[blockText]),
+			data: str(m["data"]), mimeType: str(m["mimeType"]),
+		})
 	}
 
 	return out, true
@@ -174,9 +187,10 @@ func str(v any) string {
 	return s
 }
 
+//nolint:cyclop,gocognit // port of the reference; its control flow stays comparable
 func writeUser(h hash.Hash, m map[string]any) {
 	if s, ok := m["content"].(string); ok {
-		h.Write([]byte("user:string:"))
+		_, _ = h.Write([]byte("user:string:"))
 
 		if s == "" {
 			s = "[empty]"
@@ -189,7 +203,7 @@ func writeUser(h hash.Hash, m map[string]any) {
 
 	content, isArray := parts(m["content"])
 	if !isArray {
-		h.Write([]byte("user:fallback:"))
+		_, _ = h.Write([]byte("user:fallback:"))
 		writeString(h, "[empty]")
 
 		return
@@ -197,80 +211,84 @@ func writeUser(h hash.Hash, m map[string]any) {
 
 	hasParts := false
 	for _, b := range content {
-		hasParts = hasParts || (b.typ == "text" && b.text != "") || (b.typ == "image" && b.data != "" && b.mimeType != "")
+		hasParts = hasParts || (b.typ == blockText && b.text != "") ||
+			(b.typ == blockImage && b.data != "" && b.mimeType != "")
 	}
 
 	if !hasParts {
-		h.Write([]byte("user:fallback:"))
+		_, _ = h.Write([]byte("user:fallback:"))
 		writeString(h, "[image]")
 
 		return
 	}
 
-	h.Write([]byte("user:blocks["))
+	_, _ = h.Write([]byte("user:blocks["))
 
 	for _, b := range content {
-		if b.typ == "text" && b.text != "" {
-			h.Write([]byte("text:"))
+		if b.typ == blockText && b.text != "" {
+			_, _ = h.Write([]byte("text:"))
 			writeString(h, b.text)
-		} else if b.typ == "image" && b.data != "" && b.mimeType != "" {
-			h.Write([]byte("image:"))
+		} else if b.typ == blockImage && b.data != "" && b.mimeType != "" {
+			_, _ = h.Write([]byte("image:"))
 			writeString(h, b.mimeType)
 			writeString(h, b.data)
 		}
 	}
 
-	h.Write([]byte("]user"))
+	_, _ = h.Write([]byte("]user"))
 }
 
+//nolint:cyclop // port of the reference; its control flow stays comparable
 func writeToolResult(h hash.Hash, m map[string]any) {
-	h.Write([]byte("toolResult:"))
+	_, _ = h.Write([]byte("toolResult:"))
 	writeString(h, str(m["toolCallId"]))
 
 	if isError, _ := m["isError"].(bool); isError {
-		h.Write([]byte("b1"))
+		_, _ = h.Write([]byte("b1"))
 	} else {
-		h.Write([]byte("b0"))
+		_, _ = h.Write([]byte("b0"))
 	}
 
 	content, _ := parts(m["content"])
 
 	hasImage := false
 	for _, b := range content {
-		hasImage = hasImage || (b.typ == "image" && b.data != "" && b.mimeType != "")
+		hasImage = hasImage || (b.typ == blockImage && b.data != "" && b.mimeType != "")
 	}
 
 	if !hasImage {
-		h.Write([]byte("tool-content:text:"))
+		_, _ = h.Write([]byte("tool-content:text:"))
 		writeString(h, convert.MessageContentToText(m["content"]))
 
 		return
 	}
 
-	h.Write([]byte("tool-content:blocks["))
+	_, _ = h.Write([]byte("tool-content:blocks["))
 
 	for _, b := range content {
 		switch {
-		case b.typ == "text" && b.text != "":
-			h.Write([]byte("text:"))
+		case b.typ == blockText && b.text != "":
+			_, _ = h.Write([]byte("text:"))
 			writeString(h, b.text)
-		case b.typ == "image" && b.data != "" && b.mimeType != "":
-			h.Write([]byte("image:"))
+		case b.typ == blockImage && b.data != "" && b.mimeType != "":
+			_, _ = h.Write([]byte("image:"))
 			writeString(h, b.mimeType)
 			writeString(h, b.data)
-		case b.typ != "text" && b.typ != "image":
-			h.Write([]byte("text:"))
+		case b.typ != blockText && b.typ != blockImage:
+			_, _ = h.Write([]byte("text:"))
 			writeString(h, "["+b.typ+"]")
+		default:
 		}
 	}
 
-	h.Write([]byte("]tool-content"))
+	_, _ = h.Write([]byte("]tool-content"))
 }
 
 func replayableThinking(m, block map[string]any) bool {
 	return str(block["type"]) == "thinking" && m["provider"] == convert.ProviderID && str(block["thinkingSignature"]) != ""
 }
 
+//nolint:cyclop,funlen,gocognit // port of the reference; its control flow stays comparable
 func writeAssistant(h hash.Hash, m map[string]any) error {
 	var content []map[string]any
 
@@ -282,40 +300,41 @@ func writeAssistant(h hash.Hash, m map[string]any) error {
 		}
 	case []map[string]any:
 		content = c
+	default:
 	}
 
 	if len(content) == 0 {
-		h.Write([]byte("assistant:omitted"))
+		_, _ = h.Write([]byte("assistant:omitted"))
 
 		return nil
 	}
 
 	converted := false
 	for _, b := range content {
-		converted = converted || (str(b["type"]) == "text" && str(b["text"]) != "") || str(
+		converted = converted || (str(b["type"]) == blockText && str(b[blockText]) != "") || str(
 			b["type"],
 		) == "toolCall" || replayableThinking(m, b)
 	}
 
 	if !converted {
-		h.Write([]byte("assistant:placeholder"))
+		_, _ = h.Write([]byte("assistant:placeholder"))
 
 		return nil
 	}
 
-	h.Write([]byte("assistant:blocks["))
+	_, _ = h.Write([]byte("assistant:blocks["))
 
 	for _, b := range content {
 		switch {
-		case str(b["type"]) == "text" && str(b["text"]) != "":
-			h.Write([]byte("text:"))
-			writeString(h, str(b["text"]))
+		case str(b["type"]) == blockText && str(b[blockText]) != "":
+			_, _ = h.Write([]byte("text:"))
+			writeString(h, str(b[blockText]))
 		case replayableThinking(m, b):
-			h.Write([]byte("thinking:"))
+			_, _ = h.Write([]byte("thinking:"))
 			writeString(h, str(b["thinking"]))
 			writeString(h, str(b["thinkingSignature"]))
 		case str(b["type"]) == "toolCall":
-			h.Write([]byte("toolCall:"))
+			_, _ = h.Write([]byte("toolCall:"))
 			writeString(h, str(b["id"]))
 			writeString(h, str(b["name"]))
 
@@ -328,10 +347,11 @@ func writeAssistant(h hash.Hash, m map[string]any) error {
 			if err != nil {
 				return err
 			}
+		default:
 		}
 	}
 
-	h.Write([]byte("]assistant"))
+	_, _ = h.Write([]byte("]assistant"))
 
 	return nil
 }
@@ -351,6 +371,7 @@ func Message(m map[string]any) (string, error) {
 	case "toolResult":
 		writeToolResult(h, m)
 	default:
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return "", fmt.Errorf("digest expects a non-system conversation message, got role %v", m["role"])
 	}
 
@@ -371,3 +392,6 @@ func Messages(messages []map[string]any) ([]string, error) {
 
 	return out, nil
 }
+
+// bytesPerUnit is the size of one UTF-16 unit.
+const bytesPerUnit = 2

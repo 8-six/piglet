@@ -27,14 +27,14 @@ func TestPageTextNamesTheURLAndTheCut(t *testing.T) {
 }
 
 func TestSchemasCarryClaudeCodesInputs(t *testing.T) {
-	searchProps, _ := searchTool(&answers{}).Parameters["properties"].(map[string]any) //nolint:revive // nil fails below
+	searchProps, _ := searchTool(&answers{}).Parameters["properties"].(map[string]any)
 	for _, key := range []string{"query", "allowed_domains", "blocked_domains", "max_results"} {
 		if _, ok := searchProps[key]; !ok {
 			t.Errorf("web_search has no %s", key)
 		}
 	}
 
-	fetchProps, _ := fetchTool(&answers{}).Parameters["properties"].(map[string]any) //nolint:revive // nil fails below
+	fetchProps, _ := fetchTool(&answers{}).Parameters["properties"].(map[string]any)
 	for _, key := range []string{"url", "prompt", "raw"} {
 		if _, ok := fetchProps[key]; !ok {
 			t.Errorf("web_fetch has no %s", key)

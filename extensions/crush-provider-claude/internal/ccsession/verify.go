@@ -17,6 +17,7 @@ func VerifyWrittenSession(jsonlPath, expectedSessionID string, expectedRecordCou
 		return []string{fmt.Sprintf("file missing after save — path=%s err=%v", jsonlPath, err)}
 	}
 
+	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 	data, err := os.ReadFile(jsonlPath)
 	if err != nil {
 		return []string{fmt.Sprintf("file unreadable — path=%s size=%d err=%v", jsonlPath, st.Size(), err)}
@@ -70,6 +71,7 @@ func recordSessionID(line string) (any, error) {
 	}
 
 	if rec == nil {
+		//nolint:err113,staticcheck // the user sees this text as the reference words it, so it stays unwrapped
 		return nil, errors.New("Cannot read properties of null (reading 'sessionId')")
 	}
 

@@ -129,7 +129,7 @@ func registerStyle(entries chroma.StyleEntries) string {
 	hash := fnv.New64a()
 
 	for _, token := range slices.Sorted(maps.Keys(entries)) {
-		_, _ = fmt.Fprintf(hash, "%d=%s;", token, entries[token])
+		_, _ = fmt.Fprintf(hash, "%d=%s;", token, entries[token]) // hash writes never fail
 	}
 
 	name := fmt.Sprintf("pig-crush-%x", hash.Sum64())

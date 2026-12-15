@@ -13,7 +13,7 @@ func announcer() func(sdk.Context) {
 	var pages settingspage.Announcer
 
 	return func(ctx sdk.Context) {
-		dir, _ := sdk.AgentDir()
+		dir, _ := sdk.AgentDir() // without an agent directory the settings keep their defaults
 		if dir == "" {
 			return
 		}

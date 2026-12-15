@@ -65,5 +65,5 @@ func (s *session) sendCommand(text string) {
 // openCommands opens the commands overlay.
 func (s *session) openCommands() {
 	s.openChooser(palettePick)
-	_ = s.paint()
+	_ = s.paint() // a failed repaint is retried by the next one
 }

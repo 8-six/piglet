@@ -98,7 +98,7 @@ func (s *session) editOrScroll(input string) bool {
 	if key, ok := chat.DecodeKey(input); ok && (key == chat.KeyTop || key == chat.KeyBottom) &&
 		(!hasEditor || ed.Text == "") {
 		s.chat.Press(key)
-		_ = s.paint()
+		_ = s.paint() // a failed repaint is retried by the next one
 
 		return true
 	}
@@ -111,7 +111,7 @@ func (s *session) editOrScroll(input string) bool {
 		return false
 	}
 
-	_ = s.paint()
+	_ = s.paint() // a failed repaint is retried by the next one
 
 	return true
 }

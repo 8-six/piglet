@@ -71,7 +71,7 @@ func keyOrders(t *testing.T, line string) map[string][]string {
 					t.Fatal(err)
 				}
 
-				keys = append(keys, key.(string))
+				keys = append(keys, mustAs[string](t, key))
 				if key == "input" {
 					var skip json.RawMessage
 
@@ -83,7 +83,7 @@ func keyOrders(t *testing.T, line string) map[string][]string {
 					continue
 				}
 
-				walk(path + "." + key.(string))
+				walk(path + "." + mustAs[string](t, key))
 			}
 
 			_, _ = dec.Token()
@@ -94,6 +94,7 @@ func keyOrders(t *testing.T, line string) map[string][]string {
 			}
 
 			_, _ = dec.Token()
+		default:
 		}
 	}
 	walk("$")

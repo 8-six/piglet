@@ -166,9 +166,9 @@ func literal(w *syntax.Word) string {
 	for _, part := range w.Parts {
 		switch p := part.(type) {
 		case *syntax.Lit:
-			_, _ = b.WriteString(p.Value)
+			_, _ = b.WriteString(p.Value) // writes to a [strings.Builder] cannot fail
 		case *syntax.SglQuoted:
-			_, _ = b.WriteString(p.Value)
+			_, _ = b.WriteString(p.Value) // writes to a [strings.Builder] cannot fail
 		case *syntax.DblQuoted:
 			for _, inner := range p.Parts {
 				lit, ok := inner.(*syntax.Lit)
@@ -176,7 +176,7 @@ func literal(w *syntax.Word) string {
 					return ""
 				}
 
-				_, _ = b.WriteString(lit.Value)
+				_, _ = b.WriteString(lit.Value) // writes to a [strings.Builder] cannot fail
 			}
 		default:
 			return ""

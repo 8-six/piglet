@@ -1,6 +1,7 @@
 package crushproviderclaude
 
 import (
+	"context"
 	"errors"
 	"reflect"
 	"regexp"
@@ -34,7 +35,8 @@ func TestRegisteredModelsComeFromTheCatalog(t *testing.T) {
 		}
 	}
 
-	want := modelpolicy.ApplyLongContext(modelpolicy.BuildModels(modelpolicy.Catalog()), modelpolicy.LongContextSettings{Plan: "max"})
+	want := modelpolicy.ApplyLongContext(modelpolicy.BuildModels(modelpolicy.Catalog()),
+		modelpolicy.LongContextSettings{Plan: "max"})
 	if !reflect.DeepEqual(list, want) {
 		t.Error("models do not reflect ApplyLongContext for plan max")
 	}
@@ -82,5 +84,22 @@ func TestPanicErrorNamesTheValue(t *testing.T) {
 func TestTheProviderIDIsTheBridgesOwn(t *testing.T) {
 	if ProviderID != "claude" || bridge.RateLimitChannel != RateLimitChannel {
 		t.Errorf("provider %q, rate-limit channel %q vs %q", ProviderID, RateLimitChannel, bridge.RateLimitChannel)
+	}
+}
+
+func TestDoneContextEndsWhenItsChannelCloses(t *testing.T) {
+	done := make(chan struct{})
+	ctx := doneContext{Context: context.Background(), done: done}
+
+	if ctx.Err() != nil {
+		t.Fatalf("Err() = %v before close, want nil", ctx.Err())
+	}
+
+	close(done)
+
+	<-ctx.Done()
+
+	if !errors.Is(ctx.Err(), context.Canceled) {
+		t.Fatalf("Err() = %v after close, want context.Canceled", ctx.Err())
 	}
 }

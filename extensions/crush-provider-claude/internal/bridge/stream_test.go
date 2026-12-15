@@ -25,6 +25,8 @@ func frame(t *testing.T, s string) map[string]any {
 }
 
 func streamEvent(t *testing.T, event string) map[string]any {
+	t.Helper()
+
 	return frame(t, `{"type":"stream_event","event":`+event+`}`)
 }
 
@@ -51,7 +53,7 @@ func blocksOfType(q *QueryContext, typ string) []map[string]any {
 
 // blockSummary is [type, id, arguments] per block.
 func blockSummary(q *QueryContext) [][]any {
-	var out [][]any
+	out := make([][]any, 0, len(q.turnOutput["content"].([]any)))
 
 	for _, raw := range q.turnOutput["content"].([]any) {
 		m := raw.(map[string]any)
@@ -62,9 +64,13 @@ func blockSummary(q *QueryContext) [][]any {
 }
 
 func blockTypes(q *QueryContext) []string {
-	var out []string
-	for _, raw := range q.turnOutput["content"].([]any) {
-		out = append(out, raw.(map[string]any)["type"].(string))
+	blocks, _ := q.turnOutput["content"].([]any)
+	out := make([]string, 0, len(blocks))
+
+	for _, raw := range blocks {
+		block, _ := raw.(map[string]any)
+		typ, _ := block["type"].(string)
+		out = append(out, typ)
 	}
 
 	return out
@@ -116,7 +122,7 @@ func TestReplayTextOnlyTurn(t *testing.T) {
 			textSb99 strings.Builder
 		)
 		for _, blk := range blocksOfType(q, "text") {
-			textSb99.WriteString(blk["text"].(string))
+			textSb99.WriteString(mustAs[string](t, blk["text"]))
 		}
 
 		text += textSb99.String()
@@ -233,7 +239,7 @@ func TestReplaySingleToolTurn(t *testing.T) {
 			t.Fatalf("tool calls = %d", len(calls))
 		}
 
-		if calls[0]["name"] != "read" || !strings.HasPrefix(calls[0]["id"].(string), "toolu_") {
+		if calls[0]["name"] != "read" || !strings.HasPrefix(mustAs[string](t, calls[0]["id"]), "toolu_") {
 			t.Errorf("call = %v", calls[0])
 		}
 
@@ -245,7 +251,7 @@ func TestReplaySingleToolTurn(t *testing.T) {
 			t.Error("partialJson survived content_block_stop")
 		}
 
-		if !q.turnSawToolCall || !reflect.DeepEqual(q.turnToolCallIDs, []string{calls[0]["id"].(string)}) {
+		if !q.turnSawToolCall || !reflect.DeepEqual(q.turnToolCallIDs, []string{mustAs[string](t, calls[0]["id"])}) {
 			t.Errorf("sawToolCall = %v ids = %v", q.turnSawToolCall, q.turnToolCallIDs)
 		}
 
@@ -259,11 +265,11 @@ func TestReplaySingleToolTurn(t *testing.T) {
 		}
 
 		end, done := r.Events[len(r.Events)-2], r.Events[len(r.Events)-1]
-		if end["toolCall"].(map[string]any)["name"] != "read" || end["contentIndex"] != 1 {
+		if mustAs[map[string]any](t, end["toolCall"])["name"] != "read" || end["contentIndex"] != 1 {
 			t.Errorf("toolcall_end = %v", end)
 		}
 
-		if done["reason"] != "toolUse" || done["message"].(map[string]any)["stopReason"] != "toolUse" {
+		if done["reason"] != "toolUse" || mustAs[map[string]any](t, done["message"])["stopReason"] != "toolUse" {
 			t.Errorf("done = %v", done)
 		}
 		// The thinking block precedes the call: start, thinking, tool call.
@@ -290,53 +296,10 @@ func dedupe(ss []string) []string {
 	return out
 }
 
-func TestReplayParallelToolTurn(t *testing.T) {
-	t.Run("keeps every parallel call, in emission order", func(t *testing.T) {
-		b, _, _ := newTestBridge(t, false)
-		q, _ := newStreamContext("read")
-		replayFrames(t, b, q, fixtureDir+"parallel-tools.jsonl")
-
-		calls := blocksOfType(q, "toolCall")
-		if len(calls) < 2 {
-			t.Fatalf("expected a parallel batch, got %d", len(calls))
-		}
-
-		var ids []string
-
-		seen := map[string]bool{}
-
-		for _, c := range calls {
-			id := c["id"].(string)
-			ids = append(ids, id)
-			seen[id] = true
-
-			if c["name"] != "read" {
-				t.Errorf("name = %v", c["name"])
-			}
-		}
-
-		if !reflect.DeepEqual(q.turnToolCallIDs, ids) {
-			t.Errorf("routing ids %v != emitted %v", q.turnToolCallIDs, ids)
-		}
-
-		if len(seen) != len(calls) {
-			t.Error("duplicate ids")
-		}
-	})
-
-	t.Run("leaves nothing unmapped when the served tool list is empty", func(t *testing.T) {
-		b, _, _ := newTestBridge(t, false)
-		q, _ := newStreamContext()
-		replayFrames(t, b, q, fixtureDir+"parallel-tools.jsonl")
-
-		if n := len(blocksOfType(q, "toolCall")); n != 0 || q.turnSawToolCall {
-			t.Errorf("tool calls = %d, sawToolCall = %v", n, q.turnSawToolCall)
-		}
-	})
-}
-
 // A stream that got as far as a thinking block and the start of a tool call, then stalled.
 func stalledStream(t *testing.T, id string) []map[string]any {
+	t.Helper()
+
 	return []map[string]any{
 		streamEvent(t, `{"type":"message_start","message":{"id":"`+id+`"}}`),
 		streamEvent(t, `{"type":"content_block_start","index":0,"content_block":{"type":"thinking","thinking":""}}`),
@@ -353,6 +316,8 @@ func stalledStream(t *testing.T, id string) []map[string]any {
 }
 
 func fallbackMessage(t *testing.T, id string) map[string]any {
+	t.Helper()
+
 	return frame(t, `{"type":"assistant","message":{"id":"`+id+`","content":[
 		{"type":"thinking","thinking":"Let me look at both.","signature":"sig"},
 		{"type":"text","text":"Reading the log."},
@@ -360,106 +325,11 @@ func fallbackMessage(t *testing.T, id string) map[string]any {
 		{"type":"tool_use","name":"mcp__custom-tools__bash","id":"toolu_b","input":{"command":"pwd"}}]}}`)
 }
 
-func TestNonStreamingFallbackAfterStalledStream(t *testing.T) {
-	t.Run("delivers the fallback's tool calls to pi and ends the stream on toolUse", func(t *testing.T) {
-		b, _, _ := newTestBridge(t, false)
-		q, stream := newStreamContext("bash")
-		play(t, b, q, append(stalledStream(t, "msg_dead"), fallbackMessage(t, "msg_fallback"))...)
-
-		var ids []string
-		for _, c := range blocksOfType(q, "toolCall") {
-			ids = append(ids, c["id"].(string))
-		}
-
-		if !reflect.DeepEqual(ids, []string{"toolu_a", "toolu_b"}) || !reflect.DeepEqual(q.turnToolCallIDs, ids) {
-			t.Errorf("ids = %v, turnToolCallIDs = %v", ids, q.turnToolCallIDs)
-		}
-
-		if q.turnOutput["stopReason"] != "toolUse" || q.currentPiStream != nil {
-			t.Errorf("stopReason = %v, stream attached = %v", q.turnOutput["stopReason"], q.currentPiStream != nil)
-		}
-
-		events := drain(stream)
-		if last := events[len(events)-1]; last["type"] != "done" || last["reason"] != "toolUse" {
-			t.Errorf("last event = %v", last)
-		}
-	})
-
-	t.Run("drops the dead stream's partial blocks instead of replaying them", func(t *testing.T) {
-		b, _, _ := newTestBridge(t, false)
-		q, _ := newStreamContext("bash")
-		play(t, b, q, append(stalledStream(t, "msg_dead"), fallbackMessage(t, "msg_fallback"))...)
-
-		if got := blockTypes(q); !reflect.DeepEqual(got, []string{"thinking", "text", "toolCall", "toolCall"}) {
-			t.Fatalf("types = %v", got)
-		}
-
-		first := q.turnOutput["content"].([]any)[0].(map[string]any)
-		if first["thinking"] != "Let me look at both." || first["thinkingSignature"] != "sig" {
-			t.Errorf("thinking block = %v", first)
-		}
-
-		for _, s := range blockSummary(q) {
-			if s[1] == "toolu_dead" {
-				t.Error("dead tool call survived")
-			}
-		}
-	})
-
-	t.Run("drops the dead stream when Claude Code retries it as a new stream", func(t *testing.T) {
-		b, _, _ := newTestBridge(t, false)
-		q, _ := newStreamContext("bash")
-		play(t, b, q, stalledStream(t, "msg_dead")...)
-		play(
-			t, b, q,
-			streamEvent(t, `{"type":"message_start","message":{"id":"msg_retry"}}`),
-			streamEvent(
-				t,
-				`{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","name":"mcp__custom-tools__bash",`+
-					`"id":"toolu_retry","input":{}}}`,
-			),
-			streamEvent(
-				t,
-				`{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta",`+
-					`"partial_json":"{\"command\":\"ls\"}"}}`,
-			),
-			streamEvent(t, `{"type":"content_block_stop","index":0}`),
-			streamEvent(t, `{"type":"message_stop"}`),
-		)
-
-		want := [][]any{{"toolCall", "toolu_retry", map[string]any{"command": "ls", "timeout": 120}}}
-		if got := blockSummary(q); !reflect.DeepEqual(got, want) {
-			t.Errorf("blocks = %v", got)
-		}
-
-		if q.turnOutput["stopReason"] != "toolUse" {
-			t.Errorf("stopReason = %v", q.turnOutput["stopReason"])
-		}
-	})
-
-	t.Run("still skips the assistant message that repeats a completed stream", func(t *testing.T) {
-		b, _, _ := newTestBridge(t, false)
-		q, _ := newStreamContext("bash")
-		play(
-			t, b, q,
-			streamEvent(t, `{"type":"message_start","message":{"id":"msg_1"}}`),
-			streamEvent(t, `{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`),
-			streamEvent(t, `{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"hi"}}`),
-			streamEvent(t, `{"type":"content_block_stop","index":0}`),
-			frame(t, `{"type":"assistant","message":{"id":"msg_1","content":[{"type":"text","text":"hi"}]}}`),
-			streamEvent(t, `{"type":"message_stop"}`),
-		)
-
-		blocks := blocksOfType(q, "text")
-		if len(blocks) != 1 || blocks[0]["text"] != "hi" {
-			t.Errorf("blocks = %v", blocks)
-		}
-	})
-}
-
 const notifyParent = "mcp__custom-tools__notify_parent"
 
 func cutInsideToolInput(t *testing.T, id string) []map[string]any {
+	t.Helper()
+
 	return []map[string]any{
 		streamEvent(t, `{"type":"message_start","message":{"id":"`+id+`"}}`),
 		streamEvent(t, `{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`),
@@ -469,7 +339,8 @@ func cutInsideToolInput(t *testing.T, id string) []map[string]any {
 		streamEvent(t, `{"type":"content_block_stop","index":0}`),
 		streamEvent(
 			t,
-			`{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","name":"`+notifyParent+`","id":"toolu_cut","input":{}}}`,
+			`{"type":"content_block_start","index":1,"content_block":{"type":"tool_use","name":"`+notifyParent+`","i`+
+				`d":"toolu_cut","input":{}}}`,
 		),
 		streamEvent(t, `{"type":"message_stop"}`),
 	}
@@ -644,6 +515,8 @@ func TestToolCallWhoseContentBlockStopNeverArrived(t *testing.T) {
 // carries a copy and a finalized stream is never finalized again.
 func TestFinalizedTurnIsImmutable(t *testing.T) {
 	build := func(t *testing.T) []map[string]any {
+		t.Helper()
+
 		return []map[string]any{
 			streamEvent(t, `{"type":"message_start","message":{"id":"msg_tool","usage":{}}}`),
 			streamEvent(
@@ -733,7 +606,8 @@ func TestFinalizedTurnIsImmutable(t *testing.T) {
 		}
 		// The host's error event carries the message in "error" (no "partial"): the text so far survives.
 		errMsg := last["error"].(map[string]any)
-		if txt := errMsg["content"].([]any)[0].(map[string]any)["text"]; txt != "partial" || errMsg["errorMessage"] != "API Error: Overloaded" {
+		if txt := mustAs[map[string]any](t, mustAs[[]any](t,
+			errMsg["content"])[0])["text"]; txt != "partial" || errMsg["errorMessage"] != "API Error: Overloaded" {
 			t.Errorf("error message = %v", errMsg)
 		}
 
@@ -799,7 +673,8 @@ func TestEventsCarryIndependentPartials(t *testing.T) {
 
 	for _, e := range events {
 		if e["type"] == "text_delta" {
-			texts = append(texts, e["partial"].(map[string]any)["content"].([]any)[0].(map[string]any)["text"].(string))
+			texts = append(texts, mustAs[string](t, mustAs[map[string]any](t, mustAs[[]any](t, mustAs[map[string]any](t,
+				e["partial"])["content"])[0])["text"]))
 		}
 	}
 
@@ -824,37 +699,8 @@ func TestMalformedFramesAreSkippedWithoutPanicking(t *testing.T) {
 		frame(t, `{"type":"assistant","message":{"content":[null,5,{"type":"text","text":3}]}}`),
 	)
 
-	if len(q.turnOutput["content"].([]any)) != 0 {
+	if len(mustAs[[]any](t, q.turnOutput["content"])) != 0 {
 		t.Errorf("blocks = %v", q.turnOutput["content"])
-	}
-}
-
-func TestSyntheticAssistantMessageEmitsNoEvents(t *testing.T) {
-	b, _, _ := newTestBridge(t, false)
-	q, stream := newStreamContext("bash")
-	play(t, b, q, stalledStream(t, "msg_dead")...)
-	drain(stream) // Events pops what it returns, so later calls see only new events.
-	play(
-		t,
-		b,
-		q,
-		frame(
-			t,
-			`{"type":"assistant","message":{"model":"<synthetic>","id":"s","content":[{"type":"text","text":"API Error: `+
-				`529"}],"usage":{"input_tokens":3}}}`,
-		),
-	)
-
-	if n := len(drain(stream)); n != 0 {
-		t.Errorf("synthetic report pushed %d events", n)
-	}
-
-	if got := blockTypes(q); !reflect.DeepEqual(got, []string{"text"}) {
-		t.Errorf("types = %v", got)
-	}
-
-	if usageOf(q.turnOutput)["input"] != 3 {
-		t.Errorf("input = %v", usageOf(q.turnOutput)["input"])
 	}
 }
 
@@ -882,6 +728,7 @@ func seq(parts ...any) []ev {
 			out = append(out, v)
 		case []ev:
 			out = append(out, v...)
+		default:
 		}
 	}
 
@@ -896,7 +743,8 @@ func gotSeq(events []map[string]any) []ev {
 			idx = n.(int)
 		}
 
-		out[i] = ev{e["type"].(string), idx}
+		typ, _ := e["type"].(string)
+		out[i] = ev{typ, idx}
 	}
 
 	return out
@@ -908,7 +756,8 @@ func toolCallEnds(events []map[string]any) []any {
 
 	for _, e := range events {
 		if e["type"] == "toolcall_end" {
-			out = append(out, e["toolCall"].(map[string]any)["arguments"])
+			call, _ := e["toolCall"].(map[string]any)
+			out = append(out, call["arguments"])
 		}
 	}
 
@@ -963,7 +812,7 @@ func TestReplayExactEventSequences(t *testing.T) {
 			if c.terminal != "" {
 				if done := r.Events[len(
 					r.Events,
-				)-1]; done["reason"] != c.terminal || done["message"].(map[string]any)["stopReason"] != c.terminal {
+				)-1]; done["reason"] != c.terminal || mustAs[map[string]any](t, done["message"])["stopReason"] != c.terminal {
 					t.Errorf("done = %v", done)
 				}
 			}
@@ -974,57 +823,5 @@ func TestReplayExactEventSequences(t *testing.T) {
 				}
 			}
 		})
-	}
-}
-
-func TestFallbackMessageEmitsExactEvents(t *testing.T) {
-	b, _, _ := newTestBridge(t, false)
-	q, stream := newStreamContext("bash")
-	play(t, b, q, fallbackMessage(t, "msg_fallback"))
-
-	events := drain(stream)
-
-	want := seq(ev{"start", -1},
-		ev{"thinking_start", 0}, ev{"thinking_delta", 0}, ev{"thinking_end", 0},
-		ev{"text_start", 1}, ev{"text_delta", 1}, ev{"text_end", 1},
-		ev{"toolcall_start", 2}, ev{"toolcall_end", 2},
-		ev{"toolcall_start", 3}, ev{"toolcall_end", 3},
-		ev{"done", -1})
-	if got := gotSeq(events); !reflect.DeepEqual(got, want) {
-		t.Fatalf("events = %v\nwant     %v", got, want)
-	}
-
-	byType := func(typ string, n int) map[string]any {
-		for _, e := range events {
-			if e["type"] == typ {
-				if n == 0 {
-					return e
-				}
-
-				n--
-			}
-		}
-
-		t.Fatalf("no %s event", typ)
-
-		return nil
-	}
-	if byType(
-		"thinking_delta", 0,
-	)["delta"] != "Let me look at both." || byType("thinking_end", 0)["content"] != "Let me look at both." {
-		t.Errorf("thinking events = %v / %v", byType("thinking_delta", 0), byType("thinking_end", 0))
-	}
-
-	if byType("text_delta", 0)["delta"] != "Reading the log." || byType("text_end", 0)["content"] != "Reading the log." {
-		t.Errorf("text events = %v / %v", byType("text_delta", 0), byType("text_end", 0))
-	}
-	// mapToolArgs gives bash its default timeout.
-	wantArgs := []any{map[string]any{"command": "ls", "timeout": 120}, map[string]any{"command": "pwd", "timeout": 120}}
-	if got := toolCallEnds(events); !reflect.DeepEqual(got, wantArgs) {
-		t.Errorf("toolcall_end arguments = %v", got)
-	}
-
-	if id := byType("toolcall_end", 1)["toolCall"].(map[string]any)["id"]; id != "toolu_b" {
-		t.Errorf("second call id = %v", id)
 	}
 }

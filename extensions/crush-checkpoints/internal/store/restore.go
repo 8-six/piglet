@@ -164,7 +164,7 @@ func (p *plan) stageOne(c *change) error {
 func (p *plan) discard() {
 	for _, c := range slices.Backward(p.changes) {
 		if c.staged != "" {
-			_ = p.s.ws.remove(c.staged)
+			_ = p.s.ws.remove(c.staged) // best-effort cleanup; the file may already be gone
 			c.staged = ""
 		}
 
@@ -259,7 +259,7 @@ func (p *plan) revertOne(c *change) error {
 
 	err = p.s.ws.install(staged, c.rel)
 	if err != nil {
-		_ = p.s.ws.remove(staged)
+		_ = p.s.ws.remove(staged) // best-effort cleanup; the file may already be gone
 	}
 
 	return err

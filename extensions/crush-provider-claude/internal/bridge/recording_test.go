@@ -24,7 +24,7 @@ func resultMsg(id string) map[string]any {
 }
 
 func recToolCall(ids ...string) map[string]any {
-	content := []any{}
+	content := make([]any, 0, len(ids))
 	for _, id := range ids {
 		content = append(content, map[string]any{"type": "toolCall", "id": id, "name": "read", "arguments": map[string]any{}})
 	}
@@ -117,7 +117,8 @@ func TestLiveRecording(t *testing.T) {
 		}
 	})
 
-	t.Run("overlapping identical user registrations cover one slot in either ack order, and repeated receipts are no-ops", func(
+	t.Run("overlapping identical user registrations cover one slot in either ack order, and repeated receipts are "+
+		"no-ops", func(
 		t *testing.T,
 	) {
 		for _, order := range [][]string{{"a", "b"}, {"b", "a"}} {
@@ -238,7 +239,7 @@ func TestLiveRecording(t *testing.T) {
 
 			edited := recToolCall("X")
 
-			edited["content"].([]any)[0].(map[string]any)["arguments"] = map[string]any{"path": "changed"}
+			mustAs[map[string]any](t, mustAs[[]any](t, edited["content"])[0])["arguments"] = map[string]any{"path": "changed"}
 			if d := div(ask, edited, resultMsg("X")); !d.Diverged || d.Index != 1 {
 				t.Fatalf("edited tool call: %+v", d)
 			}

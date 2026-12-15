@@ -153,10 +153,10 @@ func (w *lineWriter) put(c cell, offset int) {
 			w.plainS = offset
 		}
 
-		_, _ = w.plain.WriteString(c.text)
+		_, _ = w.plain.WriteString(c.text) // writes to a [strings.Builder] cannot fail
 	}
 
-	_, _ = w.row.WriteString(c.text)
+	_, _ = w.row.WriteString(c.text) // writes to a [strings.Builder] cannot fail
 
 	w.width += c.cells
 }

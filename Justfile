@@ -26,12 +26,13 @@ build:
 run: build
     {{ quote(out) }}
 
-# Run the CI checks: lint, unit tests, vulnerability scan, go.mod tidiness, Markdown format and manifest validation
+# Run the CI checks: lint, tests, vulnerability scan, go.mod tidiness, config and Markdown format, manifest validation
 [group('verify')]
 check: lint test vuln validate
     for dir in {{ modules }}; do
         (cd "$dir" && GOWORK=off go mod tidy -diff)
     done
+    dprint check
     uvx --with mdformat-gfm mdformat --wrap 120 --check {{ markdown }}
 
 # Check formatting and run the linters on the given module directories, default all
@@ -70,12 +71,13 @@ vuln *dirs=modules:
 validate:
     {{ pig }} piglet validate piglet.yaml
 
-# Rewrite Go and Markdown files to the project format
+# Rewrite Go, YAML, TOML, JSON and Markdown files to the project format
 [group('maintain')]
 fmt *dirs=modules:
     for dir in {{ dirs }}; do
         (cd "$dir" && golangci-lint fmt --config {{ quote(golangci_config) }})
     done
+    dprint fmt
     uvx --with mdformat-gfm mdformat --wrap 120 {{ markdown }}
 
 # Run go mod tidy on the given module directories, default all

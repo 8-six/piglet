@@ -13,11 +13,12 @@ import (
 // frameHead is the part of a stdout frame the transport inspects.
 type frameHead struct {
 	Type      string          `json:"type"`
-	RequestID string          `json:"request_id"`
+	RequestID string          `json:"request_id"` //nolint:tagliatelle // wire format of the Claude Code CLI
 	Request   json.RawMessage `json:"request"`
-	Response  *struct {
+	//nolint:revive // the shape follows the reference
+	Response *struct {
 		Subtype   string          `json:"subtype"`
-		RequestID string          `json:"request_id"`
+		RequestID string          `json:"request_id"` //nolint:tagliatelle // wire format of the Claude Code CLI
 		Response  json.RawMessage `json:"response"`
 		Error     string          `json:"error"`
 	} `json:"response"`
@@ -29,6 +30,8 @@ type controlResult struct {
 }
 
 // newRequestID mirrors Math.random().toString(36).slice(2, 15): up to 13 base36 characters.
+//
+//nolint:gosec // G404: a request id needs no cryptographic randomness
 func newRequestID() string { return strconv.FormatUint(rand.Uint64(), 36) }
 
 func marshalFrame(v any) ([]byte, error) {
@@ -60,6 +63,7 @@ func (p *Process) register(id string) (chan controlResult, error) {
 	defer p.mu.Unlock()
 
 	if p.stdoutClosed {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return nil, errors.New("claude process closed")
 	}
 
@@ -84,7 +88,8 @@ func (p *Process) request(ctx context.Context, request any) (json.RawMessage, er
 		return nil, err
 	}
 
-	if err := p.writeJSON(map[string]any{"type": "control_request", "request_id": id, "request": request}); err != nil {
+	err = p.writeJSON(map[string]any{fieldType: typeControlRequest, fieldRequestID: id, "request": request})
+	if err != nil {
 		p.unregister(id)
 
 		return nil, err
@@ -95,7 +100,8 @@ func (p *Process) request(ctx context.Context, request any) (json.RawMessage, er
 		return r.payload, r.err
 	case <-ctx.Done():
 		p.unregister(id)
-		_ = p.writeJSON(map[string]any{"type": "control_cancel_request", "request_id": id})
+		// The process may have exited; its exit is reported by the reader.
+		_ = p.writeJSON(map[string]any{fieldType: "control_cancel_request", fieldRequestID: id})
 
 		return nil, ctx.Err()
 	}
@@ -116,7 +122,8 @@ func (p *Process) deliver(h frameHead) {
 		return
 	}
 
-	if h.Response.Subtype == "error" {
+	if h.Response.Subtype == fieldError {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		ch <- controlResult{err: errors.New(h.Response.Error)}
 
 		return
@@ -134,30 +141,33 @@ func (p *Process) failPending() {
 	p.mu.Unlock()
 
 	for _, ch := range pending {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		ch <- controlResult{err: errors.New("claude process closed before responding")}
 	}
 }
 
 // Interrupt sends the interrupt control request and returns the raw response payload.
 func (p *Process) Interrupt(ctx context.Context) (json.RawMessage, error) {
-	return p.request(ctx, map[string]any{"subtype": "interrupt", "cancel_queued": true})
+	return p.request(ctx, map[string]any{fieldSubtype: "interrupt", "cancel_queued": true})
 }
 
 // Usage sends get_usage and returns the raw /usage payload: the plan's labelled limit rows, among others.
 // skip_behaviors skips the CLI's scan of local transcripts, which a usage meter does not need.
 func (p *Process) Usage(ctx context.Context) (json.RawMessage, error) {
-	return p.request(ctx, map[string]any{"subtype": "get_usage", "skip_behaviors": true})
+	return p.request(ctx, map[string]any{fieldSubtype: "get_usage", "skip_behaviors": true})
 }
 
 func (p *Process) sendSuccess(id string, payload any) {
-	_ = p.writeJSON(map[string]any{"type": "control_response", "response": map[string]any{
-		"subtype": "success", "request_id": id, "response": payload,
+	// The process may have exited; its exit is reported by the reader.
+	_ = p.writeJSON(map[string]any{fieldType: typeControlResponse, fieldResponse: map[string]any{
+		fieldSubtype: "success", fieldRequestID: id, fieldResponse: payload,
 	}})
 }
 
 func (p *Process) sendError(id, text string) {
-	_ = p.writeJSON(map[string]any{"type": "control_response", "response": map[string]any{
-		"subtype": "error", "request_id": id, "error": text,
+	// The process may have exited; its exit is reported by the reader.
+	_ = p.writeJSON(map[string]any{fieldType: typeControlResponse, fieldResponse: map[string]any{
+		fieldSubtype: fieldError, fieldRequestID: id, fieldError: text,
 	}})
 }
 
@@ -222,9 +232,9 @@ func (p *Process) cancelInflight(id string) {
 func (p *Process) handleRequest(ctx context.Context, h frameHead) {
 	var req struct {
 		Subtype    string          `json:"subtype"`
-		ServerName string          `json:"server_name"`
+		ServerName string          `json:"server_name"` //nolint:tagliatelle // wire format of the Claude Code CLI
 		Message    json.RawMessage `json:"message"`
-		CallbackID string          `json:"callback_id"`
+		CallbackID string          `json:"callback_id"` //nolint:tagliatelle // wire format of the Claude Code CLI
 	}
 
 	err := json.Unmarshal(h.Request, &req)
@@ -243,7 +253,8 @@ func (p *Process) handleRequest(ctx context.Context, h frameHead) {
 		p.sendError(h.RequestID, "canUseTool callback is not provided.")
 	case "hook_callback":
 		p.sendError(h.RequestID, "No hook callback found for ID: "+req.CallbackID)
-	case "request_user_dialog", "remote_tool_call", "remote_plumbing_call", "remote_tools_probe", "remote_tools_reannounce":
+	case "request_user_dialog", "remote_tool_call", "remote_plumbing_call", "remote_tools_probe",
+		"remote_tools_reannounce":
 		// left unanswered, as the SDK leaves them (reference 2 and 2.7)
 	default:
 		p.sendError(h.RequestID, "Unsupported control request subtype: "+req.Subtype)

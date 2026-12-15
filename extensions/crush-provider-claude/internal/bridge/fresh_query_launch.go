@@ -17,6 +17,8 @@ import (
 
 // launch builds the MCP server and the prompt, spawns Claude Code and hands the query to its consumer. The returned
 // stream is the call's own stream on success, or the failure to return.
+//
+//nolint:contextcheck,funlen // bounded by the process; port of the reference, its control flow stays comparable
 func (r *freshRun) launch(ctx context.Context) *sdk.ModelEventStream {
 	b := r.b
 
@@ -62,6 +64,7 @@ func (r *freshRun) launch(ctx context.Context) *sdk.ModelEventStream {
 	// over below, the call's abort reaches the start-up too.
 	queryCtx, cancelQuery := context.WithCancel(context.Background())
 	stopStartupAbort := context.AfterFunc(ctx, cancelQuery)
+	//nolint:contextcheck // the call is bounded by the process
 	client, err := b.deps.Spawn(queryCtx, opts, handlers)
 
 	stopStartupAbort()
@@ -89,7 +92,7 @@ func (r *freshRun) launch(ctx context.Context) *sdk.ModelEventStream {
 	q.activeQuery = client
 	q.mu.Unlock()
 	b.registerContext(q)
-	b.queries.Add(2)
+	b.queries.Add(queryGoroutines)
 
 	go func() {
 		defer b.queries.Done()
@@ -98,7 +101,8 @@ func (r *freshRun) launch(ctx context.Context) *sdk.ModelEventStream {
 		msg := userMessage(promptContent, "")
 		msg.UUID = promptUUID
 
-		if err := promptStream.Push(queryCtx, msg); err != nil {
+		err := promptStream.Push(queryCtx, msg)
+		if err != nil {
 			b.debugf("provider: initial prompt push rejected: %v", err)
 		}
 	}()
@@ -109,6 +113,8 @@ func (r *freshRun) launch(ctx context.Context) *sdk.ModelEventStream {
 }
 
 // spawnOptions builds the Claude Code launch options and handlers for this query and logs the launch.
+//
+//nolint:funlen // port of the reference; its control flow stays comparable
 func (r *freshRun) spawnOptions() (ccproto.Options, ccproto.Handlers) {
 	b := r.b
 	providerSettings := b.deps.Config.Provider
@@ -184,7 +190,7 @@ func (r *freshRun) spawnOptions() (ccproto.Options, ccproto.Handlers) {
 		"provider: fresh query model=%s msgs=%d tools=%d resume=%s fork=%s effort=%s strictMcp=%t piSession=%s prompt=%s",
 		r.cliModel, len(r.messages), len(r.tools.served), orNone(short(r.syncResult.SessionID)),
 		orNone(short(r.syncResult.ForkAt)), orDefault(effort), strictMcp, orNone(r.piSessionID),
-		truncateRunes(r.promptText, 60),
+		truncateRunes(r.promptText, promptLogRunes),
 	)
 
 	return opts, handlers
@@ -195,6 +201,8 @@ func (r *freshRun) spawnOptions() (ccproto.Options, ccproto.Handlers) {
 // Every commit ends this query's writing (abort, discard, failure, completion), so later readers of its file wait for
 // the child to exit. Memory is authoritative at once; the file is saved after exit, since a replayed uuid can precede
 // its record on disk and a pointer saved earlier could outlive a crash naming records that never land.
+//
+//nolint:cyclop,funlen,gocognit // port of the reference; its control flow stays comparable
 func (r *freshRun) run(ctx, queryCtx context.Context, cancelQuery context.CancelFunc, client ccproto.Client) {
 	b, q, recording, syncResult := r.b, r.q, r.recording, r.syncResult
 	piSessionID := r.piSessionID
@@ -280,6 +288,7 @@ func (r *freshRun) run(ctx, queryCtx context.Context, cancelQuery context.Cancel
 	q.abort = onAbort
 	q.mu.Unlock()
 
+	//nolint:contextcheck // the call is bounded by the process
 	complete := func(res consumeResult) { b.completeQuery(q, client, syncResult, res, commit, persist) }
 
 	go func() {
@@ -298,12 +307,14 @@ func (r *freshRun) run(ctx, queryCtx context.Context, cancelQuery context.Cancel
 			cancelQuery()
 			stopWriting()
 
-			if err := persist(); err != nil {
+			err := persist()
+			if err != nil {
 				b.debugf("provider: saving session state after exit: %v", err)
 			}
 
 			if syncResult.Created && !recording.HasProgress() {
-				if err := ccsession.Delete(target, r.cwd, b.accountDir(piSessionID)); err != nil {
+				err := ccsession.Delete(target, r.cwd, b.accountDir(piSessionID))
+				if err != nil {
 					b.debugf("provider: could not delete session %s without progress: %v", short(target), err)
 				} else {
 					b.debugf("provider: deleted session %s: no complete assistant progress", short(target))
@@ -316,3 +327,10 @@ func (r *freshRun) run(ctx, queryCtx context.Context, cancelQuery context.Cancel
 		b.runConsume(queryCtx, r.host, q, client, complete)
 	}()
 }
+
+const (
+	// queryGoroutines is the number of goroutines a launched query registers with b.queries.
+	queryGoroutines = 2
+	// promptLogRunes caps the prompt text the launch log line shows.
+	promptLogRunes = 60
+)

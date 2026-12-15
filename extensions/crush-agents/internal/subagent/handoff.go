@@ -100,6 +100,6 @@ func ReadHandoff(dir, sessionID string) (Handoff, bool, error) {
 // RemoveHandoff deletes the handoff of sessionID.
 func RemoveHandoff(dir, sessionID string) {
 	if path, ok := handoffPath(dir, sessionID); ok {
-		_ = os.Remove(path)
+		_ = os.Remove(path) // best-effort cleanup; the file may already be gone
 	}
 }

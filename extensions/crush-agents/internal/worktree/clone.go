@@ -51,7 +51,7 @@ func copyFile(src, dst string, perm os.FileMode) error {
 
 	_, err = io.Copy(out, in)
 	if err != nil {
-		_ = out.Close()
+		_ = out.Close() // nothing to do if close fails after the data is written
 
 		return err
 	}

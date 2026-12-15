@@ -11,6 +11,8 @@ import (
 
 func TestImportHistory(t *testing.T) {
 	newSession := func(t *testing.T) *ccsession.Session {
+		t.Helper()
+
 		s, err := ccsession.Create(ccsession.Options{ProjectPath: "/work", ClaudeDir: t.TempDir()})
 		if err != nil {
 			t.Fatal(err)

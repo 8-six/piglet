@@ -255,7 +255,7 @@ func ordered(raw json.RawMessage) ([]pair, error) {
 			return nil, fmt.Errorf("read key: %w", err)
 		}
 
-		key, _ := tok.(string) //nolint:revive // an object key is always a string
+		key, _ := tok.(string)
 
 		var value json.RawMessage
 

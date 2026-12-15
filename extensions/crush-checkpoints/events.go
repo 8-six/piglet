@@ -18,6 +18,7 @@ func sessionStart(c *checkpoints) sdk.EventFunc {
 		announce(ctx)
 
 		once.Do(func() {
+			// Events are best effort; without the bus the panel stays empty.
 			_, _ = ctx.Events().On(CheckpointsRequest, func(ctx sdk.Context, _ any) error {
 				c.forget()
 				c.publish(ctx)
@@ -35,7 +36,7 @@ func sessionStart(c *checkpoints) sdk.EventFunc {
 // input keeps the prompt, to label the turn it starts.
 func input(c *checkpoints) sdk.EventFunc {
 	return func(_ sdk.Context, data map[string]any) (any, error) {
-		prompt, _ := data["text"].(string) //nolint:revive // no text is no label
+		prompt, _ := data["text"].(string)
 		c.setLabel(prompt)
 
 		return noResult()
@@ -55,7 +56,7 @@ func agentStart(c *checkpoints) sdk.EventFunc {
 // toolCall keeps a tracked tool's file as it is before the tool runs; a failure warns and lets the tool run.
 func toolCall(c *checkpoints) sdk.EventFunc {
 	return func(ctx sdk.Context, data map[string]any) (any, error) {
-		tool, _ := data["toolName"].(string) //nolint:revive // no name is no tracked tool
+		tool, _ := data["toolName"].(string)
 
 		st := c.tracked(tool)
 		if st == nil {
@@ -83,7 +84,7 @@ func toolCall(c *checkpoints) sdk.EventFunc {
 // toolResult records what a tracked tool left in its file, for the conflict check on undo.
 func toolResult(c *checkpoints) sdk.EventFunc {
 	return func(ctx sdk.Context, data map[string]any) (any, error) {
-		tool, _ := data["toolName"].(string) //nolint:revive // no name is no tracked tool
+		tool, _ := data["toolName"].(string)
 
 		st := c.tracked(tool)
 		if st == nil {
@@ -113,7 +114,7 @@ func noResult() (any, error) {
 
 // callID is the id of the tool call an event is about.
 func callID(ctx sdk.Context, data map[string]any) string {
-	id, _ := data["toolCallId"].(string) //nolint:revive // no id falls back to the context's
+	id, _ := data["toolCallId"].(string)
 	if id == "" {
 		id = ctx.ToolCallID()
 	}

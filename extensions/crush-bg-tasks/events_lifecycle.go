@@ -20,7 +20,7 @@ func cleanupLogs() {
 
 	root := filepath.Join(dir, "pig-crush", "bash")
 	cutoff := time.Now().Add(-24 * time.Hour)
-	_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error {
+	_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error { // cleanup is best effort
 		if walkErr != nil {
 			return walkErr
 		}

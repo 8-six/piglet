@@ -29,23 +29,29 @@ var ToolNames = []string{ToolAgent, ToolResult, ToolSteer, ToolStop}
 func AgentDescription(modes []mode.Mode, worktrees bool) string {
 	var b strings.Builder
 
+	// Writes to a [strings.Builder] cannot fail.
 	_, _ = b.WriteString("Start a subagent: a separate agent session that works on a task with its own context and " +
 		"reports back. ")
+	// Writes to a [strings.Builder] cannot fail.
 	_, _ = b.WriteString("Use it for independent work that can run in parallel or would flood your context: " +
 		"searches across many files, focused investigations, isolated changes. ")
+	// Writes to a [strings.Builder] cannot fail.
 	_, _ = b.WriteString("By default it runs in the background: you get its ID now and its report as a message " +
 		"when it finishes; do not poll. ")
+	// Writes to a [strings.Builder] cannot fail.
 	_, _ = b.WriteString("Give a complete, self-contained prompt: the subagent sees nothing of this conversation. ")
+	// Writes to a [strings.Builder] cannot fail.
 	_, _ = b.WriteString("Finished subagents stay available: agent action=status returns a report again, " +
 		"resume continues one with its context, and its transcript path works with read_session.")
 
 	if worktrees {
+		// Writes to a [strings.Builder] cannot fail.
 		_, _ = b.WriteString(" Set worktree to true for changes that must not touch the user's checkout: " +
 			"the subagent gets its own git worktree and branch holding a copy of the current working tree, " +
 			"and nothing is merged back.")
 	}
 
-	_, _ = b.WriteString("\n\nSubagent modes (subagent_type):\n")
+	_, _ = b.WriteString("\n\nSubagent modes (subagent_type):\n") // writes to a [strings.Builder] cannot fail
 
 	for _, m := range modes {
 		fmt.Fprintf(&b, "- %s: %s\n", m.Name, m.Description)

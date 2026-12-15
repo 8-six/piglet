@@ -167,7 +167,7 @@ func createLog(dir, name string) (*os.File, error) {
 			return nil, fmt.Errorf("open log directory: %w", openErr)
 		}
 
-		_ = syscall.Close(fd)
+		_ = syscall.Close(fd) // nothing to do if closing a descriptor fails
 		fd = next
 	}
 

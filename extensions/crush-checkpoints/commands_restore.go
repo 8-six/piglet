@@ -157,6 +157,7 @@ func (c *checkpoints) tell(ctx terminal, res restoration) {
 
 	notice(ctx, summary)
 
+	// A closed session cannot take the message.
 	_ = ctx.SendMessage(MessageType, "The user ran "+res.command+": "+summary+
 		". Read these files again before relying on their content.", true,
 		sdk.SendMessageOptions{

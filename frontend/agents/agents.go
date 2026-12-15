@@ -1,7 +1,7 @@
 // Package agents is the Agents overlay and the crush-agents report behind it.
 //
-// The report is what the crush extension writes in the live file's "agents" object (see docs/ref/agents.md): the mode, the
-// subagent runs and the agent definitions. The sidebar draws from the same report.
+// The report is what the crush extension writes in the live file's "agents" object (see
+// docs/ref/agents.md): the mode, the subagent runs and the agent definitions. The sidebar draws from the same report.
 //
 // The overlay draws the runs with their status, time and tokens, the modes below them, a page for one run or one
 // definition, and the keys that switch the mode or stop a run.

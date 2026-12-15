@@ -19,6 +19,7 @@ type answers struct {
 // listen subscribes to [AnswerChannel] once.
 func (a *answers) listen(ctx sdk.Context) {
 	a.once.Do(func() {
+		// Events are best effort; without the bus the panel stays empty.
 		_, _ = ctx.Events().On(AnswerChannel, func(_ sdk.Context, data any) error {
 			a.deliver(decodeAnswer(data))
 
@@ -110,7 +111,7 @@ func decodeAnswer(data any) Answer {
 
 	raw, err := json.Marshal(data)
 	if err == nil {
-		_ = json.Unmarshal(raw, &ans)
+		_ = json.Unmarshal(raw, &ans) // malformed input keeps the zero value
 	}
 
 	return ans

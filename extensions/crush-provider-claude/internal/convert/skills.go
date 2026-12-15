@@ -9,6 +9,7 @@ const (
 	MCPToolPrefix = "mcp__" + MCPServerName + "__"
 )
 
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var xmlEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;")
 
 // RenderSkillsBlock renders the skills Pi would put in its prompt. readTool is "mcp", "native" or "none"; "none" and a

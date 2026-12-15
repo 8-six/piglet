@@ -19,6 +19,7 @@ func fakeClaude(t *testing.T) (exe, counter string) {
 		"if [ \"$CLAUDE_CONFIG_DIR\" = /work ]; then echo '{\"subscriptionType\":\"team\"}'; " +
 		"else echo '{\"subscriptionType\":\"max\"}'; fi\n"
 
+	//nolint:gosec // G306: the CLI's own file mode stays, so Claude Code can read it
 	err := os.WriteFile(exe, []byte(script), 0o700)
 	if err != nil {
 		t.Fatal(err)
@@ -30,6 +31,7 @@ func fakeClaude(t *testing.T) (exe, counter string) {
 func runs(t *testing.T, counter string) int {
 	t.Helper()
 
+	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 	data, err := os.ReadFile(counter)
 	if os.IsNotExist(err) {
 		return 0

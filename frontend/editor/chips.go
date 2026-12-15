@@ -66,10 +66,12 @@ func ChipRow(palette style.Palette, labels []string, width int) string {
 
 	for _, label := range shown {
 		chip := " " + textIcon + " " + label + " "
+		// Writes to a [strings.Builder] cannot fail.
 		_, _ = row.WriteString(palette.Bg(style.FgMoreSubtle, palette.Fg(style.FgBase, chip)) + " ")
 	}
 
 	if more > 0 {
+		// Writes to a [strings.Builder] cannot fail.
 		_, _ = row.WriteString(palette.Fg(style.FgSubtle, strconv.Itoa(more)+" more"+style.Ellipsis))
 	}
 

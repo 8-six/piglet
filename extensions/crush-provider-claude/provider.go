@@ -62,14 +62,29 @@ func requestContext(ctx sdk.Context) context.Context {
 		return context.Background()
 	}
 
-	goCtx, cancel := context.WithCancel(context.Background())
+	return doneContext{Context: context.Background(), done: done}
+}
 
-	go func() {
-		<-done
-		cancel()
-	}()
+// doneContext is a context that ends when its done channel closes. It starts no goroutine, so nothing outlives a
+// request whose channel never closes.
+type doneContext struct {
+	//nolint:containedctx // the context ends when the channel closes
+	context.Context
 
-	return goCtx
+	done <-chan struct{}
+}
+
+// Done returns the channel the context was built on.
+func (c doneContext) Done() <-chan struct{} { return c.done }
+
+// Err is [context.Canceled] once the done channel has closed, nil before.
+func (c doneContext) Err() error {
+	select {
+	case <-c.done:
+		return context.Canceled
+	default:
+		return nil
+	}
 }
 
 // panicError turns a recovered panic at the provider boundary into a failed stream.

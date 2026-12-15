@@ -8,7 +8,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/8-six/pig-crush/extensions/crush-shared/value"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-agents/internal/mode"
@@ -388,92 +387,6 @@ func closeDone(done chan struct{}) {
 	}
 }
 
-// listener follows the child's events for the panel, the turn limit, and wake-ups after the run ended.
-func (m *Manager) listener(run *Run) sdk.AgentSessionEventListener {
-	return func(event map[string]any) {
-		kind := value.As[string](event["type"])
-
-		run.mu.Lock()
-		result := m.updateEvent(run, event, kind)
-
-		session := run.session
-		run.mu.Unlock()
-
-		if result.steer && session != nil {
-			_ = session.Steer("You have reached your turn limit. Stop now and reply with your report of what you did and found.")
-		}
-
-		if result.abort && session != nil {
-			go func() { _ = session.Abort() }()
-		}
-
-		if result.settled {
-			go m.finish(run, nil)
-		}
-
-		if result.changed || result.wokeUp {
-			m.Registry.changed()
-		}
-	}
-}
-
-type eventResult struct {
-	changed, steer, abort, wokeUp, settled bool
-}
-
-func (m *Manager) updateEvent(run *Run, event map[string]any, kind string) eventResult {
-	result := eventResult{changed: true}
-
-	switch kind {
-	case "agent_start":
-		// Something other than execute started a turn: a background task's notification woke the child.
-		if !run.prompting && run.status.Finished() {
-			run.status, run.woken, run.ended = Running, true, time.Time{}
-			run.done = make(chan struct{})
-			result.wokeUp = true
-		}
-
-	case "agent_end":
-		result.settled = run.woken && !run.prompting && run.status == Running
-
-	case "tool_execution_start":
-		run.currentTool = value.As[string](event["toolName"])
-
-	case "tool_execution_end":
-		run.currentTool = ""
-
-	case "message_end":
-		run.tokens, run.output = usageOf(event, run.tokens, run.output)
-
-	case "turn_end":
-		result.steer, result.abort = m.turnEnd(run)
-
-	default:
-		result.changed = false
-	}
-
-	return result
-}
-
-func (m *Manager) turnEnd(run *Run) (steer, abort bool) {
-	run.turns++
-	if run.maxTurns <= 0 {
-		return false, false
-	}
-
-	grace := max(m.Settings().Subagents.GraceTurns, 0)
-
-	if run.turns >= run.maxTurns && !run.wrapUpSent {
-		run.wrapUpSent, steer = true, true
-	}
-
-	if run.turns >= run.maxTurns+grace {
-		run.stopRequest, abort = true, true
-	}
-
-	return steer, abort
-}
-
 // stop asks the run to stop and aborts its session; a finished run is left alone.
 func (r *Run) stop() error {
 	r.mu.Lock()
@@ -492,108 +405,6 @@ func (r *Run) stop() error {
 	return session.Abort()
 }
 
-// notify tells the parent session a background run finished, with its report.
-func (m *Manager) notify(run *Run) {
-	defer func() {
-		if recovered := recover(); recovered != nil {
-			m.notificationFailed(run, fmt.Errorf("%w: %v", errNotificationPanic, recovered))
-		}
-	}()
-
-	ctx, ok := m.Latest()
-	if !ok {
-		m.notificationFailed(run, errParentUnavailable)
-
-		return
-	}
-
-	options := sdk.SendMessageOptions{DeliverAs: "followUp", TriggerTurn: sdk.Bool(true)}
-
-	err := ctx.SendMessage("crush-agents", Report(run.Snapshot(), notificationLimit), true, options)
-	if err != nil {
-		m.notificationFailed(run, err)
-
-		return
-	}
-
-	run.mu.Lock()
-	run.undelivered = false
-	run.notificationErr = nil
-	run.mu.Unlock()
-}
-
-func (m *Manager) notificationFailed(run *Run, err error) {
-	run.mu.Lock()
-	run.notificationErr = err
-	run.undelivered = true
-	run.mu.Unlock()
-	m.Registry.changed()
-}
-
-// discardWorktree removes the run's worktree, if it has one.
-func (m *Manager) discardWorktree(run *Run) error {
-	if run.Worktree != nil {
-		return worktree.Remove(context.Background(), run.Worktree, true)
-	}
-
-	return nil
-}
-
-// names joins the modes' names with commas.
-func names(modes []mode.Mode) string {
-	out := make([]string, len(modes))
-
-	for i, md := range modes {
-		out[i] = md.Name
-	}
-
-	return strings.Join(out, ", ")
-}
-
-// summarize is the prompt's first six words, as a description.
-func summarize(prompt string) string {
-	words := strings.Fields(prompt)
-	if len(words) > summaryWords {
-		words = words[:summaryWords]
-	}
-
-	return strings.Join(words, " ")
-}
-
-// first is the first value not blank.
-func first(values ...string) string {
-	for _, v := range values {
-		if v = strings.TrimSpace(v); v != "" {
-			return v
-		}
-	}
-
-	return ""
-}
-
-// first0 is the first positive value, else 0.
-func first0(values ...int) int {
-	for _, v := range values {
-		if v > 0 {
-			return v
-		}
-	}
-
-	return 0
-}
-
-// pick is the call's value, else the mode's, else fallback.
-func pick(call, fromMode *bool, fallback bool) bool {
-	switch {
-	case call != nil:
-		return *call
-	case fromMode != nil:
-		return *fromMode
-	default:
-		return fallback
-	}
-}
-
 // RunContext is ctx's run context, or context.Background when ctx has none (outside a run Signal is nil, and a nil
 // context panics in exec.CommandContext).
 func RunContext(ctx sdk.Context) context.Context {
@@ -603,39 +414,4 @@ func RunContext(ctx sdk.Context) context.Context {
 	}
 
 	return context.Background()
-}
-
-// usageOf reads an assistant message_end event: the context size after the reply, and output plus what the reply wrote.
-// Anything else leaves tokens and output as they were.
-func usageOf(event map[string]any, tokens, output int) (contextTokens, outputTokens int) {
-	message, ok := event["message"].(map[string]any)
-	if !ok || value.As[string](message["role"]) != "assistant" {
-		return tokens, output
-	}
-
-	usage, ok := message["usage"].(map[string]any)
-	if !ok || usage == nil {
-		return tokens, output
-	}
-
-	total := count(usage["totalTokens"])
-	if total == 0 {
-		total = count(usage["input"]) + count(usage["output"]) + count(usage["cacheRead"]) + count(usage["cacheWrite"])
-	}
-
-	return total, output + count(usage["output"])
-}
-
-// count is a JSON or Go number as an int; anything else is 0.
-func count(v any) int {
-	switch n := v.(type) {
-	case float64:
-		return int(n)
-	case int:
-		return n
-	case int64:
-		return int(n)
-	default:
-		return 0
-	}
 }

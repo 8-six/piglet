@@ -23,14 +23,14 @@ func writeDurable(dir, name string, data []byte) error {
 
 	err = writeSynced(f, data, fileMode)
 	if err != nil {
-		_ = os.Remove(tmp)
+		_ = os.Remove(tmp) // best-effort cleanup; the file may already be gone
 
 		return err
 	}
 
 	err = os.Rename(tmp, filepath.Join(dir, name))
 	if err != nil {
-		_ = os.Remove(tmp)
+		_ = os.Remove(tmp) // best-effort cleanup; the file may already be gone
 
 		return err
 	}
@@ -66,6 +66,6 @@ func syncDir(dir string) {
 		return
 	}
 
-	_ = d.Sync()
-	_ = d.Close()
+	_ = d.Sync()  // best effort; the data is already written
+	_ = d.Close() // nothing to do if close fails after the data is written
 }

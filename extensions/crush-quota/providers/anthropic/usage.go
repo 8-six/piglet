@@ -52,7 +52,7 @@ func Parse(body []byte, now time.Time) (*providers.Quota, error) {
 
 		var reset string
 
-		_ = json.Unmarshal(obj["resets_at"], &reset)
+		_ = json.Unmarshal(obj["resets_at"], &reset) // malformed input keeps the zero value
 
 		var atSeconds int64
 
@@ -80,12 +80,12 @@ func Parse(body []byte, now time.Time) (*providers.Quota, error) {
 	if json.Unmarshal(top["extra_usage"], &extra) == nil {
 		var used, limit *float64
 
-		_ = json.Unmarshal(extra["used_credits"], &used)
-		_ = json.Unmarshal(extra["monthly_limit"], &limit)
+		_ = json.Unmarshal(extra["used_credits"], &used)   // malformed input keeps the zero value
+		_ = json.Unmarshal(extra["monthly_limit"], &limit) // malformed input keeps the zero value
 
 		var currency string
 
-		_ = json.Unmarshal(extra["currency"], &currency)
+		_ = json.Unmarshal(extra["currency"], &currency) // malformed input keeps the zero value
 
 		if used != nil {
 			v := *used / centsPerUnit

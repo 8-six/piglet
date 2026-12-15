@@ -108,7 +108,8 @@ func TestSessionSyncDecisions(t *testing.T) {
 			t.Fatalf("options = %+v", o)
 		}
 
-		if _, err := os.Stat(statePath(h.agentDir, "pi-gone")); !os.IsNotExist(err) {
+		_, err = os.Stat(statePath(h.agentDir, "pi-gone"))
+		if !os.IsNotExist(err) {
 			// The old pointer is deleted; the new turn persists its own.
 			loaded, _, _ := LoadSessionState(h.agentDir, "pi-gone")
 			if loaded == nil || loaded.CCSessionID == first {
@@ -196,7 +197,7 @@ func TestSessionSyncDecisions(t *testing.T) {
 
 		parentFile := filepath.Join(t.TempDir(), "parent.jsonl")
 
-		err := os.WriteFile(parentFile, []byte(`{"type":"session","id":"pi-parent","version":1}`+"\n"), 0o644)
+		err := os.WriteFile(parentFile, []byte(`{"type":"session","id":"pi-parent","version":1}`+"\n"), 0o600)
 		if err != nil {
 			t.Fatal(err)
 		}

@@ -24,7 +24,7 @@ type CarriedAttachment struct {
 
 // userPromptText is the text of a user record holding a prompt, as opposed to one holding tool results.
 func userPromptText(record map[string]any) (string, bool) {
-	if record["type"] != "user" {
+	if record[fieldType] != roleUser {
 		return "", false
 	}
 
@@ -36,7 +36,7 @@ func userPromptText(record map[string]any) (string, bool) {
 func promptText(content any) (string, bool) {
 	blocks, _ := flatBlocks(content)
 	for _, b := range blocks {
-		if b.Type == "tool_result" {
+		if b.Type == blockToolResult {
 			return "", false
 		}
 	}
@@ -71,7 +71,7 @@ func CollectCarriedAttachments(records []ccsession.RawRecord) []CarriedAttachmen
 			continue
 		}
 
-		if record["type"] != "attachment" {
+		if record[fieldType] != "attachment" {
 			continue
 		}
 
@@ -88,7 +88,7 @@ func CollectCarriedAttachments(records []ccsession.RawRecord) []CarriedAttachmen
 		ordinalOf[uuid], textOf[uuid] = inherited, textOf[parent]
 
 		attachment, _ := record["attachment"].(map[string]any)
-		if attachment == nil || attachment["type"] != contentBearingAttachment {
+		if attachment == nil || attachment[fieldType] != contentBearingAttachment {
 			continue
 		}
 
@@ -113,7 +113,7 @@ func PlaceCarriedAttachments(
 	var prompts []prompt
 
 	for i, msg := range msgs {
-		if msg.Role != "user" {
+		if msg.Role != roleUser {
 			continue
 		}
 
@@ -123,7 +123,7 @@ func PlaceCarriedAttachments(
 	}
 
 	for _, item := range carried {
-		name := fmt.Sprint(item.Attachment["type"])
+		name := fmt.Sprint(item.Attachment[fieldType])
 		if f, ok := item.Attachment["filename"]; ok && f != nil {
 			name = fmt.Sprint(f)
 		}

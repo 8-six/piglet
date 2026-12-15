@@ -30,6 +30,7 @@ func Parse(out string) Status {
 		case strings.HasPrefix(line, "# branch.ab "):
 			g.Ahead, g.Behind = aheadBehind(line)
 		case strings.HasPrefix(line, "# stash "):
+			// A malformed count stays 0.
 			g.Stashes, _ = strconv.Atoi(strings.TrimSpace(strings.TrimPrefix(line, "# stash ")))
 		case strings.HasPrefix(line, "? "):
 			g.Untracked++
@@ -47,8 +48,8 @@ func Parse(out string) Status {
 // aheadBehind reads "# branch.ab +A -B".
 func aheadBehind(line string) (ahead, behind int) {
 	plus, minus, _ := strings.Cut(strings.TrimPrefix(line, "# branch.ab "), " ")
-	ahead, _ = strconv.Atoi(strings.TrimPrefix(plus, "+"))
-	behind, _ = strconv.Atoi(strings.TrimPrefix(minus, "-"))
+	ahead, _ = strconv.Atoi(strings.TrimPrefix(plus, "+"))   // a malformed count stays 0
+	behind, _ = strconv.Atoi(strings.TrimPrefix(minus, "-")) // a malformed count stays 0
 
 	return ahead, behind
 }

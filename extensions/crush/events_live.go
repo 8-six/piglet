@@ -15,9 +15,10 @@ import (
 // servers; with neither the live file simply has no quota and no LSPs. The to-do list is part of this extension and
 // reaches the live file the same way.
 const (
-	lspChannel   = "pig-lsp:status"
-	todoChannel  = "pig-crush:todos" // the todo package publishes its list here
-	quotaChannel = "pig-crush:quota" // the quota package publishes a provider's quota here; docs/ref/quota.md has the payload
+	lspChannel  = "pig-lsp:status"
+	todoChannel = "pig-crush:todos" // the todo package publishes its list here
+	// quotaChannel is where the quota package publishes a provider's quota; docs/ref/quota.md has the payload.
+	quotaChannel = "pig-crush:quota"
 
 	// crush-cache-aware-prune publishes its figures on pruneChannel; any extension announces a /settings page on
 	// settingsChannel. The extension asks for both again (on the request channels) once it listens.
@@ -61,14 +62,15 @@ func (s *state) listenRelayed(ctx sdk.Context) {
 	s.on(ctx, checkpointsChannel, func(data any) error { return s.storeRaw(&s.checkpoints, "checkpoints report", data) })
 	s.on(ctx, agentsChannel, func(data any) error { return s.storeRaw(&s.agents, "agents report", data) })
 	s.on(ctx, settingsChannel, s.storeSettingsTab)
-
-	_ = ctx.Events().Emit(settingsRequest, nil)
-	_ = ctx.Events().Emit(pruneRequest, nil)
-	_ = ctx.Events().Emit(checkpointsRequest, nil)
-	_ = ctx.Events().Emit(agentsRequest, nil)
+	// events are best effort; without the bus the panel stays empty
+	_ = ctx.Events().Emit(settingsRequest, nil)    // events are best effort; without the bus the panel stays empty
+	_ = ctx.Events().Emit(pruneRequest, nil)       // events are best effort; without the bus the panel stays empty
+	_ = ctx.Events().Emit(checkpointsRequest, nil) // events are best effort; without the bus the panel stays empty
+	_ = ctx.Events().Emit(agentsRequest, nil)      // events are best effort; without the bus the panel stays empty
 }
 
 // on listens on channel; store keeps the payload and the live file is republished after it.
+// Events are best effort; without the bus the panel stays empty.
 func (s *state) on(ctx sdk.Context, channel string, store func(data any) error) {
 	_, _ = ctx.Events().On(channel, func(ctx sdk.Context, data any) error {
 		err := store(data)

@@ -13,12 +13,12 @@ func writeLines(t *testing.T, claudeDir, project, id string, lines ...string) st
 
 	path := SessionPath(claudeDir, project, id)
 
-	err := os.MkdirAll(filepath.Dir(path), 0o755)
+	err := os.MkdirAll(filepath.Dir(path), 0o750)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	err = os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o644)
+	err = os.WriteFile(path, []byte(strings.Join(lines, "\n")), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,11 +28,15 @@ func writeLines(t *testing.T, claudeDir, project, id string, lines ...string) st
 
 const (
 	recU1 = `{"type":"user","uuid":"u1","parentUuid":null,"sessionId":"s","message":{"role":"user","content":"hi"}}`
-	recA1 = `{"type":"assistant","uuid":"a1","parentUuid":"u1","sessionId":"s","message":{"role":"assistant","content":[{"type":"tool_use","id":"t1","name":"x","input":{}}]}}`
-	recR1 = `{"type":"user","uuid":"r1","parentUuid":"a1","sessionId":"s","message":{"role":"user","content":[{"tool_use_id":"t1","type":"tool_result","content":"out"}]}}`
+	recA1 = `{"type":"assistant","uuid":"a1","parentUuid":"u1","sessionId":"s","message":{"role":"assistant","conten` +
+		`t":[{"type":"tool_use","id":"t1","name":"x","input":{}}]}}`
+	recR1 = `{"type":"user","uuid":"r1","parentUuid":"a1","sessionId":"s","message":{"role":"user","content":[{"tool` +
+		`_use_id":"t1","type":"tool_result","content":"out"}]}}`
 	recAt = `{"type":"attachment","uuid":"at1","parentUuid":"r1","sessionId":"s","attachment":{"type":"skill_listing"}}`
-	recQ  = `{"type":"attachment","uuid":"q1","parentUuid":"at1","sessionId":"s","attachment":{"type":"queued_command","source_uuid":"steer-1"}}`
-	recA2 = `{"type":"assistant","uuid":"a2","parentUuid":"q1","sessionId":"s","message":{"role":"assistant","content":[{"type":"text","text":"done"}]}}`
+	recQ  = `{"type":"attachment","uuid":"q1","parentUuid":"at1","sessionId":"s","attachment":{"type":"queued_comman` +
+		`d","source_uuid":"steer-1"}}`
+	recA2 = `{"type":"assistant","uuid":"a2","parentUuid":"q1","sessionId":"s","message":{"role":"assistant","conten` +
+		`t":[{"type":"text","text":"done"}]}}`
 	recAu = `{"type":"api-request","uuid":"x","request":{}}`
 )
 
@@ -97,7 +101,9 @@ func TestResolveCut(t *testing.T) {
 		stray.UUID, stray.ParentUUID = "side", "nowhere"
 		// Inserted before the leaf: the chain is walked back from the last entry.
 		withStray := append(append(append([]Record{}, records[:5]...), stray), records[5:]...)
-		if _, err := ResolveCut(withStray, "side"); err == nil || !strings.Contains(
+
+		_, err := ResolveCut(withStray, "side")
+		if err == nil || !strings.Contains(
 			err.Error(), "not on the primary parent chain",
 		) {
 			t.Fatalf("err = %v", err)
@@ -161,7 +167,8 @@ func TestSavePrefixSession(t *testing.T) {
 		t.Fatalf("lines = %d", len(lines))
 	}
 
-	if lines[0] != `{"type":"user","uuid":"u1","parentUuid":null,"sessionId":"new","message":{"role":"user","content":"hi"}}` {
+	if lines[0] != `{"type":"user","uuid":"u1","parentUuid":null,"sessionId":"new","message":{"role":"user","content`+
+		`":"hi"}}` {
 		t.Fatalf("prefix record not restamped in place: %s", lines[0])
 	}
 

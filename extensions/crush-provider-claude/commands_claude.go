@@ -128,10 +128,14 @@ func accountCommand(a *app, ctx sdk.Context, args string) error {
 }
 
 // errNoHost is the error of an account subcommand run without PiG's agent directory, where the profiles live.
+//
+//nolint:staticcheck // error text kept as the reference words it
 var errNoHost = errors.New("Claude accounts need PiG's agent directory")
 
 // pickAccount asks which profile to use, the current one marked, then whether to switch now. Without a screen it lists
 // the names, and a cancelled picker picks nothing; both report false.
+//
+//nolint:revive // the shape follows the reference
 func pickAccount(ctx sdk.Context, cfg accounts.Config, current string) (name string, now, picked bool, err error) {
 	names := append(cfg.Names(), defaultAccount)
 

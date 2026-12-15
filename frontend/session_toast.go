@@ -37,7 +37,7 @@ func (s *session) showLevelToast(text string, level fe.ToastLevel) {
 		}
 
 		s.mouse.toast = ""
-		_ = s.paint()
+		_ = s.paint() // a failed repaint is retried by the next one
 	})
 }
 

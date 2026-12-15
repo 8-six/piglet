@@ -82,7 +82,7 @@ func (s *state) messageUpdated(data map[string]any, settings string) {
 	live.Streaming = s.stream.File(now)
 
 	if due && path != "" {
-		_ = s.publish(path, live)
+		_ = s.publish(path, live) // the live file is best effort; the next change rewrites it
 	}
 	s.mu.Unlock()
 }

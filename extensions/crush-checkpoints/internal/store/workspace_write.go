@@ -42,7 +42,7 @@ func (w *workspace) stage(rel string, data []byte, mode fs.FileMode) (string, er
 
 	err = writeSynced(f, data, mode.Perm())
 	if err != nil {
-		_ = w.rt.Remove(name)
+		_ = w.rt.Remove(name) // best-effort cleanup; the file may already be gone
 
 		return "", fmt.Errorf("stage %s: %w", rel, err)
 	}
@@ -99,7 +99,7 @@ func (w *workspace) ensureDir(dir string) ([]string, error) {
 // unmake removes directories ensureDir made, innermost first; one that is no longer empty stays.
 func (w *workspace) unmake(made []string) {
 	for _, d := range slices.Backward(made) {
-		_ = w.rt.Remove(d)
+		_ = w.rt.Remove(d) // best-effort cleanup; the file may already be gone
 	}
 }
 
@@ -110,6 +110,6 @@ func (w *workspace) syncDir(rel string) {
 		return
 	}
 
-	_ = d.Sync()
-	_ = d.Close()
+	_ = d.Sync()  // best effort; the data is already written
+	_ = d.Close() // nothing to do if close fails after the data is written
 }

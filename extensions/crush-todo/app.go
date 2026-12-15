@@ -31,14 +31,14 @@ func (a *app) set(l list) {
 func (a *app) show(ctx sdk.Context) {
 	l := a.get()
 
-	_ = ctx.Events().Emit(channel, l)
+	_ = ctx.Events().Emit(channel, l) // events are best effort; without the bus the panel stays empty
 
 	if !ctx.HasUI() {
 		return
 	}
 
 	if !l.open() {
-		_ = ctx.SetWidget(widgetKey, nil)
+		_ = ctx.SetWidget(widgetKey, nil) // the widget is cosmetic
 
 		return
 	}
@@ -46,7 +46,7 @@ func (a *app) show(ctx sdk.Context) {
 	// Lines, not SetWidgetRenderer: renderer rows are painted at the terminal's width, which pig-crush's dock never
 	// has.
 	lines := []string{" " + pill(painter(ctx), l, pillWidth(ctx))}
-	_ = ctx.SetWidget(widgetKey, lines, sdk.WidgetOptions{"placement": "aboveEditor"})
+	_ = ctx.SetWidget(widgetKey, lines, sdk.WidgetOptions{"placement": "aboveEditor"}) // the widget is cosmetic
 }
 
 const (

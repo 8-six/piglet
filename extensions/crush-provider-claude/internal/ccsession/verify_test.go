@@ -20,7 +20,7 @@ func TestVerifyWrittenSession(t *testing.T) {
 	write := func(body string) {
 		t.Helper()
 
-		err := os.WriteFile(path, []byte(body), 0o644)
+		err := os.WriteFile(path, []byte(body), 0o600)
 		if err != nil {
 			t.Fatal(err)
 		}

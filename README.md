@@ -19,9 +19,9 @@ Piglet: a frontend plus extensions, built into one binary:
 `extensions/crush-shared` is not an extension: it holds the helpers the extensions share (row text, Crush cards, the
 settings page and its announcer, the web tools' bus types, typed reads of loose JSON values, and the test host).
 
-Linux amd64 only. Built on PiG 0.9.5 (pinned in `.github/actions/setup/action.yml`). Crush is a visual and
-behavioural reference only; no Crush code is used. Where pig-crush differs from Crush, `docs/ref/inconsistencies.md` says
-how and why.
+Linux amd64 only. Built on PiG 0.9.5 (pinned in `.github/actions/setup/action.yml`). Crush is a visual and behavioural
+reference only; no Crush code is used. Where pig-crush differs from Crush, `docs/ref/inconsistencies.md` says how and
+why.
 
 ## Build and run
 
@@ -280,4 +280,5 @@ search and fetch answer `crush-web-tools`' `web_search` and `web_fetch` on its m
 every provider. `/claude fast|account|add|remove` toggles fast mode and manages the Claude accounts of the workspace.
 Its options are the "Claude Code" page of `/settings`, stored in `<agent dir>/pig-crush/claude.json`; the old
 `claude-bridge.json` is read until that file exists. The plan's usage is published as the `pig-crush:quota` event for
-the provider `claude`, so the Plan usage block and the Quota overlay show it. See [Claude Code bridge](docs/ref/claude.md).
+the provider `claude`, so the Plan usage block and the Quota overlay show it. See
+[Claude Code bridge](docs/ref/claude.md).

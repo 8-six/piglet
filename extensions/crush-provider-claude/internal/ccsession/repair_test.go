@@ -69,7 +69,10 @@ func TestRepairDropsOrphanResult(t *testing.T) {
 func TestRepairAppendsTrailingUnanswered(t *testing.T) {
 	msgs := []Message{{Role: "user", Content: "q"}, {Role: "assistant", Content: []Block{use("a")}}}
 
-	want := append(msgs[:2:2], Message{Role: "user", Content: []Block{synth("a")}}) //nolint:gocritic // [:2:2] makes want a copy
+	want := append(msgs[:2:2], Message{ //nolint:gocritic // [:2:2] makes want a copy
+		Role:    "user",
+		Content: []Block{synth("a")},
+	})
 	if got := RepairToolPairing(msgs); !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %#v", got)
 	}

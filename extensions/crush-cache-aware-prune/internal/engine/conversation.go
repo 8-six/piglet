@@ -23,19 +23,19 @@ const (
 
 // object, list and str read a JSON value of the given shape; any other shape reads as empty.
 func object(v any) map[string]any {
-	m, _ := v.(map[string]any) //nolint:revive // any other shape reads as empty
+	m, _ := v.(map[string]any)
 
 	return m
 }
 
 func list(v any) []any {
-	l, _ := v.([]any) //nolint:revive // any other shape reads as empty
+	l, _ := v.([]any)
 
 	return l
 }
 
 func isTrue(v any) bool {
-	b, _ := v.(bool) //nolint:revive // any other shape is false
+	b, _ := v.(bool)
 
 	return b
 }

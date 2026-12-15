@@ -27,7 +27,7 @@ func announcer(p *engine.State) func(sdk.Context) {
 	var pages settingspage.Announcer
 
 	return func(ctx sdk.Context) {
-		dir, _ := sdk.AgentDir()
+		dir, _ := sdk.AgentDir() // without an agent directory the settings keep their defaults
 
 		page, ok := settingsPageFor(p, dir)
 		if !ok {

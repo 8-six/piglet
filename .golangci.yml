@@ -22,6 +22,8 @@ linters:
     - wrapcheck # errors are wrapped where context is added, not at every boundary
 
   settings:
+    mnd:
+      ignored-functions: [^os\.(MkdirAll|WriteFile|OpenFile|Chmod|Mkdir)$] # file modes are octal literals
     gomoddirectives:
       # crush-shared is a sibling module of this repo, reached through a local replace.
       replace-local: true
@@ -57,6 +59,9 @@ linters:
           disabled: true
         - name: max-public-structs
           disabled: true
+        - name: unchecked-type-assertion
+          arguments:
+            - acceptIgnoredAssertionResult: true # `v, _ := x.(T)` states that the failure is ignored
         - name: unused-receiver
           disabled: true
 
@@ -70,27 +75,30 @@ linters:
       - path: _test\.go
         linters: [dupl, funlen, goconst, maintidx]
 
-      # crush-provider-claude is a port that keeps its reference's exact behaviour (owner, 2026-12-06): these linters ask for
-      # changes to file modes, wire-format names, type assertions and error handling the reference chose on purpose,
-      # or only for style, so they stay off there. Everything else is fixed.
-      - path: extensions/crush-provider-claude/
+      # The tests of crush-provider-claude replay the reference's test suite: long table-driven functions, fixtures in
+      # package variables, loosely typed JSON, raw JSON fixtures on one line.
+      - path: extensions/crush-provider-claude/.*_test\.go
         linters:
           [
-            containedctx, contextcheck, cyclop, embeddedstructfieldcheck, err113, errcheck, errchkjson, forcetypeassert,
-            funcorder, funlen, gochecknoglobals, gocognit, goconst, gosec, gosmopolitan, lll, mnd, musttag, nestif,
-            exhaustive, gocyclo, nilerr, nilnil, noctx, noinlineerr, prealloc, tagliatelle, thelper,
+            containedctx,
+            contextcheck,
+            cyclop,
+            errchkjson,
+            forcetypeassert,
+            funcorder,
+            gochecknoglobals,
+            gocognit,
+            gocyclo,
+            gosmopolitan,
+            noinlineerr,
+            lll,
+            musttag,
+            unparam,
           ]
 
-      - path: extensions/crush-provider-claude/
-        linters: [staticcheck]
-        text: "^ST1005:" # error text pi shows the user, kept as the reference writes it
-
       - path: extensions/crush-provider-claude/.*_test\.go
-        linters: [unparam] # test helpers keep the reference's parameters for readability
-
-      - path: extensions/crush-provider-claude/
         linters: [revive]
-        text: "^(unchecked-type-assertion|unhandled-error|multiline-if-init|enforce-switch-style|nested-structs|flag-parameter|confusing-naming|defer|function-result-limit|bool-literal-in-expr):"
+        text: "^(unchecked-type-assertion|multiline-if-init|nested-structs|flag-parameter|bool-literal-in-expr):" # in a test, a panic on a wrong type fails the test
 
 formatters:
   enable:

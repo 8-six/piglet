@@ -50,7 +50,7 @@ func (r *Reader) Read(path string) (Settings, bool) {
 
 	data, err := os.ReadFile(path) //nolint:gosec // pig-crush's own settings file
 	if err == nil {
-		_ = json.Unmarshal(data, &next)
+		_ = json.Unmarshal(data, &next) // malformed input keeps the zero value
 	}
 
 	*r = Reader{path: path, modTime: info.ModTime(), size: info.Size(), current: next, loaded: true}
@@ -91,7 +91,7 @@ func Load(path string) Settings {
 
 	data, err := os.ReadFile(path) //nolint:gosec // pig-crush's own settings file
 	if err == nil {
-		_ = json.Unmarshal(data, &s)
+		_ = json.Unmarshal(data, &s) // malformed input keeps the zero value
 	}
 
 	return s

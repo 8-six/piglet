@@ -13,6 +13,7 @@ import (
 func readDoc(t *testing.T, path string) map[string]json.RawMessage {
 	t.Helper()
 
+	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 	data, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -159,7 +160,8 @@ func TestClaudeAddAndRemoveAnAccount(t *testing.T) {
 		t.Errorf("profiles = %v after remove", cfg.Profiles)
 	}
 
-	if _, err := os.Stat(filepath.Join(home, ".claude-work")); err != nil {
+	_, err = os.Stat(filepath.Join(home, ".claude-work"))
+	if err != nil {
 		t.Errorf("remove deleted the login directory: %v", err)
 	}
 }

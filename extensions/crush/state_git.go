@@ -23,10 +23,13 @@ func (s *state) watchGit(dir string) {
 		return
 	}
 
-	s.kick, s.stopGit = kick, cancel
+	done := make(chan struct{})
+	s.kick, s.stopGit, s.gitDone = kick, cancel, done
 	s.mu.Unlock()
 
 	go func() {
+		defer close(done)
+
 		for {
 			s.refreshGitNow(ctx, dir)
 
@@ -72,10 +75,10 @@ func (s *state) refreshGitNow(ctx context.Context, dir string) {
 	s.git = status
 	live, path := s.last, s.path
 	live.Git = status
-	s.last = live
+	s.last = live // the live file is best effort; the next change rewrites it
 
 	if path != "" {
-		_ = s.publish(path, live)
+		_ = s.publish(path, live) // the live file is best effort; the next change rewrites it
 	}
 	s.mu.Unlock()
 }

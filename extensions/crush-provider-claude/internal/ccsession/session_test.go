@@ -92,7 +92,7 @@ func TestCreateSaveAppendRoundTrip(t *testing.T) {
 		`"(type|uuid|parentUuid|sessionId|timestamp|isSidechain|cwd|userType|version|gitBranch|slug|entrypoint|message)":`,
 	).FindAllStringSubmatch(first, -1)
 
-	var got []string
+	got := make([]string, 0, len(keys))
 	for _, k := range keys {
 		got = append(got, k[1])
 	}
@@ -155,7 +155,7 @@ func TestCreateSaveAppendRoundTrip(t *testing.T) {
 
 		m := parse(t, []byte(line))
 
-		ts, err := time.Parse("2006-01-02T15:04:05.000Z", m["timestamp"].(string))
+		ts, err := time.Parse("2006-01-02T15:04:05.000Z", mustAs[string](t, m["timestamp"]))
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -168,7 +168,7 @@ func TestCreateSaveAppendRoundTrip(t *testing.T) {
 
 		if !regexp.MustCompile(
 			`^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$`,
-		).MatchString(m["uuid"].(string)) {
+		).MatchString(mustAs[string](t, m["uuid"])) {
 			t.Fatalf("uuid %v", m["uuid"])
 		}
 	}
@@ -211,7 +211,7 @@ func TestChainIntegrity(t *testing.T) {
 	}
 
 	recs := s.Records()
-	if parse(t, recs[2])["message"].(map[string]any)["stop_reason"] != "tool_use" {
+	if mustAs[map[string]any](t, parse(t, recs[2])["message"])["stop_reason"] != "tool_use" {
 		t.Fatal("stop_reason should default to tool_use")
 	}
 
@@ -314,7 +314,7 @@ func TestDeleteRemovesCompanionDir(t *testing.T) {
 
 	companion := strings.TrimSuffix(s.Path(), ".jsonl")
 
-	err = os.MkdirAll(filepath.Join(companion, "subagents"), 0o755)
+	err = os.MkdirAll(filepath.Join(companion, "subagents"), 0o750)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -327,7 +327,8 @@ func TestDeleteRemovesCompanionDir(t *testing.T) {
 	}
 
 	for _, p := range []string{s.Path(), companion} {
-		if _, err := os.Stat(p); !os.IsNotExist(err) {
+		_, err := os.Stat(p)
+		if !os.IsNotExist(err) {
 			t.Fatalf("%s still exists (%v)", p, err)
 		}
 	}
@@ -342,15 +343,21 @@ func TestOpenPreservesUnknownRecordsVerbatim(t *testing.T) {
 	s, claudeDir := newSession(t)
 
 	projectPath := s.cwd
-	if err := os.MkdirAll(filepath.Dir(s.Path()), 0o755); err != nil {
+
+	err := os.MkdirAll(filepath.Dir(s.Path()), 0o750)
+	if err != nil {
 		t.Fatal(err)
 	}
 
 	unknown := `{"type":"queue-operation","z":1,  "a":[1,2],"operation":"enqueue"}`
-	user := `{"type":"user","uuid":"u1","parentUuid":null,"sessionId":"` + s.ID() + `","timestamp":"2026-01-01T00:00:00.000Z","isSidechain":false,"cwd":"/work","userType":"external","version":"9.9.9","gitBranch":"main","slug":"keen-wild-oak","entrypoint":"cli","message":{"role":"user","content":"x"}}`
+	user := `{"type":"user","uuid":"u1","parentUuid":null,"sessionId":"` + s.ID() + `","timestamp":"2026-01-01T00:00` +
+		`:00.000Z","isSidechain":false,"cwd":"/work","userType":"external","version":"9.9.9","gitBranch":"main","slu` +
+		`g":"keen-wild-oak","entrypoint":"cli","message":{"role":"user","content":"x"}}`
 
 	trailing := `{"type":"last-prompt","lastPrompt":"x"}`
-	if err := os.WriteFile(s.Path(), []byte(unknown+"\n"+user+"\n"+trailing+"\n"), 0o644); err != nil {
+
+	err = os.WriteFile(s.Path(), []byte(unknown+"\n"+user+"\n"+trailing+"\n"), 0o600)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -375,7 +382,8 @@ func TestOpenPreservesUnknownRecordsVerbatim(t *testing.T) {
 	}
 
 	m := parse(t, o.Records()[3])
-	if m["parentUuid"] != "u1" || m["version"] != "9.9.9" || m["gitBranch"] != "main" || m["slug"] != "keen-wild-oak" || m["cwd"] != "/work" {
+	if m["parentUuid"] != "u1" || m["version"] != "9.9.9" || m["gitBranch"] != "main" || m["slug"] != "keen-wild-oak" ||
+		m["cwd"] != "/work" {
 		t.Fatalf("appended record did not inherit from the file: %v", m)
 	}
 
@@ -387,14 +395,19 @@ func TestOpenPreservesUnknownRecordsVerbatim(t *testing.T) {
 
 func TestOpenKeepsForeignRecordsWithOtherFieldTypes(t *testing.T) {
 	s, claudeDir := newSession(t)
-	if err := os.MkdirAll(filepath.Dir(s.Path()), 0o755); err != nil {
+
+	err := os.MkdirAll(filepath.Dir(s.Path()), 0o750)
+	if err != nil {
 		t.Fatal(err)
 	}
 
 	foreign := `{"type":"summary","uuid":7,"cwd":["x"],"version":{"v":1},"sessionId":null}`
 
-	user := `{"type":"user","uuid":"u1","parentUuid":null,"sessionId":"` + s.ID() + `","cwd":"/work","message":{"role":"user","content":"x"}}`
-	if err := os.WriteFile(s.Path(), []byte(foreign+"\n"+user+"\n"), 0o644); err != nil {
+	user := `{"type":"user","uuid":"u1","parentUuid":null,"sessionId":"` + s.ID() + `","cwd":"/work","message":{"rol` +
+		`e":"user","content":"x"}}`
+
+	err = os.WriteFile(s.Path(), []byte(foreign+"\n"+user+"\n"), 0o600)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -472,7 +485,7 @@ func TestImportSplitsUserArray(t *testing.T) {
 		t.Fatalf("got %d records", len(recs))
 	}
 
-	content := func(i int) any { return parse(t, recs[i])["message"].(map[string]any)["content"] }
+	content := func(i int) any { return mustAs[map[string]any](t, parse(t, recs[i])["message"])["content"] }
 	if content(0) != "q" {
 		t.Fatalf("user string: %v", content(0))
 	}
@@ -512,14 +525,14 @@ func requireChain(t *testing.T, recs []json.RawMessage) {
 func recordKinds(t *testing.T, recs []json.RawMessage) []string {
 	t.Helper()
 
-	var kinds []string
+	kinds := make([]string, 0, len(recs))
 
 	for _, r := range recs {
 		m := parse(t, r)
 
 		k := m["type"].(string)
 		if k == "attachment" {
-			k += ":" + m["attachment"].(map[string]any)["type"].(string)
+			k += ":" + mustAs[string](t, mustAs[map[string]any](t, m["attachment"])["type"])
 		}
 
 		kinds = append(kinds, k)

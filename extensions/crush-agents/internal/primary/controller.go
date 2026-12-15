@@ -234,7 +234,7 @@ func (c *Controller) captureBaseline(ctx sdk.Context) {
 
 func (c *Controller) restoreModel(ctx sdk.Context) {
 	if c.base.model != "" {
-		_, _ = ctx.SetModelNamed(c.base.model)
+		_, _ = ctx.SetModelNamed(c.base.model) // an unknown model keeps the current one
 	}
 
 	c.setModel = false

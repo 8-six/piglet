@@ -240,12 +240,12 @@ func underline(text string, indexes []int) string {
 
 	for i, r := range []rune(text) {
 		if slices.Contains(indexes, i) {
-			_, _ = out.WriteString("\x1b[4m" + string(r) + "\x1b[24m")
+			_, _ = out.WriteString("\x1b[4m" + string(r) + "\x1b[24m") // writes to a [strings.Builder] cannot fail
 
 			continue
 		}
 
-		_, _ = out.WriteRune(r)
+		_, _ = out.WriteRune(r) // writes to a [strings.Builder] cannot fail
 	}
 
 	return out.String()

@@ -14,12 +14,12 @@ var datePattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
 func write(t *testing.T, path, body string) {
 	t.Helper()
 
-	err := os.MkdirAll(filepath.Dir(path), 0o755)
+	err := os.MkdirAll(filepath.Dir(path), 0o750)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	err = os.WriteFile(path, []byte(body), 0o644)
+	err = os.WriteFile(path, []byte(body), 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -28,6 +28,7 @@ func write(t *testing.T, path, body string) {
 func read(t *testing.T, path string) string {
 	t.Helper()
 
+	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 	b, err := os.ReadFile(path)
 	if err != nil {
 		t.Fatal(err)
@@ -67,7 +68,8 @@ func TestLoad(t *testing.T) {
 			t.Fatal(err)
 		}
 
-		want := "{\n  \"askClaude\": {\n    \"enabled\": false\n  },\n  \"provider\": {\n    \"strictMcpConfig\": false\n  },\n  \"startupNoticeShown\": \"2026-10-25\"\n}\n"
+		want := "{\n  \"askClaude\": {\n    \"enabled\": false\n  },\n  \"provider\": {\n    \"strictMcpConfig\": " +
+			"false\n  },\n  \"startupNoticeShown\": \"2026-10-25\"\n}\n"
 		if got := read(t, path); got != want {
 			t.Fatalf("got %q, want %q", got, want)
 		}

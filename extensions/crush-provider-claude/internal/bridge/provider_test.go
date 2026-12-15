@@ -93,6 +93,7 @@ func (h *providerHarness) recordTranscript(s *spawn, typ, uuid string, message a
 
 	if !s.prefixRead {
 		// A session the bridge prewrote (an import, a prefix write) is the file's prefix.
+		//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 		s.prefix, _ = os.ReadFile(path)
 		s.prefixRead = true
 	}
@@ -126,8 +127,8 @@ func (h *providerHarness) recordTranscript(s *spawn, typ, uuid string, message a
 		parent = r.uuid
 	}
 
-	_ = os.MkdirAll(filepath.Dir(path), 0o755)
-	_ = os.WriteFile(path, out, 0o644)
+	_ = os.MkdirAll(filepath.Dir(path), 0o750)
+	_ = os.WriteFile(path, out, 0o600)
 }
 
 type fakeRecord struct {
@@ -181,7 +182,8 @@ func writeStubClaude(t *testing.T, version string) string {
 
 	exe := filepath.Join(t.TempDir(), "claude")
 
-	err := os.WriteFile(exe, []byte("#!/bin/sh\necho \""+version+" (Claude Code)\"\n"), 0o755)
+	//nolint:gosec // the script must be executable
+	err := os.WriteFile(exe, []byte("#!/bin/sh\necho \""+version+" (Claude Code)\"\n"), 0o750)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -247,7 +249,7 @@ func (h *providerHarness) spawn(_ context.Context, o ccproto.Options, hd ccproto
 	h.mu.Unlock()
 
 	if script == nil {
-		return nil, errors.New("no fake script queued")
+		return nil, errors.New("no fake script queued") //nolint:err113 // test double; the text is the point
 	}
 
 	script(s)
@@ -329,13 +331,14 @@ func initFrame(s *spawn, id string) map[string]any {
 		id = s.opts.SessionID
 	case s.opts.Resume != "":
 		id = s.opts.Resume
+	default:
 	}
 	// Claude Code creates the session file at init; the sync stats it before reusing.
 	if path := ccsession.SessionPath("", s.opts.Cwd, id); s.opts.Cwd != "" {
 		_, err := os.Stat(path)
 		if err != nil {
-			_ = os.MkdirAll(filepath.Dir(path), 0o755)
-			_ = os.WriteFile(path, nil, 0o644)
+			_ = os.MkdirAll(filepath.Dir(path), 0o750)
+			_ = os.WriteFile(path, nil, 0o600)
 		}
 	}
 
@@ -501,7 +504,7 @@ func replyText(message map[string]any) string {
 
 	for _, blk := range list(message["content"]) {
 		if b := obj(blk); b["type"] == "text" {
-			sb.WriteString(str(b["text"]))
+			_, _ = sb.WriteString(str(b["text"]))
 		}
 	}
 
@@ -582,6 +585,8 @@ func TestOrphanResultThroughTheProvider(t *testing.T) {
 	abortParked := func(
 		t *testing.T, h *providerHarness, session, toolCallID string, ctx context.Context, cancel context.CancelFunc,
 	) {
+		t.Helper()
+
 		h.script(parksOnTool("cc-"+session, toolCallID))
 		first := h.call(ctx, session, msgs(userMsg("read a")), readTool)
 		finalOf(t, first)
@@ -862,7 +867,8 @@ func TestRateLimitEventsAreReportedOnTheCallThatOwnsTheStream(t *testing.T) {
 			q.mu.Lock()
 			defer q.mu.Unlock()
 
-			return q.heldRateLimit != nil && q.heldRateLimit.UnifiedWindows["five_hour"].Utilization != nil && *q.heldRateLimit.UnifiedWindows["five_hour"].Utilization == 0.1
+			return q.heldRateLimit != nil && q.heldRateLimit.UnifiedWindows["five_hour"].Utilization != nil &&
+				*q.heldRateLimit.UnifiedWindows["five_hour"].Utilization == 0.1
 		})
 
 		if strings.Contains(readDebugLog(t, h.agentDir), "rate limit: headers") {
@@ -926,6 +932,8 @@ func TestATurnStillStreamingThroughTheProvider(t *testing.T) {
 	streaming := func(
 		t *testing.T, h *providerHarness, session string, ctx context.Context, messages []map[string]any,
 	) (*sdk.ModelEventStream, *spawn) {
+		t.Helper()
+
 		h.script(func(s *spawn) {
 			s.client.emit(initFrame(s, "cc-finalized"))
 			s.client.emit(textStartFrames()...)
@@ -1048,7 +1056,8 @@ func TestStreamSimpleFailuresEndTheTurnOnTheStream(t *testing.T) {
 	t.Run("an abort stops the version probe, ends the turn as aborted and leaves nothing cached", func(t *testing.T) {
 		slow := filepath.Join(t.TempDir(), "claude")
 
-		err := os.WriteFile(slow, []byte("#!/bin/sh\nsleep 30\n"), 0o755)
+		//nolint:gosec // the script must be executable
+		err := os.WriteFile(slow, []byte("#!/bin/sh\nsleep 30\n"), 0o750)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -1076,7 +1085,7 @@ func TestStreamSimpleFailuresEndTheTurnOnTheStream(t *testing.T) {
 	t.Run("a Spawn failure fails the turn and leaves nothing claimed", func(t *testing.T) {
 		h := newProviderHarness(t, func(d *Deps) {
 			d.Spawn = func(context.Context, ccproto.Options, ccproto.Handlers) (ccproto.Client, error) {
-				return nil, errors.New("exec format error")
+				return nil, errors.New("exec format error") //nolint:err113 // test double; the text is the point
 			}
 		})
 

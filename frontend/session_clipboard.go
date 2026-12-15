@@ -19,6 +19,7 @@ const (
 // PATH. The helper runs without a shell, off the input loop.
 func copyText(out io.Writer, text string) {
 	if out != nil {
+		// Writes to a [strings.Builder] cannot fail.
 		_, _ = io.WriteString(out, "\x1b]52;c;"+base64.StdEncoding.EncodeToString([]byte(text))+"\x07")
 	}
 
@@ -33,7 +34,7 @@ func copyText(out io.Writer, text string) {
 
 		cmd := exec.CommandContext(ctx, name, args...) //nolint:gosec // name is a clipboard tool found on PATH
 		cmd.Stdin = strings.NewReader(text)
-		_ = cmd.Run()
+		_ = cmd.Run() // copying is best effort
 	}()
 }
 

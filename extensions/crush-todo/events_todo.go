@@ -21,7 +21,7 @@ func onEvents(e *sdk.Extension, a *app) {
 	}
 
 	e.OnEvent(sdk.EventTurnEnd, func(ctx sdk.Context, _ map[string]any) (any, error) {
-		_ = ctx.Events().Emit(channel, a.get())
+		_ = ctx.Events().Emit(channel, a.get()) // events are best effort; without the bus the panel stays empty
 
 		return nil, nil //nolint:nilnil // PiG's handler signature
 	})

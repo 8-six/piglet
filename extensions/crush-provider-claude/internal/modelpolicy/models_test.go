@@ -136,11 +136,12 @@ func TestModelsProjection(t *testing.T) {
 
 	t.Run("shares no maps or slices with the catalog", func(t *testing.T) {
 		m := find(BuildModels(Catalog()), "claude-opus-4-6")
-		m["input"].([]any)[0] = "mutated"
-		m["thinkingLevelMap"].(map[string]any)["max"] = "mutated"
+		mustAs[[]any](t, m["input"])[0] = "mutated"
+		mustAs[map[string]any](t, m["thinkingLevelMap"])["max"] = "mutated"
 
 		fresh := find(BuildModels(Catalog()), "claude-opus-4-6")
-		if fresh["input"].([]any)[0] == "mutated" || fresh["thinkingLevelMap"].(map[string]any)["max"] == "mutated" {
+		if mustAs[[]any](t, fresh["input"])[0] == "mutated" || mustAs[map[string]any](t,
+			fresh["thinkingLevelMap"])["max"] == "mutated" {
 			t.Fatal("a returned model aliases the shared catalog")
 		}
 	})
@@ -209,7 +210,7 @@ func TestResolveModel(t *testing.T) {
 		var newest string
 
 		for _, m := range models {
-			if strings.Contains(m["id"].(string), "opus") {
+			if strings.Contains(mustAs[string](t, m["id"]), "opus") {
 				newest = m["id"].(string)
 
 				break
@@ -393,7 +394,7 @@ func TestPendingEntriesLeaveWithTheCatalog(t *testing.T) {
 	}
 
 	for _, p := range pendingEntries() {
-		if find(generated, p["id"].(string)) != nil {
+		if find(generated, mustAs[string](t, p["id"])) != nil {
 			t.Errorf("%s ships %s: drop it from pending.go", CatalogSource, p["id"])
 		}
 	}

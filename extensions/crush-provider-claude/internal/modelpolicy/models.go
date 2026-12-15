@@ -1,4 +1,5 @@
-// Package modelpolicy ports the TypeScript model policy: the picker projection of pi-ai's Anthropic catalog, family shortcut
+// Package modelpolicy ports the TypeScript model policy: the picker projection of pi-ai's Anthropic catalog, family
+// shortcut
 // resolution, and the Claude Code 1M-context rules.
 package modelpolicy
 
@@ -36,11 +37,15 @@ type RuntimeModel struct {
 var datedAlias = regexp.MustCompile(`-20\d{6}$`)
 
 // familyOrder is the display tier: flagship families first, unknown families last.
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var familyOrder = []string{"fable", "mythos", "opus", "sonnet", "haiku"}
 
 // measuredOneM holds the [1m] ids verified to serve 1M on every plan. A new model serves 200K until someone measures it
 // and adds it here. Known
 // exception unrelated to long context: fable-5 is not included with a Pro account without Extra Usage.
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var measuredOneM = map[string]bool{
 	"claude-fable-5":   true,
 	"claude-fable-5-1": true,
@@ -60,6 +65,8 @@ var measuredOneM = map[string]bool{
 
 // planGatedOneM holds the measured exceptions: pi-ai declares 1M and the [1m] id works, but only when the plan allows
 // it.
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var planGatedOneM = map[string]func(LongContextSettings) bool{
 	// [1m] measured 1M on Max plan / extra usage; 429 on Pro without it. Max, Ultra, Team (Standard and Premium) and
 	// Enterprise include it, per code.claude.com/docs/en/model-config#extended-context.
@@ -80,8 +87,8 @@ func versionRank(id string) (family string, major, minor int) {
 
 		return ""
 	}
-	major, _ = strconv.Atoi(at(2))
-	minor, _ = strconv.Atoi(at(3))
+	major, _ = strconv.Atoi(at(versionMajorPart))
+	minor, _ = strconv.Atoi(at(versionMinorPart))
 
 	return at(1), major, minor
 }
@@ -105,7 +112,8 @@ func BuildModels(anthropic []map[string]any) []map[string]any {
 	}
 
 	slices.SortStableFunc(kept, func(a, b map[string]any) int {
-		ida, idb := a["id"].(string), b["id"].(string)
+		ida, _ := a["id"].(string)
+		idb, _ := b["id"].(string)
 		fa, majA, minA := versionRank(ida)
 		fb, majB, minB := versionRank(idb)
 
@@ -243,3 +251,9 @@ func ApplyLongContext(models []map[string]any, s LongContextSettings) []map[stri
 
 	return out
 }
+
+// Positions of the major and minor numbers in the match of a model id.
+const (
+	versionMajorPart = 2
+	versionMinorPart = 3
+)

@@ -168,7 +168,7 @@ func cgnat(ip net.IP) bool {
 func guardedTransport() *http.Transport {
 	dialer := &net.Dialer{Timeout: timeout, Control: refuseLocal}
 
-	t, _ := http.DefaultTransport.(*http.Transport) //nolint:revive // the standard library's own type
+	t, _ := http.DefaultTransport.(*http.Transport)
 	guarded := t.Clone()
 	guarded.Proxy = nil // a proxy would dial the target itself, past the guard
 	guarded.DialContext = dialer.DialContext

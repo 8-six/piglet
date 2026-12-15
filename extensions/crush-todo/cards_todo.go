@@ -10,7 +10,7 @@ import (
 
 // todoBody is the to-do list a todo call sent, completed first, then in progress, then pending, each with its glyph.
 func todoBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
-	items, _ := args["todos"].([]any) //nolint:revive // absent or malformed todos fall back to the output
+	items, _ := args["todos"].([]any)
 
 	type entry struct {
 		rank int

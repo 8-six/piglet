@@ -53,6 +53,8 @@ func commandLine(exe string, args ...string) (string, []string, error) {
 var semverRE = regexp.MustCompile(`^\s*(\d+\.\d+\.\d+)`)
 
 // VersionTimeout bounds `claude --version`: a binary that never answers must not hang the turn.
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var VersionTimeout = 10 * time.Second
 
 // Version runs `<exe> --version` and returns the leading semver ("2.1.310 (Claude Code)" gives "2.1.310"). ctx ending
@@ -66,6 +68,7 @@ func Version(ctx context.Context, exe string) (string, error) {
 		return "", err
 	}
 
+	//nolint:gosec // G204: the executable is the configured Claude Code CLI
 	cmd := exec.CommandContext(probe, name, args...)
 	// A grandchild can keep stdout open after the kill; stop waiting for it.
 	cmd.WaitDelay = time.Second
@@ -76,6 +79,7 @@ func Version(ctx context.Context, exe string) (string, error) {
 	}
 
 	if probe.Err() != nil {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return "", fmt.Errorf("run %s --version: no answer within %s", exe, VersionTimeout)
 	}
 
@@ -85,6 +89,7 @@ func Version(ctx context.Context, exe string) (string, error) {
 
 	m := semverRE.FindStringSubmatch(string(out))
 	if m == nil {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return "", fmt.Errorf("parse %s --version output %q: no leading semver", exe, strings.TrimSpace(string(out)))
 	}
 
@@ -92,6 +97,8 @@ func Version(ctx context.Context, exe string) (string, error) {
 }
 
 // AuthStatusTimeout bounds `claude auth status`: it runs while the extension loads, which must not hang.
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var AuthStatusTimeout = 5 * time.Second
 
 // SubscriptionType runs `<exe> auth status --json` and returns its subscriptionType ("pro", "max", "team",
@@ -111,6 +118,7 @@ func SubscriptionTypeIn(ctx context.Context, exe, configDir string) (string, err
 		return "", err
 	}
 
+	//nolint:gosec // G204: the executable is the configured Claude Code CLI
 	cmd := exec.CommandContext(probe, name, args...)
 
 	cmd.WaitDelay = time.Second

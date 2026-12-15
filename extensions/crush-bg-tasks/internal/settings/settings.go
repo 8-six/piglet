@@ -35,7 +35,7 @@ func Load(dir, cwd string) Values {
 
 	data, err := os.ReadFile(GlobalPath(dir))
 	if err == nil {
-		_ = json.Unmarshal(data, &v)
+		_ = json.Unmarshal(data, &v) // malformed input keeps the zero value
 	}
 
 	v.ForegroundTimeout = min(max(v.ForegroundTimeout, 1), maxTimeout)

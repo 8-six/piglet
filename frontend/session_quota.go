@@ -35,7 +35,7 @@ func (s *session) openQuota() {
 func (s *session) quotaInput(input string) bool {
 	if keybinds.OpensQuota(input) {
 		s.closeViewer()
-		_ = s.paint()
+		_ = s.paint() // a failed repaint is retried by the next one
 
 		return true
 	}
@@ -55,7 +55,7 @@ func (s *session) quotaInput(input string) bool {
 	}
 
 	s.mouse.clearSelection()
-	_ = s.paint()
+	_ = s.paint() // a failed repaint is retried by the next one
 
 	return true
 }

@@ -1,0 +1,221 @@
+package frontend
+
+import (
+	"slices"
+	"time"
+
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+
+	"github.com/8-six/pig-crush/frontend/dialog"
+	"github.com/8-six/pig-crush/frontend/editor"
+	"github.com/8-six/pig-crush/frontend/settings"
+)
+
+// settingsUI is what the settings dialog remembers: the tab, the row picked in each tab, the value being typed, and the
+// values asked of PiG that no frame shows yet.
+type settingsUI struct {
+	node    string // id of the PiG settings node this state belongs to
+	tab     string
+	onTabs  bool              // the keys move between tabs instead of rows
+	picked  map[string]string // row id picked per tab
+	edit    *editor.Field     // the value being typed into the picked row
+	status  string            // the last validation error
+	pending map[string]pendingValue
+}
+
+type pendingValue struct {
+	value string
+	at    time.Time
+}
+
+// setRow is one row of the settings dialog: a PiG setting, one of pig-crush's own, or a field of an extension's page.
+type setRow struct {
+	id, label, value, source string
+	spec                     *settings.Spec  // set for pig-crush's own
+	item                     *fe.Setting     // set for PiG's
+	field                    *settings.Field // set for an extension's, with its page
+	page                     *settings.Page
+	header                   bool   // a group title of an extension page, which takes no selection
+	note                     string // a dim marker before the value, such as projectNote
+}
+
+// own reports whether pig-crush writes the row itself: its own settings and the fields of extension pages.
+func (r setRow) own() bool { return r.spec != nil || r.field != nil }
+
+// numeric reports whether the row is typed as a number.
+func (r setRow) numeric() bool {
+	return (r.spec != nil && r.spec.Kind == settings.Number) || (r.field != nil && r.field.Type == settings.TypeInt)
+}
+
+func (r setRow) boolean() bool {
+	return r.spec != nil && r.spec.Kind == settings.Bool || r.field != nil && r.field.Type == settings.TypeBool
+}
+
+type setTab struct {
+	name string
+	rows []setRow
+}
+
+// settingsTabs groups the settings: PiG's items in PiG's order by tab, then pig-crush's own. A query shows one tab of
+// every match.
+func (s *session) settingsTabs(n fe.Settings) []setTab {
+	query := s.picker.filter.String()
+	byName := map[string]*setTab{}
+	order := []string{settings.TabGeneral, settings.TabDisplay, settings.TabImages}
+
+	for _, name := range order {
+		byName[name] = &setTab{name: name}
+	}
+
+	for i := range n.Items {
+		item := &n.Items[i]
+		tab := byName[settings.TabFor(item.ID)]
+		tab.rows = append(tab.rows, setRow{
+			id: item.ID, label: item.Label, value: s.shownValue(item), source: tab.name, item: item,
+		})
+	}
+
+	specs := settings.Specs()
+	crush := setTab{name: settings.TabCrush}
+
+	for i := range specs {
+		if query != "" && dialog.Matches(specs[i].Label, query) == nil {
+			continue
+		}
+
+		spec := &specs[i]
+		crush.rows = append(crush.rows, setRow{
+			id: spec.ID, label: spec.Label, value: spec.Shown(s.live.cfg), source: crush.name, spec: spec,
+		})
+	}
+
+	var tabs []setTab
+
+	for _, name := range order {
+		if len(byName[name].rows) > 0 {
+			tabs = append(tabs, *byName[name])
+		}
+	}
+
+	tabs = append(tabs, crush)
+	tabs = append(tabs, s.pageTabs(query)...)
+
+	if query == "" {
+		return tabs
+	}
+
+	var all setTab
+
+	all.name = "Results"
+	for _, tab := range tabs {
+		all.rows = append(all.rows, tab.rows...)
+	}
+
+	return []setTab{all}
+}
+
+// pageTabs are the pages extensions describe in the live file, one tab each after Crush; a query keeps the fields whose
+// label matches.
+func (s *session) pageTabs(query string) []setTab {
+	pages := settings.Sorted(s.live.state.SettingsTabs)
+	tabs := make([]setTab, 0, len(pages))
+
+	for i := range pages {
+		tabs = append(tabs, setTab{name: pages[i].Title, rows: s.pageRows(&pages[i], query)})
+	}
+
+	return tabs
+}
+
+// pageRows are the rows of one page: each group's title, while there is no query, then its fields that match it.
+func (s *session) pageRows(page *settings.Page, query string) []setRow {
+	doc, project := s.live.pages.Read(page.File), settings.Doc{}
+	if page.Project != "" {
+		project = s.live.pages.Read(page.Project)
+	}
+
+	var rows []setRow
+
+	for g := range page.Groups {
+		group := &page.Groups[g]
+		if query == "" && group.Title != "" && len(group.Fields) > 0 {
+			rows = append(rows, setRow{id: page.ID + "#" + group.Title, label: group.Title, header: true})
+		}
+
+		for j := range group.Fields {
+			field := &group.Fields[j]
+			if query == "" || dialog.Matches(field.Label, query) != nil {
+				rows = append(rows, fieldRow(page, field, doc, project))
+			}
+		}
+	}
+
+	return rows
+}
+
+// fieldRow is the row of a field: its value in the page's file, or in the project file when that one sets it.
+func fieldRow(page *settings.Page, field *settings.Field, doc, project settings.Doc) setRow {
+	row := setRow{
+		id: page.ID + "/" + field.Key, label: field.Label, value: field.Shown(doc),
+		source: page.Title, field: field, page: page,
+	}
+	if field.Overridden(project) {
+		row.value, row.note = field.Shown(project), projectNote
+	}
+
+	return row
+}
+
+// shownValue is a PiG setting's value, the one just asked for while no frame shows it yet.
+func (s *session) shownValue(item *fe.Setting) string {
+	if p, ok := s.picker.set.pending[item.ID]; ok && time.Since(p.at) < pendingLife {
+		return p.value
+	}
+
+	return item.Value
+}
+
+// settingsState keeps the dialog's state for the node, starting over for another one.
+func (s *session) settingsState(id string, tabs []setTab) *settingsUI {
+	st := &s.picker.set
+	if st.node != id {
+		*st = settingsUI{node: id, picked: map[string]string{}, pending: map[string]pendingValue{}}
+	}
+
+	if !slices.ContainsFunc(tabs, func(t setTab) bool { return t.name == st.tab }) {
+		st.tab = tabs[0].name
+	}
+
+	return st
+}
+
+// view is the tab shown now and the index of its picked row, 0 when none was picked or the pick is gone.
+func (st *settingsUI) view(tabs []setTab) (tab setTab, index int) {
+	tab = tabs[slices.IndexFunc(tabs, func(t setTab) bool { return t.name == st.tab })]
+
+	index = max(slices.IndexFunc(tab.rows, func(r setRow) bool { return r.id == st.picked[tab.name] }), 0)
+	if index < len(tab.rows) && tab.rows[index].header {
+		index = max(dialog.StepOver(len(tab.rows), index, dialog.CmdDown, tab.isHeader), 0)
+	}
+
+	return tab, index
+}
+
+// first is the index of the tab's first row that takes the selection, -1 when it has none.
+func (t setTab) first() int { return dialog.StepOver(len(t.rows), 0, dialog.CmdTop, t.isHeader) }
+
+// isHeader reports whether row i of the tab is a group title.
+func (t setTab) isHeader(i int) bool { return i < len(t.rows) && t.rows[i].header }
+
+// rowModified compares owned settings with their effective defaults.
+func (s *session) rowModified(r setRow) bool {
+	if r.spec != nil {
+		return !r.spec.IsDefault(s.live.cfg)
+	}
+
+	if r.field != nil {
+		return !r.field.IsDefault(s.live.pages.Read(r.page.File))
+	}
+
+	return false
+}

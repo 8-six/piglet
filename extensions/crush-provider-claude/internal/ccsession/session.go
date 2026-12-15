@@ -22,12 +22,14 @@ const (
 	timestampLayout  = "2006-01-02T15:04:05.000Z"
 )
 
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var adjectives = []string{
 	"ancient", "bold", "bright", "calm", "clever", "cool", "crimson", "daring", "eager", "fast", "fierce",
 	"gentle", "golden", "happy", "hidden", "iron", "keen", "lively", "mighty", "nimble", "pale", "proud",
 	"quick", "rapid", "sharp", "silent", "smooth", "steady", "swift", "vivid", "warm", "wild",
 }
 
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var nouns = []string{
 	"arrow", "badge", "beacon", "blade", "brook", "castle", "cedar", "cloud", "comet", "crest", "dawn",
 	"drift", "eagle", "ember", "falcon", "flame", "forge", "gale", "grove", "harbor", "hawk", "jade",
@@ -82,13 +84,16 @@ func (s *Session) Records() []json.RawMessage {
 // Create starts an empty session; nothing touches disk until Save.
 func Create(o Options) (*Session, error) {
 	if o.ProjectPath == "" {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return nil, errors.New("ccsession: create: project path is empty")
 	}
 
 	id := o.SessionID
 	if id == "" {
 		var err error
-		if id, err = randomUUID(); err != nil {
+
+		id, err = randomUUID()
+		if err != nil {
 			return nil, fmt.Errorf("ccsession: create: %w", err)
 		}
 	}
@@ -126,9 +131,12 @@ type recordHead struct {
 
 // Open reads an existing session file. Records are kept verbatim; session settings come from the first user or
 // assistant record, as in the library.
+//
+//nolint:funlen // port of the reference; its control flow stays comparable
 func Open(sessionID, projectPath, claudeDir string) (*Session, error) {
 	path := SessionPath(claudeDir, projectPath, sessionID)
 
+	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 	data, err := os.ReadFile(path)
 	if err != nil {
 		return nil, fmt.Errorf("ccsession: open: %w", err)
@@ -174,7 +182,7 @@ func Open(sessionID, projectPath, claudeDir string) (*Session, error) {
 		s.records = append(s.records, RawRecord(line))
 
 		typ := field("type")
-		if !seenFirst && (typ == "user" || typ == "assistant") {
+		if !seenFirst && (typ == roleUser || typ == roleAssistant) {
 			seenFirst = true
 			s.sessionID = orDefault(field("sessionId"), s.sessionID)
 			s.slug = orDefault(field("slug"), s.slug)
@@ -183,7 +191,7 @@ func Open(sessionID, projectPath, claudeDir string) (*Session, error) {
 			s.gitBranch = orDefault(field("gitBranch"), s.gitBranch)
 		}
 
-		if typ == "user" || typ == "assistant" || typ == "attachment" {
+		if typ == roleUser || typ == roleAssistant || typ == typeAttachment {
 			uuid := field("uuid")
 			s.lastUUID = &uuid
 		}
@@ -195,6 +203,7 @@ func Open(sessionID, projectPath, claudeDir string) (*Session, error) {
 // Delete removes the session file and its companion directory.
 func Delete(sessionID, projectPath, claudeDir string) error {
 	if sessionID == "" || strings.ContainsAny(sessionID, `/\`) {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return fmt.Errorf("ccsession: delete: invalid session id %q", sessionID)
 	}
 
@@ -216,11 +225,12 @@ func Delete(sessionID, projectPath, claudeDir string) error {
 // AddUserMessage adds a user message; content is a string or a []Block.
 func (s *Session) AddUserMessage(content any) error {
 	if v := reflect.ValueOf(content); v.Kind() == reflect.Slice && v.Len() == 0 {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return errors.New("ccsession: AddUserMessage: content array is empty; Anthropic rejects empty message content")
 	}
 
 	return s.appendRecord(func(base Base) any {
-		return UserRecord{Type: "user", Base: base, Message: Message{Role: "user", Content: content}}
+		return UserRecord{Type: roleUser, Base: base, Message: Message{Role: roleUser, Content: content}}
 	})
 }
 
@@ -228,6 +238,7 @@ func (s *Session) AddUserMessage(content any) error {
 // tool_use block, else "end_turn".
 func (s *Session) AddAssistantMessage(content []Block, stopReason string) error {
 	if len(content) == 0 {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return errors.New("ccsession: AddAssistantMessage: content array is empty")
 	}
 
@@ -235,29 +246,29 @@ func (s *Session) AddAssistantMessage(content []Block, stopReason string) error 
 		stopReason = "end_turn"
 
 		for _, b := range content {
-			if b.blockType() == "tool_use" {
+			if b.blockType() == blockToolUse {
 				stopReason = "tool_use"
 			}
 		}
 	}
 
-	msgID, err := randomHex("msg_syn_", 12)
+	msgID, err := randomHex("msg_syn_", syntheticIDBytes)
 	if err != nil {
 		return err
 	}
 
-	reqID, err := randomHex("req_syn_", 12)
+	reqID, err := randomHex("req_syn_", syntheticIDBytes)
 	if err != nil {
 		return err
 	}
 
 	return s.appendRecord(func(base Base) any {
 		return AssistantRecord{
-			Type:      "assistant",
+			Type:      roleAssistant,
 			Base:      base,
 			RequestID: reqID,
 			Message: AssistantMessage{
-				ID: msgID, Type: "message", Role: "assistant", Model: s.model,
+				ID: msgID, Type: "message", Role: roleAssistant, Model: s.model,
 				Content: content, StopReason: stopReason,
 			},
 		}
@@ -267,12 +278,13 @@ func (s *Session) AddAssistantMessage(content []Block, stopReason string) error 
 // AddToolResults adds a user message holding the tool results.
 func (s *Session) AddToolResults(results []ToolResultBlock) error {
 	if len(results) == 0 {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return errors.New("ccsession: AddToolResults: results are empty; Anthropic rejects empty message content")
 	}
 
 	blocks := make([]Block, len(results))
 	for i, r := range results {
-		r.Type = "tool_result"
+		r.Type = blockToolResult
 		blocks[i] = r
 	}
 
@@ -283,11 +295,13 @@ func (s *Session) AddToolResults(results []ToolResultBlock) error {
 // addToolResultBlocks): a RawBlock keeps Claude Code's key order.
 func (s *Session) AddToolResultBlocks(blocks []Block) error {
 	if len(blocks) == 0 {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return errors.New("ccsession: AddToolResultBlocks: blocks are empty; Anthropic rejects empty message content")
 	}
 
 	for _, b := range blocks {
-		if b.blockType() != "tool_result" {
+		if b.blockType() != blockToolResult {
+			//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 			return fmt.Errorf("ccsession: AddToolResultBlocks: %s block is not a tool_result", b.blockType())
 		}
 	}
@@ -300,9 +314,9 @@ func (s *Session) AddToolResultBlocks(blocks []Block) error {
 func (s *Session) AddToolCalls(calls []ToolUseBlock) error {
 	blocks := make([]Block, len(calls))
 	for i, c := range calls {
-		c.Type = "tool_use"
+		c.Type = blockToolUse
 		if c.ID == "" {
-			id, err := randomHex("toolu_syn_", 10)
+			id, err := randomHex("toolu_syn_", syntheticToolIDBytes)
 			if err != nil {
 				return err
 			}
@@ -313,18 +327,20 @@ func (s *Session) AddToolCalls(calls []ToolUseBlock) error {
 		blocks[i] = c
 	}
 
-	return s.AddAssistantMessage(blocks, "tool_use")
+	return s.AddAssistantMessage(blocks, blockToolUse)
 }
 
 // AddAttachment adds an attachment record, a link in the uuid chain.
 func (s *Session) AddAttachment(att map[string]any) error {
 	return s.appendRecord(func(base Base) any {
-		return AttachmentRecord{Type: "attachment", Attachment: att, Base: base}
+		return AttachmentRecord{Type: typeAttachment, Attachment: att, Base: base}
 	})
 }
 
 // appendRecord builds a record on the next base fields and stores it through appendRaw. A failed append leaves the
 // session unchanged.
+//
+//nolint:funcorder // the helper stays next to its caller, as in the reference
 func (s *Session) appendRecord(build func(Base) any) error {
 	uuid, err := randomUUID()
 	if err != nil {
@@ -361,6 +377,8 @@ func (s *Session) appendRecord(build func(Base) any) error {
 
 // appendRaw is the single gate for pending records: the record's parentUuid must be the current chain tail and its
 // sessionId this session's, because a dangling parent makes Claude Code resume with an empty context silently.
+//
+//nolint:funcorder // the helper stays next to its caller, as in the reference
 func (s *Session) appendRaw(raw RawRecord) error {
 	var head recordHead
 
@@ -370,11 +388,14 @@ func (s *Session) appendRaw(raw RawRecord) error {
 	}
 
 	if head.SessionID != s.sessionID {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return fmt.Errorf("ccsession: append: sessionId %q does not match session %q", head.SessionID, s.sessionID)
 	}
 
 	if !sameUUID(head.ParentUUID, s.lastUUID) {
-		return fmt.Errorf("ccsession: append: parentUuid %s is not the last record's uuid %s; a broken chain makes Claude Code resume with empty context",
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
+		return fmt.Errorf("ccsession: append: parentUuid %s is not the last record's uuid %s; "+
+			"a broken chain makes Claude Code resume with empty context",
 			describeUUID(head.ParentUUID), describeUUID(s.lastUUID))
 	}
 
@@ -391,7 +412,9 @@ func (s *Session) Save() error {
 		return nil
 	}
 
-	if err := os.MkdirAll(filepath.Dir(s.path), 0o755); err != nil {
+	//nolint:gosec // G301: Claude Code reads these directories as the user, so the CLI's own mode stays
+	err := os.MkdirAll(filepath.Dir(s.path), 0o755)
+	if err != nil {
 		return fmt.Errorf("ccsession: save: %w", err)
 	}
 
@@ -405,6 +428,7 @@ func (s *Session) Save() error {
 		flags = os.O_WRONLY | os.O_CREATE | os.O_APPEND
 	}
 
+	//nolint:gosec // G302: the CLI's own file mode stays, so Claude Code can read it
 	f, err := os.OpenFile(s.path, flags, 0o644)
 	if err != nil {
 		return fmt.Errorf("ccsession: save: %w", err)
@@ -412,7 +436,7 @@ func (s *Session) Save() error {
 
 	_, err = f.Write(data)
 	if err != nil {
-		f.Close()
+		_ = f.Close()
 
 		return fmt.Errorf("ccsession: save: %w", err)
 	}
@@ -487,8 +511,8 @@ func randomUUID() (string, error) {
 		return "", fmt.Errorf("ccsession: random uuid: %w", err)
 	}
 
-	b[6] = b[6]&0x0f | 0x40
-	b[8] = b[8]&0x3f | 0x80
+	b[6] = b[6]&uuidKeepLow4 | uuidVersion4Bits
+	b[8] = b[8]&uuidKeepLow6 | uuidVariantBits
 	h := hex.EncodeToString(b[:])
 
 	return h[0:8] + "-" + h[8:12] + "-" + h[12:16] + "-" + h[16:20] + "-" + h[20:], nil
@@ -559,9 +583,9 @@ func (s *Session) ImportMessages(msgs []Message, attachments []ImportAttachment)
 }
 
 func (s *Session) importMessage(msg Message) error {
-	if msg.Role == "assistant" {
+	if msg.Role == roleAssistant {
 		if text, ok := msg.Content.(string); ok {
-			return s.AddAssistantMessage([]Block{TextBlock{Type: "text", Text: text}}, "")
+			return s.AddAssistantMessage([]Block{TextBlock{Type: blockText, Text: text}}, "")
 		}
 
 		blocks, _ := msg.Content.([]Block)
@@ -577,7 +601,7 @@ func (s *Session) importMessage(msg Message) error {
 	var results, rest []Block
 
 	for _, b := range blocks {
-		if b.blockType() == "tool_result" {
+		if b.blockType() == blockToolResult {
 			results = append(results, b)
 		} else {
 			rest = append(rest, b)
@@ -597,3 +621,17 @@ func (s *Session) importMessage(msg Message) error {
 
 	return nil
 }
+
+// Bits of an RFC 4122 version 4 UUID: the masks keep the free bits, the others set the version and the variant.
+const (
+	uuidKeepLow4     = 0x0f
+	uuidKeepLow6     = 0x3f
+	uuidVersion4Bits = 0x40
+	uuidVariantBits  = 0x80
+)
+
+// Random bytes in the ids of synthesized records, as Claude Code writes them.
+const (
+	syntheticIDBytes     = 12
+	syntheticToolIDBytes = 10
+)

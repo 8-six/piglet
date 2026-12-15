@@ -77,8 +77,9 @@ func TestSessionStore(t *testing.T) {
 			`[]`:            "expected an object",
 			`{}`:            "missing version",
 			`{"version":2}`: "unsupported version; expected 1",
-			`{"version":1,"ccSessionId":"c","cwd":"/w","model":"m","promptDigest":"p","digests":[],"uuids":[]}`:              "missing cuttable",
-			`{"version":1,"ccSessionId":"","cwd":"/w","model":"m","promptDigest":"p","digests":[],"uuids":[],"cuttable":[]}`: "ccSessionId must not be empty",
+			`{"version":1,"ccSessionId":"c","cwd":"/w","model":"m","promptDigest":"p","digests":[],"uuids":[]}`: "missing cuttable",
+			`{"version":1,"ccSessionId":"","cwd":"/w","model":"m","promptDigest":"p","digests":[],"uuids":[],"cuttab` +
+				`le":[]}`: "ccSessionId must not be empty",
 			`{"version":1,"ccSessionId":"c","cwd":"/w","model":"m","promptDigest":"p","digests":["a"],"uuids":[null],` +
 				`"cuttable":[true]}`: "invalid session recording: slot 0",
 			`{"version":1,"ccSessionId":"c","cwd":"/w","model":"m","promptDigest":"p","digests":["a"],"uuids":[],` +
@@ -136,7 +137,8 @@ func TestSessionMirrorsLiveUnderPigCrushsFolder(t *testing.T) {
 		t.Fatalf("sessionsDir = %q, want %q", got, want)
 	}
 
-	if _, err := os.Stat(statePath(agentDir, "pi-1")); err != nil || filepath.Dir(statePath(agentDir, "pi-1")) != want {
+	_, err = os.Stat(statePath(agentDir, "pi-1"))
+	if err != nil || filepath.Dir(statePath(agentDir, "pi-1")) != want {
 		t.Errorf("state file: %v", err)
 	}
 }

@@ -64,7 +64,7 @@ func (i *themeIndex) Read(path string) map[string]themeEntry {
 
 	data, err := os.ReadFile(path) //nolint:gosec // the extension's own file
 	if err == nil {
-		_ = json.Unmarshal(data, &entries)
+		_ = json.Unmarshal(data, &entries) // malformed input keeps the zero value
 	}
 
 	*i = themeIndex{path: path, modTime: info.ModTime(), size: info.Size(), entries: entries}

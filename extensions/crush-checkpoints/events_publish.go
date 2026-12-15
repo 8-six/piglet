@@ -38,6 +38,7 @@ func (c *checkpoints) publish(ctx sdk.Context) {
 		return
 	}
 
+	// Events are best effort; without the bus the panel stays empty.
 	_ = ctx.Events().Emit(CheckpointsChannel, json.RawMessage(body))
 }
 

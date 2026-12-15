@@ -31,10 +31,14 @@ func asAny(msgs []map[string]any) []any {
 
 // bridgeContext is how PiG delivers a context: only messages, the tool set riding inside the system messages.
 func bridgeContext(t *testing.T, src string) map[string]any {
+	t.Helper()
+
 	return ToBridgeContext(map[string]any{"messages": asAny(decodeMessages(t, src))})
 }
 
 func replayedSystemPrompt(t *testing.T, src string) any {
+	t.Helper()
+
 	return bridgeContext(t, src)["systemPrompt"]
 }
 

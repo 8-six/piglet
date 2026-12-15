@@ -69,7 +69,7 @@ func (s *session) runAnimation() {
 			}
 
 			s.tick++
-			_ = s.paint()
+			_ = s.paint() // a failed repaint is retried by the next one
 			s.mu.Unlock()
 		}
 	}

@@ -227,7 +227,7 @@ func (a answer) choice() string {
 func result(answers []answer) string {
 	var b strings.Builder
 
-	_, _ = b.WriteString("The user answered:\n")
+	_, _ = b.WriteString("The user answered:\n") // writes to a [strings.Builder] cannot fail
 
 	for _, a := range answers {
 		choice := a.choice()
@@ -235,7 +235,7 @@ func result(answers []answer) string {
 			choice = "(no answer)"
 		}
 
-		_, _ = fmt.Fprintf(&b, "- %q: %s\n", a.Question, choice)
+		_, _ = fmt.Fprintf(&b, "- %q: %s\n", a.Question, choice) // writes to a [strings.Builder] cannot fail
 	}
 
 	return strings.TrimRight(b.String(), "\n")

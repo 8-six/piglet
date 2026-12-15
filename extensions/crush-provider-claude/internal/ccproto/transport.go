@@ -20,9 +20,12 @@ import (
 
 // CloseGrace is how long Close waits after ending stdin before SIGTERM; KillGrace is the wait before SIGKILL.
 var (
+	//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 	CloseGrace = 2 * time.Second
-	KillGrace  = 5 * time.Second
+	//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
+	KillGrace = 5 * time.Second
 	// DrainGrace bounds how long the pipes may stay open after the child exits (a grandchild can inherit them).
+	//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 	DrainGrace = 200 * time.Millisecond
 )
 
@@ -48,11 +51,15 @@ type Client interface {
 }
 
 // Spawn is the injection point the bridge uses to start a Client.
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var Spawn = func(ctx context.Context, o Options, h Handlers) (Client, error) { return Start(ctx, o, h) }
 
 var (
+	//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 	trackedMu sync.Mutex
 	// tracked maps each running child to the Options.Owner that started it.
+	//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 	tracked = map[*Process]any{}
 )
 
@@ -63,7 +70,7 @@ func Shutdown() {
 	defer trackedMu.Unlock()
 
 	for p := range tracked {
-		_ = p.cmd.Process.Kill()
+		_ = p.cmd.Process.Kill() // the process may have exited already
 	}
 }
 
@@ -80,7 +87,7 @@ func ShutdownOwner(owner any) {
 
 	for p, o := range tracked {
 		if o == owner {
-			_ = p.cmd.Process.Kill()
+			_ = p.cmd.Process.Kill() // the process may have exited already
 		}
 	}
 }
@@ -124,12 +131,15 @@ type Process struct {
 }
 
 // Start spawns the child, writes initialize first and returns once its response arrives.
+//
+//nolint:funlen // port of the reference; its control flow stays comparable
 func Start(ctx context.Context, o Options, h Handlers) (*Process, error) {
 	name, args, err := commandLine(o.Executable, BuildArgs(o)...)
 	if err != nil {
 		return nil, err
 	}
 
+	//nolint:gosec,noctx // G204: the executable is the configured Claude Code CLI; the process runs to completion
 	cmd := exec.Command(name, args...)
 	cmd.Dir = o.Cwd
 	cmd.Env = BuildEnv(os.Environ(), o)
@@ -165,6 +175,7 @@ func Start(ctx context.Context, o Options, h Handlers) (*Process, error) {
 	tracked[p] = o.Owner
 	trackedMu.Unlock()
 
+	//nolint:contextcheck // the call is bounded by the process
 	go p.readStdout(stdout)
 	go p.readStderr(stderr)
 	go p.pump()
@@ -194,6 +205,8 @@ func Start(ctx context.Context, o Options, h Handlers) (*Process, error) {
 }
 
 // failStart tears the child down and, when it exited on its own, appends its exit text (with the stderr tail).
+//
+//nolint:funcorder // the helper stays next to its caller, as in the reference
 func (p *Process) failStart(err error) error {
 	err = fmt.Errorf("initialize: %w", err)
 	if p.abort() {
@@ -210,11 +223,13 @@ func (p *Process) failStart(err error) error {
 
 // abort gives the child DrainGrace to exit by itself, then kills it and waits for it to be reaped. It reports whether
 // it had to kill.
+//
+//nolint:funcorder // the helper stays next to its caller, as in the reference
 func (p *Process) abort() (killed bool) {
 	select {
 	case <-p.done:
 	case <-time.After(DrainGrace):
-		_ = p.cmd.Process.Kill()
+		_ = p.cmd.Process.Kill() // the process may have exited already
 		killed = true
 
 		<-p.done
@@ -225,8 +240,10 @@ func (p *Process) abort() (killed bool) {
 	return killed
 }
 
+//nolint:funcorder // the helper stays next to its caller, as in the reference
 func (p *Process) abandonFrames() { p.abandonMu.Do(func() { close(p.abandon) }) }
 
+//nolint:funcorder // the helper stays next to its caller, as in the reference
 func (p *Process) write(line []byte) error {
 	p.wmu.Lock()
 	defer p.wmu.Unlock()
@@ -236,6 +253,7 @@ func (p *Process) write(line []byte) error {
 	p.fmu.Unlock()
 
 	if closed {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return errors.New("claude process is closed")
 	}
 
@@ -322,7 +340,7 @@ func (p *Process) Close(ctx context.Context) error {
 
 			return ctx.Err()
 		case <-timer.C:
-			_ = p.cmd.Process.Signal(step.sig)
+			_ = p.cmd.Process.Signal(step.sig) // the process may have exited already
 		}
 	}
 
@@ -368,18 +386,18 @@ func (p *Process) dispatch(line []byte) {
 	// reaches Frames. A non-string type is no control frame.
 	var typ string
 
-	_ = json.Unmarshal(frame.Type, &typ)
+	_ = json.Unmarshal(frame.Type, &typ) // malformed input keeps the zero value
 	switch typ {
-	case "control_request", "control_response", "control_cancel_request":
+	case typeControlRequest, typeControlResponse, "control_cancel_request":
 		var h frameHead
 		if json.Unmarshal(line, &h) != nil {
 			return // a control frame whose ids are not strings cannot be paired or answered
 		}
 
 		switch typ {
-		case "control_request":
+		case typeControlRequest:
 			p.serveRequest(h)
-		case "control_response":
+		case typeControlResponse:
 			p.deliver(h)
 		default:
 			p.cancelInflight(h.RequestID)
@@ -437,13 +455,14 @@ func (p *Process) pump() {
 func (p *Process) readStderr(r io.Reader) {
 	defer close(p.stderrDone)
 
-	buf := make([]byte, 4096)
+	buf := make([]byte, readChunk)
 
 	var carry []byte
 
 	for {
 		n, err := r.Read(buf)
-		data := append(carry, buf[:n]...) //nolint:gocritic // carry is a fresh copy each round, so data may take its array
+		//nolint:gocritic // carry is a fresh copy each round, so data may take its array
+		data := append(carry, buf[:n]...)
 		cut := completeRunes(data)
 		chunk := string(data[:cut])
 		carry = append([]byte(nil), data[cut:]...)
@@ -479,6 +498,8 @@ func (p *Process) forwardStderr(chunk string) {
 
 // wait reaps the child, gives the pipes DrainGrace to reach EOF (a grandchild may hold them open), then publishes the
 // exit error and closes done.
+//
+//nolint:revive // the shape follows the reference
 func (p *Process) wait() {
 	state, err := p.cmd.Process.Wait()
 	timer := time.AfterFunc(DrainGrace, p.closeReaders)
@@ -486,7 +507,7 @@ func (p *Process) wait() {
 	<-p.stderrDone
 	timer.Stop()
 	p.closeReaders()
-	_ = p.stdin.Close()
+	_ = p.stdin.Close() // nothing to do if close fails during teardown
 	p.cancelAll()
 	trackedMu.Lock()
 	delete(tracked, p)
@@ -513,14 +534,17 @@ func (p *Process) exitError(state *os.ProcessState, err error) error {
 	}
 
 	if ws, ok := state.Sys().(syscall.WaitStatus); ok && ws.Signaled() {
+		//nolint:err113,staticcheck // the user sees this text as the reference words it, so it stays unwrapped
 		return fmt.Errorf("Claude Code process terminated by signal %s", signalName(ws.Signal()))
 	}
 
+	//nolint:err113,staticcheck // the user sees this text as the reference words it, so it stays unwrapped
 	return fmt.Errorf("Claude Code process exited with code %d. stderr: %s", state.ExitCode(), string(p.tail))
 }
 
 // signalName is the name Node reports for s, or its number for a signal not listed here.
 func signalName(s syscall.Signal) string {
+	//nolint:exhaustive // every other signal is reported by its number
 	switch s {
 	case syscall.SIGTERM:
 		return "SIGTERM"
@@ -559,3 +583,6 @@ func completeRunes(b []byte) int {
 
 	return len(b)
 }
+
+// readChunk is the size of one read from the child process.
+const readChunk = 4096

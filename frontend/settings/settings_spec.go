@@ -121,7 +121,7 @@ func (sp Spec) Next(cur Settings, dir int) string {
 
 		return sp.Choices[(at+dir+len(sp.Choices))%len(sp.Choices)]
 	case Number:
-		n, _ := strconv.Atoi(value)
+		n, _ := strconv.Atoi(value) // a malformed count stays 0
 
 		return strconv.Itoa(min(max(n+dir*max(sp.Step, 1), sp.Min), sp.Max))
 	default:

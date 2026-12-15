@@ -43,13 +43,13 @@ func visible(s string) string {
 	for _, r := range s {
 		switch {
 		case r < firstPrintable:
-			_, _ = b.WriteString("^" + string(r+caretOffset))
+			_, _ = b.WriteString("^" + string(r+caretOffset)) // writes to a [strings.Builder] cannot fail
 		case r == del:
-			_, _ = b.WriteString("^?")
+			_, _ = b.WriteString("^?") // writes to a [strings.Builder] cannot fail
 		case r >= firstC1 && r < afterC1: // C1 controls, CSI among them
-			_, _ = fmt.Fprintf(&b, "\\u%04x", r)
+			_, _ = fmt.Fprintf(&b, "\\u%04x", r) // writes to a [strings.Builder] cannot fail
 		default:
-			_, _ = b.WriteRune(r)
+			_, _ = b.WriteRune(r) // writes to a [strings.Builder] cannot fail
 		}
 	}
 
@@ -120,7 +120,7 @@ func (g *gate) toolCall(ctx sdk.Context, data map[string]any) (any, error) {
 	}
 
 	tool := strings.TrimSpace(value.As[string](data["toolName"]))
-	input, _ := data["input"].(map[string]any) //nolint:revive // a call without input has none
+	input, _ := data["input"].(map[string]any)
 
 	d := policy.Decide(tool, input)
 
@@ -151,7 +151,7 @@ func (g *gate) ask(ctx sdk.Context, tool string, d Decision) (any, error) {
 		return block("The approval dialog failed: " + err.Error()), nil //nolint:nilerr // fail closed
 	}
 
-	choice, _ := answer.(string) //nolint:revive // a dismissed dialog answers nothing
+	choice, _ := answer.(string)
 	if !ok {
 		choice = DenyCall
 	}

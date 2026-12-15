@@ -1,7 +1,10 @@
-// Package crushproviderclaude is the crush-provider-claude extension of pig-crush: the bridge to Claude Code. It registers
+// Package crushproviderclaude is the crush-provider-claude extension of pig-crush: the bridge to Claude Code. It
+// registers
 // the claude-bridge provider, which runs Claude models through the local Claude Code CLI under the user's own Claude
-// Code login, with Claude Code's web tools behind crush-web-tools' web_search and web_fetch, the /claude command (fast mode
-// and account profiles). It descends from pigpen's pig-claude-bridge and keeps its behaviour; the one difference is that the
+// Code login, with Claude Code's web tools behind crush-web-tools' web_search and web_fetch, the /claude command (fast
+// mode
+// and account profiles). It descends from pigpen's pig-claude-bridge and keeps its behaviour; the one difference is
+// that the
 // plan's usage is published as the shared quota event (see quota.go). This file only wires the SDK surfaces.
 package crushproviderclaude
 

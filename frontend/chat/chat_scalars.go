@@ -18,7 +18,7 @@ func scalar(value any) string {
 
 // scalarRaw is a string argument as it is, with its line breaks.
 func scalarRaw(value any) string {
-	text, _ := value.(string) //nolint:revive // other types are not content
+	text, _ := value.(string)
 
 	return text
 }

@@ -10,15 +10,16 @@ func FormatProjectContext(files []map[string]any) (string, bool) {
 	}
 
 	var prompt strings.Builder
-	prompt.WriteString("<project_context>\n\nProject-specific instructions and guidelines:\n\n")
+
+	_, _ = prompt.WriteString("<project_context>\n\nProject-specific instructions and guidelines:\n\n")
 
 	for _, f := range files {
-		prompt.WriteString(
+		_, _ = prompt.WriteString(
 			`<project_instructions path="` + str(f["path"]) + "\">\n" + str(f["content"]) + "\n</project_instructions>\n\n",
 		)
 	}
 
-	prompt.WriteString("</project_context>")
+	_, _ = prompt.WriteString("</project_context>")
 
 	return prompt.String(), true
 }

@@ -36,7 +36,9 @@ func TestResolveExecutableMissing(t *testing.T) {
 
 func TestVersion(t *testing.T) {
 	exe := filepath.Join(t.TempDir(), "claude")
-	if err := os.WriteFile(exe, []byte("#!/bin/sh\necho '2.1.310 (Claude Code)'\n"), 0o755); err != nil {
+	//nolint:gosec // the script must be executable
+	err := os.WriteFile(exe, []byte("#!/bin/sh\necho '2.1.310 (Claude Code)'\n"), 0o750)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -49,7 +51,8 @@ func TestVersion(t *testing.T) {
 func TestVersionUnparsable(t *testing.T) {
 	exe := filepath.Join(t.TempDir(), "claude")
 
-	err := os.WriteFile(exe, []byte("#!/bin/sh\necho hello\n"), 0o755)
+	//nolint:gosec // the script must be executable
+	err := os.WriteFile(exe, []byte("#!/bin/sh\necho hello\n"), 0o750)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -62,7 +65,9 @@ func TestVersionUnparsable(t *testing.T) {
 
 func TestVersionStalledReturnsWithinTheTimeout(t *testing.T) {
 	exe := filepath.Join(t.TempDir(), "claude")
-	if err := os.WriteFile(exe, []byte("#!/bin/sh\nsleep 30\n"), 0o755); err != nil {
+	//nolint:gosec // the script must be executable
+	err := os.WriteFile(exe, []byte("#!/bin/sh\nsleep 30\n"), 0o750)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -73,7 +78,7 @@ func TestVersionStalledReturnsWithinTheTimeout(t *testing.T) {
 
 	start := time.Now()
 
-	_, err := Version(context.Background(), exe)
+	_, err = Version(context.Background(), exe)
 	if err == nil || !strings.Contains(err.Error(), "no answer within") {
 		t.Fatalf("err = %v", err)
 	}
@@ -86,7 +91,8 @@ func TestVersionStalledReturnsWithinTheTimeout(t *testing.T) {
 func TestVersionStopsWhenItsContextEnds(t *testing.T) {
 	exe := filepath.Join(t.TempDir(), "claude")
 
-	err := os.WriteFile(exe, []byte("#!/bin/sh\nsleep 30\n"), 0o755)
+	//nolint:gosec // the script must be executable
+	err := os.WriteFile(exe, []byte("#!/bin/sh\nsleep 30\n"), 0o750)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -96,7 +102,8 @@ func TestVersionStopsWhenItsContextEnds(t *testing.T) {
 
 	start := time.Now()
 
-	if _, err := Version(ctx, exe); !errors.Is(err, context.Canceled) {
+	_, err = Version(ctx, exe)
+	if !errors.Is(err, context.Canceled) {
 		t.Fatalf("err = %v", err)
 	}
 
@@ -130,7 +137,8 @@ func TestCommandLineRunsScriptsThroughNode(t *testing.T) {
 
 	node := filepath.Join(dir, "node")
 
-	err := os.WriteFile(node, []byte("#!/bin/sh\n"), 0o755)
+	//nolint:gosec // the script must be executable
+	err := os.WriteFile(node, []byte("#!/bin/sh\n"), 0o750)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -152,7 +160,8 @@ func TestCommandLineRunsScriptsThroughNode(t *testing.T) {
 
 	t.Setenv("PATH", "")
 
-	if _, _, err := commandLine("/opt/cc/cli.js"); err == nil || !strings.Contains(err.Error(), "node") {
+	_, _, err = commandLine("/opt/cc/cli.js")
+	if err == nil || !strings.Contains(err.Error(), "node") {
 		t.Errorf("missing node: err = %v", err)
 	}
 }
@@ -166,7 +175,8 @@ func fakeAuthStatus(t *testing.T, out string, code int) string {
 		"#!/bin/sh\n[ \"$*\" = 'auth status --json' ] || exit 9\ncat <<'JSON'\n%s\nJSON\nexit %d\n", out, code,
 	)
 
-	err := os.WriteFile(exe, []byte(script), 0o755)
+	//nolint:gosec // the script must be executable
+	err := os.WriteFile(exe, []byte(script), 0o750)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -201,6 +211,7 @@ func TestSubscriptionTypeInUsesTheProfilesConfigDirectory(t *testing.T) {
 	script := "#!/bin/sh\nif [ \"$CLAUDE_CONFIG_DIR\" = /work ]; then echo '{\"subscriptionType\":\"team\"}'; " +
 		"else echo '{\"subscriptionType\":\"pro\"}'; fi\n"
 
+	//nolint:gosec // G306: the CLI's own file mode stays, so Claude Code can read it
 	err := os.WriteFile(exe, []byte(script), 0o700)
 	if err != nil {
 		t.Fatal(err)

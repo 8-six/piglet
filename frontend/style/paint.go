@@ -89,7 +89,7 @@ func (p Palette) Gradient(from, to Token, s string) string {
 
 	for i, cell := range cells {
 		if cell == ' ' {
-			_, _ = out.WriteRune(cell)
+			_, _ = out.WriteRune(cell) // writes to a [strings.Builder] cannot fail
 
 			continue
 		}
@@ -102,7 +102,7 @@ func (p Palette) Gradient(from, to Token, s string) string {
 		fmt.Fprintf(&out, "\x1b[38;2;%d;%d;%dm%c", lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), cell)
 	}
 
-	_, _ = out.WriteString("\x1b[39m")
+	_, _ = out.WriteString("\x1b[39m") // writes to a [strings.Builder] cannot fail
 
 	return out.String()
 }

@@ -51,6 +51,8 @@ func TestEffortForReasoning(t *testing.T) {
 
 func TestStartupNoticeShownOnce(t *testing.T) {
 	newBridge := func(t *testing.T, cfg config.Config) (*Bridge, string) {
+		t.Helper()
+
 		agentDir := t.TempDir()
 		t.Setenv("CLAUDE_CONFIG_DIR", t.TempDir())
 
@@ -171,7 +173,9 @@ func TestDetectPlanKeepsOnlyPlansTheLongContextRulesKnow(t *testing.T) {
 		exe := filepath.Join(t.TempDir(), "claude")
 
 		script := fmt.Sprintf("#!/bin/sh\necho '{\"subscriptionType\":%q}'\n", sub)
-		if err := os.WriteFile(exe, []byte(script), 0o755); err != nil {
+		//nolint:gosec // the script must be executable
+		err := os.WriteFile(exe, []byte(script), 0o750)
+		if err != nil {
 			t.Fatal(err)
 		}
 

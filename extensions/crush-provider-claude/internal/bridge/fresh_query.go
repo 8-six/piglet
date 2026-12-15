@@ -44,7 +44,9 @@ type freshRun struct {
 }
 
 // freshQuery starts a Claude Code process for this call and streams its turn.
-func (b *Bridge) freshQuery(ctx context.Context, call *streamCall, unparkedToolResult, rewrittenUnderQuery bool) *sdk.ModelEventStream {
+func (b *Bridge) freshQuery(ctx context.Context, call *streamCall, unparkedToolResult,
+	rewrittenUnderQuery bool,
+) *sdk.ModelEventStream {
 	r := &freshRun{
 		streamCall: call, b: b, unparkedToolResult: unparkedToolResult, rewrittenUnderQuery: rewrittenUnderQuery,
 	}
@@ -53,7 +55,7 @@ func (b *Bridge) freshQuery(ctx context.Context, call *streamCall, unparkedToolR
 		return failed
 	}
 
-	if failed := r.syncSession(ctx); failed != nil {
+	if failed := r.syncSession(); failed != nil {
 		return failed
 	}
 
@@ -142,7 +144,7 @@ func (r *freshRun) resolvePromptAppend() *sdk.ModelEventStream {
 
 // syncSession brings Claude Code's session in line with pi's history and builds the query's context, prompt and MCP
 // server. A non-nil stream is the failure to return.
-func (r *freshRun) syncSession(ctx context.Context) *sdk.ModelEventStream {
+func (r *freshRun) syncSession() *sdk.ModelEventStream {
 	b := r.b
 
 	r.cwd = b.sessionCwdFor(r.piSessionID)
@@ -206,6 +208,8 @@ func (r *freshRun) cleanupCreated() {
 
 // resolvePrompt reads the prompt of the turn, and for a turn that continues past a rewrite or a resume, which ends at
 // its tool result rather than at a prompt, says what happened.
+//
+//nolint:revive // the shape follows the reference
 func (r *freshRun) resolvePrompt(historyRewritten bool) error {
 	var err error
 

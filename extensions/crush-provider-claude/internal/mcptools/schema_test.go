@@ -7,7 +7,7 @@ import (
 )
 
 func keys(m map[string]any) []string {
-	out := []string{}
+	out := make([]string, 0, len(m))
 	for k := range m {
 		out = append(out, k)
 	}
@@ -53,12 +53,12 @@ func TestFlattenRootSchema(t *testing.T) {
 			t.Fatal("anyOf leaked")
 		}
 
-		if !reflect.DeepEqual(keys(got["properties"].(map[string]any)), []string{"baseRef", "input", "operation"}) {
+		if !reflect.DeepEqual(keys(mustAs[map[string]any](t, got["properties"])), []string{"baseRef", "input", "operation"}) {
 			t.Fatalf("properties %v", got["properties"])
 		}
 
 		if !reflect.DeepEqual(
-			got["properties"].(map[string]any)["operation"], in["properties"].(map[string]any)["operation"],
+			mustAs[map[string]any](t, got["properties"])["operation"], mustAs[map[string]any](t, in["properties"])["operation"],
 		) {
 			t.Fatal("root declaration must win")
 		}
@@ -91,7 +91,7 @@ func TestFlattenRootSchema(t *testing.T) {
 			},
 			"oneOf": []any{map[string]any{"$ref": "#/$defs/byId"}, map[string]any{"$ref": "#/$defs/byName"}},
 		})
-		if !reflect.DeepEqual(keys(got["properties"].(map[string]any)), []string{"id", "name", "scope"}) {
+		if !reflect.DeepEqual(keys(mustAs[map[string]any](t, got["properties"])), []string{"id", "name", "scope"}) {
 			t.Fatalf("properties %v", got["properties"])
 		}
 

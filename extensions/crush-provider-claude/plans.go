@@ -19,6 +19,8 @@ type planCache struct {
 }
 
 // newPlanCache returns the cache, or nil when provider.plan is configured: a configured plan wins for every profile.
+//
+//nolint:revive // the shape follows the reference
 func newPlanCache(p *config.ProviderConfig, configured bool) *planCache {
 	if configured {
 		return nil

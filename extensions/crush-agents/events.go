@@ -45,6 +45,7 @@ func sessionStart(a *agents) sdk.EventFunc {
 		announce(ctx)
 
 		once.Do(func() {
+			// Events are best effort; without the bus the panel stays empty.
 			_, _ = ctx.Events().On(AgentsRequest, func(_ sdk.Context, _ any) error {
 				a.forget()
 				a.publish()

@@ -137,7 +137,10 @@ func TestAWebToolCallIsAPiToolCallThatClaudeCodeAnswers(t *testing.T) {
 	first := h.call(ctx, "pi-web", msgs(userMsg("search go")), readTool, webSearchTool, webFetchTool)
 	got := finalOf(t, first)
 
-	want := []any{map[string]any{"type": "toolCall", "id": "toolu_web", "name": "web_search", "arguments": map[string]any{"query": "go"}}}
+	want := []any{map[string]any{
+		"type": "toolCall", "id": "toolu_web", "name": "web_search",
+		"arguments": map[string]any{"query": "go"},
+	}}
 	if got["stopReason"] != "toolUse" || !reflect.DeepEqual(got["content"], want) {
 		t.Fatalf("first turn = %v %v", got["stopReason"], got["content"])
 	}
@@ -235,8 +238,10 @@ func TestAWebCallAfterAPiToolCallStaysInsideClaudeCode(t *testing.T) {
 	read := toolUse("toolu_read", "mcp__custom-tools__read", map[string]any{"path": "a"})
 	search := toolUse("toolu_web", "WebSearch", map[string]any{"query": "go"})
 	names := func(q *QueryContext) []string {
-		var out []string
-		for _, block := range blocksOfType(q, "toolCall") {
+		blocks := blocksOfType(q, "toolCall")
+
+		out := make([]string, 0, len(blocks))
+		for _, block := range blocks {
 			out = append(out, str(block["name"]))
 		}
 
@@ -244,6 +249,8 @@ func TestAWebCallAfterAPiToolCallStaysInsideClaudeCode(t *testing.T) {
 	}
 
 	newCtx := func(t *testing.T) *consumeHarness {
+		t.Helper()
+
 		h := newConsumeHarness(t, "read")
 		h.q.customToolNameToPi["WebSearch"] = "web_search"
 
@@ -292,6 +299,8 @@ func TestAWebCallAfterAPiToolCallStaysInsideClaudeCode(t *testing.T) {
 func TestAwaitWebTool(t *testing.T) {
 	tools := []any{readTool, webSearchTool, webFetchTool}
 	start := func(t *testing.T) (*providerHarness, *spawn) {
+		t.Helper()
+
 		h := newProviderHarness(t, webToolsOn)
 		h.script(searches("cc-web", "toolu_web"))
 
@@ -306,7 +315,9 @@ func TestAwaitWebTool(t *testing.T) {
 
 	t.Run("a call no query made is not waited on", func(t *testing.T) {
 		b, _, _ := newTestBridge(t, false)
-		if _, err := b.AwaitWebTool(context.Background(), "toolu_other_provider"); !errors.Is(err, ErrNoWebCall) {
+
+		_, err := b.AwaitWebTool(context.Background(), "toolu_other_provider")
+		if !errors.Is(err, ErrNoWebCall) {
 			t.Fatalf("err = %v", err)
 		}
 	})

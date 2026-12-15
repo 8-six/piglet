@@ -65,7 +65,7 @@ func readQuotaSettingsAt(path string) quotaSettings {
 
 	data, err := os.ReadFile(path) //nolint:gosec // pig-crush's own settings file
 	if err == nil {
-		_ = json.Unmarshal(data, &q)
+		_ = json.Unmarshal(data, &q) // malformed input keeps the zero value
 	}
 
 	return q

@@ -22,14 +22,14 @@ const (
 // header like a tool's (a check, the title and what happened), then the files, dim. PiG hands the frontend these rows
 // without the message's type, so the extension draws the whole block itself.
 func messageRenderer(ctx sdk.Context, message map[string]any, _ sdk.MessageRenderOptions, _ int) ([]string, error) {
-	details, _ := message["details"].(map[string]any) //nolint:revive // a message without details shows its content
+	details, _ := message["details"].(map[string]any)
 	if details == nil {
-		content, _ := message["content"].(string) //nolint:revive // no content is an empty block
+		content, _ := message["content"].(string)
 
 		return strings.Split(content, "\n"), nil
 	}
 
-	verb, _ := details["verb"].(string) //nolint:revive // no verb reads as the bare list
+	verb, _ := details["verb"].(string)
 
 	return cardRows(painter(ctx), verb, stringsOf(details["turns"]), stringsOf(details["files"])), nil
 }
@@ -54,7 +54,7 @@ func cardRows(paint func(token, text string) string, verb string, turns, files [
 
 // stringsOf is a JSON array of strings, as it arrives from the host.
 func stringsOf(v any) []string {
-	items, _ := v.([]any) //nolint:revive // anything else is an empty list
+	items, _ := v.([]any)
 
 	out := make([]string, 0, len(items))
 

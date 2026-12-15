@@ -137,5 +137,5 @@ func (s *session) applyField(base string, field editor.Field) {
 		text: field.String(), at: time.Now(),
 	}
 
-	_ = s.paint()
+	_ = s.paint() // a failed repaint is retried by the next one
 }

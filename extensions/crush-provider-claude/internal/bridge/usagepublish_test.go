@@ -100,6 +100,7 @@ func TestPublishUsageHandsTheSnapshotToAHostThatTakesIt(t *testing.T) {
 
 	// A host without a usage surface, and one whose publish fails, must not fail the turn.
 	b.publishUsage(fakeHostForPublish{}, snapshot)
+	//nolint:err113 // test double; the text is the point
 	b.publishUsage(&usageHost{err: errors.New("bus closed")}, snapshot)
 }
 

@@ -119,6 +119,8 @@ func textHandler(text string, isErr bool) func(context.Context, string, map[stri
 }
 
 func listTools(t *testing.T, tools []ToolDef) []any {
+	t.Helper()
+
 	return newClient(t, tools).request("tools/list", map[string]any{}).Result["tools"].([]any)
 }
 
@@ -152,41 +154,42 @@ func TestSchemaAdvertisement(t *testing.T) {
 			t.Fatalf("got %v", listed)
 		}
 
-		if props["question"].(map[string]any)["description"] != "Question to ask" {
+		if mustAs[map[string]any](t, props["question"])["description"] != "Question to ask" {
 			t.Fatal("description lost")
 		}
 	})
 	t.Run("preserves object properties nested in an array", func(t *testing.T) {
 		item := props["options"].(map[string]any)["items"].(map[string]any)
 		if !reflect.DeepEqual(
-			keys(item["properties"].(map[string]any)), []string{"detail", "label"},
+			keys(mustAs[map[string]any](t, item["properties"])), []string{"detail", "label"},
 		) || !reflect.DeepEqual(item["required"], []any{"label"}) {
 			t.Fatalf("got %v", item)
 		}
 
-		if item["properties"].(map[string]any)["label"].(map[string]any)["description"] != "Short label" {
+		if mustAs[map[string]any](t, mustAs[map[string]any](t, item["properties"])["label"])["description"] != "Short label" {
 			t.Fatal("nested description lost")
 		}
 	})
 	t.Run("preserves nested object properties, enums and required", func(t *testing.T) {
 		cfg := props["config"].(map[string]any)
 		if !reflect.DeepEqual(
-			keys(cfg["properties"].(map[string]any)), []string{"mode", "retries"},
+			keys(mustAs[map[string]any](t, cfg["properties"])), []string{"mode", "retries"},
 		) || !reflect.DeepEqual(cfg["required"], []any{"mode"}) {
 			t.Fatalf("got %v", cfg)
 		}
 
-		if !reflect.DeepEqual(cfg["properties"].(map[string]any)["mode"].(map[string]any)["enum"], []any{"single", "multi"}) {
+		if !reflect.DeepEqual(mustAs[map[string]any](t, mustAs[map[string]any](t, cfg["properties"])["mode"])["enum"],
+			[]any{"single", "multi"}) {
 			t.Fatal("enum lost")
 		}
 
-		if cfg["properties"].(map[string]any)["retries"].(map[string]any)["type"] != "integer" {
+		if mustAs[map[string]any](t, mustAs[map[string]any](t, cfg["properties"])["retries"])["type"] != "integer" {
 			t.Fatal("nested type lost")
 		}
 	})
 	t.Run("preserves anyOf branches", func(t *testing.T) {
 		want := []any{map[string]any{"type": "string"}, map[string]any{"type": "number"}}
-		if !reflect.DeepEqual(props["either"].(map[string]any)["anyOf"], want) {
+		if !reflect.DeepEqual(mustAs[map[string]any](t, props["either"])["anyOf"], want) {
 			t.Fatalf("got %v", props["either"])
 		}
 	})
@@ -234,7 +237,7 @@ func TestCombinatorDescriptions(t *testing.T) {
 			t.Fatalf("got %v", listed)
 		}
 
-		if !reflect.DeepEqual(props["operation"].(map[string]any)["enum"], []any{"start", "status"}) {
+		if !reflect.DeepEqual(mustAs[map[string]any](t, props["operation"])["enum"], []any{"start", "status"}) {
 			t.Fatal("root declaration wins over a branch")
 		}
 
@@ -257,7 +260,7 @@ func TestCombinatorDescriptions(t *testing.T) {
 			},
 		})
 		if _, ok := listed["allOf"]; ok || !reflect.DeepEqual(
-			keys(listed["properties"].(map[string]any)), []string{"a", "b"},
+			keys(mustAs[map[string]any](t, listed["properties"])), []string{"a", "b"},
 		) || !reflect.DeepEqual(listed["required"], []any{"a", "b"}) {
 			t.Fatalf("got %v", listed)
 		}
@@ -278,7 +281,7 @@ func TestCombinatorDescriptions(t *testing.T) {
 			"oneOf": []any{map[string]any{"$ref": "#/$defs/byId"}, map[string]any{"$ref": "#/$defs/byName"}},
 		})
 		if _, ok := listed["oneOf"]; ok || !reflect.DeepEqual(
-			keys(listed["properties"].(map[string]any)), []string{"id", "name", "scope"},
+			keys(mustAs[map[string]any](t, listed["properties"])), []string{"id", "name", "scope"},
 		) {
 			t.Fatalf("got %v", listed)
 		}
@@ -307,7 +310,7 @@ func TestToolsListUsesFlattenedSchema(t *testing.T) {
 
 	schema := tool["inputSchema"].(map[string]any)
 	if _, ok := schema["anyOf"]; ok || tool["name"] != "u" || !reflect.DeepEqual(
-		keys(schema["properties"].(map[string]any)), []string{"a"},
+		keys(mustAs[map[string]any](t, schema["properties"])), []string{"a"},
 	) {
 		t.Fatalf("got %v", tool)
 	}
@@ -354,7 +357,7 @@ func TestToolInvocation(t *testing.T) {
 			t.Fatalf("calls %v result %v", calls, r.Result)
 		}
 
-		if r.Result["content"].([]any)[0].(map[string]any)["text"] != "from beta" {
+		if mustAs[map[string]any](t, mustAs[[]any](t, r.Result["content"])[0])["text"] != "from beta" {
 			t.Fatalf("result %v", r.Result)
 		}
 	})
@@ -393,7 +396,7 @@ func TestToolInvocation(t *testing.T) {
 		}})
 
 		r := c.callTool("strict", "toolu_y", map[string]any{"count": "not-a-number", "extra": 1})
-		if !called || r.Result["content"].([]any)[0].(map[string]any)["text"] != "ran" {
+		if !called || mustAs[map[string]any](t, mustAs[[]any](t, r.Result["content"])[0])["text"] != "ran" {
 			t.Fatalf("called=%v result=%v", called, r.Result)
 		}
 	})
@@ -430,11 +433,13 @@ func TestToolsCallMissingMetaErrors(t *testing.T) {
 
 func TestInitializeResultShape(t *testing.T) {
 	s, _ := NewServer("custom-tools", nil)
-	req := `{"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"claude-code","version":"2.1.310"}},"jsonrpc":"2.0","id":0}`
+	req := `{"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"` +
+		`claude-code","version":"2.1.310"}},"jsonrpc":"2.0","id":0}`
 	out, has, err := s.Handle(context.Background(), json.RawMessage(req))
 	// The exact bytes. Go writes map keys sorted where the SDK writes result, jsonrpc, id and protocolVersion,
 	// capabilities, serverInfo; Claude Code parses the JSON (TestInitializeResultAcceptedByCLI, live).
-	want := `{"id":0,"jsonrpc":"2.0","result":{"capabilities":{"tools":{}},"protocolVersion":"2025-11-25","serverInfo":{"name":"custom-tools","version":"1.0.0"}}}`
+	want := `{"id":0,"jsonrpc":"2.0","result":{"capabilities":{"tools":{}},"protocolVersion":"2025-11-25","serverInf` +
+		`o":{"name":"custom-tools","version":"1.0.0"}}}`
 	if err != nil || !has || string(out) != want {
 		t.Fatalf("has=%v err=%v out=%s", has, err, out)
 	}
@@ -449,7 +454,8 @@ func TestInitializeResultShape(t *testing.T) {
 			ID     string
 			Result struct{ ProtocolVersion string }
 		}
-		json.Unmarshal(out, &r)
+
+		_ = json.Unmarshal(out, &r)
 
 		if r.ID != "s" || r.Result.ProtocolVersion != c.want {
 			t.Fatalf("asked %s got %s", c.asked, out)
@@ -458,6 +464,8 @@ func TestInitializeResultShape(t *testing.T) {
 }
 
 func jsonEqual(t *testing.T, a, b string) bool {
+	t.Helper()
+
 	var x, y any
 	if json.Unmarshal([]byte(a), &x) != nil || json.Unmarshal([]byte(b), &y) != nil {
 		t.Fatalf("bad json %s / %s", a, b)
@@ -521,7 +529,7 @@ func TestToolsCallHandlerErrorBecomesJSONRPCError(t *testing.T) {
 	c := newClient(t, []ToolDef{{Name: "a", InputSchema: map[string]any{"type": "object"}, Handler: func(
 		context.Context, string, map[string]any,
 	) (convert.McpResult, error) {
-		return convert.McpResult{}, errors.New("boom")
+		return convert.McpResult{}, errors.New("boom") //nolint:err113 // test double; the text is the point
 	}}})
 	if r := c.callTool("a", "t", nil); r.Error == nil || r.Error.Code != -32603 || r.Error.Message != "boom" {
 		t.Fatalf("%+v", r.Error)

@@ -65,7 +65,7 @@ func sanitize(name string) string {
 func (g *Registry) DisposeAll() {
 	for _, s := range g.Snapshots() {
 		if r, ok := g.Get(s.ID); ok {
-			_ = r.stop()
+			_ = r.stop() // the run may have ended already
 		}
 
 		g.remove(s.ID)

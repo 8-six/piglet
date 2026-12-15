@@ -203,7 +203,7 @@ func (s *session) chooserInput(input string) bool {
 		s.choose.selected = firstChoice(s.entries())
 	}
 
-	_ = s.paint()
+	_ = s.paint() // a failed repaint is retried by the next one
 
 	return true
 }

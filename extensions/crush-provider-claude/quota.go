@@ -12,7 +12,8 @@ const (
 	weeklySeconds  = 7 * 24 * 60 * 60
 )
 
-// PublishUsage publishes the plan's usage as the quota event of docs/ref/quota.md. A snapshot with no window of all models
+// PublishUsage publishes the plan's usage as the quota event of docs/ref/quota.md. A snapshot with no window of all
+// models
 // publishes nothing, since the contract needs one.
 func (h host) PublishUsage(s bridge.UsageSnapshot) error {
 	q, ok := quotaOf(s)

@@ -60,11 +60,12 @@ func eventTypes(events []map[string]any) []string {
 func readFrames(t *testing.T, path string) []map[string]any {
 	t.Helper()
 
+	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input
 	f, err := os.Open(path)
 	if err != nil {
 		t.Fatal(err)
 	}
-	defer f.Close()
+	defer func() { _ = f.Close() }()
 
 	var frames []map[string]any
 
@@ -123,6 +124,7 @@ func (b *Bridge) feed(q *QueryContext, frame map[string]any, captured *string) {
 		b.processStreamEvent(q, frame)
 	case "assistant":
 		b.processAssistantMessage(q, frame)
+	default:
 	}
 }
 

@@ -77,12 +77,13 @@ func (a *Announcer) Announce(ctx sdk.Context, page Tab) {
 	a.mu.Unlock()
 
 	a.once.Do(func() {
+		// Events are best effort; without the bus the panel stays empty.
 		_, _ = ctx.Events().On(Request, func(ctx sdk.Context, _ any) error {
 			return ctx.Events().Emit(Channel, a.current())
 		})
 	})
 
-	_ = ctx.Events().Emit(Channel, page)
+	_ = ctx.Events().Emit(Channel, page) // events are best effort; without the bus the panel stays empty
 }
 
 func (a *Announcer) current() Tab {

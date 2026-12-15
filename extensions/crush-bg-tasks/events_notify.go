@@ -22,7 +22,8 @@ func completionReport(s jobs.Snapshot, output string) string {
 }
 
 // watchCompletion reports a job to the session once it ends, if it ran in the background by then; the settings decide
-// whether the report starts a turn.
+// whether the report starts a turn. The goroutine ends when the job does: [shutdownJobs] stops every running job at
+// session shutdown, so it never outlives the session.
 func watchCompletion(ctx sdk.Context, job *jobs.Job) {
 	go func() {
 		<-job.Done()
@@ -43,7 +44,7 @@ func watchCompletion(ctx sdk.Context, job *jobs.Job) {
 		if err == nil {
 			notifyTurn = settings.Load(dir, ctx.Cwd()).NotifyTurn
 		}
-
+		// a closed session cannot take the message
 		_ = ctx.SendMessage("crush-bg-tasks", completionReport(s, output), true, sdk.SendMessageOptions{
 			DeliverAs: "followUp", TriggerTurn: sdk.Bool(notifyTurn),
 		})

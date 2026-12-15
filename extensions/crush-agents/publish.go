@@ -45,6 +45,7 @@ func (a *agents) publish() {
 		return
 	}
 
+	// Events are best effort; without the bus the panel stays empty.
 	_ = ctx.Events().Emit(AgentsChannel, json.RawMessage(body))
 }
 

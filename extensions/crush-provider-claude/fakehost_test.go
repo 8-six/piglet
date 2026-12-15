@@ -32,7 +32,7 @@ type commandDecl struct {
 
 type handlerDecl struct {
 	Event     string `json:"event"`
-	HandlerID int    `json:"handler_id"`
+	HandlerID int    `json:"handler_id"` //nolint:tagliatelle // wire format of the Claude Code CLI
 }
 
 type flagDecl struct {
@@ -46,7 +46,7 @@ type frame struct {
 	Register   *registration   `json:"register,omitempty"`
 	Request    map[string]any  `json:"request,omitempty"`
 	Response   *frameResponse  `json:"response,omitempty"`
-	CallResult json.RawMessage `json:"call_result,omitempty"`
+	CallResult json.RawMessage `json:"call_result,omitempty"` //nolint:tagliatelle // wire format of the Claude Code CLI
 	Call       *callFrame      `json:"call,omitempty"`
 	Ready      map[string]any  `json:"ready,omitempty"`
 }
@@ -184,6 +184,7 @@ func (h *fakeHost) write(f frame) {
 	}
 
 	out := make([]byte, 4, 4+len(body))
+	//nolint:gosec // G115: the value is a small count
 	binary.BigEndian.PutUint32(out, uint32(len(body)))
 
 	_ = h.conn.SetWriteDeadline(time.Now().Add(5 * time.Second))

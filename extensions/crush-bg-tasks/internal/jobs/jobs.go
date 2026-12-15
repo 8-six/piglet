@@ -79,7 +79,7 @@ func (r *Registry) Start(dir, cwd, command string, background bool) (*Job, error
 
 	err = cmd.Start()
 	if err != nil {
-		_ = f.Close()
+		_ = f.Close() // nothing to do if close fails after the data is written
 
 		return nil, fmt.Errorf("start command: %w", err)
 	}
@@ -94,8 +94,8 @@ func (r *Registry) Start(dir, cwd, command string, background bool) (*Job, error
 	r.mu.Unlock()
 
 	go func() {
-		_ = cmd.Wait()
-		_ = f.Close()
+		_ = cmd.Wait() // the exit status is read from the process state
+		_ = f.Close()  // nothing to do if close fails after the data is written
 
 		j.mu.Lock()
 		j.code, j.ended = cmd.ProcessState.ExitCode(), time.Now()
@@ -147,11 +147,11 @@ func (j *Job) Stop(grace time.Duration) {
 	default:
 	}
 
-	_ = syscall.Kill(-j.cmd.Process.Pid, syscall.SIGTERM)
+	_ = syscall.Kill(-j.cmd.Process.Pid, syscall.SIGTERM) // the process may have exited already
 	select {
 	case <-j.done:
 	case <-time.After(grace):
-		_ = syscall.Kill(-j.cmd.Process.Pid, syscall.SIGKILL)
+		_ = syscall.Kill(-j.cmd.Process.Pid, syscall.SIGKILL) // the process may have exited already
 	}
 }
 

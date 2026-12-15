@@ -76,6 +76,7 @@ func TestBeforeAgentStartInputRendersAPromptGetter(t *testing.T) {
 		t.Errorf("prompt = %q", prompt)
 	}
 
+	//nolint:err113 // test double; the text is the point
 	partial := fakePrompt{text: "partial", err: errors.New("bad section")}
 
 	prompt, _ = beforeAgentStartInput(map[string]any{"systemPrompt": partial})

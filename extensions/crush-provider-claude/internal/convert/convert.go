@@ -11,6 +11,17 @@ import (
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/ccsession"
 )
 
+// Wire names the package matches in several places.
+const (
+	fieldType       = "type"
+	roleAssistant   = "assistant"
+	blockImage      = "image"
+	roleSystem      = "system"
+	blockText       = "text"
+	blockToolResult = "tool_result"
+	roleUser        = "user"
+)
+
 // ProviderID is the PiG provider the bridge registers.
 const ProviderID = "claude"
 
@@ -20,7 +31,7 @@ var unsafeToolIDChars = regexp.MustCompile(`[^a-zA-Z0-9_-]`)
 // astral character becomes two.
 func SanitizeToolID(id string) string {
 	return unsafeToolIDChars.ReplaceAllStringFunc(id, func(c string) string {
-		if []rune(c)[0] > 0xFFFF {
+		if []rune(c)[0] > maxBMPRune {
 			return "__"
 		}
 
@@ -46,6 +57,7 @@ func MapPiToolNameToSdk(name string, custom map[string]string) (string, error) {
 
 	normalized := strings.ToLower(name)
 	if strings.HasPrefix(normalized, MCPToolPrefix) {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		return "", fmt.Errorf("mapPiToolNameToSdk: %q is already an SDK tool name — pi history holds pi tool names", name)
 	}
 
@@ -70,16 +82,17 @@ func str(v any) string {
 	return s
 }
 
+//nolint:cyclop // port of the reference; its control flow stays comparable
 func flatBlocks(content any) ([]flatBlock, bool) {
 	var out []flatBlock
 
 	fromMap := func(m map[string]any) {
 		typ := "undefined"
-		if s, ok := m["type"].(string); ok {
+		if s, ok := m[fieldType].(string); ok {
 			typ = s
 		}
 
-		out = append(out, flatBlock{typ, str(m["text"]), str(m["data"]), str(m["mimeType"])})
+		out = append(out, flatBlock{typ, str(m[blockText]), str(m["data"]), str(m["mimeType"])})
 	}
 
 	switch c := content.(type) {
@@ -105,11 +118,12 @@ func flatBlocks(content any) ([]flatBlock, bool) {
 		for _, b := range c {
 			switch b := b.(type) {
 			case ccsession.TextBlock:
-				out = append(out, flatBlock{Type: "text", Text: b.Text})
+				out = append(out, flatBlock{Type: blockText, Text: b.Text})
 			case ccsession.ImageBlock:
-				out = append(out, flatBlock{Type: "image", Data: b.Source.Data, MimeType: b.Source.MediaType})
+				out = append(out, flatBlock{Type: blockImage, Data: b.Source.Data, MimeType: b.Source.MediaType})
 			case ccsession.ToolResultBlock:
-				out = append(out, flatBlock{Type: "tool_result"})
+				out = append(out, flatBlock{Type: blockToolResult})
+			default:
 			}
 		}
 	default:
@@ -133,10 +147,10 @@ func MessageContentToText(content any) string {
 	hasText := false
 
 	for _, b := range blocks {
-		if b.Type == "text" && b.Text != "" {
+		if b.Type == blockText && b.Text != "" {
 			parts = append(parts, b.Text)
 			hasText = true
-		} else if b.Type != "text" && b.Type != "image" {
+		} else if b.Type != blockText && b.Type != blockImage {
 			parts = append(parts, "["+b.Type+"]")
 		}
 	}
@@ -150,18 +164,20 @@ func MessageContentToText(content any) string {
 
 func base64Image(mimeType, data string) ccsession.ImageBlock {
 	return ccsession.ImageBlock{
-		Type: "image", Source: ccsession.ImageSource{Type: "base64", MediaType: mimeType, Data: data},
+		Type: blockImage, Source: ccsession.ImageSource{Type: "base64", MediaType: mimeType, Data: data},
 	}
 }
 
 // toolResultContent flattens a tool result to text, which is how Claude Code stores most of them. A result carrying an
 // image keeps the block array shape instead, as Claude Code writes for screenshots.
+//
+//nolint:cyclop // port of the reference; its control flow stays comparable
 func toolResultContent(content any) any {
 	blocks, isArray := flatBlocks(content)
 
 	hasImage := false
 	for _, b := range blocks {
-		hasImage = hasImage || (b.Type == "image" && b.Data != "" && b.MimeType != "")
+		hasImage = hasImage || (b.Type == blockImage && b.Data != "" && b.MimeType != "")
 	}
 
 	if !isArray || !hasImage {
@@ -172,14 +188,15 @@ func toolResultContent(content any) any {
 
 	for _, b := range blocks {
 		switch {
-		case b.Type == "text" && b.Text != "":
-			out = append(out, ccsession.TextBlock{Type: "text", Text: b.Text})
-		case b.Type == "image" && b.Data != "" && b.MimeType != "":
+		case b.Type == blockText && b.Text != "":
+			out = append(out, ccsession.TextBlock{Type: blockText, Text: b.Text})
+		case b.Type == blockImage && b.Data != "" && b.MimeType != "":
 			out = append(out, base64Image(b.MimeType, b.Data))
-		case b.Type != "text" && b.Type != "image":
+		case b.Type != blockText && b.Type != blockImage:
 			// Same marker MessageContentToText leaves, so the text and image paths
 			// describe an extension's output the same way.
-			out = append(out, ccsession.TextBlock{Type: "text", Text: "[" + b.Type + "]"})
+			out = append(out, ccsession.TextBlock{Type: blockText, Text: "[" + b.Type + "]"})
+		default:
 		}
 	}
 
@@ -209,6 +226,8 @@ func nonEmptyToolResultContent(msg map[string]any, custom map[string]string) (an
 // PiMessages converts a pi message array to Anthropic messages. recorded replaces a tool result, by pi tool call id,
 // with the block Claude Code recorded for it, verbatim. origins lists, per Anthropic message, the indices of the pi
 // messages it came from (a results message collects every result of its turn).
+//
+//nolint:cyclop,funlen,gocognit,revive // port of the reference; its control flow and results stay comparable
 func PiMessages(
 	messages []map[string]any, custom map[string]string, recorded map[string]json.RawMessage,
 ) (anthropic []ccsession.Message, sanitizedIDs map[string]string, origins [][]int, err error) {
@@ -237,9 +256,9 @@ func PiMessages(
 
 	for piIndex, msg := range messages {
 		switch msg["role"] {
-		case "user":
-			appendMsg(ccsession.Message{Role: "user", Content: userContent(msg["content"])}, piIndex)
-		case "assistant":
+		case roleUser:
+			appendMsg(ccsession.Message{Role: roleUser, Content: userContent(msg["content"])}, piIndex)
+		case roleAssistant:
 			var content []map[string]any
 
 			switch c := msg["content"].(type) {
@@ -250,14 +269,16 @@ func PiMessages(
 					block, _ := raw.(map[string]any)
 					content = append(content, block)
 				}
+			default:
 			}
 
 			blocks := []ccsession.Block{}
 
 			for _, block := range content {
-				switch typ, _ := block["type"].(string); {
-				case typ == "text" && str(block["text"]) != "":
-					blocks = append(blocks, ccsession.TextBlock{Type: "text", Text: str(block["text"])})
+				//nolint:revive // the shape follows the reference
+				switch typ, _ := block[fieldType].(string); {
+				case typ == blockText && str(block[blockText]) != "":
+					blocks = append(blocks, ccsession.TextBlock{Type: blockText, Text: str(block[blockText])})
 				case typ == "thinking":
 					// Only replay thinking Claude Code itself produced: a signature
 					// minted by any other provider is not ours to hand back, and
@@ -294,13 +315,14 @@ func PiMessages(
 			// Blocks were present but every one was filtered; empty content is
 			// rejected by the API and dropping the message would break tool pairing.
 			if len(blocks) == 0 {
-				blocks = append(blocks, ccsession.TextBlock{Type: "text", Text: "[incompatible content omitted]"})
+				blocks = append(blocks, ccsession.TextBlock{Type: blockText, Text: "[incompatible content omitted]"})
 			}
 
+			//nolint:prealloc // the slice is reset here, and it grows in a later case, not in a loop
 			turnResultsIdx, turnResults = -1, nil
 			turnAssistantIdx = len(anthropic)
 
-			appendMsg(ccsession.Message{Role: "assistant", Content: blocks}, piIndex)
+			appendMsg(ccsession.Message{Role: roleAssistant, Content: blocks}, piIndex)
 		case "toolResult":
 			// Pi records one message per tool result, but the repair only pairs
 			// results sharing the user message directly after their assistant
@@ -318,7 +340,7 @@ func PiMessages(
 				}
 
 				isError, _ := msg["isError"].(bool)
-				block = ccsession.ToolResultBlock{Type: "tool_result", ToolUseID: id, Content: content, IsError: isError}
+				block = ccsession.ToolResultBlock{Type: blockToolResult, ToolUseID: id, Content: content, IsError: isError}
 			}
 
 			turnResults = append(turnResults, block)
@@ -329,7 +351,7 @@ func PiMessages(
 				continue
 			}
 
-			results := ccsession.Message{Role: "user", Content: turnResults}
+			results := ccsession.Message{Role: roleUser, Content: turnResults}
 			// A result with no assistant message before it is malformed history;
 			// appending keeps it in order for the repair to discard.
 			turnResultsIdx = len(anthropic)
@@ -344,6 +366,7 @@ func PiMessages(
 			origins = append(origins, nil)
 			copy(origins[turnResultsIdx+1:], origins[turnResultsIdx:])
 			origins[turnResultsIdx] = []int{piIndex}
+		default:
 		}
 	}
 
@@ -367,9 +390,9 @@ func userContent(content any) any {
 	parts := []ccsession.Block{}
 
 	for _, b := range blocks {
-		if b.Type == "text" && b.Text != "" {
-			parts = append(parts, ccsession.TextBlock{Type: "text", Text: b.Text})
-		} else if b.Type == "image" && b.Data != "" && b.MimeType != "" {
+		if b.Type == blockText && b.Text != "" {
+			parts = append(parts, ccsession.TextBlock{Type: blockText, Text: b.Text})
+		} else if b.Type == blockImage && b.Data != "" && b.MimeType != "" {
 			parts = append(parts, base64Image(b.MimeType, b.Data))
 		}
 	}
@@ -380,3 +403,6 @@ func userContent(content any) any {
 
 	return parts
 }
+
+// maxBMPRune is the last rune JavaScript holds in one UTF-16 unit.
+const maxBMPRune = 0xFFFF

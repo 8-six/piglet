@@ -13,6 +13,8 @@ const sdkVersion = "0.3.310"
 
 // CCChildEnv is applied to every Claude Code child (index.ts CC_CHILD_ENV, plus the entries pi-claude-bridge added in
 // f502f5d and 2edde93, and CLAUDE_CODE_DISABLE_FEATURE_FLAGS, which is this port's own).
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var CCChildEnv = map[string]string{
 	"ENABLE_CLAUDEAI_MCP_SERVERS": "0",
 	"DISABLE_AUTO_COMPACT":        "1",
@@ -37,6 +39,8 @@ var CCChildEnv = map[string]string{
 // EnvAddedAfterSnapshot lists the CCChildEnv keys that testdata/sdk-argv-snapshot.json (recorded at pi-claude-bridge
 // 6aa276a) does not have: added upstream later (f502f5d, 2edde93) or by this port (CLAUDE_CODE_DISABLE_FEATURE_FLAGS).
 // Snapshot tests set them aside; TestBuildEnv pins their values.
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var EnvAddedAfterSnapshot = []string{
 	"CLAUDE_CODE_SILENT_TURN_REMINDER", "CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH",
 	"CLAUDE_CODE_RESUME_INTERRUPTED_TURN_MAX_AGE_MS", "CLAUDE_CODE_DISABLE_FEATURE_FLAGS",
@@ -46,6 +50,8 @@ var EnvAddedAfterSnapshot = []string{
 // a Claude Code session they describe that session, not ours: the SDK stamps its own entrypoint and version only when
 // they are unset, and Claude Code's Bash tool runs CLAUDE_ENV_FILE's script. AI_AGENT is left alone. Dropped only when
 // CLAUDECODE says PiG was started from inside Claude Code (index.ts e93d51d).
+//
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var parentSessionVars = []string{
 	"CLAUDECODE", "CLAUDE_CODE_CHILD_SESSION", "CLAUDE_CODE_SESSION_ID", "CLAUDE_CODE_SESSION_ATTENDED",
 	"CLAUDE_PID", "CLAUDE_EFFORT", "TRACEPARENT", "CLAUDE_CODE_INVOKED_SKILLS", "CLAUDE_ENV_FILE",
@@ -111,6 +117,8 @@ func sdkOption(key, value string) []string {
 // BuildArgs returns the argv in the order the Node SDK 0.3.310 emits it for the options the bridge uses (pinned by
 // testdata/sdk-argv-snapshot.json). Options become --k=v tokens; ExtraArgs and --settings come last as two-token pairs
 // (extraArgs first, settings after). SDK MCP servers and the system prompt never appear on argv.
+//
+//nolint:cyclop,funlen,gocognit // port of the reference; its control flow stays comparable
 func BuildArgs(o Options) []string {
 	args := []string{"--output-format", "stream-json", "--verbose", "--input-format", "stream-json"}
 	if o.ThinkingDisabled {
@@ -202,6 +210,7 @@ func settingsJSON(settings map[string]any) string {
 
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
+	//nolint:errchkjson // plain values, so encoding cannot fail
 	_ = enc.Encode(settings) // the bridge's settings are bools, strings and string lists, which cannot fail to encode
 
 	return strings.TrimSuffix(buf.String(), "\n")
@@ -214,6 +223,8 @@ func settingsJSON(settings map[string]any) string {
 // instead: pi's provider env can only hold strings, so an empty one is how a caller unsets an exported variable for
 // Claude Code (cc-child.ts ccChildEnv). Later entries win over earlier duplicates in the returned slice (execve
 // semantics for the consumer).
+//
+//nolint:cyclop,funlen,gocognit // port of the reference; its control flow stays comparable
 func BuildEnv(base []string, o Options) []string {
 	strip := map[string]bool{"NODE_OPTIONS": true, "DEBUG": true, "TRACEPARENT": true, "TRACESTATE": true}
 
@@ -238,9 +249,9 @@ func BuildEnv(base []string, o Options) []string {
 
 	inherited := slices.Concat(base, overrides)
 
-	env := make([]string, 0, len(inherited)+8)
+	env := make([]string, 0, len(inherited)+extraEnvVars)
 	for _, kv := range inherited {
-		if !strip[strings.SplitN(kv, "=", 2)[0]] {
+		if !strip[strings.SplitN(kv, "=", keyValueParts)[0]] {
 			env = append(env, kv)
 		}
 	}
@@ -293,7 +304,8 @@ func BuildInitialize(o Options, requestID string) []byte {
 		SystemPrompt       []string `json:"systemPrompt,omitempty"`
 		SDKMcpServers      []string `json:"sdkMcpServers,omitempty"`
 		AppendSystemPrompt string   `json:"appendSystemPrompt,omitempty"`
-		Skills             any      `json:"skills,omitempty"` // holds o.Skills only when non-nil, so an empty list is still sent
+		// Skills holds o.Skills only when non-nil, so an empty list is still sent.
+		Skills any `json:"skills,omitempty"`
 	}
 
 	r := request{Subtype: "initialize", SDKMcpServers: o.SDKMcpServers, AppendSystemPrompt: o.AppendSystemPrompt}
@@ -306,16 +318,24 @@ func BuildInitialize(o Options, requestID string) []byte {
 	}
 
 	frame := struct {
-		RequestID string  `json:"request_id"`
+		RequestID string  `json:"request_id"` //nolint:tagliatelle // wire format of the Claude Code CLI
 		Type      string  `json:"type"`
 		Request   request `json:"request"`
-	}{requestID, "control_request", r}
+	}{requestID, typeControlRequest, r}
 
 	var buf bytes.Buffer
 
 	enc := json.NewEncoder(&buf)
 	enc.SetEscapeHTML(false)
+	//nolint:errchkjson // plain values, so encoding cannot fail
 	_ = enc.Encode(frame) // plain strings and slices cannot fail to encode
 
 	return bytes.TrimSuffix(buf.Bytes(), []byte("\n"))
 }
+
+const (
+	// extraEnvVars is the room the spawn environment reserves for the variables the bridge sets.
+	extraEnvVars = 8
+	// keyValueParts splits "KEY=value" into its two parts.
+	keyValueParts = 2
+)

@@ -204,7 +204,7 @@ func boolSpec(id, label string, get func(Settings) bool, set func(*Settings, *bo
 
 // number is value as the file stores it: zero, which omits the key, for the default.
 func number(value string, fallback int) int {
-	n, _ := strconv.Atoi(value)
+	n, _ := strconv.Atoi(value) // a malformed count stays 0
 	if n == fallback {
 		return 0
 	}

@@ -2,6 +2,16 @@ package ccsession
 
 import "encoding/json"
 
+// Wire names the package matches in several places.
+const (
+	roleAssistant   = "assistant"
+	typeAttachment  = "attachment"
+	blockText       = "text"
+	blockToolResult = "tool_result"
+	blockToolUse    = "tool_use"
+	roleUser        = "user"
+)
+
 // Field order in every struct below is the key order cc-session-io writes (chunk-7JUXR4CP.js: baseFields at 262-281,
 // addUserMessage, addAssistantMessage, addAttachment), so encoding/json reproduces JSON.stringify output.
 
@@ -29,14 +39,15 @@ type Message struct {
 // UserRecord is a "user" line.
 type UserRecord struct {
 	Type string `json:"type"`
+	//nolint:embeddedstructfieldcheck // the field order follows the key order of the wire format
 	Base
 	Message Message `json:"message"`
 }
 
 // Usage is the zeroed token usage the library writes.
 type Usage struct {
-	InputTokens  int `json:"input_tokens"`
-	OutputTokens int `json:"output_tokens"`
+	InputTokens  int `json:"input_tokens"`  //nolint:tagliatelle // wire format of the Claude Code CLI
+	OutputTokens int `json:"output_tokens"` //nolint:tagliatelle // wire format of the Claude Code CLI
 }
 
 // AssistantMessage is the payload of an assistant record.
@@ -46,14 +57,15 @@ type AssistantMessage struct {
 	Role         string  `json:"role"`
 	Model        string  `json:"model"`
 	Content      []Block `json:"content"`
-	StopReason   string  `json:"stop_reason"`
-	StopSequence *string `json:"stop_sequence"`
+	StopReason   string  `json:"stop_reason"`   //nolint:tagliatelle // wire format of the Claude Code CLI
+	StopSequence *string `json:"stop_sequence"` //nolint:tagliatelle // wire format of the Claude Code CLI
 	Usage        Usage   `json:"usage"`
 }
 
 // AssistantRecord is an "assistant" line.
 type AssistantRecord struct {
 	Type string `json:"type"`
+	//nolint:embeddedstructfieldcheck // the field order follows the key order of the wire format
 	Base
 	RequestID string           `json:"requestId"`
 	Message   AssistantMessage `json:"message"`
@@ -63,6 +75,7 @@ type AssistantRecord struct {
 type AttachmentRecord struct {
 	Type       string         `json:"type"`
 	Attachment map[string]any `json:"attachment"`
+	//nolint:embeddedstructfieldcheck // the field order follows the key order of the wire format
 	Base
 }
 
@@ -109,15 +122,15 @@ func (r RawBlock) MarshalJSON() ([]byte, error) { return json.RawMessage(r).Mars
 // ToolResultBlock content is a string or a []Block.
 type ToolResultBlock struct {
 	Type      string `json:"type"`
-	ToolUseID string `json:"tool_use_id"`
+	ToolUseID string `json:"tool_use_id"` //nolint:tagliatelle // wire format of the Claude Code CLI
 	Content   any    `json:"content"`
-	IsError   bool   `json:"is_error,omitempty"`
+	IsError   bool   `json:"is_error,omitempty"` //nolint:tagliatelle // wire format of the Claude Code CLI
 }
 
 // ImageSource is an image block's base64 data or URL.
 type ImageSource struct {
 	Type      string `json:"type"`
-	MediaType string `json:"media_type,omitempty"`
+	MediaType string `json:"media_type,omitempty"` //nolint:tagliatelle // wire format of the Claude Code CLI
 	Data      string `json:"data,omitempty"`
 	URL       string `json:"url,omitempty"`
 }
@@ -128,9 +141,9 @@ type ImageBlock struct {
 	Source ImageSource `json:"source"`
 }
 
-func (RawBlock) blockType() string        { return "tool_result" }
-func (TextBlock) blockType() string       { return "text" }
+func (RawBlock) blockType() string        { return blockToolResult }
+func (TextBlock) blockType() string       { return blockText }
 func (ThinkingBlock) blockType() string   { return "thinking" }
-func (ToolUseBlock) blockType() string    { return "tool_use" }
-func (ToolResultBlock) blockType() string { return "tool_result" }
+func (ToolUseBlock) blockType() string    { return blockToolUse }
+func (ToolResultBlock) blockType() string { return blockToolResult }
 func (ImageBlock) blockType() string      { return "image" }

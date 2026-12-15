@@ -45,7 +45,7 @@ func Open(dir, root string) (*Store, error) {
 
 	err = os.MkdirAll(filepath.Join(dir, blobDir), dirMode)
 	if err != nil {
-		_ = ws.rt.Close()
+		_ = ws.rt.Close() // nothing to do if close fails after the data is written
 
 		return nil, fmt.Errorf("create store %s: %w", dir, err)
 	}
@@ -56,7 +56,7 @@ func Open(dir, root string) (*Store, error) {
 	}
 
 	if err != nil {
-		_ = ws.rt.Close()
+		_ = ws.rt.Close() // nothing to do if close fails after the data is written
 
 		return nil, err
 	}

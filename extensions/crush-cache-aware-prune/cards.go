@@ -32,7 +32,7 @@ func cardResolver(name string, next func() *sdk.ToolRenderers) *sdk.ToolRenderer
 				return errorRows(text), nil
 			}
 
-			summary, _ := render.Args["summary"].(string) //nolint:revive // absent summary shows the result
+			summary, _ := render.Args["summary"].(string)
 
 			return cardBody(painter(ctx), summary, text), nil
 		},

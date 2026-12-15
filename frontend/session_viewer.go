@@ -131,7 +131,7 @@ func (s *session) openKeybinds() {
 	s.viewer = viewerKeys
 	s.clearHover()
 	s.mouse.clearSelection()
-	_ = s.paint()
+	_ = s.paint() // a failed repaint is retried by the next one
 }
 
 // closeViewer hides the open viewer, whichever it is, and reports whether one was open.
@@ -181,7 +181,7 @@ func (s *session) skillKey(key skills.Key) {
 	}
 
 	s.mouse.clearSelection()
-	_ = s.paint()
+	_ = s.paint() // a failed repaint is retried by the next one
 }
 
 // scroller is the open viewer, which scrolls the same way whichever it is; the skill viewer while none is open.

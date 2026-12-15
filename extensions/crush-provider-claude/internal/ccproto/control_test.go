@@ -138,6 +138,7 @@ func TestInboundHandlersRunConcurrently(t *testing.T) {
 			select {
 			case <-both:
 			case <-time.After(5 * time.Second):
+				//nolint:err113 // test double; the text is the point
 				return nil, false, errors.New("the other handler never ran alongside this one")
 			}
 

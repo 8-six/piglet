@@ -328,23 +328,23 @@ func (b *Bridge) refreshUsage(
 
 // usageWindow is one keyed limit of a get_usage reply; utilization is a percentage.
 type usageWindow struct {
-	DisplayName string    `json:"display_name"`
+	DisplayName string    `json:"display_name"` //nolint:tagliatelle // wire format of the Claude Code CLI
 	Utilization float64   `json:"utilization"`
-	ResetsAt    time.Time `json:"resets_at"`
+	ResetsAt    time.Time `json:"resets_at"` //nolint:tagliatelle // wire format of the Claude Code CLI
 }
 
 // usageReply is the part of a get_usage reply the quota reads. It reads the keyed windows, not the labelled limits[]
 // rows, which the server sometimes leaves out.
 type usageReply struct {
-	RateLimits *usageRateLimits `json:"rate_limits"`
+	RateLimits *usageRateLimits `json:"rate_limits"` //nolint:tagliatelle // wire format of the Claude Code CLI
 }
 
 // usageRateLimits holds the keyed windows of a get_usage reply.
 type usageRateLimits struct {
-	FiveHour    *usageWindow  `json:"five_hour"`
-	SevenDay    *usageWindow  `json:"seven_day"`
-	ModelScoped []usageWindow `json:"model_scoped"`
-	CedarEmber  any           `json:"cedar_ember"`
+	FiveHour    *usageWindow  `json:"five_hour"`    //nolint:tagliatelle // wire format of the Claude Code CLI
+	SevenDay    *usageWindow  `json:"seven_day"`    //nolint:tagliatelle // wire format of the Claude Code CLI
+	ModelScoped []usageWindow `json:"model_scoped"` //nolint:tagliatelle // wire format of the Claude Code CLI
+	CedarEmber  any           `json:"cedar_ember"`  //nolint:tagliatelle // wire format of the Claude Code CLI
 }
 
 func sameFloat(a, b *float64) bool {
@@ -410,4 +410,36 @@ func (b *Bridge) publishRateLimit(host Host, info RateLimitInfo) {
 	if err != nil {
 		b.debugf("publish %s: %v", RateLimitChannel, err)
 	}
+}
+
+// parseRateLimitInfo reads a rate_limit_event's rate_limit_info.
+func parseRateLimitInfo(m map[string]any) RateLimitInfo {
+	num := func(v any) *float64 {
+		if f, ok := v.(float64); ok {
+			return &f
+		}
+
+		return nil
+	}
+
+	info := RateLimitInfo{
+		Status: str(m["status"]), ResetsAt: num(m["resetsAt"]), RateLimitType: str(m["rateLimitType"]),
+		OverageStatus: str(m["overageStatus"]), OverageResetsAt: num(m["overageResetsAt"]),
+		Utilization: num(m["utilization"]), SurpassedThreshold: num(m["surpassedThreshold"]),
+	}
+
+	info.IsUsingOverage = typed[bool](m["isUsingOverage"])
+	if windows := obj(m["unifiedWindows"]); windows != nil {
+		info.UnifiedWindows = map[string]*UsageWindow{}
+
+		for name, raw := range windows {
+			if w := obj(raw); w != nil {
+				info.UnifiedWindows[name] = &UsageWindow{Utilization: num(w["utilization"]), ResetsAt: num(w["resetsAt"])}
+			} else {
+				info.UnifiedWindows[name] = nil
+			}
+		}
+	}
+
+	return info
 }

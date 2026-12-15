@@ -35,7 +35,8 @@ type state struct {
 	last        liveFile      // the last file built from PiG's data, which a git change republishes
 	kick        chan struct{} // asks the git watcher for a run now
 	stopGit     func()
-	lastBytes   []byte // the last file body written, without its time
+	gitDone     chan struct{} // closed when the git watcher goroutine has returned
+	lastBytes   []byte        // the last file body written, without its time
 	path        string
 	subscribe   sync.Once
 }
@@ -49,7 +50,7 @@ func (s *state) write(ctx sdk.Context) {
 	if err != nil || file == nil {
 		return
 	}
-
+	// without an agent directory the settings keep their defaults
 	agentDir, _ := sdk.AgentDir()
 
 	path := livePath(agentDir, *file)
@@ -130,21 +131,25 @@ func (s *state) quotaRaw(provider string) json.RawMessage {
 // remove deletes the live file when the session ends.
 func (s *state) remove() {
 	s.mu.Lock()
-	stop := s.stopGit
+	stop, done := s.stopGit, s.gitDone
 	s.stopGit = nil
 	s.mu.Unlock()
 
 	if stop != nil {
 		stop()
+
+		if done != nil {
+			<-done // the watcher must not rewrite the live file after it is removed
+		}
 	}
 
 	s.mu.Lock()
-	path := s.path
-	s.path, s.lastBytes = "", nil
+	path := s.path                // best-effort cleanup; the file may already be gone
+	s.path, s.lastBytes = "", nil // best-effort cleanup; the file may already be gone
 	s.mu.Unlock()
 
 	if path != "" {
-		_ = os.Remove(path)
-		_ = os.RemoveAll(itemsDir(path))
+		_ = os.Remove(path)              // best-effort cleanup; the file may already be gone
+		_ = os.RemoveAll(itemsDir(path)) // best-effort cleanup; the directory may already be gone
 	}
 }

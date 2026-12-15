@@ -14,10 +14,10 @@ func toolResultID(b Block) (string, bool) {
 		return tr.ToolUseID, true
 	case RawBlock:
 		var head struct {
-			ID string `json:"tool_use_id"`
+			ID string `json:"tool_use_id"` //nolint:tagliatelle // wire format of the Claude Code CLI
 		}
 
-		_ = json.Unmarshal(tr, &head)
+		_ = json.Unmarshal(tr, &head) // malformed input keeps the zero value
 
 		return head.ID, true
 	}
@@ -40,6 +40,8 @@ func RepairToolPairing(msgs []Message) []Message {
 
 // RepairWithOrigin repairs msgs and reports, for each repaired message, the index of the input message it came from, or
 // -1 when it was synthesised.
+//
+//nolint:cyclop,funlen,gocognit // port of the reference; its control flow stays comparable
 func RepairWithOrigin(msgs []Message) (repaired []Message, origin []int) {
 	repaired = []Message{}
 	origin = []int{}
@@ -47,7 +49,7 @@ func RepairWithOrigin(msgs []Message) (repaired []Message, origin []int) {
 	var pending []string // insertion-ordered set, like the library's Set
 
 	synthetic := func(id string) Block {
-		return ToolResultBlock{Type: "tool_result", ToolUseID: id, Content: noResultText, IsError: true}
+		return ToolResultBlock{Type: blockToolResult, ToolUseID: id, Content: noResultText, IsError: true}
 	}
 	flushPending := func() {
 		if len(pending) > 0 {
@@ -56,7 +58,7 @@ func RepairWithOrigin(msgs []Message) (repaired []Message, origin []int) {
 				blocks[i] = synthetic(id)
 			}
 
-			repaired = append(repaired, Message{Role: "user", Content: blocks})
+			repaired = append(repaired, Message{Role: roleUser, Content: blocks})
 			origin = append(origin, -1)
 		}
 
@@ -65,7 +67,7 @@ func RepairWithOrigin(msgs []Message) (repaired []Message, origin []int) {
 
 	for index, msg := range msgs {
 		blocks, isArray := msg.Content.([]Block)
-		if msg.Role == "assistant" {
+		if msg.Role == roleAssistant {
 			flushPending()
 			// Every string id counts, "" included, as in the library.
 			for _, b := range blocks {
@@ -83,7 +85,7 @@ func RepairWithOrigin(msgs []Message) (repaired []Message, origin []int) {
 		hasToolResults := false
 
 		for _, b := range blocks {
-			if b.blockType() == "tool_result" {
+			if b.blockType() == blockToolResult {
 				hasToolResults = true
 			}
 		}
@@ -97,7 +99,7 @@ func RepairWithOrigin(msgs []Message) (repaired []Message, origin []int) {
 
 		input := blocks
 		if text, ok := msg.Content.(string); ok && !isArray && text != "" {
-			input = []Block{TextBlock{Type: "text", Text: text}}
+			input = []Block{TextBlock{Type: blockText, Text: text}}
 		}
 
 		var (
@@ -131,7 +133,7 @@ func RepairWithOrigin(msgs []Message) (repaired []Message, origin []int) {
 		if len(kept) == 0 {
 			if len(repaired) == 0 {
 				repaired = append(
-					repaired, Message{Role: "user", Content: []Block{TextBlock{Type: "text", Text: orphanedResultTxt}}},
+					repaired, Message{Role: roleUser, Content: []Block{TextBlock{Type: blockText, Text: orphanedResultTxt}}},
 				)
 				origin = append(origin, -1)
 			}

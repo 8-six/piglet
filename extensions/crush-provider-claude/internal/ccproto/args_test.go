@@ -126,7 +126,10 @@ func TestBuildEnvDropsParentClaudeCodeSessionMarkers(t *testing.T) {
 	}
 
 	env := BuildEnv(parent, Options{})
-	for _, gone := range []string{"CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=parent", "CLAUDE_ENV_FILE=/tmp/env", "CLAUDE_CODE_ENTRYPOINT=cli", "CLAUDE_CODE_SSE_PORT=1234"} {
+	for _, gone := range []string{
+		"CLAUDECODE=1", "CLAUDE_CODE_SESSION_ID=parent", "CLAUDE_ENV_FILE=/tmp/env",
+		"CLAUDE_CODE_ENTRYPOINT=cli", "CLAUDE_CODE_SSE_PORT=1234",
+	} {
 		if slices.Contains(env, gone) {
 			t.Errorf("%s survived: %q", gone, env)
 		}
@@ -172,7 +175,10 @@ func TestBuildEnvAppliesProviderEnvOverridesAndEmptyUnsets(t *testing.T) {
 func TestBuildArgsThinkingDisabled(t *testing.T) {
 	got := BuildArgs(Options{ThinkingDisabled: true, Effort: "low"})
 
-	want := []string{"--output-format", "stream-json", "--verbose", "--input-format", "stream-json", "--thinking=disabled", "--effort=low"}
+	want := []string{
+		"--output-format", "stream-json", "--verbose", "--input-format", "stream-json",
+		"--thinking=disabled", "--effort=low",
+	}
 	if !reflect.DeepEqual(got, want) {
 		t.Fatalf("got %q want %q", got, want)
 	}
@@ -193,7 +199,10 @@ func TestBuildEnvOverridesNonessentialTraffic(t *testing.T) {
 // when no key matches it in any case.
 func TestBuildEnvChecksIdentityVariablesAsTheSdkDoes(t *testing.T) {
 	env := BuildEnv([]string{"claude_code_entrypoint=custom", "CLAUDE_AGENT_SDK_VERSION="}, Options{})
-	for _, w := range []string{"CLAUDE_CODE_ENTRYPOINT=sdk-ts", "CLAUDE_AGENT_SDK_VERSION=0.3.310", "CLAUDE_CODE_SDK_READS_SESSION_STATE=1"} {
+	for _, w := range []string{
+		"CLAUDE_CODE_ENTRYPOINT=sdk-ts", "CLAUDE_AGENT_SDK_VERSION=0.3.310",
+		"CLAUDE_CODE_SDK_READS_SESSION_STATE=1",
+	} {
 		if !slices.Contains(env, w) {
 			t.Errorf("missing %s in %q", w, env)
 		}
@@ -206,16 +215,25 @@ func TestBuildEnvChecksIdentityVariablesAsTheSdkDoes(t *testing.T) {
 }
 
 func TestBuildEnvKeepsPresetIdentityAndChildEnvWins(t *testing.T) {
-	base := []string{"CLAUDE_CODE_ENTRYPOINT=custom", "CLAUDE_AGENT_SDK_VERSION=9", "claude_code_sdk_reads_session_state=0", "DISABLE_AUTO_COMPACT=0"}
+	base := []string{
+		"CLAUDE_CODE_ENTRYPOINT=custom", "CLAUDE_AGENT_SDK_VERSION=9",
+		"claude_code_sdk_reads_session_state=0", "DISABLE_AUTO_COMPACT=0",
+	}
 
 	env := BuildEnv(base, Options{})
-	for _, w := range []string{"CLAUDE_CODE_ENTRYPOINT=custom", "CLAUDE_AGENT_SDK_VERSION=9", "claude_code_sdk_reads_session_state=0"} {
+	for _, w := range []string{
+		"CLAUDE_CODE_ENTRYPOINT=custom", "CLAUDE_AGENT_SDK_VERSION=9",
+		"claude_code_sdk_reads_session_state=0",
+	} {
 		if !slices.Contains(env, w) {
 			t.Errorf("missing %s in %q", w, env)
 		}
 	}
 
-	for _, unwanted := range []string{"CLAUDE_CODE_ENTRYPOINT=sdk-ts", "CLAUDE_AGENT_SDK_VERSION=0.3.310", "CLAUDE_CODE_SDK_READS_SESSION_STATE=1"} {
+	for _, unwanted := range []string{
+		"CLAUDE_CODE_ENTRYPOINT=sdk-ts", "CLAUDE_AGENT_SDK_VERSION=0.3.310",
+		"CLAUDE_CODE_SDK_READS_SESSION_STATE=1",
+	} {
 		if slices.Contains(env, unwanted) {
 			t.Errorf("unexpected %s", unwanted)
 		}
@@ -229,7 +247,8 @@ func TestBuildEnvKeepsPresetIdentityAndChildEnvWins(t *testing.T) {
 func TestBuildInitializeOmitsSystemPromptForPreset(t *testing.T) {
 	got := string(BuildInitialize(Options{SDKMcpServers: []string{"pig"}, AppendSystemPrompt: "be <brief>"}, "req_1"))
 
-	want := `{"request_id":"req_1","type":"control_request","request":{"subtype":"initialize","sdkMcpServers":["pig"],"appendSystemPrompt":"be <brief>"}}`
+	want := `{"request_id":"req_1","type":"control_request","request":{"subtype":"initialize","sdkMcpServers":["pig"` +
+		`],"appendSystemPrompt":"be <brief>"}}`
 	if got != want {
 		t.Fatalf("got  %s\nwant %s", got, want)
 	}

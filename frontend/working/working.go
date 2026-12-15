@@ -129,7 +129,7 @@ func shimmer(p style.Palette, label string, tick int) string {
 			text = p.Mix(style.Primary, style.Secondary, ramp(i, len(cells)), text)
 		}
 
-		_, _ = out.WriteString(text)
+		_, _ = out.WriteString(text) // writes to a [strings.Builder] cannot fail
 	}
 
 	return out.String()
@@ -150,6 +150,7 @@ func waves(p style.Palette, tick int) string {
 
 	for i := range indicatorCells {
 		level := bounce(tick+i, len(barLevels)-1)
+		// Writes to a [strings.Builder] cannot fail.
 		_, _ = out.WriteString(p.Mix(style.Primary, style.Secondary, ramp(i, indicatorCells), string(barLevels[level])))
 	}
 
@@ -162,6 +163,7 @@ func helix(p style.Palette, tick int) string {
 
 	for i := range indicatorCells {
 		frame := dnaFrames[(tick+i*2)%len(dnaFrames)]
+		// Writes to a [strings.Builder] cannot fail.
 		_, _ = out.WriteString(p.Mix(style.Primary, style.Secondary, ramp(i, indicatorCells), string(frame)))
 	}
 
@@ -179,11 +181,11 @@ func cylon(p style.Palette, tick int) string {
 	for i := range cylonCells {
 		switch distance(i, head) {
 		case 0:
-			_, _ = out.WriteString(p.Fg(style.Primary, style.CylonHead))
+			_, _ = out.WriteString(p.Fg(style.Primary, style.CylonHead)) // writes to a [strings.Builder] cannot fail
 		case 1:
-			_, _ = out.WriteString(p.Fg(style.Secondary, "="))
+			_, _ = out.WriteString(p.Fg(style.Secondary, "=")) // writes to a [strings.Builder] cannot fail
 		default:
-			_, _ = out.WriteString(" ")
+			_, _ = out.WriteString(" ") // writes to a [strings.Builder] cannot fail
 		}
 	}
 

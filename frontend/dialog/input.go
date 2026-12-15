@@ -38,11 +38,12 @@ func (in Input) view(palette style.Palette, width int) string {
 
 		switch {
 		case i == cursor && from == to:
-			_, _ = out.WriteString("\x1b[7m" + cell + "\x1b[27m")
+			_, _ = out.WriteString("\x1b[7m" + cell + "\x1b[27m") // writes to a [strings.Builder] cannot fail
 		case i >= from && i < to:
+			// Writes to a [strings.Builder] cannot fail.
 			_, _ = out.WriteString(palette.Fill(style.Primary, style.OnPrimary, cell))
 		case i < len(runes):
-			_, _ = out.WriteString(palette.Fg(style.FgBase, cell))
+			_, _ = out.WriteString(palette.Fg(style.FgBase, cell)) // writes to a [strings.Builder] cannot fail
 		default:
 		}
 	}

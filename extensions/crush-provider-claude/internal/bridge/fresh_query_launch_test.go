@@ -78,7 +78,9 @@ func TestStreamSimpleBuildsProviderOptions(t *testing.T) {
 		Env        map[string]string
 		Initialize json.RawMessage
 	}
-	if err := json.Unmarshal(raw, &entries); err != nil {
+
+	err = json.Unmarshal(raw, &entries)
+	if err != nil {
 		t.Fatal(err)
 	}
 
@@ -158,25 +160,26 @@ func TestStreamSimpleBuildsProviderOptions(t *testing.T) {
 }
 
 func TestStreamSimpleOptionsVariants(t *testing.T) {
-	t.Run("strictMcpConfig false drops the flag, no tools means no SDK MCP server, no effort means no thinking display", func(
-		t *testing.T,
-	) {
-		off := false
-		h := newProviderHarness(t, func(d *Deps) { d.Config.Provider.StrictMcpConfig = &off })
-		h.script(answers("cc-variants", "ok"))
-		finalOf(t, h.call(context.Background(), "pi-variants", msgs(userMsg("hi"))))
+	t.Run("strictMcpConfig false drops the flag, no tools means no SDK MCP server, no effort means no thinking display",
+		func(
+			t *testing.T,
+		) {
+			off := false
+			h := newProviderHarness(t, func(d *Deps) { d.Config.Provider.StrictMcpConfig = &off })
+			h.script(answers("cc-variants", "ok"))
+			finalOf(t, h.call(context.Background(), "pi-variants", msgs(userMsg("hi"))))
 
-		o := h.lastSpawn().opts
-		for _, a := range o.ExtraArgs {
-			if a.Key == "strict-mcp-config" || a.Key == "thinking-display" {
-				t.Fatalf("unexpected extra arg %s", a.Key)
+			o := h.lastSpawn().opts
+			for _, a := range o.ExtraArgs {
+				if a.Key == "strict-mcp-config" || a.Key == "thinking-display" {
+					t.Fatalf("unexpected extra arg %s", a.Key)
+				}
 			}
-		}
 
-		if o.SDKMcpServers != nil || o.Effort != "" || h.lastSpawn().handlers.OnMcpMessage != nil {
-			t.Fatalf("options = %+v", o)
-		}
-	})
+			if o.SDKMcpServers != nil || o.Effort != "" || h.lastSpawn().handlers.OnMcpMessage != nil {
+				t.Fatalf("options = %+v", o)
+			}
+		})
 	t.Run("webTools hands Claude Code its web tools, and only the ones pi offers", func(t *testing.T) {
 		h := newProviderHarness(t, webToolsOn)
 		h.script(answers("cc-web", "ok"))
