@@ -1,5 +1,5 @@
 // The types of everything crush-agents publishes: the report event, the live-file "agents" object and the settings
-// page. docs/agents.md describes them.
+// page. docs/ref/agents.md describes them.
 
 package crushagents
 

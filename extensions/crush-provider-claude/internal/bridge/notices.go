@@ -6,7 +6,7 @@ import (
 
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/ccproto"
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/config"
-	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/models"
+	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/modelpolicy"
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/promptcapture"
 )
 
@@ -120,8 +120,8 @@ func (b *Bridge) debugCaptureMiss(d promptcapture.Diagnostic) {
 
 // LongContextSettings reads the plan facts that decide whether a [1m] id is served, for the provider registration and
 // the bridge alike.
-func LongContextSettings(p *config.ProviderConfig) models.LongContextSettings {
-	s := models.LongContextSettings{Plan: "pro"}
+func LongContextSettings(p *config.ProviderConfig) modelpolicy.LongContextSettings {
+	s := modelpolicy.LongContextSettings{Plan: "pro"}
 	if p == nil {
 		return s
 	}

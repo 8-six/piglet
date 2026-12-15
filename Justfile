@@ -26,9 +26,9 @@ build:
 run: build
     {{ quote(out) }}
 
-# Run the CI checks: lint, unit tests, go.mod tidiness, Markdown format and manifest validation
+# Run the CI checks: lint, unit tests, vulnerability scan, go.mod tidiness, Markdown format and manifest validation
 [group('verify')]
-check: lint test validate
+check: lint test vuln validate
     for dir in {{ modules }}; do
         (cd "$dir" && GOWORK=off go mod tidy -diff)
     done
@@ -50,13 +50,20 @@ test *dirs=modules:
     trap 'rm -rf "$PIG_CRUSH_THEMES"' EXIT
     (cd extensions/crush-base24 && GOWORK=off go test -run TestExportThemes .)
     for dir in {{ dirs }}; do
-        (cd "$dir" && GOWORK=off go test -race ./...)
+        (cd "$dir" && GOWORK=off go test -race -shuffle=on ./...)
     done
 
 # Build the Binary and run the end-to-end tests in tmux
 [group('verify')]
 test-e2e: build
     PIG_CRUSH_BINARY={{ quote(out) }} node --test --test-timeout=240000 test/*.test.mjs
+
+# Scan the dependencies of the given module directories for known vulnerabilities, default all
+[group('verify')]
+vuln *dirs=modules:
+    for dir in {{ dirs }}; do
+        (cd "$dir" && GOWORK=off go run golang.org/x/vuln/cmd/govulncheck@latest ./...)
+    done
 
 # Validate piglet.yaml
 [group('verify')]

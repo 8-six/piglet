@@ -9,7 +9,7 @@ import (
 
 	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/keybinds"
-	"github.com/8-six/pig-crush/frontend/models"
+	"github.com/8-six/pig-crush/frontend/modelpicker"
 )
 
 // palettePick is the kind of the chooser that lists the commands, opened by ctrl+p.
@@ -95,9 +95,9 @@ func paletteFind(id string) (paletteCommand, bool) {
 // showing their keys; with no query they keep the order of [paletteList]. registered are the slash commands extensions
 // registered: a command whose Send names another is left out, as its extension is not installed. A nil registered list
 // is unknown and leaves every command in.
-func paletteEntries(query string, registered []string) []models.Entry {
+func paletteEntries(query string, registered []string) []modelpicker.Entry {
 	type scored struct {
-		entry models.Entry
+		entry modelpicker.Entry
 		score int
 	}
 
@@ -110,14 +110,14 @@ func paletteEntries(query string, registered []string) []models.Entry {
 		}
 
 		if score, _, ok := dialog.Fuzzy(c.Title, query); ok {
-			entry := models.Entry{Value: c.ID, Title: c.Title, Detail: keybinds.KeysOf(c.Bind)}
+			entry := modelpicker.Entry{Value: c.ID, Title: c.Title, Detail: keybinds.KeysOf(c.Bind)}
 			found = append(found, scored{entry, score})
 		}
 	}
 
 	slices.SortStableFunc(found, func(a, b scored) int { return cmp.Compare(b.score, a.score) })
 
-	entries := make([]models.Entry, len(found))
+	entries := make([]modelpicker.Entry, len(found))
 	for i, f := range found {
 		entries[i] = f.entry
 	}

@@ -9,7 +9,7 @@ import (
 	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/editor"
 	"github.com/8-six/pig-crush/frontend/keys"
-	"github.com/8-six/pig-crush/frontend/models"
+	"github.com/8-six/pig-crush/frontend/modelpicker"
 	"github.com/8-six/pig-crush/frontend/settings"
 	"github.com/8-six/pig-crush/frontend/style"
 )
@@ -27,18 +27,18 @@ const (
 // chooser is the overlay that lists the models or the thinking levels, opened from the sidebar.
 type chooser struct {
 	open     bool
-	kind     string // models.PickModel, models.PickThinking or palettePick
+	kind     string // modelpicker.PickModel, modelpicker.PickThinking or palettePick
 	filter   editor.Field
 	selected int    // index into the filtered entries
 	native   string // id of PiG's own selector this overlay stands in for, or ""
 }
 
 // entries are the rows of the open overlay for the filter text.
-func (s *session) entries() []models.Entry {
+func (s *session) entries() []modelpicker.Entry {
 	list, query := s.chooseList(), s.choose.filter.String()
 
 	switch s.choose.kind {
-	case models.PickThinking:
+	case modelpicker.PickThinking:
 		return list.LevelEntries(query)
 	case palettePick:
 		return paletteEntries(query, s.live.view().Commands)
@@ -48,19 +48,19 @@ func (s *session) entries() []models.Entry {
 }
 
 // modelRows inserts group labels without changing the model order used for cycling.
-func modelRows(entries []models.Entry) []models.Entry {
-	var rows []models.Entry
+func modelRows(entries []modelpicker.Entry) []modelpicker.Entry {
+	var rows []modelpicker.Entry
 
 	group := ""
 
 	for _, entry := range entries {
 		next := entry.Detail
-		if entry.Tag == models.PinnedTag {
+		if entry.Tag == modelpicker.PinnedTag {
 			next = "Pinned"
 		}
 
 		if next != group {
-			rows = append(rows, models.Entry{Title: next, Header: true})
+			rows = append(rows, modelpicker.Entry{Title: next, Header: true})
 			group = next
 		}
 
@@ -71,8 +71,8 @@ func modelRows(entries []models.Entry) []models.Entry {
 }
 
 // chooseList is the live file's models with the pins of the settings file.
-func (s *session) chooseList() models.List {
-	list := models.List{}
+func (s *session) chooseList() modelpicker.List {
+	list := modelpicker.List{}
 	if state := s.live.state.Models; state != nil {
 		list = *state
 	}
@@ -127,9 +127,9 @@ func (s *session) chooserBlock() dialog.Block {
 			rows[i].Note = style.Check
 		}
 
-		if s.choose.kind == models.PickModel && !e.Header {
+		if s.choose.kind == modelpicker.PickModel && !e.Header {
 			rows[i].Pin = dialog.PinOff
-			if e.Tag == models.PinnedTag {
+			if e.Tag == modelpicker.PinnedTag {
 				rows[i].Pin = dialog.PinOn
 			}
 		}
@@ -138,7 +138,7 @@ func (s *session) chooserBlock() dialog.Block {
 	title, confirm := "Select model", "confirm"
 
 	switch s.choose.kind {
-	case models.PickThinking:
+	case modelpicker.PickThinking:
 		title = "Reasoning Effort"
 	case palettePick:
 		title, confirm = "Commands", "run"
@@ -148,7 +148,7 @@ func (s *session) chooserBlock() dialog.Block {
 	f := s.choose.filter
 	hints := []dialog.Hint{dialog.HintChoose, {Key: keyEnter, Desc: confirm}, dialog.HintClose}
 
-	if s.choose.kind == models.PickModel {
+	if s.choose.kind == modelpicker.PickModel {
 		hints = []dialog.Hint{dialog.HintChoose, {Key: keyEnter, Desc: confirm}, dialog.HintPin, dialog.HintClose}
 	}
 
@@ -211,7 +211,7 @@ func (s *session) chooserInput(input string) bool {
 // pinKey reports whether key pins the highlighted model: `p` while the filter is empty, `alt+p` always, since `p` is
 // also the first letter of a filter.
 func (s *session) pinKey(key keys.Key) bool {
-	if s.choose.kind != models.PickModel {
+	if s.choose.kind != modelpicker.PickModel {
 		return false
 	}
 
@@ -219,7 +219,7 @@ func (s *session) pinKey(key keys.Key) bool {
 }
 
 // togglePin pins the model of the row at, or unpins it, in the settings file, and keeps the highlight on it.
-func (s *session) togglePin(entries []models.Entry, at int) {
+func (s *session) togglePin(entries []modelpicker.Entry, at int) {
 	if at < 0 || at >= len(entries) || entries[at].Header {
 		return
 	}
@@ -233,7 +233,7 @@ func (s *session) togglePin(entries []models.Entry, at int) {
 
 	spec := entries[at].Value
 	cfg := settings.Load(path)
-	cfg.PinnedModels = models.Toggle(cfg.PinnedModels, spec)
+	cfg.PinnedModels = modelpicker.Toggle(cfg.PinnedModels, spec)
 
 	err := settings.Write(path, cfg)
 	if err != nil {
@@ -244,7 +244,7 @@ func (s *session) togglePin(entries []models.Entry, at int) {
 
 	s.live.cfg.PinnedModels = cfg.PinnedModels
 
-	s.choose.selected = max(0, slices.IndexFunc(s.entries(), func(e models.Entry) bool { return e.Value == spec }))
+	s.choose.selected = max(0, slices.IndexFunc(s.entries(), func(e modelpicker.Entry) bool { return e.Value == spec }))
 }
 
 // chooserFilter edits the filter field with a key and reports whether the field took it.
@@ -264,7 +264,7 @@ func (s *session) chooserFilter(key keys.Key) bool {
 	return true
 }
 
-func firstChoice(entries []models.Entry) int {
+func firstChoice(entries []modelpicker.Entry) int {
 	for i, entry := range entries {
 		if !entry.Header {
 			return i
@@ -286,7 +286,7 @@ func (s *session) chooserMove(cmd dialog.Command, total int) {
 
 // applyChoice closes the overlay and carries out the picked row: a command runs, a model or level is sent to PiG, which
 // takes it only while the editor takes input.
-func (s *session) applyChoice(entries []models.Entry) {
+func (s *session) applyChoice(entries []modelpicker.Entry) {
 	at := min(s.choose.selected, len(entries)-1)
 	if at < 0 || entries[at].Header {
 		return
@@ -305,7 +305,7 @@ func (s *session) applyChoice(entries []models.Entry) {
 	switch kind {
 	case palettePick:
 		s.runCommand(entries[at].Value)
-	case models.PickThinking:
+	case modelpicker.PickThinking:
 		s.sendCommand(thinkingCommand + entries[at].Value)
 	default:
 		s.sendCommand(modelCommand + entries[at].Value)
@@ -349,7 +349,7 @@ func (s *session) chooserPress(at mousePoint, count int) bool {
 
 // onStar reports whether at lies on the star column of the model overlay's rows.
 func (s *session) onStar(at mousePoint) bool {
-	if s.choose.kind != models.PickModel || len(s.mouse.blocks) == 0 {
+	if s.choose.kind != modelpicker.PickModel || len(s.mouse.blocks) == 0 {
 		return false
 	}
 

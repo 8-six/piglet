@@ -5,7 +5,7 @@ import (
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
-	"github.com/8-six/pig-crush/frontend/models"
+	"github.com/8-six/pig-crush/frontend/modelpicker"
 )
 
 func TestPigModelSelectorBecomesOurOverlay(t *testing.T) {
@@ -14,7 +14,7 @@ func TestPigModelSelectorBecomesOurOverlay(t *testing.T) {
 	s := nativeSession(nativeModelTitle, &acts)
 	s.adoptNative()
 
-	if !s.choose.open || s.choose.kind != models.PickModel || !s.drawsNative("sel") {
+	if !s.choose.open || s.choose.kind != modelpicker.PickModel || !s.drawsNative("sel") {
 		t.Fatalf("choose = %+v", s.choose)
 	}
 
@@ -37,7 +37,7 @@ func TestPigThinkingSelectorChoosesThroughPig(t *testing.T) {
 	s := nativeSession(nativeThinkingTitle, &acts)
 	s.adoptNative()
 
-	if s.choose.kind != models.PickThinking {
+	if s.choose.kind != modelpicker.PickThinking {
 		t.Fatalf("kind = %q", s.choose.kind)
 	}
 

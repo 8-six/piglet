@@ -98,9 +98,8 @@ func nonSystem(messages []map[string]any) []map[string]any {
 	return convert.NonSystemMessages(all)
 }
 
-// streamCall is one provider call: its context, stream and the pi values it carries.
+// streamCall is one provider call: its stream and the pi values it carries. The call's context travels as a parameter.
 type streamCall struct {
-	ctx         context.Context
 	host        Host
 	stream      *sdk.ModelEventStream
 	model       map[string]any
@@ -139,7 +138,7 @@ func (b *Bridge) streamSimple(
 	}
 
 	call := &streamCall{
-		ctx: ctx, host: host, stream: sdk.CreateAssistantMessageEventStream(), model: model, piContext: piContext,
+		host: host, stream: sdk.CreateAssistantMessageEventStream(), model: model, piContext: piContext,
 		messages: messages, options: options, piSessionID: str(options["sessionId"]),
 	}
 	if trace.Enabled() {
@@ -152,7 +151,7 @@ func (b *Bridge) streamSimple(
 	activeQuery := b.hasActiveQuery()
 	b.debugf("provider: streamSimple called, activeQuery=%t, lastMsgRole=%s", activeQuery, call.lastRole())
 
-	parked := b.findParkedQuery(call)
+	parked := b.findParkedQuery(ctx, call)
 	if parked.failure != nil {
 		return parked.failure
 	}
@@ -167,7 +166,7 @@ func (b *Bridge) streamSimple(
 	}
 
 	if parked.query != nil {
-		return b.deliverToParked(call, parked)
+		return b.deliverToParked(ctx, call, parked)
 	}
 
 	// --- Orphaned tool result (e.g. the user aborted a tool call) ---
@@ -197,7 +196,7 @@ func (b *Bridge) streamSimple(
 		}
 	}
 
-	return b.freshQuery(call, unparkedToolResult, parked.rewritten)
+	return b.freshQuery(ctx, call, unparkedToolResult, parked.rewritten)
 }
 
 // parkedCall is what a call's tool results say about the queries parked at a tool boundary.
@@ -213,7 +212,7 @@ type parkedCall struct {
 
 // findParkedQuery finds the parked query this call's tool results answer. A query whose conversation pi rewrote while
 // it sat parked is discarded, so the tool result carries the turn into a fresh query over the rewritten history.
-func (b *Bridge) findParkedQuery(call *streamCall) parkedCall {
+func (b *Bridge) findParkedQuery(ctx context.Context, call *streamCall) parkedCall {
 	var parked parkedCall
 
 	if len(b.liveContexts()) > 0 {
@@ -233,7 +232,7 @@ func (b *Bridge) findParkedQuery(call *streamCall) parkedCall {
 	reason, err := b.divergenceReason(parked.query, call.messages)
 	if err != nil {
 		// A history that can't be checked can't continue the query either.
-		b.discardRewrittenQuery(call.ctx, parked.query, discardedQueryReason)
+		b.discardRewrittenQuery(ctx, parked.query, discardedQueryReason)
 
 		parked.failure = errorStream(call.model, err.Error())
 
@@ -242,7 +241,7 @@ func (b *Bridge) findParkedQuery(call *streamCall) parkedCall {
 
 	if reason != "" {
 		b.debugf("provider: discarding parked query: %s", reason)
-		b.discardRewrittenQuery(call.ctx, parked.query, discardedQueryReason)
+		b.discardRewrittenQuery(ctx, parked.query, discardedQueryReason)
 
 		parked.query = nil
 		parked.rewritten = true
@@ -274,7 +273,7 @@ func (b *Bridge) divergenceReason(q *QueryContext, messages []map[string]any) (s
 
 // deliverToParked hands this turn's tool results to the parked query that owns them, with the steer pi injected
 // alongside, and returns the stream the query continues on.
-func (b *Bridge) deliverToParked(call *streamCall, parked parkedCall) *sdk.ModelEventStream {
+func (b *Bridge) deliverToParked(ctx context.Context, call *streamCall, parked parkedCall) *sdk.ModelEventStream {
 	resultCtx, allResults := parked.query, parked.results
 
 	// User messages (steer or follow-up) pi injected during the active query, appended alongside the tool result.
@@ -300,7 +299,7 @@ func (b *Bridge) deliverToParked(call *streamCall, parked parkedCall) *sdk.Model
 	resultCtx.mu.Unlock()
 
 	if bind != nil {
-		bind(call.ctx, call.stream)
+		bind(ctx, call.stream)
 	}
 
 	b.reportHeldRateLimit(resultCtx)
@@ -314,7 +313,7 @@ func (b *Bridge) deliverToParked(call *streamCall, parked parkedCall) *sdk.Model
 		defer b.recoverHandler("deliverToolResults")
 
 		b.deliverToolResults(
-			context.WithoutCancel(call.ctx), call.host, resultCtx, allResults, steer, nonSystem(call.messages),
+			context.WithoutCancel(ctx), call.host, resultCtx, allResults, steer, nonSystem(call.messages),
 		)
 	})
 

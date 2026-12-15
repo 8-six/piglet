@@ -1,7 +1,7 @@
 // The Anthropic catalog of @earendil-works/pi-ai 1.7.0 as a snapshot (catalog.json); the generator of the reference is
 // not part of this module.
 
-package models
+package modelpolicy
 
 import (
 	_ "embed" // catalogJSON

@@ -1,7 +1,7 @@
 package crush
 
 // quotaEntry, parseQuota and pickQuota read the plan quota a provider's extension publishes on the event bus and pick
-// the one that belongs to the model in use. docs/quota.md describes the payload.
+// the one that belongs to the model in use. docs/ref/quota.md describes the payload.
 
 import (
 	"encoding/json"

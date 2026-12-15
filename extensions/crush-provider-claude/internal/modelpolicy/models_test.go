@@ -1,4 +1,4 @@
-package models
+package modelpolicy
 
 import (
 	"encoding/json"

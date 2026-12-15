@@ -1,7 +1,7 @@
 // Package quota is a provider's quota and the Quota overlay that shows it.
 //
 // The report is what the crush extension writes in the live file's "quota" object (the payload of the pig-crush:quota
-// event, see docs/quota.md): the plan's rate-limit windows, and the optional sections the provider returned, such as
+// event, see docs/ref/quota.md): the plan's rate-limit windows, and the optional sections the provider returned, such as
 // credits and spend, per-model limits, history, cache and other figures. Every figure is the provider's own; nothing
 // here is computed from the session. The sidebar and the help row's chip read the same report.
 //

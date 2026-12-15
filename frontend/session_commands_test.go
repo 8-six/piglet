@@ -7,7 +7,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/pig-crush/frontend/editor"
-	"github.com/8-six/pig-crush/frontend/models"
+	"github.com/8-six/pig-crush/frontend/modelpicker"
 )
 
 func TestEveryCommandRuns(t *testing.T) {
@@ -38,10 +38,13 @@ func TestCommandChooserRendersShortcut(t *testing.T) {
 
 func TestRunCommandOpensTheModelChooser(t *testing.T) {
 	s := &session{columns: 100, rows: 30}
-	s.live.state.Models = &models.List{Current: "p/a", Available: []models.Model{{Provider: "p", ID: "a", Name: "A"}}}
+	s.live.state.Models = &modelpicker.List{
+		Current:   "p/a",
+		Available: []modelpicker.Model{{Provider: "p", ID: "a", Name: "A"}},
+	}
 	s.runCommand(paletteModel)
 
-	if !s.choose.open || s.choose.kind != models.PickModel {
+	if !s.choose.open || s.choose.kind != modelpicker.PickModel {
 		t.Errorf("Switch Model opened %+v", s.choose)
 	}
 }
@@ -58,13 +61,16 @@ func TestSlashCommandWithoutEditorWarns(t *testing.T) {
 func TestCtrlLOpensTheModelChooser(t *testing.T) {
 	for _, input := range []string{"\x0c", "\x1b[108;5u"} {
 		s := &session{columns: 100, rows: 30}
-		s.live.state.Models = &models.List{Current: "p/a", Available: []models.Model{{Provider: "p", ID: "a", Name: "A"}}}
+		s.live.state.Models = &modelpicker.List{
+			Current:   "p/a",
+			Available: []modelpicker.Model{{Provider: "p", ID: "a", Name: "A"}},
+		}
 
 		if !s.shortcut(input) {
 			t.Fatalf("shortcut(%q) did not take ctrl+l", input)
 		}
 
-		if !s.choose.open || s.choose.kind != models.PickModel {
+		if !s.choose.open || s.choose.kind != modelpicker.PickModel {
 			t.Errorf("ctrl+l %q opened %+v, want the model chooser", input, s.choose)
 		}
 	}

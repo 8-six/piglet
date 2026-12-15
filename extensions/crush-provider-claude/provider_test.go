@@ -11,7 +11,7 @@ import (
 
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/bridge"
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/config"
-	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/models"
+	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/modelpolicy"
 )
 
 func TestRegisteredModelsComeFromTheCatalog(t *testing.T) {
@@ -34,7 +34,7 @@ func TestRegisteredModelsComeFromTheCatalog(t *testing.T) {
 		}
 	}
 
-	want := models.ApplyLongContext(models.BuildModels(models.Catalog()), models.LongContextSettings{Plan: "max"})
+	want := modelpolicy.ApplyLongContext(modelpolicy.BuildModels(modelpolicy.Catalog()), modelpolicy.LongContextSettings{Plan: "max"})
 	if !reflect.DeepEqual(list, want) {
 		t.Error("models do not reflect ApplyLongContext for plan max")
 	}

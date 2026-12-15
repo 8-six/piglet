@@ -35,3 +35,6 @@ go.work.sum
 
 # Built Piglet Binary
 dist/
+
+# other files
+docs/

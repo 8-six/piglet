@@ -1,5 +1,5 @@
 // Package prune is the crush-cache-aware-prune report as the crush extension writes it in the live file's "prune"
-// object (see docs/prune.md), and what the Context overlay and the sidebar draw from it: tokens saved by kind, the
+// object (see docs/ref/prune.md), and what the Context overlay and the sidebar draw from it: tokens saved by kind, the
 // cache's age and what is left of its lifetime, the gate's verdict, the sidebar's one line and the Pruning section of
 // the Context overlay.
 package prune

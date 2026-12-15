@@ -8,7 +8,7 @@ import (
 
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/bridge"
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/config"
-	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/models"
+	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/modelpolicy"
 )
 
 // ProviderID is the id of the provider the extension registers; it is also the provider of its models and the name of
@@ -33,7 +33,7 @@ func (a *app) provider() sdk.ProviderConfig {
 
 // providerModels is the model list registered with PiG.
 func providerModels(p *config.ProviderConfig) []map[string]any {
-	return models.ApplyLongContext(models.BuildModels(models.Catalog()), bridge.LongContextSettings(p))
+	return modelpolicy.ApplyLongContext(modelpolicy.BuildModels(modelpolicy.Catalog()), bridge.LongContextSettings(p))
 }
 
 // streamSimple runs one model request through the bridge; a panic becomes a failed stream.

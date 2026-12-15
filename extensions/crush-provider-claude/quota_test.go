@@ -60,7 +60,7 @@ func TestQuotaFromTheWindowsOfARateLimitEvent(t *testing.T) {
 	}
 }
 
-// docs/quota.md requires one window; a snapshot of model limits only is not published.
+// docs/ref/quota.md requires one window; a snapshot of model limits only is not published.
 func TestQuotaNeedsAWindowOfAllModels(t *testing.T) {
 	_, ok := quotaOf(
 		bridge.UsageSnapshot{Limits: []bridge.UsageLimit{{ID: "model:Opus", Model: "Opus", Group: bridge.GroupWeekly}}},

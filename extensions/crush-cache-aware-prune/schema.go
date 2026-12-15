@@ -1,5 +1,5 @@
 // The types of everything crush-cache-aware-prune publishes: the report event, the live-file "prune" object and the
-// settings page. docs/prune.md describes them.
+// settings page. docs/ref/prune.md describes them.
 
 package crushcacheawareprune
 

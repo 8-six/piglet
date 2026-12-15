@@ -6,7 +6,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/8-six/pig-crush/frontend/models"
+	"github.com/8-six/pig-crush/frontend/modelpicker"
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
@@ -60,7 +60,7 @@ func ModelName(model, thinking string) string {
 	}
 
 	if thinking != "" && thinking != "off" {
-		model += style.DetailSeparator + models.Capitalise(thinking)
+		model += style.DetailSeparator + modelpicker.Capitalise(thinking)
 	}
 
 	return model

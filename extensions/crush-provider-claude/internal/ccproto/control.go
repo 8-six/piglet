@@ -170,7 +170,13 @@ func (p *Process) serveRequest(h frameHead) {
 		return
 	}
 
-	ctx, cancel := context.WithCancel(p.ctx)
+	if p.stopping {
+		p.mu.Unlock()
+
+		return
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
 	p.inflight[h.RequestID] = cancel
 	p.mu.Unlock()
 
@@ -190,6 +196,17 @@ func (p *Process) serveRequest(h frameHead) {
 
 		p.handleRequest(ctx, h)
 	}()
+}
+
+// cancelAll cancels every in-flight control request and refuses new ones. It is the end of the process's lifetime.
+func (p *Process) cancelAll() {
+	p.mu.Lock()
+	p.stopping = true
+
+	for _, cancel := range p.inflight {
+		cancel()
+	}
+	p.mu.Unlock()
 }
 
 func (p *Process) cancelInflight(id string) {

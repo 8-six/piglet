@@ -10,7 +10,7 @@ import (
 
 const (
 	fileMode = 0o600
-	dirMode  = 0o755
+	dirMode  = 0o750
 )
 
 // Path is the settings file under the agent directory; "" when the directory is unknown.

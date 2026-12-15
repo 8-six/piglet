@@ -17,7 +17,7 @@ import (
 
 // launch builds the MCP server and the prompt, spawns Claude Code and hands the query to its consumer. The returned
 // stream is the call's own stream on success, or the failure to return.
-func (r *freshRun) launch() *sdk.ModelEventStream {
+func (r *freshRun) launch(ctx context.Context) *sdk.ModelEventStream {
 	b := r.b
 
 	mcpServer, err := b.buildMcpServer(r.tools.served, r.q)
@@ -61,7 +61,7 @@ func (r *freshRun) launch() *sdk.ModelEventStream {
 	// The query outlives this call, so its process runs on its own context; abort cancels it. Until the stream takes
 	// over below, the call's abort reaches the start-up too.
 	queryCtx, cancelQuery := context.WithCancel(context.Background())
-	stopStartupAbort := context.AfterFunc(r.ctx, cancelQuery)
+	stopStartupAbort := context.AfterFunc(ctx, cancelQuery)
 	client, err := b.deps.Spawn(queryCtx, opts, handlers)
 
 	stopStartupAbort()
@@ -70,7 +70,7 @@ func (r *freshRun) launch() *sdk.ModelEventStream {
 		cancelQuery()
 		r.cleanupCreated()
 
-		if r.ctx.Err() != nil {
+		if ctx.Err() != nil {
 			b.debugf("provider: aborted while Claude Code started: %v", err)
 
 			return abortedStream(r.model)
@@ -103,7 +103,7 @@ func (r *freshRun) launch() *sdk.ModelEventStream {
 		}
 	}()
 
-	r.run(queryCtx, cancelQuery, client)
+	r.run(ctx, queryCtx, cancelQuery, client)
 
 	return r.stream
 }
@@ -195,7 +195,7 @@ func (r *freshRun) spawnOptions() (ccproto.Options, ccproto.Handlers) {
 // Every commit ends this query's writing (abort, discard, failure, completion), so later readers of its file wait for
 // the child to exit. Memory is authoritative at once; the file is saved after exit, since a replayed uuid can precede
 // its record on disk and a pointer saved earlier could outlive a crash naming records that never land.
-func (r *freshRun) run(queryCtx context.Context, cancelQuery context.CancelFunc, client ccproto.Client) {
+func (r *freshRun) run(ctx, queryCtx context.Context, cancelQuery context.CancelFunc, client ccproto.Client) {
 	b, q, recording, syncResult := r.b, r.q, r.recording, r.syncResult
 	piSessionID := r.piSessionID
 	target := syncResult.TargetSessionID
@@ -268,12 +268,12 @@ func (r *freshRun) run(queryCtx context.Context, cancelQuery context.CancelFunc,
 			q.mu.Unlock()
 			b.drainForAbort(q)
 			// Interrupt asks the CLI to stop gracefully and close kills it; both are needed.
-			b.killClient(r.ctx, client)
+			b.killClient(ctx, client)
 			cancelQuery()
 		})
 	}
-	stopOwnerAbort := context.AfterFunc(r.ctx, onAbort)
-	bind, unbind := b.newRunBinder(r.ctx, q, onAbort)
+	stopOwnerAbort := context.AfterFunc(ctx, onAbort)
+	bind, unbind := b.newRunBinder(ctx, q, onAbort)
 
 	q.mu.Lock()
 	q.bindRunSignal = bind

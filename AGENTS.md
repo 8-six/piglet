@@ -22,6 +22,12 @@ A task is done when every item holds:
   extension.
 - `test/`: end-to-end `node --test` files that drive the built binary in tmux, using the helpers in `test/tmux.mjs`.
 - `docs/`: working docs, git-ignored (see "Working docs").
+- One package per concept, named for it: never `view`, `data`, `types`, `models`, `util` or `common`, and an
+  `internal/<concept>` package never repeats the extension's name. An extension's root package holds `Extension()` and
+  files by SDK surface; SDK-free logic lives in `internal/<concept>`, shared types in one `schema.go`, and provider
+  units in `providers/<name>`.
+- Glyphs are tokens in `frontend/style/glyphs.go` and colours are theme tokens; no literal glyph or colour lives
+  elsewhere.
 
 ## Files
 
@@ -29,7 +35,7 @@ Every file has one **topic**: the noun it is about. Its name states the topic an
 that gains a second topic is split.
 
 - **Names:** snake_case families: `<topic>.go`, `<topic>_<aspect>.go`, `<topic>_test.go`, `<topic>_bench_test.go`. The
-  topic is a domain noun (`session.go`, `quota_refill.go`).
+  topic is a domain noun (`session.go`, `quota_refill.go`). Every `x.go` has an `x_test.go` beside it.
 - **Reserved suffixes:** Go reads a final `_<os>` or `_<arch>` as a build constraint, so `render_windows.go` or
   `input_js.go` compiles only on that platform. Use those endings only for platform files, and pick another aspect word
   otherwise (`render_window_list.go`). `go tool dist list` prints every reserved word.

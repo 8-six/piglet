@@ -136,7 +136,7 @@ func populate(ctx context.Context, top string, wt *Worktree) error {
 
 const (
 	copyWorkers   = 8
-	directoryPerm = 0o755
+	directoryPerm = 0o750
 )
 
 func startCopyWorkers(wg *sync.WaitGroup, jobs <-chan string, cloner *cloner, top string, wt *Worktree,

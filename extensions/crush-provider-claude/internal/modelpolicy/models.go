@@ -1,6 +1,6 @@
-// Package models ports the TypeScript model policy: the picker projection of pi-ai's Anthropic catalog, family shortcut
+// Package modelpolicy ports the TypeScript model policy: the picker projection of pi-ai's Anthropic catalog, family shortcut
 // resolution, and the Claude Code 1M-context rules.
-package models
+package modelpolicy
 
 import (
 	"cmp"

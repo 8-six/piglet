@@ -5,7 +5,7 @@ import (
 	"github.com/8-six/pig-crush/extensions/crush-shared/webbus"
 )
 
-// Channels on the event bus. docs/web-tools.md describes them; the web bus's own live in crush-shared/webbus.
+// Channels on the event bus. docs/ref/web-tools.md describes them; the web bus's own live in crush-shared/webbus.
 const (
 	// AskChannel carries an [Ask] from this extension to whoever ran the call itself, crush-provider-claude today.
 	AskChannel = webbus.AskChannel

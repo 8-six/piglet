@@ -13,7 +13,7 @@ import (
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/bridge"
 )
 
-// The bus of crush-web-tools, which owns web_search and web_fetch (docs/web-tools.md). When Claude Code ran one of its
+// The bus of crush-web-tools, which owns web_search and web_fetch (docs/ref/web-tools.md). When Claude Code ran one of its
 // own web tools, the call reaches PiG as the PiG tool of the same name, and crush-web-tools asks here for the result
 // instead of running it again. The messages are crush-shared/webbus's, the same types crush-web-tools reads.
 const (

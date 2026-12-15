@@ -1,5 +1,5 @@
 // The types of everything checkpoints publishes: the report event, the live-file "checkpoints" object and the settings
-// page. docs/checkpoints.md describes them.
+// page. docs/ref/checkpoints.md describes them.
 
 package crushcheckpoints
 

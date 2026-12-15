@@ -3,7 +3,7 @@ package frontend
 import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
-	"github.com/8-six/pig-crush/frontend/models"
+	"github.com/8-six/pig-crush/frontend/modelpicker"
 )
 
 // The titles PiG gives the selectors that /model and /thinking open; a selector has no kind, so its title tells them
@@ -17,9 +17,9 @@ const (
 func nativeKind(n fe.Selector) string {
 	switch n.Title {
 	case nativeModelTitle:
-		return models.PickModel
+		return modelpicker.PickModel
 	case nativeThinkingTitle:
-		return models.PickThinking
+		return modelpicker.PickThinking
 	default:
 		return ""
 	}

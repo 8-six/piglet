@@ -11,7 +11,7 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/models"
+	"github.com/8-six/pig-crush/frontend/modelpicker"
 	"github.com/8-six/pig-crush/frontend/quota"
 	"github.com/8-six/pig-crush/frontend/style"
 )
@@ -61,7 +61,7 @@ func helpThinkingLabel(level string) string {
 	case "off":
 		return "Thinking Off"
 	default:
-		return models.Capitalise(level)
+		return modelpicker.Capitalise(level)
 	}
 }
 

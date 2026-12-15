@@ -1,5 +1,5 @@
-// Package models is the list of models and thinking levels the model overlay offers, in the order it shows them.
-package models
+// Package modelpicker is the list of models and thinking levels the model overlay offers, in the order it shows them.
+package modelpicker
 
 import (
 	"cmp"

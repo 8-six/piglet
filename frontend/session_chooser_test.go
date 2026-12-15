@@ -6,12 +6,12 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/pig-crush/frontend/dialog"
-	"github.com/8-six/pig-crush/frontend/models"
+	"github.com/8-six/pig-crush/frontend/modelpicker"
 )
 
 func TestModelRowsGroupPinnedAndProviders(t *testing.T) {
-	entries := []models.Entry{
-		{Value: "b/x", Title: "X", Detail: "Provider B", Tag: models.PinnedTag},
+	entries := []modelpicker.Entry{
+		{Value: "b/x", Title: "X", Detail: "Provider B", Tag: modelpicker.PinnedTag},
 		{Value: "a/y", Title: "Y", Detail: "Provider A"},
 		{Value: "b/z", Title: "Z", Detail: "Provider B"},
 	}
@@ -27,7 +27,7 @@ func TestModelRowsGroupPinnedAndProviders(t *testing.T) {
 }
 
 func TestModelHeadersFollowFilteringAndNavigation(t *testing.T) {
-	list := models.List{Available: []models.Model{{Provider: "a", ID: "one"}, {Provider: "b", ID: "two"}}}
+	list := modelpicker.List{Available: []modelpicker.Model{{Provider: "a", ID: "one"}, {Provider: "b", ID: "two"}}}
 
 	rows := modelRows(list.Entries("two"))
 	if len(rows) != 2 || rows[0].Title != "b" || !rows[0].Header {
@@ -36,7 +36,7 @@ func TestModelHeadersFollowFilteringAndNavigation(t *testing.T) {
 
 	s := &session{}
 	s.live.state.Models = &list
-	s.choose.kind = models.PickModel
+	s.choose.kind = modelpicker.PickModel
 	s.choose.selected = 1
 	s.chooserMove(dialog.CmdDown, 4)
 
@@ -57,7 +57,9 @@ func TestModelHeadersFollowFilteringAndNavigation(t *testing.T) {
 
 func TestChooserWrapsAcrossGroupHeader(t *testing.T) {
 	s := &session{}
-	s.live.state.Models = &models.List{Available: []models.Model{{Provider: "a", ID: "one"}, {Provider: "a", ID: "two"}}}
+	s.live.state.Models = &modelpicker.List{
+		Available: []modelpicker.Model{{Provider: "a", ID: "one"}, {Provider: "a", ID: "two"}},
+	}
 	entries := s.entries()
 	s.choose.selected = firstChoice(entries)
 	s.chooserMove(dialog.CmdUp, len(entries))
@@ -76,8 +78,8 @@ func TestChooserWrapsAcrossGroupHeader(t *testing.T) {
 func nativeSession(title string, acts *[]fe.Action) *session {
 	s := &session{}
 	s.env.Act = func(a fe.Action) { *acts = append(*acts, a) }
-	s.live.state.Models = &models.List{
-		Available: []models.Model{{Provider: "a", ID: "one"}, {Provider: "a", ID: "two"}},
+	s.live.state.Models = &modelpicker.List{
+		Available: []modelpicker.Model{{Provider: "a", ID: "one"}, {Provider: "a", ID: "two"}},
 		Levels:    []string{"low", "high"},
 	}
 	s.dock = nodes{{id: "sel", node: fe.Selector{Title: title, Items: []fe.SelectorItem{{ID: "a/one"}}}}}

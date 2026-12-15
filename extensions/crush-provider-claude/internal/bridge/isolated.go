@@ -12,7 +12,7 @@ import (
 
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/ccproto"
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/convert"
-	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/models"
+	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/modelpolicy"
 )
 
 // IsolatedStream serves a one-off query (pi's compaction, branch-summary and AskClaude calls) on its own
@@ -105,7 +105,7 @@ func (b *Bridge) isolatedOptions(
 	}
 
 	cwd := b.sessionCwdFor(owner)
-	cliModel := models.ClaudeCodeModelID(str(model["id"]), b.longContext)
+	cliModel := modelpolicy.ClaudeCodeModelID(str(model["id"]), b.longContext)
 	effort := effortForReasoning(model, options["reasoning"])
 	thinkingOff := thinkingDisabledForReasoning(model, options["reasoning"])
 	b.debugf(

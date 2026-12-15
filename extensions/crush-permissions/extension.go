@@ -43,7 +43,7 @@ func settingsPage(file string) settingspage.Tab {
 		ID: "crush-permissions", Title: "Permissions", Order: pageOrder, File: file,
 		Note: "Saved to " + file + ". Rules go in its \"permission\" map, in pigpen's format: a tool, or a tool " +
 			"with wildcard patterns over its command or path, set to allow, ask or deny; the last matching rule wins. " +
-			"A convenience, not a sandbox: docs/permissions.md lists what a rule cannot catch.",
+			"A convenience, not a sandbox: docs/ref/permissions.md lists what a rule cannot catch.",
 		Groups: []settingspage.Group{{Title: "Permissions", Fields: []settingspage.Field{
 			field("enabled", "Permission rules", "bool", false, "Check each tool call against the rules."),
 			field("yoloMode", "Yolo mode", "bool", false, "Allow what the rules would ask about."),

@@ -13,7 +13,7 @@ import (
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/ccsession"
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/config"
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/convert"
-	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/models"
+	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/modelpolicy"
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/promptcapture"
 )
 
@@ -44,25 +44,25 @@ type freshRun struct {
 }
 
 // freshQuery starts a Claude Code process for this call and streams its turn.
-func (b *Bridge) freshQuery(call *streamCall, unparkedToolResult, rewrittenUnderQuery bool) *sdk.ModelEventStream {
+func (b *Bridge) freshQuery(ctx context.Context, call *streamCall, unparkedToolResult, rewrittenUnderQuery bool) *sdk.ModelEventStream {
 	r := &freshRun{
 		streamCall: call, b: b, unparkedToolResult: unparkedToolResult, rewrittenUnderQuery: rewrittenUnderQuery,
 	}
 
-	if failed := r.prepare(); failed != nil {
+	if failed := r.prepare(ctx); failed != nil {
 		return failed
 	}
 
-	if failed := r.syncSession(); failed != nil {
+	if failed := r.syncSession(ctx); failed != nil {
 		return failed
 	}
 
-	return r.launch()
+	return r.launch(ctx)
 }
 
 // prepare resolves what the process needs before anything is claimed or reset: the tools, the system prompt append, the
 // executable and the environment. A non-nil stream is the failure to return.
-func (r *freshRun) prepare() *sdk.ModelEventStream {
+func (r *freshRun) prepare(ctx context.Context) *sdk.ModelEventStream {
 	b := r.b
 	// Resolved first: an unaccountable system prompt fails this query before anything is claimed or reset, leaving no
 	// half-built query behind.
@@ -73,9 +73,9 @@ func (r *freshRun) prepare() *sdk.ModelEventStream {
 		return failed
 	}
 
-	exe, err := b.resolveExecutable(r.ctx, r.host)
+	exe, err := b.resolveExecutable(ctx, r.host)
 	if err != nil {
-		if r.ctx.Err() != nil {
+		if ctx.Err() != nil {
 			return abortedStream(r.model)
 		}
 
@@ -93,7 +93,7 @@ func (r *freshRun) prepare() *sdk.ModelEventStream {
 
 	// Readers of a session file wait for the child last writing it to exit, never just for the end of its frames.
 	if before := b.sessionStateFor(r.piSessionID); before != nil {
-		err = b.waitForSessionWriter(r.ctx, before.CCSessionID)
+		err = b.waitForSessionWriter(ctx, before.CCSessionID)
 		if err != nil {
 			return abortedStream(r.model)
 		}
@@ -142,12 +142,12 @@ func (r *freshRun) resolvePromptAppend() *sdk.ModelEventStream {
 
 // syncSession brings Claude Code's session in line with pi's history and builds the query's context, prompt and MCP
 // server. A non-nil stream is the failure to return.
-func (r *freshRun) syncSession() *sdk.ModelEventStream {
+func (r *freshRun) syncSession(ctx context.Context) *sdk.ModelEventStream {
 	b := r.b
 
 	r.cwd = b.sessionCwdFor(r.piSessionID)
 	// cliModel is the id sent to Claude Code (may carry [1m]); model["id"] is the pi-registered id.
-	r.cliModel = models.ClaudeCodeModelID(str(r.model["id"]), b.longContext)
+	r.cliModel = modelpolicy.ClaudeCodeModelID(str(r.model["id"]), b.longContext)
 	// Read before the sync: with no query parked (an overflow retried after
 	// compaction), the session's mark is the only sign of the rewrite.
 	historyRewritten := r.rewrittenUnderQuery || b.hasRewriteMark(r.piSessionID)

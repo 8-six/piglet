@@ -9,7 +9,7 @@ import (
 
 	"github.com/8-six/pig-crush/frontend/editor"
 	"github.com/8-six/pig-crush/frontend/layout"
-	"github.com/8-six/pig-crush/frontend/models"
+	"github.com/8-six/pig-crush/frontend/modelpicker"
 	"github.com/8-six/pig-crush/frontend/quota"
 	"github.com/8-six/pig-crush/frontend/style"
 )
@@ -68,12 +68,12 @@ func (s *session) helpRow(foot fe.Footer, area layout.Rect) string {
 
 	right = strings.Join(lead, "") + right
 
-	s.hot.Add(hotTarget{ID: models.PickModel, Row: area.Y, From: start, To: start + modelCells})
+	s.hot.Add(hotTarget{ID: modelpicker.PickModel, Row: area.Y, From: start, To: start + modelCells})
 
 	if thinking != "" {
 		end := start + rightWidth - chipCells
 
-		s.hot.Add(hotTarget{ID: models.PickThinking, Row: area.Y, From: start + thinkingFrom, To: end})
+		s.hot.Add(hotTarget{ID: modelpicker.PickThinking, Row: area.Y, From: start + thinkingFrom, To: end})
 	}
 
 	return left + strings.Repeat(" ", pad) + right
@@ -148,7 +148,7 @@ func (s *session) infoText(model, thinking string) (text string, modelCells, thi
 		return s.palette.Fg(style.FgMostSubtle, label)
 	}
 
-	text = paint(models.PickModel, model)
+	text = paint(modelpicker.PickModel, model)
 	modelCells = ansi.StringWidth(model)
 
 	if thinking == "" {
@@ -156,7 +156,7 @@ func (s *session) infoText(model, thinking string) (text string, modelCells, thi
 	}
 
 	sep := s.palette.Fg(style.Separator, strings.TrimSpace(helpInfoSep))
-	text += " " + sep + " " + paint(models.PickThinking, thinking)
+	text += " " + sep + " " + paint(modelpicker.PickThinking, thinking)
 
 	return text, modelCells, modelCells + ansi.StringWidth(helpInfoSep)
 }

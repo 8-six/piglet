@@ -7,20 +7,20 @@ Piglet: a frontend plus extensions, built into one binary:
 
 - `crush`: the Crush tool cards, the live file the frontend reads, the context and cost reports, and the settings relay.
 - `crush-ask`: the ask tool and its question dialog.
-- `crush-provider-subq`: SubQ (docs.subq.ai) as the model provider `subq` (`docs/subq.md`).
+- `crush-provider-subq`: SubQ (docs.subq.ai) as the model provider `subq` (`docs/ref/subq.md`).
 - `crush-todo`: the todo tool, its card, the pill above the editor and the list the sidebar shows.
 - `crush-base24`: the Base24 themes.
 - `crush-quota`: plan usage from the providers' usage endpoints, published as `pig-crush:quota`.
 - `crush-checkpoints`: file checkpoints with undo, redo and restore.
-- `crush-permissions`: allow, ask and deny rules over each tool call (see [Permissions](docs/permissions.md)).
-- `crush-web-tools`: `web_search` and `web_fetch` for every model (see [Web tools](docs/web-tools.md)).
+- `crush-permissions`: allow, ask and deny rules over each tool call (see [Permissions](docs/ref/permissions.md)).
+- `crush-web-tools`: `web_search` and `web_fetch` for every model (see [Web tools](docs/ref/web-tools.md)).
 - `crush-agents`, `crush-bg-tasks`, `crush-cache-aware-prune` and `crush-provider-claude`, described below.
 
 `extensions/crush-shared` is not an extension: it holds the helpers the extensions share (row text, Crush cards, the
 settings page and its announcer, the web tools' bus types, typed reads of loose JSON values, and the test host).
 
 Linux amd64 only. Built on PiG 0.9.5 (pinned in `.github/actions/setup/action.yml`). Crush is a visual and
-behavioural reference only; no Crush code is used. Where pig-crush differs from Crush, `docs/inconsistencies.md` says
+behavioural reference only; no Crush code is used. Where pig-crush differs from Crush, `docs/ref/inconsistencies.md` says
 how and why.
 
 ## Build and run
@@ -166,7 +166,7 @@ until `compress.enabled`.
 
 Its options are the "Pruning" page of `/settings`, stored in `<agent dir>/pig-crush/prune.json`; a workspace
 `.pi/crush-cache-aware-prune.json` wins key by key. The settings page and the figures reach the frontend through the
-live file; the schema is in `docs/prune.md`.
+live file; the schema is in `docs/ref/prune.md`.
 
 ## Checkpoints
 
@@ -182,7 +182,7 @@ block. The list of checkpoints is the Checkpoints overlay (`ctrl+shift+k`, a cli
 
 Its options are the "Checkpoints" page of `/settings`, stored in `<agent dir>/pig-crush/checkpoints.json`; a workspace
 `.pi/crush-checkpoints.json` may turn it on or off. The page and the list reach the frontend through the live file; the
-schema is in `docs/checkpoints.md`.
+schema is in `docs/ref/checkpoints.md`.
 
 ## Base24 themes
 
@@ -208,7 +208,7 @@ or white until they do, so no scheme gives unreadable text.
 ## Quota
 
 The sidebar's "Plan usage" block, the help row's quota chip (compact mode) and the Quota overlay (`ctrl+shift+u`, the
-`ctrl+p` list, a click on the plan rows) read one event, `pig-crush:quota`; the schema is in `docs/quota.md`. The
+`ctrl+p` list, a click on the plan rows) read one event, `pig-crush:quota`; the schema is in `docs/ref/quota.md`. The
 `crush` extension's `quota` package publishes it:
 
 - For Codex (`openai-codex`), from the ChatGPT usage endpoint, with GET only and the login PiG already stores. This is
@@ -249,7 +249,7 @@ files), subagent runs as child sessions behind the `agent` tool, with `run`, `st
 permission rules with micromatch globs, optional copy-on-write worktrees, `@` mentions and the mode cycle key. The
 silent commands are `/agent [name]`, `/agent-stop <id>`, `/agent-clean` and `/agent-reload`; the lists are the Agents
 overlay (`ctrl+shift+a`, the sidebar's Agents rows, or `ctrl+p`). Its options are the "Agents" page of `/settings`,
-stored in `<agent dir>/pig-crush/agents.json`; the schema is `docs/agents.md`. Legacy agent tool names map to their
+stored in `<agent dir>/pig-crush/agents.json`; the schema is `docs/ref/agents.md`. Legacy agent tool names map to their
 corresponding actions in permission rules. Child reports are framed as untrusted data, and run IDs include a
 session-specific prefix to avoid collisions after restart.
 
@@ -257,18 +257,18 @@ session-specific prefix to avoid collisions after restart.
 
 `crush-permissions` asks before the tool calls its rules mark "ask", in Crush's Permission Required dialog, and blocks
 the ones they deny. It is off until `<agent dir>/pig-crush/permissions.json` enables it, in pigpen's format. See
-[Permissions](docs/permissions.md).
+[Permissions](docs/ref/permissions.md).
 
 ## Web tools
 
 `crush-web-tools` gives every model `web_search` (Brave, Jina or SearXNG) and `web_fetch`, with GET requests only, once
 its "Web tools" setting is on. On Claude models Claude Code's own search answers the same tools. See
-[Web tools](docs/web-tools.md).
+[Web tools](docs/ref/web-tools.md).
 
 ## Bash
 
 `bash` can run commands in the background and returns a log path for the read tool. Use `/bg stop <id>` to stop a job,
-or `/bg` or `ctrl+shift+b` to background a running command. See [Bash](docs/bg-tasks.md) for settings and limits.
+or `/bg` or `ctrl+shift+b` to background a running command. See [Bash](docs/ref/bg-tasks.md) for settings and limits.
 
 ## Claude
 
@@ -280,4 +280,4 @@ search and fetch answer `crush-web-tools`' `web_search` and `web_fetch` on its m
 every provider. `/claude fast|account|add|remove` toggles fast mode and manages the Claude accounts of the workspace.
 Its options are the "Claude Code" page of `/settings`, stored in `<agent dir>/pig-crush/claude.json`; the old
 `claude-bridge.json` is read until that file exists. The plan's usage is published as the `pig-crush:quota` event for
-the provider `claude`, so the Plan usage block and the Quota overlay show it. See [Claude Code bridge](docs/claude.md).
+the provider `claude`, so the Plan usage block and the Quota overlay show it. See [Claude Code bridge](docs/ref/claude.md).

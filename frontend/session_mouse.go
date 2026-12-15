@@ -7,7 +7,7 @@ import (
 
 	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/layout"
-	"github.com/8-six/pig-crush/frontend/models"
+	"github.com/8-six/pig-crush/frontend/modelpicker"
 	"github.com/8-six/pig-crush/frontend/sidebar"
 )
 
@@ -155,7 +155,7 @@ func (s *session) hotClick(at mousePoint) bool {
 		return true
 	}
 
-	if (id != models.PickModel && id != models.PickThinking) || s.viewerOpen() || s.choose.open {
+	if (id != modelpicker.PickModel && id != modelpicker.PickThinking) || s.viewerOpen() || s.choose.open {
 		return false
 	}
 

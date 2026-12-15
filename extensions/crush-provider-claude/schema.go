@@ -1,5 +1,5 @@
-// The types of everything crush-provider-claude publishes: the quota event and the settings page. docs/claude.md
-// describes them, and docs/quota.md is the contract of the quota event.
+// The types of everything crush-provider-claude publishes: the quota event and the settings page. docs/ref/claude.md
+// describes them, and docs/ref/quota.md is the contract of the quota event.
 
 package crushproviderclaude
 
@@ -13,13 +13,13 @@ const (
 	SettingsChannel = settingspage.Channel
 	// SettingsRequest asks for the pages again, [settingspage.Request].
 	SettingsRequest = settingspage.Request
-	// QuotaChannel carries one provider's quota. The contract lives in docs/quota.md.
+	// QuotaChannel carries one provider's quota. The contract lives in docs/ref/quota.md.
 	QuotaChannel = "pig-crush:quota"
 	// RateLimitChannel carries each rate-limit event of Claude Code as it arrived, for footers and other extensions.
 	RateLimitChannel = "claude-bridge:rate-limit"
 )
 
-// Quota is the payload of [QuotaChannel] as docs/quota.md defines it, cut to the sections Claude Code gives: the plan,
+// Quota is the payload of [QuotaChannel] as docs/ref/quota.md defines it, cut to the sections Claude Code gives: the plan,
 // the windows and the windows of one model. Claude Code returns no credits, spend, history or cache figures, so those
 // sections are never published. The type matches the publisher's schema in the crush extension's quota package, which
 // this module cannot import.

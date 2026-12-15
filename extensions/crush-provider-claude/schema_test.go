@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-// The field names are the contract of docs/quota.md; the reader in the frontend and the publisher in the crush
+// The field names are the contract of docs/ref/quota.md; the reader in the frontend and the publisher in the crush
 // extension's quota package use the same.
 func TestQuotaWireNamesMatchTheContract(t *testing.T) {
 	q := Quota{

@@ -18,7 +18,7 @@ const modelsLife = time.Minute
 //nolint:gochecknoglobals // read-only table
 var thinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh"}
 
-// modelFile is the `models` object of the live file, read by frontend/models.List.
+// modelFile is the `models` object of the live file, read by frontend/modelpicker.List.
 type modelFile struct {
 	Current   string       `json:"current,omitempty"`
 	Default   string       `json:"default,omitempty"`

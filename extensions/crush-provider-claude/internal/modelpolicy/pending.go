@@ -1,4 +1,4 @@
-package models
+package modelpolicy
 
 import (
 	_ "embed" // pendingJSON

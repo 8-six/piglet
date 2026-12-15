@@ -7,7 +7,7 @@ import (
 	"github.com/8-six/pig-crush/frontend/agents"
 	"github.com/8-six/pig-crush/frontend/checkpoints"
 	"github.com/8-six/pig-crush/frontend/ctxwindow"
-	"github.com/8-six/pig-crush/frontend/models"
+	"github.com/8-six/pig-crush/frontend/modelpicker"
 	"github.com/8-six/pig-crush/frontend/prune"
 	"github.com/8-six/pig-crush/frontend/quota"
 	"github.com/8-six/pig-crush/frontend/settings"
@@ -32,7 +32,7 @@ type Live struct {
 	// Streaming is the message being streamed; nil between messages.
 	Streaming *Streaming `json:"streaming,omitempty"`
 	// Models are the models PiG offers and the current model and thinking level; nil until the extension wrote them.
-	Models *models.List `json:"models,omitempty"`
+	Models *modelpicker.List `json:"models,omitempty"`
 	// Context is the context window split by category, for the Context overlay; nil until the extension wrote it.
 	Context *ctxwindow.Data `json:"context,omitempty"`
 	// Prune is the crush-cache-aware-prune report; nil until that extension published one.

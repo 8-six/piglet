@@ -10,7 +10,7 @@ import (
 
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/ccproto"
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/config"
-	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/models"
+	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/modelpolicy"
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/promptcapture"
 )
 
@@ -75,7 +75,7 @@ type Bridge struct {
 
 	// captures is the prompt-capture registry, guarded by its own mutex.
 	captures    *promptcapture.Captures
-	longContext models.LongContextSettings
+	longContext modelpolicy.LongContextSettings
 	// fastMode adds fastMode to Claude Code's --settings; /claude fast flips it mid-session.
 	fastMode atomic.Bool
 	// plan is provider.plan as configured or detected, "" when unknown; the footer shows it. Guarded by mu since

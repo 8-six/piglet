@@ -23,7 +23,7 @@ import (
 	"github.com/8-six/pig-crush/frontend/editor"
 	"github.com/8-six/pig-crush/frontend/keybinds"
 	"github.com/8-six/pig-crush/frontend/layout"
-	"github.com/8-six/pig-crush/frontend/models"
+	"github.com/8-six/pig-crush/frontend/modelpicker"
 	"github.com/8-six/pig-crush/frontend/prune"
 	"github.com/8-six/pig-crush/frontend/quota"
 	"github.com/8-six/pig-crush/frontend/sidebar"
@@ -338,7 +338,7 @@ func (s *session) openByKey(input string) bool {
 	case keybinds.OpensTodo(input):
 		s.openTodo()
 	case keybinds.OpensModel(input):
-		s.openChooser(models.PickModel)
+		s.openChooser(modelpicker.PickModel)
 	case keybinds.OpensSettings(input):
 		s.openSettings()
 	default:

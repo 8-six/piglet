@@ -3,15 +3,15 @@ package frontend
 import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
-	"github.com/8-six/pig-crush/frontend/models"
+	"github.com/8-six/pig-crush/frontend/modelpicker"
 )
 
 // commandActions carries out the commands of the ctrl+p list that act in the frontend, by command ID. A command missing
 // here is a slash command for PiG (its Send).
 func commandActions() map[string]func(*session) {
 	return map[string]func(*session){
-		paletteModel:         func(s *session) { s.openChooser(models.PickModel) },
-		paletteThinking:      func(s *session) { s.openChooser(models.PickThinking) },
+		paletteModel:         func(s *session) { s.openChooser(modelpicker.PickModel) },
+		paletteThinking:      func(s *session) { s.openChooser(modelpicker.PickThinking) },
 		paletteNextModel:     func(s *session) { s.stepModel(1) },
 		palettePreviousModel: func(s *session) { s.stepModel(-1) },
 		paletteContext:       (*session).openContext,

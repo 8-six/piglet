@@ -93,8 +93,6 @@ func ShutdownOwner(owner any) {
 type Process struct {
 	cmd      *exec.Cmd
 	handlers Handlers
-	ctx      context.Context
-	cancel   context.CancelFunc
 
 	wmu        sync.Mutex // serializes stdin writes; held across a blocked Write, so never taken by Close
 	fmu        sync.Mutex // guards stdinEnded, closed; never held across I/O
@@ -104,10 +102,11 @@ type Process struct {
 	stdinEnded bool
 	closed     bool
 
-	mu           sync.Mutex // guards pending, inflight, stdoutClosed, tail, waitErr
+	mu           sync.Mutex // guards pending, inflight, stopping, stdoutClosed, tail, waitErr
 	pending      map[string]chan controlResult
 	inflight     map[string]context.CancelFunc
 	stdoutClosed bool
+	stopping     bool // set by cancelAll; no control request starts after it
 	tail         []rune
 	waitErr      error
 
@@ -155,9 +154,8 @@ func Start(ctx context.Context, o Options, h Handlers) (*Process, error) {
 		return nil, fmt.Errorf("spawn %s: %w", o.Executable, err)
 	}
 
-	pctx, cancel := context.WithCancel(context.Background())
 	p := &Process{
-		cmd: cmd, handlers: h, ctx: pctx, cancel: cancel, stdin: stdin, stdout: stdout, stderr: stderr,
+		cmd: cmd, handlers: h, stdin: stdin, stdout: stdout, stderr: stderr,
 		pending: map[string]chan controlResult{}, inflight: map[string]context.CancelFunc{},
 		wake: make(chan struct{}, 1), frames: make(chan json.RawMessage), abandon: make(chan struct{}),
 		stdoutDone: make(chan struct{}), stderrDone: make(chan struct{}), done: make(chan struct{}),
@@ -351,7 +349,7 @@ func (p *Process) readStdout(r io.Reader) {
 		}
 	}
 
-	p.cancel()
+	p.cancelAll()
 	p.failPending()
 	p.qmu.Lock()
 	p.eof = true
@@ -489,7 +487,7 @@ func (p *Process) wait() {
 	timer.Stop()
 	p.closeReaders()
 	_ = p.stdin.Close()
-	p.cancel()
+	p.cancelAll()
 	trackedMu.Lock()
 	delete(tracked, p)
 	trackedMu.Unlock()
