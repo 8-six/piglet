@@ -290,6 +290,7 @@ func (s *session) syncAgents() {
 
 // openAgents shows the Agents overlay.
 func (s *session) openAgents() {
+	s.refreshLive()
 	s.syncAgents()
 	s.agents.Open()
 	s.viewer = viewerAgents
@@ -472,6 +473,7 @@ func (s *session) syncCheckpoints() {
 
 // openCheckpoints shows the Checkpoints overlay.
 func (s *session) openCheckpoints() {
+	s.refreshLive()
 	s.syncCheckpoints()
 	s.checkpoints.Open()
 	s.viewer = viewerCheckpoints
@@ -4808,6 +4810,7 @@ func (s *session) syncPruned() {
 
 // openPruned shows the Pruned overlay.
 func (s *session) openPruned() {
+	s.refreshLive()
 	s.syncPruned()
 	s.pruned.Open()
 	s.viewer = viewerPruned
@@ -4881,6 +4884,7 @@ func (s *session) syncQuota() {
 
 // openQuota shows the Quota overlay.
 func (s *session) openQuota() {
+	s.refreshLive()
 	s.syncQuota()
 	s.quota.Open()
 	s.viewer = viewerQuota
@@ -6336,6 +6340,7 @@ func (s *session) putToast(grid [][]segment, geo layout.Geometry) {
 
 // openTodo shows the To-Do overlay.
 func (s *session) openTodo() {
+	s.refreshLive()
 	s.todos.Open()
 	s.viewer = viewerTodo
 	s.clearHover()
