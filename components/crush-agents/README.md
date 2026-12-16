@@ -20,7 +20,9 @@ commands are `/agent [name]`, `/agent-stop <id>`, `/agent-clean` and `/agent-rel
 (`ctrl+shift+a`, the sidebar's Agents rows, or `ctrl+p`). Its options are the "Agents" page of `/settings`, stored in
 `<agent dir>/pig-crush/agents.json`. Legacy agent tool names map to their corresponding actions in permission rules.
 Child reports are framed as untrusted data, and run IDs include a session-specific prefix to avoid collisions after
-restart. `crush-agents` also owns the single permission gate.
+restart. Each model call a subagent makes is recorded in the parent session with `appendUsage` (kind `subagent`), so
+PiG's session totals and the Cost screen include what subagents spent. `crush-agents` also owns the single permission
+gate.
 
 ## Built-in modes
 
