@@ -551,11 +551,78 @@ func (m *Manager) listener(run *Run) sdk.AgentSessionEventListener {
 		if result.changed || result.wokeUp {
 			m.Registry.changed()
 		}
+
+		if result.usage != nil {
+			go m.recordUsage(*result.usage)
+		}
 	}
+}
+
+// messageEnd counts a reply of the child on the run and returns its usage entry for the parent session, nil for none.
+func messageEnd(run *Run, event map[string]any) *sdk.UsageRecord {
+	run.tokens, run.output = usageOf(event, run.tokens, run.output)
+
+	record, ok := usageRecord(event, run.ID)
+	if !ok {
+		return nil
+	}
+
+	return &record
+}
+
+// usageKind is the kind of the parent session's usage entries for a subagent's model calls.
+const usageKind = "subagent"
+
+// usageRecord is the parent session's usage entry for a child's assistant message_end event, so the session's token and
+// cost totals include its subagents; false for any other event and for a reply that used nothing.
+func usageRecord(event map[string]any, runID string) (sdk.UsageRecord, bool) {
+	message, ok := event["message"].(map[string]any)
+	if !ok || value.As[string](message["role"]) != "assistant" {
+		return sdk.UsageRecord{}, false
+	}
+
+	usage, ok := message["usage"].(map[string]any)
+	if !ok || !usedAnything(usage) {
+		return sdk.UsageRecord{}, false
+	}
+
+	return sdk.UsageRecord{
+		Kind: usageKind, Provider: value.As[string](message["provider"]), Model: value.As[string](message["model"]),
+		Usage: usage, Note: runID,
+	}, true
+}
+
+// usedAnything reports whether a usage object counts any token or cost.
+func usedAnything(usage map[string]any) bool {
+	for _, key := range []string{"input", "output", "cacheRead", "cacheWrite", "totalTokens"} {
+		if count(usage[key]) > 0 {
+			return true
+		}
+	}
+
+	cost, _ := usage["cost"].(map[string]any)
+
+	total, _ := cost["total"].(float64)
+
+	return total > 0
+}
+
+// recordUsage appends record to the parent session. A parent that is gone or refuses it loses the figure, which only
+// the totals show.
+func (m *Manager) recordUsage(record sdk.UsageRecord) {
+	ctx, ok := m.Latest()
+	if !ok {
+		return
+	}
+
+	_ = ctx.AppendUsage(record)
 }
 
 type eventResult struct {
 	changed, steer, abort, wokeUp, settled bool
+
+	// usage is the parent session's usage entry for a reply of the child; nil for none.
+	usage *sdk.UsageRecord
 }
 
 func (m *Manager) updateEvent(run *Run, event map[string]any, kind string) eventResult {
@@ -580,7 +647,7 @@ func (m *Manager) updateEvent(run *Run, event map[string]any, kind string) event
 		run.currentTool = ""
 
 	case "message_end":
-		run.tokens, run.output = usageOf(event, run.tokens, run.output)
+		result.usage = messageEnd(run, event)
 
 	case "turn_end":
 		result.steer, result.abort = m.turnEnd(run)
