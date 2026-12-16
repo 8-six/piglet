@@ -17,7 +17,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/pig-crush/frontend/agents"
-	"github.com/8-six/pig-crush/frontend/checkpoints"
 	"github.com/8-six/pig-crush/frontend/ctxwindow"
 	"github.com/8-six/pig-crush/frontend/format"
 	"github.com/8-six/pig-crush/frontend/layout"
@@ -48,8 +47,6 @@ type Sidebar struct {
 	heads          map[string]int // line of each section header in the content
 	planTop        int            // line of the first plan usage row, 0 when the rows are absent or folded
 	planCount      int
-	checkpointTop  int // line of the first checkpoint row, 0 when the rows are absent or folded
-	checkpointRows int
 	agentsTop      int // line of the first agents row, 0 when the rows are absent or folded
 	agentsRows     int
 
@@ -174,7 +171,6 @@ func (s *Sidebar) Render(p style.Palette, in Input, width, height int) []string 
 
 // measureReports records the visible rows of the clickable report sections.
 func (s *Sidebar) measureReports(laid built) {
-	s.checkpointTop, s.checkpointRows = laid.cpTop, s.shownRows(titleCheckpoints, laid.cpTop, laid.cpRows)
 	s.agentsTop, s.agentsRows = laid.agTop, s.shownRows(titleAgents, laid.agTop, laid.agRows)
 }
 
@@ -276,8 +272,6 @@ type Input struct {
 	Now     time.Time
 	// HoverSkill is the name of the skill under the pointer, "" for none.
 	HoverSkill string
-	// HoverCheckpoints is set while the pointer is over the checkpoint rows.
-	HoverCheckpoints bool
 	// HoverAgents is set while the pointer is over the agents rows.
 	HoverAgents bool
 	// HoverSection is the title of the section header under the pointer, "" for none.
@@ -296,14 +290,13 @@ type Input struct {
 
 // Titles of the sections that fold.
 const (
-	titlePlan        = "Plan usage"
-	titleCheckpoints = "Checkpoints"
-	titleAgents      = "Agents"
-	titleTodo        = "To-do"
-	titleLSPs        = "LSPs"
-	titleMCPs        = "MCPs"
-	titleSkills      = "Skills"
-	titleGoal        = "Goal"
+	titlePlan   = "Plan usage"
+	titleAgents = "Agents"
+	titleTodo   = "To-do"
+	titleLSPs   = "LSPs"
+	titleMCPs   = "MCPs"
+	titleSkills = "Skills"
+	titleGoal   = "Goal"
 )
 
 // built is the content with where its clickable parts sit.
@@ -313,8 +306,6 @@ type built struct {
 	spots    []spot         // SPEED and CACHE headers, in content lines
 	skillTop int            // line of the first skill row
 	planTop  int            // line of the first plan usage row, 0 when the block is absent
-	cpTop    int            // line of the first checkpoint row, 0 when the section is absent
-	cpRows   int            // checkpoint rows drawn
 	agTop    int            // line of the first agents row, 0 when the section is absent
 	agRows   int            // agents rows drawn
 }
@@ -532,7 +523,6 @@ func (s *Sidebar) SkillAt(row int) (Skill, bool) {
 type Hit struct {
 	Section, Skill string
 	Quota          bool // a plan usage row, which opens the Quota overlay
-	Checkpoints    bool // a checkpoint row, which opens the Checkpoints overlay
 	Agents         bool // an agents row, which opens the Agents overlay
 	Row            int
 	From, To       int
@@ -561,11 +551,9 @@ func (s *Sidebar) SkillNamed(name string) (Skill, bool) {
 	return Skill{}, false
 }
 
-// reportHit is the hit of a checkpoint or agents row, when line is one.
+// reportHit is the hit of an agents row, when line is one.
 func (s *Sidebar) reportHit(line, row int) (Hit, bool) {
 	switch {
-	case within(line, s.checkpointTop, s.checkpointRows):
-		return Hit{Checkpoints: true, Row: row, To: s.width}, true
 	case within(line, s.agentsTop, s.agentsRows):
 		return Hit{Agents: true, Row: row, To: s.width}, true
 	default:
@@ -653,8 +641,6 @@ type Live struct {
 	SystemPrompt string `json:"systemPrompt,omitempty"`
 	// Prune is the crush-cache-aware-prune report; nil until that extension published one.
 	Prune *prune.Data `json:"prune,omitempty"`
-	// Checkpoints is the crush-checkpoints report; nil until that extension published one.
-	Checkpoints *checkpoints.Data `json:"checkpoints,omitempty"`
 	// Agents is the crush-agents report; nil until that extension published one.
 	Agents *agents.Data `json:"agents,omitempty"`
 	// Goal is the crush-goal report; nil until that extension published one.
@@ -911,18 +897,10 @@ func displayCwd(path, home string, width int) string {
 	return truncate.Path(path, width)
 }
 
-// reportSections adds the sections of the extensions that publish a report: goal, checkpoints, then agents.
+// reportSections adds the sections of the extensions that publish a report: goal, then agents.
 func (b *built) reportSections(p style.Palette, in Input, width int, add func(string, []string, bool)) {
 	if d := in.Live.Goal; d != nil && d.Shown() {
 		add(titleGoal, goalRows(p, d, width), true)
-	}
-
-	if in.Live.Checkpoints.Shown() {
-		b.cpTop = len(b.lines) + 2 //nolint:mnd // the header and a blank row
-		rows := checkpointRows(p, in.Live.Checkpoints, in.Now, width, in.HoverCheckpoints)
-		b.cpRows = len(rows)
-
-		add(titleCheckpoints, rows, true)
 	}
 
 	if in.Live.Agents.Shown() {
@@ -970,29 +948,6 @@ func goalRows(p style.Palette, d *GoalData, width int) []string {
 		row{icon: p.Fg(spec.Token, spec.Glyph), title: d.Text}.render(p, width),
 		row{title: usage, desc: status}.render(p, width),
 	}
-}
-
-// latestCheckpoints is how many of the newest checkpoints the sidebar lists under its summary line.
-const latestCheckpoints = 3
-
-// checkpointRows is the summary line, then the newest checkpoints as "#id prompt" with their files and age.
-func checkpointRows(p style.Palette, d *checkpoints.Data, now time.Time, width int, hot bool) []string {
-	latest := d.Checkpoints[:min(len(d.Checkpoints), latestCheckpoints)]
-	rows := make([]string, 0, 1+len(latest))
-	rows = append(rows, row{title: d.Summary(), hot: hot}.render(p, width))
-
-	for _, cp := range latest {
-		desc := checkpoints.Plural(len(cp.Files), "file")
-		if age := checkpoints.Age(cp.Time, now); age != "" {
-			desc += " " + style.DetailSeparator + " " + age
-		}
-
-		icon := p.Fg(style.Status("done").Token, style.Status("done").Glyph)
-		title := "#" + strconv.Itoa(cp.ID) + " " + cp.Label
-		rows = append(rows, row{icon: icon, title: title, desc: desc, hot: hot}.render(p, width))
-	}
-
-	return rows
 }
 
 // latestRuns is how many of the newest runs the sidebar lists under its summary line.

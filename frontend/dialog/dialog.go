@@ -753,7 +753,7 @@ func splitFirstWord(value string, width int) (head, rest string) {
 }
 
 // Pane is the scrolling window of an overlay page drawn as prepared lines, shared by the overlays that lay their pages
-// out themselves (checkpoints, agents, quota).
+// out themselves (agents, quota).
 type Pane struct {
 	offset, rows, total int
 	follow              bool

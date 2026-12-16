@@ -172,12 +172,6 @@ async function handle(res, body, nextID) {
       return;
     }
 
-    if (prompt?.text.includes('Checkpoint task') && !lastText.includes('Goal paused') &&
-      !lastText.includes('Goal marked')) {
-      await replyText(res, 'Wrote the checkpoint file.');
-      return;
-    }
-
     await replyText(res, 'Goal call finished.');
     return;
   }
@@ -211,16 +205,6 @@ async function handle(res, body, nextID) {
         await replyTool(res, nextID(), 'write', { path: 'denied-by-goal.txt', content: 'must not exist\n' });
       } else {
         await replyTool(res, nextID(), 'goal', { action: 'blocked', reason: 'write was denied' });
-      }
-
-      return;
-    }
-
-    if (objective.includes('Checkpoint task')) {
-      if (prompt.turns === 0) {
-        await replyTool(res, nextID(), 'write', { path: 'goal-note.txt', content: 'from goal\n' });
-      } else {
-        await replyTool(res, nextID(), 'goal', { action: 'complete', reason: 'wrote the note' });
       }
 
       return;
@@ -395,25 +379,6 @@ describe('goal', () => {
     assert.ok(!existsSync(work('denied-by-goal.txt')), 'the denied write created a file');
     assert.ok(screen().includes('denied this write call') || screen().includes('The write was denied'),
       screen());
-  });
-
-  it('records files changed by a tool call in a continuation as a checkpoint', async () => {
-    writeFileSync(permissionsFile(), JSON.stringify({ enabled: false }));
-    await submit('/goal Checkpoint task');
-    await until('the checkpoint file', () => existsSync(work('goal-note.txt')) &&
-      readFileSync(work('goal-note.txt'), 'utf8') === 'from goal\n', 30_000);
-    await until('the completed checkpoint goal', () => goal()?.status === 'completed', 30_000);
-    await until('the checkpoint report', () => {
-      try {
-        return liveState().checkpoints?.checkpoints?.some((cp) =>
-          cp.files?.some((file) => file.path === 'goal-note.txt' && file.change === 'created'));
-      } catch {
-        return false;
-      }
-    }, 30_000);
-    const checkpoint = liveState().checkpoints.checkpoints.find((cp) =>
-      cp.files?.some((file) => file.path === 'goal-note.txt'));
-    assert.ok(checkpoint, JSON.stringify(liveState().checkpoints));
   });
 
   it('shows a blocked goal in the sidebar and reports its status at both sizes', async () => {

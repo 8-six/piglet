@@ -28,7 +28,6 @@ import (
 
 	"github.com/8-six/pig-crush/frontend/agents"
 	"github.com/8-six/pig-crush/frontend/chat"
-	"github.com/8-six/pig-crush/frontend/checkpoints"
 	"github.com/8-six/pig-crush/frontend/ctxwindow"
 	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/editor"
@@ -94,7 +93,6 @@ type session struct {
 	quota             quota.View
 	pruned            prune.Restore
 	todos             todoView
-	checkpoints       checkpoints.View
 	agents            agents.View
 	sessions          sessionList
 	reportView        report.View
@@ -455,108 +453,6 @@ func (s *session) clickBlock(p pane, at mousePoint) bool {
 	s.applyField(ed.Text, field)
 
 	return true
-}
-
-// checkpointsTarget names the hot target of the sidebar's checkpoint rows.
-const checkpointsTarget = "checkpoints"
-
-// syncCheckpoints gives the overlay the live file's report and the clock its ages are counted against.
-func (s *session) syncCheckpoints() {
-	if d := s.live.state.Checkpoints; d != nil {
-		s.checkpoints.Data = *d
-	} else {
-		s.checkpoints.Data = checkpoints.Data{}
-	}
-
-	s.checkpoints.Now = time.Now()
-}
-
-// openCheckpoints shows the Checkpoints overlay.
-func (s *session) openCheckpoints() {
-	s.refreshLive()
-	s.syncCheckpoints()
-	s.checkpoints.Open()
-	s.viewer = viewerCheckpoints
-	s.clearHover()
-	s.mouse.clearSelection()
-}
-
-// checkpointsInput handles a key while the Checkpoints overlay is open and reports whether it took it.
-func (s *session) checkpointsInput(input string) bool {
-	if keybinds.OpensCheckpoints(input) {
-		s.closeViewerAndOverlay()
-		_ = s.paint() // a failed repaint is retried by the next one
-
-		return true
-	}
-
-	act, taken := s.checkpoints.Key(input)
-	if !taken {
-		return false
-	}
-
-	command := ""
-
-	switch act { //nolint:exhaustive // None does nothing
-	case checkpoints.Close:
-		s.closeViewerAndOverlay()
-	case checkpoints.Undo:
-		command = "/undo"
-	case checkpoints.Redo:
-		command = "/redo"
-	case checkpoints.Restore:
-		command = "/restore " + strconv.Itoa(s.checkpoints.Target())
-	case checkpoints.Diff:
-		s.openCheckpointDiff()
-	default: // None, and a key that acts on nothing
-	}
-
-	if command != "" {
-		s.closeViewerAndOverlay()
-		s.sendCommand(command)
-	}
-
-	s.mouse.clearSelection()
-	_ = s.paint() // a failed repaint is retried by the next one
-
-	return true
-}
-
-// checkpointsClick opens the files of the clicked checkpoint, or on the file list the diff of the clicked file.
-func (s *session) checkpointsClick(at mousePoint) bool {
-	index, err := strconv.Atoi(s.hotName(at, kindRow))
-	if err != nil || s.checkpoints.Diffing() {
-		return false
-	}
-
-	if !s.checkpoints.Detailed() {
-		s.checkpoints.Click(index)
-
-		return true
-	}
-
-	if s.checkpoints.ClickFile(index) {
-		s.openCheckpointDiff()
-	}
-
-	return true
-}
-
-// openCheckpointDiff reads the focused file's diff and opens its page, or says why it cannot.
-func (s *session) openCheckpointDiff() {
-	f, ok := s.checkpoints.DiffTarget()
-	if !ok {
-		return
-	}
-
-	lines, err := checkpoints.ReadDiff(f)
-	if err != nil {
-		s.showLevelToast("Cannot diff "+f.Path+": "+err.Error(), fe.ToastError)
-
-		return
-	}
-
-	s.checkpoints.ShowDiff(f.Path, lines)
 }
 
 // The commands PiG itself runs to switch the model and the thinking level without opening anything.
@@ -1101,7 +997,6 @@ func commandActions() map[string]func(*session) {
 		palettePruned:        (*session).openPruned,
 		paletteTodo:          (*session).openTodo,
 		paletteSessions:      (*session).openSessions,
-		paletteCheckpoints:   (*session).openCheckpoints,
 		paletteAgents:        (*session).openAgents,
 		paletteSettings:      (*session).openSettings,
 		paletteKeybinds:      (*session).openKeybinds,
@@ -1169,7 +1064,6 @@ const (
 	paletteContext       = "context"
 	palettePruning       = "pruning"
 	paletteQuota         = "quota"
-	paletteCheckpoints   = "checkpoints"
 	paletteAgents        = "agents"
 	palettePruned        = "pruned"
 	paletteTodo          = "todos"
@@ -1192,11 +1086,8 @@ func paletteList() []paletteCommand {
 		{ID: "prune-off", Title: "Prune Off", Send: "/prune off"},
 		{ID: palettePruned, Title: "Pruned Results", Bind: keybinds.BindPruned},
 		{ID: paletteQuota, Title: "Quota", Bind: keybinds.BindQuota},
-		{ID: paletteCheckpoints, Title: "Checkpoints", Bind: keybinds.BindCheckpoints},
 		{ID: paletteAgents, Title: "Agents", Bind: keybinds.BindAgents},
 		{ID: "switch-mode", Title: "Switch Mode", Send: "/agent"},
-		{ID: "undo", Title: "Undo", Send: "/undo"},
-		{ID: "redo", Title: "Redo", Send: "/redo"},
 		{ID: paletteSessions, Title: "Sessions", Bind: keybinds.BindSessions},
 		{ID: paletteSettings, Title: "Settings", Bind: keybinds.BindSettings},
 		{ID: paletteKeybinds, Title: "Keybinds", Bind: keybinds.BindKeybinds},
@@ -2171,8 +2062,6 @@ func (s *session) openByKey(input string) bool {
 		s.openContext()
 	case keybinds.OpensQuota(input):
 		s.openQuota()
-	case keybinds.OpensCheckpoints(input):
-		s.openCheckpoints()
 	case keybinds.OpensAgents(input):
 		s.openAgents()
 	case keybinds.OpensPruned(input):
@@ -2806,10 +2695,9 @@ func (s *session) sidebarRows(area layout.Rect, foot fe.Footer) []string {
 	return s.bar.Render(s.palette, sidebar.Input{
 		Footer: foot, Live: s.live.view(), Version: s.env.Version, Now: time.Now(),
 		HoverSkill: s.hot.HoverOf(kindSkill), HoverSection: s.hot.HoverOf(kindSection),
-		HoverCheckpoints: s.hot.HoverOf(kindCheckpoints) != "",
-		HoverAgents:      s.hot.HoverOf(kindAgents) != "",
-		Dim:              s.live.cfg.Contrast() == settings.ContrastDim,
-		Card:             s.live.cfg.Usage() == settings.UsageCard, Focused: s.sidebarFocused,
+		HoverAgents: s.hot.HoverOf(kindAgents) != "",
+		Dim:         s.live.cfg.Contrast() == settings.ContrastDim,
+		Card:        s.live.cfg.Usage() == settings.UsageCard, Focused: s.sidebarFocused,
 	}, area.W, area.H)
 }
 
@@ -3059,8 +2947,7 @@ const (
 	kindQuota   = "quota"   // the sidebar's plan usage rows, or the help row's quota chip
 	kindContext = "context" // the help row's context chip
 
-	kindCheckpoints = "checkpoints" // the sidebar's checkpoint rows
-	kindAgents      = "agents"      // the sidebar's agents rows
+	kindAgents = "agents" // the sidebar's agents rows
 )
 
 // hotName is the name of the target under a cell when it is of the kind, "" otherwise.
@@ -3085,13 +2972,11 @@ func (s *session) clearHover() {
 	s.mouse.hoverBlock = 0
 }
 
-// opener is what a click on the hot target opens: the Quota, Checkpoints or Context overlay; nil for any other target.
+// opener is what a click on the hot target opens: the Quota, Agents or Context overlay; nil for any other target.
 func (s *session) opener(id string) func() {
 	switch id {
 	case hotID(kindQuota, quotaTarget):
 		return s.openQuota
-	case hotID(kindCheckpoints, checkpointsTarget):
-		return s.openCheckpoints
 	case hotID(kindAgents, agentsTarget):
 		return s.openAgents
 	case hotID(kindContext, contextTarget):
@@ -4053,10 +3938,6 @@ func (s *session) registerHot(column, bar layout.Rect) {
 			id = hotID(kindQuota, quotaTarget)
 		}
 
-		if hit.Checkpoints {
-			id = hotID(kindCheckpoints, checkpointsTarget)
-		}
-
 		if hit.Agents {
 			id = hotID(kindAgents, agentsTarget)
 		}
@@ -4974,14 +4855,13 @@ func (s *session) reportInput(input string) bool {
 
 const (
 	// contextReportTitle is the first row of the report screen the crush extension opens for a typed /context.
-	contextReportTitle     = "Context"
-	quotaReportTitle       = "Quota"
-	checkpointsReportTitle = "Checkpoints"
-	agentsReportTitle      = "Agents"
-	todoReportTitle        = "To-Do"
-	prunedReportTitle      = "Pruned Results"
-	sessionsReportTitle    = "Sessions"
-	minReportLines         = 2 // the title row and the close marker
+	contextReportTitle  = "Context"
+	quotaReportTitle    = "Quota"
+	agentsReportTitle   = "Agents"
+	todoReportTitle     = "To-Do"
+	prunedReportTitle   = "Pruned Results"
+	sessionsReportTitle = "Sessions"
+	minReportLines      = 2 // the title row and the close marker
 )
 
 // reportTitle is the title of an overlay that is one of the extension's report screens or overlay markers, ""
@@ -4995,7 +4875,7 @@ func reportTitle(o fe.Overlay) string {
 
 	switch title {
 	case contextReportTitle, report.TitleTools, report.TitleCost, report.TitlePrompts,
-		quotaReportTitle, checkpointsReportTitle, agentsReportTitle, todoReportTitle,
+		quotaReportTitle, agentsReportTitle, todoReportTitle,
 		prunedReportTitle, sessionsReportTitle:
 	default:
 		return ""
@@ -5051,8 +4931,6 @@ func openMarkerOverlay(s *session, title string) {
 		s.openReport(title)
 	case quotaReportTitle:
 		s.openQuota()
-	case checkpointsReportTitle:
-		s.openCheckpoints()
 	case agentsReportTitle:
 		s.openAgents()
 	case todoReportTitle:
@@ -6485,7 +6363,6 @@ const (
 	viewerKeys
 	viewerContext
 	viewerQuota
-	viewerCheckpoints
 	viewerAgents
 	viewerPruned
 	viewerTodo
@@ -6534,15 +6411,6 @@ func (s *session) viewerOf(kind viewerKind) (viewer, bool) {
 
 			return s.quota.Render(s.palette, s.dialogArea(), hot())
 		}}, true
-	case viewerCheckpoints:
-		return viewer{
-			Keys: s.checkpointsInput, Scroll: &s.checkpoints, Click: s.checkpointsClick,
-			Render: func() dialog.Block {
-				s.syncCheckpoints()
-
-				return s.checkpoints.Render(s.palette, s.dialogArea(), hot())
-			},
-		}, true
 	case viewerAgents:
 		return viewer{Keys: s.agentsInput, Scroll: &s.agents, Click: s.agentsClick, Render: func() dialog.Block {
 			s.syncAgents()

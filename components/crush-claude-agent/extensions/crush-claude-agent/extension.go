@@ -846,7 +846,7 @@ type TabField = settingspage.Field
 const (
 	typeBool, typeString = "bool", "string"
 	pageTitle            = "Claude Code"
-	tabOrder             = 70 // after pig-crush's own tabs and the Pruning, Checkpoints and Agents pages
+	tabOrder             = 70 // after pig-crush's own tabs and the Pruning and Agents pages
 )
 
 // settingsAnnouncer announces the page when a session starts and whenever it is asked for (the crush extension may

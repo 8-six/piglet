@@ -156,12 +156,6 @@ func OpensContext(input string) bool {
 	return chord(input, "c")
 }
 
-// OpensCheckpoints reports whether input is ctrl+shift+k, which toggles the Checkpoints overlay where the terminal
-// sends it (kitty keyboard protocol).
-func OpensCheckpoints(input string) bool {
-	return chord(input, "k")
-}
-
 // OpensAgents reports whether input is ctrl+shift+a, which toggles the Agents overlay where the terminal sends it
 // (kitty keyboard protocol).
 func OpensAgents(input string) bool {
@@ -222,11 +216,10 @@ const (
 	BindContext  = "context"
 	BindQuota    = "quota"
 
-	BindCheckpoints = "checkpoints"
-	BindAgents      = "agents"
-	BindPruned      = "pruned"
-	BindTodo        = "todo"
-	BindKeybinds    = "keybinds"
+	BindAgents   = "agents"
+	BindPruned   = "pruned"
+	BindTodo     = "todo"
+	BindKeybinds = "keybinds"
 )
 
 // Bindings is the one table of keys and mouse gestures: the keybinds overlay draws it, and every key of Bind and every
@@ -242,7 +235,6 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	},
 	{Category: CategoryOverlays, Keys: "ctrl+shift+c", Desc: "context", ID: BindContext},
 	{Category: CategoryOverlays, Keys: "ctrl+shift+u", Desc: "quota", ID: BindQuota},
-	{Category: CategoryOverlays, Keys: "ctrl+shift+k", Desc: "checkpoints", ID: BindCheckpoints},
 	{Category: CategoryOverlays, Keys: "ctrl+shift+a", Desc: "agents", ID: BindAgents},
 	{Category: CategoryOverlays, Keys: "ctrl+shift+r", Desc: "pruned results", ID: BindPruned},
 	{Category: CategoryOverlays, Keys: "ctrl+shift+t", Desc: "to-do list", ID: BindTodo},
@@ -290,7 +282,6 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	{Category: CategoryDialogs, Keys: "enter", Desc: "edit a setting"},
 	{Category: CategoryDialogs, Keys: "ctrl+r", Desc: "reset a setting to default"},
 	{Category: CategoryDialogs, Keys: "j/k", Desc: "scroll viewers"},
-	{Category: CategoryDialogs, Keys: "u / r / s", Desc: "undo / redo / restore in the Checkpoints overlay"},
 	{Category: CategoryDialogs, Keys: "m / x", Desc: "switch mode / stop a run in the Agents overlay"},
 	{Category: CategoryDialogs, Keys: "p or alt+p", Desc: "pin or unpin the model (alt+p while filtering)"},
 	{Category: CategoryDialogs, Keys: "type", Desc: "filter the list"},

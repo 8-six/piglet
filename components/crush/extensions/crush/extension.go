@@ -631,7 +631,7 @@ func sessionsDelete(ctx sdk.Context, id string) error {
 		return fmt.Errorf("delete session %q: %w (%s)", id, err, deleteNote)
 	}
 
-	err = removeSessionSidecars(agentDir, id, path)
+	err = removeSessionSidecars(agentDir, path)
 	if err != nil {
 		return fmt.Errorf("session %q removed; clean its sidecars: %w (%s)", id, err, deleteNote)
 	}
@@ -670,8 +670,8 @@ func sessionDeletable(id, path, current string) error {
 	return nil
 }
 
-// removeSessionSidecars removes the session's live file, its .items directory and its checkpoints store.
-func removeSessionSidecars(agentDir, id, sessionPath string) error {
+// removeSessionSidecars removes the session's live file and its .items directory.
+func removeSessionSidecars(agentDir, sessionPath string) error {
 	live := livePath(agentDir, sessionPath)
 
 	var errs []error
@@ -688,13 +688,6 @@ func removeSessionSidecars(agentDir, id, sessionPath string) error {
 		if err != nil {
 			errs = append(errs, fmt.Errorf("remove live items %s: %w", dir, err))
 		}
-	}
-
-	dir := filepath.Join(agentDir, "pig-crush", "checkpoints", id)
-
-	err := os.RemoveAll(dir)
-	if err != nil {
-		errs = append(errs, fmt.Errorf("remove checkpoints %s: %w", dir, err))
 	}
 
 	return errors.Join(errs...)
@@ -1209,10 +1202,6 @@ const (
 	settingsChannel = settingspage.Channel
 	settingsRequest = settingspage.Request
 
-	// checkpoints publishes its list on checkpointsChannel.
-	checkpointsChannel = "pig-crush:checkpoints"
-	checkpointsRequest = "pig-crush:checkpoints:request"
-
 	// crush-agents publishes its modes and subagent runs on agentsChannel.
 	agentsChannel = "pig-crush:agents"
 	agentsRequest = "pig-crush:agents:request"
@@ -1240,19 +1229,17 @@ func (s *state) listen(ctx sdk.Context) {
 }
 
 // listenRelayed follows what other extensions publish for the live file: the reports of crush-cache-aware-prune,
-// checkpoints and crush-agents, and the pages for /settings.
+// crush-agents and crush-goal, and the pages for /settings.
 func (s *state) listenRelayed(ctx sdk.Context) {
 	s.on(ctx, pruneChannel, func(data any) error { return s.storeRaw(&s.prune, "prune report", data) })
-	s.on(ctx, checkpointsChannel, func(data any) error { return s.storeRaw(&s.checkpoints, "checkpoints report", data) })
 	s.on(ctx, agentsChannel, func(data any) error { return s.storeRaw(&s.agents, "agents report", data) })
 	s.on(ctx, goalChannel, func(data any) error { return s.storeRaw(&s.goal, "goal report", data) })
 	s.on(ctx, settingsChannel, s.storeSettingsTab)
 	// events are best effort; without the bus the panel stays empty
-	_ = ctx.Events().Emit(settingsRequest, nil)    // events are best effort; without the bus the panel stays empty
-	_ = ctx.Events().Emit(pruneRequest, nil)       // events are best effort; without the bus the panel stays empty
-	_ = ctx.Events().Emit(checkpointsRequest, nil) // events are best effort; without the bus the panel stays empty
-	_ = ctx.Events().Emit(agentsRequest, nil)      // events are best effort; without the bus the panel stays empty
-	_ = ctx.Events().Emit(goalRequest, nil)        // events are best effort; without the bus the panel stays empty
+	_ = ctx.Events().Emit(settingsRequest, nil) // events are best effort; without the bus the panel stays empty
+	_ = ctx.Events().Emit(pruneRequest, nil)    // events are best effort; without the bus the panel stays empty
+	_ = ctx.Events().Emit(agentsRequest, nil)   // events are best effort; without the bus the panel stays empty
+	_ = ctx.Events().Emit(goalRequest, nil)     // events are best effort; without the bus the panel stays empty
 }
 
 // on listens on channel; store keeps the payload and the live file is republished after it.
@@ -1504,8 +1491,6 @@ func Extension() *sdk.Extension {
 	e.Command("tools", "Every tool by source, with declaration size and calls", screenCommand(live, "Tools", toolRows))
 	e.Command("cost", "Session tokens and cost by kind", screenCommand(live, "Cost", costRows))
 	e.Command("quota", "The provider's plan usage and quota", overlayCommand(live, "Quota"))
-	e.Command("checkpoints", "Files the agent changed, with undo, redo and restore",
-		overlayCommand(live, "Checkpoints"))
 	e.Command("agents", "Primary modes and subagent runs", overlayCommand(live, "Agents"))
 	e.Command("todo", "The to-do list", overlayCommand(live, "To-Do"))
 	e.Command("pruned", "Pruned tool output available to restore", overlayCommand(live, "Pruned Results"))
@@ -1598,8 +1583,6 @@ type liveFile struct {
 	Prune json.RawMessage `json:"prune,omitempty"`
 	// SettingsTabs are the /settings pages other extensions announced, relayed as they came, sorted by order.
 	SettingsTabs []json.RawMessage `json:"settingsTabs,omitempty"`
-	// Checkpoints is the checkpoints package's report, relayed as it came (see its report type for the keys).
-	Checkpoints json.RawMessage `json:"checkpoints,omitempty"`
 	// Agents is crush-agents' report, relayed as it came (see its report type for the keys).
 	Agents json.RawMessage `json:"agents,omitempty"`
 	// Goal is crush-goal's state, relayed as it came (see its report type for the keys).
@@ -2832,7 +2815,6 @@ type state struct {
 	lsps        []lspState
 	todos       []todoItem
 	prune       json.RawMessage
-	checkpoints json.RawMessage
 	agents      json.RawMessage
 	goal        json.RawMessage
 	tabs        map[string]settingsTab // by id
@@ -2893,7 +2875,7 @@ func (s *state) write(ctx sdk.Context) {
 
 	s.mu.Lock()
 	live := liveFile{
-		Prune: s.prune, Checkpoints: s.checkpoints, Agents: s.agents, Goal: s.goal,
+		Prune: s.prune, Agents: s.agents, Goal: s.goal,
 		SettingsTabs: s.settingsTabs(),
 		Quota:        s.quotaRaw(provider), LSPs: s.lsps, MCPs: prompt.mcps(), Skills: prompt.skills,
 		Todos: s.todos, Git: s.git,

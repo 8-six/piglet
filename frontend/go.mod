@@ -8,7 +8,6 @@ require (
 	charm.land/lipgloss/v2 v2.0.6
 	github.com/Pi-in-Go/PiG/extensions/sdk v0.9.5
 	github.com/alecthomas/chroma/v2 v2.14.0
-	github.com/aymanbagabas/go-udiff v0.4.1
 	github.com/charmbracelet/x/ansi v0.11.9
 	github.com/charmbracelet/x/term v0.2.2
 )
