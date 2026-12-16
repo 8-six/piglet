@@ -5402,7 +5402,6 @@ func writeFileAtomic(dir, target string, contents []byte) error {
 		return fmt.Errorf("create %s: %w", dir, err)
 	}
 
-	//nolint:gosec // G302: the CLI's own file mode stays, so Claude Code can read it
 	err = os.Chmod(dir, stateDirMode)
 	if err != nil {
 		return fmt.Errorf("restrict %s: %w", dir, err)
