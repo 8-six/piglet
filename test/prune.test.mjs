@@ -19,6 +19,8 @@ function start(width, height, flags = '') {
     writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
     mkdirSync(join(dir, 'agent', 'pig-crush'));
     writeFileSync(join(dir, 'agent', 'pig-crush', 'prune.json'), JSON.stringify({ compress: { enabled: true } }));
+    writeFileSync(join(dir, 'work', 'big-one.txt'), bigText('ONE'));
+    writeFileSync(join(dir, 'work', 'big-two.txt'), bigText('TWO'));
   }
   const env = {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
@@ -33,6 +35,29 @@ function start(width, height, flags = '') {
 }
 
 const compress = (ids, summary) => `Run: ext tool crush_compress ${JSON.stringify({ tool_call_ids: ids, summary })}`;
+const readFile = (path) => `Run: ext tool read ${JSON.stringify({ path })}`;
+const projectFile = () => join(dir, 'work', '.pi', 'crush-cache-aware-prune.json');
+
+function bigText(name) {
+  return Array.from({ length: 100 }, (_, i) => `${name}-${String(i).padStart(3, '0')} `.padEnd(90, 'x')).join('\n') + `\nEND-${name}\n`;
+}
+
+const ask = async (prompt, marker) => {
+  type(prompt);
+  await sleep(150);
+  enter();
+  await until('the prompt to be submitted', () => !rows().some((row) => row.includes(`> ${prompt.slice(0, 24)}`)));
+  await until(marker, () => screen().includes(marker), 30_000);
+  await sleep(300);
+};
+
+const command = async (text) => {
+  type(text);
+  await sleep(200);
+  enter();
+  await until(`${text} to submit`, () => !rows().some((row) => row.includes(`> ${text}`)));
+  await sleep(300);
+};
 
 describe('prune', () => {
   before(async () => {
@@ -41,6 +66,10 @@ describe('prune', () => {
     await sleep(1500);
   });
   after(stop);
+
+  it('checks every protected tool against the running session registry', async () => {
+    assert.ok(!screen().includes('protected tools are not registered'), screen());
+  });
 
   it('completes prune arguments', async () => {
     type('/prune ');
@@ -64,7 +93,9 @@ describe('prune', () => {
   it('relays its figures and its settings page into the live file', async () => {
     await until('the prune report', () => liveFiles().length === 1 && liveState().prune?.enabled === true, 30_000);
     const live = liveState();
-    assert.equal(live.prune.cap.maxTokens, 350000);
+    assert.equal(live.prune.cap.maxTokens, 128000 - 16384);
+    assert.equal(live.prune.cap.window, 128000);
+    assert.equal(live.prune.cap.active, true);
     assert.equal(live.prune.compress.enabled, true);
     const page = live.settingsTabs.find((tab) => tab.id === 'crush-cache-aware-prune');
     assert.ok(page, 'the Pruning page is relayed');
@@ -73,8 +104,13 @@ describe('prune', () => {
     assert.ok(page.groups.every((group) => group.fields.every((field) => field.help && field.default !== undefined)));
   });
 
+  it('reads two files so compression has real tool calls', async () => {
+    await ask(readFile('big-one.txt'), 'END-ONE');
+    await ask(readFile('big-two.txt'), 'END-TWO');
+  });
+
   it('draws a compress call as a compact block with its summary', async () => {
-    const prompt = compress(['call-1', 'call-2'], 'kept the paths');
+    const prompt = compress(['call_test_faux_1', 'call_test_faux_2'], 'kept the paths');
     type(prompt);
     await until('the compress prompt', () => screen().includes('Run: ext tool crush_compress') && screen().includes('kept the paths'));
     enter();
@@ -87,5 +123,20 @@ describe('prune', () => {
   it('counts the compressed outputs in the report', async () => {
     await until('the count', () => liveState().prune?.compress?.results === 2, 30_000);
     assert.equal(liveState().prune.applied.results.compress, 2);
+  });
+
+  it('warns on reload about unregistered protected tools and invalid settings', async () => {
+    const project = projectFile();
+    mkdirSync(dirname(project), { recursive: true });
+    writeFileSync(project, JSON.stringify({ protect: { tools: ['ghost_tool'] } }));
+    await command('/prune reload');
+    await until('the missing protected tool warning',
+      () => screen().includes('protected tools are not registered: ghost_tool'), 30_000);
+    writeFileSync(project, JSON.stringify({ enabled: 'yes' }));
+    await command('/prune reload');
+    await until('the invalid settings warning', () => screen().includes('must be true or false'), 30_000);
+    await until('the reported settings error',
+      () => liveState().prune?.settings?.errors?.some((text) => text.includes('enabled')), 30_000);
+    writeFileSync(project, JSON.stringify({}));
   });
 });

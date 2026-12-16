@@ -13,6 +13,7 @@ import (
 
 	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/keys"
+	"github.com/8-six/pig-crush/frontend/states"
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
@@ -108,8 +109,12 @@ func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog
 		hints = detailHints
 	}
 
+	if !v.Data.Usable() {
+		hints = []dialog.Hint{dialog.HintClose}
+	}
+
 	lines := dialog.Render(palette, width, dialog.Frame{
-		Title: "Quota", TitleInfo: v.titleInfo(palette), Parts: v.Visible(palette, layout.lines, text, gutter),
+		Title: "Quota", Meta: v.titleInfo(palette), Parts: v.Visible(palette, layout.lines, text, gutter),
 		Help: dialog.HelpLine(palette, hints, width-dialog.BorderCells),
 	})
 	x, y := dialog.Place("", area, width, len(lines))
@@ -212,7 +217,7 @@ func (v *View) seriesDetail(palette style.Palette) []string {
 }
 
 func kv(palette style.Palette, key, value string, keyWidth int) string {
-	return palette.Fg(style.FgMoreSubtle, pad(key, keyWidth)) + " " + palette.Fg(style.FgBase, value)
+	return dialog.KeyValue(palette, key, value, keyWidth)
 }
 
 const kvWidth = 10
@@ -385,10 +390,6 @@ type pageRow struct {
 	focusable bool
 }
 
-// noQuota is the page when the provider published no figures, in words.
-const noQuota = "No quota data yet. Turn on a provider's fetch in the Crush settings, " +
-	"or install an extension that publishes it."
-
 func sectionTitle(section string) string {
 	switch section {
 	case SectionWindows:
@@ -409,7 +410,8 @@ func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 	var layout pageLayout
 
 	if !v.Data.Usable() {
-		layout.lines = dialog.Wrap(palette, style.FgMostSubtle, noQuota, text)
+		layout.lines = states.Empty(palette, "No quota data yet",
+			"Turn on a provider's fetch in the Crush settings, or install an extension that publishes it.", text)
 
 		return layout
 	}
@@ -646,8 +648,19 @@ func (d *Data) Sections() []string {
 	return out
 }
 
-// Title is a provider id as a name: "openai-codex" reads "Openai Codex".
+//nolint:gochecknoglobals // fixed display names
+var providerNames = map[string]string{
+	"openai-codex": "OpenAI Codex", "openai": "OpenAI", "anthropic": "Anthropic", "openrouter": "OpenRouter",
+	"kimi-coding": "Kimi Code", "zai": "Z.ai", "xai": "xAI", "ollama-cloud": "Ollama Cloud",
+	"opencode-go": "OpenCode Go", "synthetic": "Synthetic", "commandcode": "CommandCode", "claude": "Claude",
+}
+
+// Title is a provider id as a display name: "openai-codex" reads "OpenAI Codex", and an unknown id is title-cased.
 func Title(id string) string {
+	if name, ok := providerNames[id]; ok {
+		return name
+	}
+
 	words := strings.FieldsFunc(id, func(r rune) bool { return r == '-' || r == '_' })
 	for i, w := range words {
 		words[i] = strings.ToUpper(w[:1]) + w[1:]
@@ -738,7 +751,7 @@ func (v *View) historyRows(palette style.Palette, text int) []pageRow {
 		}
 
 		width := min(sparkMax, max(1, text-focusMarkWidth-kvWidth-len(last)-2)) //nolint:mnd // the gaps
-		line := palette.Fg(style.FgMoreSubtle, pad(s.Label, kvWidth)) + " " + style.Sparkline(palette, values, width) +
+		line := palette.Fg(style.TextMuted, pad(s.Label, kvWidth)) + " " + style.Sparkline(palette, values, width) +
 			" " + palette.Fg(style.FgBase, last)
 
 		rows = append(rows, pageRow{text: line, focusable: true})

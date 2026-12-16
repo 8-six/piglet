@@ -13,8 +13,11 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/pig-crush/frontend/hints"
 	"github.com/8-six/pig-crush/frontend/keys"
+	"github.com/8-six/pig-crush/frontend/states"
 	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/pig-crush/frontend/truncate"
 )
 
 // Choice is a dialog of one filterable list the frontend owns, such as the model overlay.
@@ -55,7 +58,7 @@ func (m *Modal) Confirm(palette style.Palette, id string, c Confirm, area Area) 
 		m.id, m.scroll = id, Scroll{}
 	}
 
-	width := max(0, min(MaxWidth, area.W))
+	width := frameWidth(area)
 	inner := max(0, width-BorderCells)
 	text := Wrap(palette, style.FgBase, c.Text, max(1, inner-padCells))
 
@@ -66,8 +69,14 @@ func (m *Modal) Confirm(palette style.Palette, id string, c Confirm, area Area) 
 	parts := append([]string{""}, text...)
 	parts = append(parts, "")
 
+	confirmKey := ""
+	if len(c.Hints) > 0 {
+		confirmKey = c.Hints[0].Key
+	}
+
 	lines := Render(palette, width, Frame{
-		Title: c.Title, Parts: parts, Help: HelpLine(palette, c.Hints, inner),
+		Title: c.Title, TitleToken: style.Error, Parts: parts,
+		Help: helpLineWithKey(palette, c.Hints, inner, confirmKey, style.Error),
 	})
 
 	x, y := Place("", area, width, len(lines))
@@ -103,7 +112,7 @@ func (d *Depth) Reset() { d.level = 0 }
 
 const (
 	// MaxWidth is the widest standard dialog, border included.
-	MaxWidth = 70
+	MaxWidth = 76
 	// MaxHeight is the tallest standard dialog, border included.
 	MaxHeight = 20
 
@@ -111,6 +120,8 @@ const (
 	BorderCells = 2
 	// FrameTop is the rows above a titled frame's body: the top border, the title and a blank row.
 	FrameTop = 3
+
+	frameInset = 4 // cells a dialog keeps free on both sides of its area
 
 	halves   = 2 // centring divides the free room by this
 	padCells = 2 // one cell of padding on each side of a title, row or help line
@@ -123,8 +134,11 @@ type Area struct {
 
 // Frame is the content of one dialog; every part is already painted and no wider than the inner width.
 type Frame struct {
-	Title string
-	// TitleInfo sits right of the title, such as the tab radios; it is dropped when it does not fit.
+	Title      string
+	TitleToken style.Token // title colour; Primary when empty
+	// Meta sits right-aligned in the title row after the diagonal hatch, such as scroll percent or progress.
+	Meta string
+	// TitleInfo is the older name for Meta, kept for callers not yet moved.
 	TitleInfo string
 	Parts     []string
 	Help      string
@@ -132,6 +146,10 @@ type Frame struct {
 
 // TitleLine is the title, a space and the diagonal fill up to width cells, the fill running from primary to secondary.
 func TitleLine(palette style.Palette, title string, width int) string {
+	return titleLineWithToken(palette, title, width, style.Primary)
+}
+
+func titleLineWithToken(palette style.Palette, title string, width int, token style.Token) string {
 	if ansi.StringWidth(title) > width {
 		return ansi.Truncate(title, width, style.Ellipsis)
 	}
@@ -141,7 +159,7 @@ func TitleLine(palette style.Palette, title string, width int) string {
 		return title
 	}
 
-	return title + " " + palette.Gradient(style.Primary, style.Secondary, strings.Repeat(style.Diagonal, fill))
+	return title + " " + palette.Gradient(token, style.Secondary, strings.Repeat(style.Diagonal, fill))
 }
 
 // Render draws f in a frame width cells wide, border included, and returns its rows.
@@ -183,15 +201,33 @@ func Render(palette style.Palette, width int, f Frame) []string {
 // titleRow pads the title by one cell on each side, as Crush does.
 func titleRow(palette style.Palette, f Frame, inner int) string {
 	room := max(0, inner-padCells)
-	info := f.TitleInfo
+	meta := f.Meta
 
-	if info != "" && ansi.StringWidth(f.Title)+1+ansi.StringWidth(info) > room {
-		info = ""
+	if meta == "" {
+		meta = f.TitleInfo
 	}
 
-	title := palette.Fg(style.Primary, f.Title)
+	if meta != "" && ansi.StringWidth(f.Title)+1+ansi.StringWidth(meta) > room {
+		meta = ""
+	}
 
-	return " " + TitleLine(palette, title, max(0, room-ansi.StringWidth(info))) + info + " "
+	token := f.TitleToken
+	if token == "" {
+		token = style.Primary
+	}
+
+	title := palette.Fg(token, f.Title)
+	line := titleLineWithToken(palette, title, max(0, room-ansi.StringWidth(meta)), token)
+
+	if meta != "" {
+		if ansi.StringWidth(line) < room-ansi.StringWidth(meta) {
+			line += strings.Repeat(" ", max(0, room-ansi.StringWidth(meta)-ansi.StringWidth(line)))
+		}
+
+		line += meta
+	}
+
+	return " " + PadTo(line, room) + " "
 }
 
 // PadTo cuts or pads row to exactly width cells.
@@ -261,11 +297,14 @@ const (
 // Size is a viewer overlay's width and height in area: 80% of it, at most MaxViewerWidth wide and never wider than the
 // area's column.
 func Size(area Area) (width, height int) {
-	width = min(area.W, MaxViewerWidth, max(area.W*viewerShare/percent, 1))
+	width = frameWidth(area)
 	height = max(min(area.Rows, viewerChrome+1), area.Rows*viewerShare/percent)
 
 	return width, height
 }
+
+// frameWidth is the shared overlay width: min(76, pane-4) cells, border included, never negative.
+func frameWidth(area Area) int { return max(0, min(MaxWidth, area.W-frameInset)) }
 
 // FitView is how many rows of a body of total rows an overlay shows in a screen height tall: all of them when they fit,
 // so a short body makes a short dialog, and no more than the screen allows.
@@ -388,52 +427,30 @@ var (
 	HintPin    = Hint{"p", "pin"}
 )
 
-// HelpLine is the one footer builder of every overlay: the key in bold, its label dim, the pairs joined by "•", one
-// cell of padding on each side.
-func HelpLine(palette style.Palette, hints []Hint, width int) string {
-	line, keptEsc := pack(palette, hints, width)
-	if keptEsc {
-		return line
-	}
-
-	for i, hint := range hints {
-		if hint.Key == keyEsc {
-			reordered := append([]Hint{hint}, append(append([]Hint{}, hints[:i]...), hints[i+1:]...)...)
-			line, _ = pack(palette, reordered, width)
-
-			break
-		}
-	}
-
-	return line
+// HelpLine is the one footer builder of every overlay: it hands the hint bindings to bubbles' help.Model, keeping
+// esc close/back visible first when the row is narrow, with one cell of padding on the left.
+func HelpLine(palette style.Palette, list []Hint, width int) string {
+	return helpLineWithKey(palette, list, width, "", "")
 }
 
-// pack reports whether esc is in the result, true when there is no esc to keep.
-func pack(palette style.Palette, hints []Hint, width int) (line string, keptEsc bool) {
-	room := max(0, width-padCells)
-	sep := " " + style.Bullet + " "
-	used := 0
+// helpLineWithKey is HelpLine with an optional key painted in token, used by the destructive confirm's yes key.
+func helpLineWithKey(palette style.Palette, list []Hint, width int, key string, token style.Token) string {
+	items := make([]hints.Item, len(list))
 
-	var parts []string
-
-	for _, hint := range hints {
-		need := ansi.StringWidth(hint.Key + " " + hint.Desc)
-		if len(parts) > 0 {
-			need += ansi.StringWidth(sep)
-		}
-
-		if used+need > room {
-			break
-		}
-
-		parts = append(parts, palette.Bold(style.FgMoreSubtle, hint.Key)+" "+palette.Fg(style.FgMostSubtle, hint.Desc))
-		used += need
+	for i, hint := range list {
+		items[i] = hints.Item{Key: hint.Key, Desc: hint.Desc}
 	}
 
-	dropped := hints[len(parts):]
-	keptEsc = !slices.ContainsFunc(dropped, func(h Hint) bool { return h.Key == keyEsc })
+	kept := hints.Fit(items, max(0, width-padCells), true)
+	keyTokens := make([]style.Token, len(kept))
 
-	return " " + strings.Join(parts, " "+palette.Fg(style.Separator, style.Bullet)+" "), keptEsc
+	for i, hint := range kept {
+		if key != "" && hint.Key == key {
+			keyTokens[i] = token
+		}
+	}
+
+	return " " + hints.RenderTokens(palette, kept, keyTokens)
 }
 
 // Input is the text of an input row with its cursor and selection, in runes.
@@ -465,10 +482,10 @@ func (in Input) view(palette style.Palette, width int) string {
 
 		switch {
 		case i == cursor && from == to:
-			_, _ = out.WriteString("\x1b[7m" + cell + "\x1b[27m") // writes to a [strings.Builder] cannot fail
+			_, _ = out.WriteString(style.Reverse(cell)) // writes to a [strings.Builder] cannot fail
 		case i >= from && i < to:
 			// Writes to a [strings.Builder] cannot fail.
-			_, _ = out.WriteString(palette.Fill(style.Primary, style.OnPrimary, cell))
+			_, _ = out.WriteString(palette.Fill(style.SelBg, style.SelFg, cell))
 		case i < len(runes):
 			_, _ = out.WriteString(palette.Fg(style.FgBase, cell)) // writes to a [strings.Builder] cannot fail
 		default:
@@ -604,7 +621,7 @@ func Overlay(palette style.Palette, o fe.Overlay, area Area) Block {
 		return Block{Lines: o.Lines, X: x, Y: y}
 	}
 
-	width := min(area.W, max(o.Width, widest(o.Lines))+BorderCells)
+	width := min(frameWidth(area), max(o.Width, widest(o.Lines))+BorderCells)
 	lines := Render(palette, width, Frame{Parts: o.Lines})
 	x, y := Place(o.Anchor, area, width, len(lines))
 
@@ -624,7 +641,12 @@ func widest(lines []string) int {
 func HighlightRow(palette style.Palette, row string, width int, focused, hovered bool) string { //nolint:revive
 	row = PadRight(row, width)
 	if focused {
-		return palette.Fill(style.Primary, style.OnPrimary, ansi.Strip(row))
+		plain := ansi.Strip(row)
+		if plain == "" {
+			return palette.Fill(style.SelBg, style.SelFg, style.ListCursor)
+		}
+
+		return palette.Fill(style.SelBg, style.SelFg, style.ListCursor+plain[1:])
 	}
 
 	if hovered {
@@ -638,12 +660,12 @@ func HighlightRow(palette style.Palette, row string, width int, focused, hovered
 func SectionHeader(palette style.Palette, title string, width int) string {
 	rule := strings.Repeat(style.SectionSeparator, max(0, width-ansi.StringWidth(title)-1))
 
-	return palette.Bold(style.FgBase, title+" ") + palette.Fg(style.Separator, rule)
+	return palette.Bold(style.TextMuted, title+" ") + palette.Fg(style.Separator, rule)
 }
 
 // KeyValue is a detail line: the key dim in a column of keyWidth cells, then the value.
 func KeyValue(palette style.Palette, key, value string, keyWidth int) string {
-	return palette.Fg(style.FgMoreSubtle, PadRight(key, keyWidth)) + " " + palette.Fg(style.FgBase, value)
+	return palette.Fg(style.TextMuted, PadRight(key, keyWidth)) + " " + palette.Fg(style.Text, value)
 }
 
 // PadRight is s padded with spaces to width cells; a longer s stays.
@@ -657,16 +679,77 @@ func PadLeft(s string, width int) string {
 }
 
 // Cut is s cut to width cells with an ellipsis.
-func Cut(s string, width int) string { return ansi.Truncate(s, max(width, 0), style.Ellipsis) }
+func Cut(s string, width int) string { return truncate.End(s, width) }
 
-// ValueLine is a label on the left and a value on the right edge of width cells, the gap filled with dim dots.
-func ValueLine(palette style.Palette, label, value string, width int, color style.Token) string {
-	value = ansi.Truncate(value, max(width-BorderCells, 0), style.Ellipsis)
-	label = ansi.Truncate(label, max(width-ansi.StringWidth(value)-BorderCells, 0), style.Ellipsis)
-	dots := max(width-ansi.StringWidth(label)-ansi.StringWidth(value)-1, 0)
+// ValueLines lays a label and value in width cells. When the value fits, the label sits on the left, the value on the
+// right edge, and dim dots fill the gap. When it does not, the row wraps under the label: the first word(s) after the
+// label and dots and the rest on full-width lines below its left edge. Every line is at most width cells.
+func ValueLines(palette style.Palette, label, value string, width int, color style.Token) []string {
+	if width <= 0 {
+		return nil
+	}
 
-	return palette.Fg(style.FgMoreSubtle, label) + " " +
-		palette.Fg(style.Separator, strings.Repeat(style.DetailSeparator, dots)) + palette.Fg(color, value)
+	labelWidth := ansi.StringWidth(label)
+	valueWidth := ansi.StringWidth(value)
+
+	if labelWidth+1+valueWidth <= width {
+		dots := max(width-labelWidth-valueWidth-1, 0)
+
+		return []string{palette.Fg(style.FgMoreSubtle, label) + " " +
+			palette.Fg(style.Separator, strings.Repeat(style.DetailSeparator, dots)) + palette.Fg(color, value)}
+	}
+
+	const firstLeader = 2 // a space after the label and at least one dot
+
+	firstWidth := width - labelWidth - firstLeader
+
+	head, rest := splitFirstWord(value, firstWidth)
+	if firstWidth < 1 || head == "" {
+		label = ansi.Truncate(label, width, style.Ellipsis)
+		lines := []string{palette.Fg(style.FgMoreSubtle, label)}
+
+		for line := range strings.SplitSeq(ansi.Wrap(value, width, ""), "\n") {
+			lines = append(lines, palette.Fg(color, line))
+		}
+
+		return lines
+	}
+
+	dots := width - labelWidth - 1 - ansi.StringWidth(head)
+	lines := []string{palette.Fg(style.FgMoreSubtle, label) + " " +
+		palette.Fg(style.Separator, strings.Repeat(style.DetailSeparator, dots)) + palette.Fg(color, head)}
+
+	if rest != "" {
+		for line := range strings.SplitSeq(ansi.Wrap(rest, width, ""), "\n") {
+			lines = append(lines, palette.Fg(color, line))
+		}
+	}
+
+	return lines
+}
+
+// splitFirstWord takes the longest leading words of value that fit in width cells and returns the rest.
+func splitFirstWord(value string, width int) (head, rest string) {
+	words := strings.Fields(value)
+
+	used := 0
+	n := 0
+
+	for i, word := range words {
+		need := ansi.StringWidth(word)
+		if i > 0 {
+			need++
+		}
+
+		if used+need > width {
+			break
+		}
+
+		used += need
+		n = i + 1
+	}
+
+	return strings.Join(words[:n], " "), strings.Join(words[n:], " ")
 }
 
 // Pane is the scrolling window of an overlay page drawn as prepared lines, shared by the overlays that lay their pages
@@ -835,6 +918,10 @@ type Modal struct {
 
 // Selector draws a PiG selector as Crush's picker dialog, centred in area.
 func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area Area) Block {
+	if sel.Confirm != "" {
+		return m.confirmSelector(palette, id, sel, area)
+	}
+
 	list := make([]Row, 0, len(sel.Items))
 	ids := make([]string, 0, len(sel.Items))
 
@@ -847,19 +934,42 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area
 	}
 
 	selected := slices.IndexFunc(sel.Items, func(item fe.SelectorItem) bool { return item.ID == sel.Selected })
-	hints := []Hint{HintChoose, {KeyEnter, "select"}}
 
+	helpHints := []Hint{HintChoose, {KeyEnter, "select"}}
 	if len(sel.Tabs) >= minTabs {
-		hints = append(hints, Hint{"tab", "switch"})
+		helpHints = append(helpHints, Hint{"tab", "switch"})
 	}
 
-	hints = append(hints, HintClose)
+	helpHints = append(helpHints, HintClose)
 
 	return m.picker(palette, id, permission(palette, picker{
 		node: id, ids: ids, title: sel.Title, info: radios(palette, sel.Tabs, sel.Tab), heading: notes(palette, sel),
 		searchable: sel.Searchable, query: sel.Query, rows: list, selected: selected, loading: sel.Loading,
-		hints: hints,
+		hints: helpHints,
 	}), area)
+}
+
+// confirmSelector draws PiG's yes/no confirm selector through the one confirm dialog: destructive title, y confirm key
+// in Error and n cancel, matching the session delete confirmation.
+func (m *Modal) confirmSelector(palette style.Palette, id string, sel fe.Selector, area Area) Block {
+	var parts []string
+
+	for _, text := range []string{sel.Description, sel.Confirm} {
+		text = strings.TrimSpace(text)
+		if text != "" && !slices.Contains(parts, text) {
+			parts = append(parts, text)
+		}
+	}
+
+	title := sel.Title
+	if title == "" {
+		title = "Confirm"
+	}
+
+	return m.Confirm(palette, id, Confirm{
+		Title: title, Text: strings.Join(parts, "\n\n"),
+		Hints: []Hint{{Key: "y", Desc: "confirm"}, {Key: "n", Desc: "cancel"}},
+	}, area)
 }
 
 // Settings draws PiG's settings list the same way, each value in the info column, centred in area.
@@ -903,7 +1013,7 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 		m.id, m.scroll = id, Scroll{}
 	}
 
-	width := max(0, min(MaxWidth, area.W))
+	width := frameWidth(area)
 	inner := max(0, width-BorderCells)
 
 	space := chromeNoInput
@@ -964,7 +1074,7 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 
 	switch {
 	case p.loading && len(p.rows) == 0:
-		parts = append(parts, palette.Fg(style.FgMostSubtle, " "+style.Spinner+" Loading"))
+		parts = append(parts, " "+states.Loading(palette, style.Spinner, "Loading"))
 		parts = append(parts, blankRows(height-1)...)
 	case len(p.rows) == 0:
 		parts = append(parts, palette.Fg(style.FgMostSubtle, " No matches."))
@@ -1053,7 +1163,7 @@ func (m *Modal) filter(palette style.Palette, query string, width int) string {
 	if in.Text == "" {
 		hint := ansi.Truncate(palette.Fg(style.FgMostSubtle, placeholder), max(0, width-promptCells-cursorCells), "")
 
-		return prompt + "\x1b[7m \x1b[27m" + hint
+		return prompt + style.Reverse(" ") + hint
 	}
 
 	return prompt + in.view(palette, max(0, width-promptCells))
@@ -1127,7 +1237,7 @@ func (m *Modal) Prompt(palette style.Palette, id string, p Prompt, area Area) Bl
 		m.id, m.scroll = id, Scroll{}
 	}
 
-	width := max(0, min(MaxWidth, area.W))
+	width := frameWidth(area)
 	inner := max(0, width-BorderCells)
 	row := " " + palette.Fg(style.Primary, ">") + " " + p.Input.view(palette, max(0, inner-promptCells))
 	lines := Render(palette, width, Frame{
@@ -1143,6 +1253,8 @@ func (m *Modal) Prompt(palette style.Palette, id string, p Prompt, area Area) Bl
 type Row struct {
 	Title, Info string
 	Modified    bool
+	// Current marks the active or current item: a ● indicator replaces the leading space, or follows ▸ when selected.
+	Current bool
 	// Header marks a noninteractive section label.
 	Header bool
 	// InfoTag is a dim marker inserted after the first word of Info when it fits, or after a one-word Info.
@@ -1263,13 +1375,27 @@ func (r Row) paint(palette style.Palette, width int, state rowState) string {
 		title = ansi.Truncate(title, room, style.Ellipsis) + marker
 	}
 
-	title, info, gap := split(title, info, width)
+	lead := " "
 
 	if state == focused {
-		return palette.Fill(style.Primary, style.OnPrimary, " "+title+strings.Repeat(" ", gap)+info+" ")
+		lead = style.ListCursor + " "
 	}
 
-	return " " + title + strings.Repeat(" ", gap) + info + " "
+	if r.Current {
+		if state == focused {
+			lead = style.ListCursor + " " + style.StatusDot + " "
+		} else {
+			lead = style.StatusDot + " "
+		}
+	}
+
+	title, info, gap := split(title, info, max(0, width-ansi.StringWidth(lead)+1))
+
+	if state == focused {
+		return palette.Fill(style.SelBg, style.SelFg, lead+title+strings.Repeat(" ", gap)+info+" ")
+	}
+
+	return lead + title + strings.Repeat(" ", gap) + info + " "
 }
 
 // taggedInfo inserts the marker only when the entire detail still fits.
@@ -1355,7 +1481,7 @@ func (r Row) subtle(palette style.Palette, s string) string {
 		return palette.FgHover(style.FgMostSubtle, s)
 	}
 
-	return palette.Fg(style.FgMostSubtle, s)
+	return palette.Fg(style.TextMuted, s)
 }
 
 // underline marks the runes at the given indexes; indexes cut off by truncation are ignored.
@@ -1368,7 +1494,7 @@ func underline(text string, indexes []int) string {
 
 	for i, r := range []rune(text) {
 		if slices.Contains(indexes, i) {
-			_, _ = out.WriteString("\x1b[4m" + string(r) + "\x1b[24m") // writes to a [strings.Builder] cannot fail
+			_, _ = out.WriteString(style.Underline(string(r))) // writes to a [strings.Builder] cannot fail
 
 			continue
 		}
@@ -1447,9 +1573,11 @@ type Tabs struct {
 	Status string // a line under the tabs, such as a validation error; "" for none
 	// Note is a dim line under the tabs while there is no Status, such as the help of the picked row; "" for none.
 	Note string
-	// OnTabs gives the keys to the tab strip: the open tab is filled and the rows recede with no selected row.
+	// OnTabs gives the keys to the tab strip: the open tab is focused and the rows recede with no selected row.
 	OnTabs bool
-	Hints  []Hint
+	// Done marks tabs already completed, such as answered ask questions; they carry a ✓ prefix.
+	Done  map[int]bool
+	Hints []Hint
 }
 
 // Tabs draws t as Crush's picker dialog with a tab strip under the title, centred in area.
@@ -1459,19 +1587,18 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, area Area) Block 
 		ids[i] = strconv.Itoa(i)
 	}
 
-	width := max(0, min(MaxWidth, area.W)-BorderCells)
-	strip, spans := tabStripWindow(palette, t.Names, t.Current, t.OnTabs, width, m.TabHover)
+	width := max(0, frameWidth(area)-BorderCells)
+	strip, spans := TabStrip(palette, t.Names, t.Current, t.Done, t.OnTabs, width, m.TabHover)
 	heading := []string{strip}
 
-	var below []string
+	statusToken := style.FgMostSubtle
+	description := t.Note
 
-	switch {
-	case t.Status != "":
-		below = noteLines(palette, style.Warning, t.Status, width)
-	case t.Note != "":
-		below = noteLines(palette, style.FgMostSubtle, t.Note, width)
-	default:
+	if t.Status != "" {
+		statusToken, description = style.Warning, t.Status
 	}
+
+	below := descriptionBox(palette, description, width, statusToken)
 
 	query := ""
 	m.Query = t.Filter
@@ -1508,9 +1635,11 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, area Area) Block 
 	return block
 }
 
-// tabStripWindow keeps complete labels around the active tab and returns their painted cell spans.
-func tabStripWindow( //nolint:cyclop,funlen,gocognit // window selection and painting must share the same cell positions
-	palette style.Palette, names []string, current int, focused bool, width int, hover string,
+// TabStrip is Crush's one tab component: the active tab is Accent and underlined, done tabs carry a ✓ prefix,
+// overflow shows ‹ or ›, and complete labels stay around the active tab. It returns the painted line and each tab's
+// cell span.
+func TabStrip( //nolint:cyclop,funlen,gocognit // window selection and painting must share the same cell positions
+	palette style.Palette, names []string, current int, done map[int]bool, _ bool, width int, hover string,
 ) (string, [][2]int) {
 	spans := make([][2]int, len(names))
 	if len(names) == 0 || width <= 0 {
@@ -1589,18 +1718,22 @@ func tabStripWindow( //nolint:cyclop,funlen,gocognit // window selection and pai
 		}
 
 		available := max(0, width-column-reserve)
-		label := ansi.Truncate(" "+names[i]+" ", available, style.Ellipsis)
+		text := " " + names[i] + " "
+
+		if done[i] {
+			text = " " + style.Check + " " + names[i] + " "
+		}
+
+		label := ansi.Truncate(text, available, style.Ellipsis)
 		begin := column
 
 		switch {
-		case i == current && focused:
-			label = palette.Fill(style.Primary, style.OnPrimary, label)
 		case i == current:
-			label = "\x1b[4m" + palette.Fg(style.Primary, label) + "\x1b[24m"
+			label = style.Underline(palette.Bold(style.Accent, label))
 		case hover == strconv.Itoa(i):
-			label = palette.FgHover(style.FgSubtle, label)
+			label = palette.FgHover(style.Text, label)
 		default:
-			label = palette.Fg(style.FgSubtle, label)
+			label = palette.Fg(style.TextMuted, label)
 		}
 
 		write(label)
@@ -1618,15 +1751,79 @@ func tabStripWindow( //nolint:cyclop,funlen,gocognit // window selection and pai
 	return out.String(), spans
 }
 
-// noteLines wraps a status or help line to width cells, one cell in from the border on every row.
-func noteLines(palette style.Palette, token style.Token, text string, width int) []string {
-	rows := Wrap(palette, token, text, max(width-1, 1))
+// DescriptionLines is the fixed height of a settings description area.
+const DescriptionLines = 3
 
-	for i := range rows {
-		rows[i] = " " + rows[i]
+// descriptionBox is the fixed three-line description under a settings list, separated from it by a rule. Text wraps
+// under its label, preserving its beginning, and path tokens too wide for the box are middle-truncated.
+func descriptionBox(palette style.Palette, text string, width int, token style.Token) []string {
+	inner := max(width-padCells, 1)
+	rows := wrapDescription(palette, token, text, inner)
+
+	out := make([]string, 0, DescriptionLines+1)
+	out = append(out, " "+palette.Fg(style.Separator, strings.Repeat(style.SectionSeparator, max(width-padCells, 0))))
+
+	for i := range DescriptionLines {
+		line := ""
+		if i < len(rows) {
+			line = rows[i]
+			if i == DescriptionLines-1 && len(rows) > DescriptionLines {
+				line = truncate.End(ansi.Strip(line)+style.Ellipsis, inner)
+				line = palette.Fg(token, line)
+			}
+		}
+
+		out = append(out, " "+PadTo(line, inner))
 	}
 
-	return rows
+	return out
+}
+
+// wrapDescription wraps text at word boundaries to width cells, middle-truncating path tokens that cannot fit and
+// ending overlong words with an ellipsis.
+//
+//nolint:gocognit // word wrapping, path truncation and line flushing in one small helper
+func wrapDescription(palette style.Palette, token style.Token, text string, width int) []string {
+	var out []string
+
+	for paragraph := range strings.SplitSeq(strings.TrimSpace(text), "\n") {
+		current := ""
+
+		flush := func() {
+			if current != "" {
+				out = append(out, palette.Fg(token, current))
+				current = ""
+			}
+		}
+
+		for word := range strings.FieldsSeq(paragraph) {
+			if ansi.StringWidth(word) > width {
+				if strings.ContainsAny(word, `/\\`) {
+					word = truncate.Path(word, width)
+				} else {
+					word = truncate.End(word, width)
+				}
+			}
+
+			if current == "" {
+				current = word
+
+				continue
+			}
+
+			if ansi.StringWidth(current)+1+ansi.StringWidth(word) <= width {
+				current += " " + word
+			} else {
+				flush()
+
+				current = word
+			}
+		}
+
+		flush()
+	}
+
+	return out
 }
 
 // Wrap lays s out at word boundaries, at most width cells per row, painted in token.

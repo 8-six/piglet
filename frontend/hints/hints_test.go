@@ -1,0 +1,27 @@
+package hints
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/pig-crush/frontend/style"
+)
+
+func TestRenderAndFit(t *testing.T) {
+	palette := style.Palette{style.TextMuted: "#b9b7c4", style.TextSubtle: "#9693a3"}
+	rendered := Render(palette, []Item{{"enter", "send"}, {keyEsc, "close"}})
+	plain := ansi.Strip(rendered)
+
+	if !strings.Contains(plain, "enter send • esc close") {
+		t.Fatalf("rendered = %q", plain)
+	}
+
+	items := []Item{{"a", "one"}, {"b", "two"}, {keyEsc, "close"}}
+	chosen := Fit(items, 17, true)
+
+	if len(chosen) != 2 || chosen[0].Key != keyEsc {
+		t.Fatalf("kept esc not first: %#v", chosen)
+	}
+}

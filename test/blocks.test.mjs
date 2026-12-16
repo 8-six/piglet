@@ -117,7 +117,7 @@ describe('tool blocks', () => {
     type('Run: bash long output');
     await sleep(150);
     enter();
-    await until('the hint', has('… (20 lines hidden) [click or space to expand]'), 30_000);
+    await until('the hint', has('… 20 more lines · space to expand'), 30_000);
     assert.ok(!screen().includes(' · ok in'), screen());
   });
 
@@ -227,7 +227,9 @@ describe('model overlay', () => {
     type(command);
     await sleep(500);
     enter();
-    await until(`our ${title} overlay`, () => has(title)() || (enter(), false), 10_000);
+    await sleep(500);
+    if (!has(title)()) enter(); // the autocomplete may take the first Enter first
+    await until(`our ${title} overlay`, has(title), 10_000);
   }
 
   it('draws a bare /model as our overlay, with groups and the current mark, and esc gives the editor back', async () => {

@@ -64,11 +64,11 @@ describe('sidebar', () => {
     start(140, 50, fixture);
     await until('the usage block', () => screen().includes('CACHE'), 60_000);
     const side = sidebarRows(140).join('\n');
-    for (const want of ['CONTEXT', '█', '░', 'SPEED', '19.7 tok/s', 'CACHE', '% hit']) {
+    for (const want of ['CONTEXT', '█', '░', 'SPEED', '20 tok/s', 'CACHE', '% hit']) {
       assert.ok(side.includes(want), `${want} missing\n${side}`);
     }
     assert.ok(!/^\s*Usage ─/m.test(side), side);
-    for (const hidden of ['avg 56.2', 'peak 125', 'read 23.9M', 'idle']) {
+    for (const hidden of ['avg 56 tok/s', 'peak 125 tok/s', 'read 23.9M', 'idle']) {
       assert.ok(!side.includes(hidden), `${hidden} shows before the click\n${side}`);
     }
     assert.ok(side.indexOf('CONTEXT') > side.indexOf('work'), 'the usage block sits below the path');
@@ -81,10 +81,10 @@ describe('sidebar', () => {
     click('CACHE');
     await until('the cache details', () => screen().includes('read 23.9M'));
     assert.ok(screen().includes('write 0') && screen().includes('idle'), screen());
-    assert.ok(!screen().includes('avg 56.2'), 'SPEED stays folded');
+    assert.ok(!screen().includes('avg 56 tok/s'), 'SPEED stays folded');
     click('SPEED');
-    await until('the speed details', () => screen().includes('avg 56.2'));
-    assert.ok(screen().includes('peak 125') && screen().includes('out 2.7k'), screen());
+    await until('the speed details', () => screen().includes('avg 56 tok/s'));
+    assert.ok(screen().includes('peak 125 tok/s') && screen().includes('out 2.7k'), screen());
     assert.ok(!screen().includes('New Session'), screen());
   });
 
@@ -96,7 +96,7 @@ describe('sidebar', () => {
     });
     await until('the card', () => screen().includes('read 23.9M'), 60_000);
     const side = sidebarRows(140).join('\n');
-    for (const want of ['CONTEXT', 'SPEED', 'CACHE', 'avg 56.2', 'peak 125', 'read 23.9M', 'new 282k']) {
+    for (const want of ['CONTEXT', 'SPEED', 'CACHE', 'avg 56 tok/s', 'peak 125 tok/s', 'read 23.9M', 'new 282k']) {
       assert.ok(side.includes(want), `${want} missing\n${side}`);
     }
   });
@@ -120,6 +120,33 @@ describe('sidebar', () => {
     await until('folded once', () => !screen().includes('review'));
     await sleep(700);
     assert.ok(!screen().includes('review'), 'a double click folds once and does not unfold again');
+  });
+
+  it('folds LSPs and MCPs headers and leaves their rows read-only', async () => {
+    start(140, 50, fixture);
+    await until('the MCP section', () => screen().includes('MCPs ─'), 60_000);
+    const click = (text) => {
+      const row = rowOf(text);
+      const column = rows()[row - 1].indexOf(text) + 1;
+      type(`\x1b[<0;${column};${row}M`);
+      type(`\x1b[<0;${column};${row}m`);
+    };
+    click('filesystem');
+    await sleep(500);
+    assert.ok(!screen().includes('MCP & LSP'), screen());
+    assert.ok(!screen().includes('esc close'), screen());
+    click('MCPs ─');
+    await until('MCPs folded', () => !screen().includes('filesystem') && screen().includes('MCPs ─'));
+    assert.ok(screen().includes('gopls'), 'LSPs stay open');
+    await sleep(600);
+    click('MCPs ─');
+    await until('MCPs unfolded', () => screen().includes('filesystem'));
+    await sleep(600);
+    click('LSPs ─');
+    await until('LSPs folded', () => !screen().includes('gopls') && screen().includes('LSPs ─'));
+    await sleep(600);
+    click('LSPs ─');
+    await until('LSPs unfolded', () => screen().includes('gopls'));
   });
 
   it('lists the sections and never Modified Files', async () => {
@@ -147,7 +174,7 @@ describe('sidebar', () => {
     start(140, 50);
     await until('the skills section', () => screen().includes('Skills'), 60_000);
     assert.ok(!screen().includes('Plan usage'), screen());
-    assert.ok(screen().split('None').length >= 4, screen());
+    assert.ok(screen().split('none').length >= 4, screen());
   });
 
   it('keeps the sidebar within 40 columns of the right edge', async () => {
@@ -187,12 +214,11 @@ describe('sidebar', () => {
       type(`\x1b[<0;${column};${header}m`);
     };
     click();
-    await until('folded', () => !screen().includes('\u25b2 commit') && screen().includes('Skills \u2500'));
+    await until('folded', () => !screen().includes('\u25b2 commit') && screen().includes('\u25b8 Skills \u2500'));
     assert.ok(screen().includes('gopls'), 'other sections stay open');
-    assert.ok(!/[\u25b6\u25bc\u25b8\u25be\u2192]/.test(rows()[header - 1]), 'no arrow on the header');
     await sleep(500);
     click();
-    await until('unfolded', () => screen().includes('\u25b2 commit'));
+    await until('unfolded', () => screen().includes('\u25b2 commit') && screen().includes('\u25be Skills \u2500'));
   });
 
   it('hides the sidebar in compact mode and shows the details in the header', async () => {

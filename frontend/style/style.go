@@ -7,7 +7,6 @@ import (
 	"maps"
 	"math"
 	"slices"
-	"strconv"
 	"strings"
 	"sync"
 
@@ -18,15 +17,17 @@ import (
 	"github.com/alecthomas/chroma/v2"
 	chromastyles "github.com/alecthomas/chroma/v2/styles"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/pig-crush/frontend/format"
 )
 
 // Percent thresholds at which a limit turns to the warning and the error colour; Crush flags context use above 80.
 const (
 	WarnPercent = 80
-	HotPercent  = 90
+	HotPercent  = 95
 )
 
-// LimitToken is the colour of a limit that is percent used: calm until it nears the limit.
+// LimitToken is the colour of a limit that is percent used: Accent below 80%, Warning from 80%, Error from 95%.
 func LimitToken(percent float64) Token {
 	switch {
 	case percent >= HotPercent:
@@ -34,7 +35,7 @@ func LimitToken(percent float64) Token {
 	case percent >= WarnPercent:
 		return Warning
 	default:
-		return Success
+		return Accent
 	}
 }
 
@@ -50,47 +51,14 @@ const (
 	rounding  = 0.5
 )
 
-const (
-	thousand = 1_000
-	million  = 1_000_000
-)
+// Compact writes a token count with format.Tokens: 950, 12.3k, 1.2M.
+func Compact(n int) string { return format.Tokens(n) }
 
-// Compact writes a token count the short way: 282, 27.6k, 23.9M.
-func Compact(n int) string {
-	switch {
-	case n >= million:
-		return trimZero(fmt.Sprintf("%.1f", float64(n)/million)) + "M"
-	case n >= 100*thousand:
-		return fmt.Sprintf("%dk", n/thousand)
-	case n >= thousand:
-		return trimZero(fmt.Sprintf("%.1f", float64(n)/thousand)) + "k"
-	default:
-		return strconv.Itoa(n)
-	}
-}
+// Short writes a token count with format.Tokens: 842, 1.1k, 127.1k, 272k, 1.2M.
+func Short(n int) string { return format.Tokens(n) }
 
-func trimZero(s string) string { return strings.TrimSuffix(s, ".0") }
-
-// Short writes a token count with one decimal from a thousand up: 842, 1.1k, 127.1k, 272k, 1.2M.
-func Short(n int) string {
-	switch {
-	case n >= million:
-		return trimZero(fmt.Sprintf("%.1f", float64(n)/million)) + "M"
-	case n >= thousand:
-		return trimZero(fmt.Sprintf("%.1f", float64(n)/thousand)) + "k"
-	default:
-		return strconv.Itoa(n)
-	}
-}
-
-// Percent writes a percentage: 47%, and 0.4% for a share under one.
-func Percent(p float64) string {
-	if p > 0 && p < 1 {
-		return fmt.Sprintf("%.1f%%", p)
-	}
-
-	return fmt.Sprintf("%.0f%%", p)
-}
+// Percent writes a percentage with format.Percent: 47%, and <1% for a positive share under one.
+func Percent(p float64) string { return format.Percent(p) }
 
 // ruleWidth is the cells of a horizontal rule; indent the cells of list nesting and code block margin.
 const (
@@ -231,16 +199,19 @@ func hexOf(hex string) *string {
 // Glyphs Crush draws with: the single-purpose marker runes of the frontend, each named for the kind of thing it marks.
 const (
 	FocusMarker    = "›"
+	ListCursor     = "▸"
+	FoldOpen       = "▾" // a section header's fold state: open
+	FoldClosed     = "▸" // a section header's fold state: folded
 	PreviousMarker = "‹"
 	GitBehind      = "⇣"
 	GitAhead       = "⇡"
 	StatusDot      = "●" // a status, coloured by it, and the separator of the quota windows
-	ToolSuccess    = "✓"
-	ToolError      = "×"
+	ToolSuccess    = StatusSuccessGlyph
+	ToolError      = StatusFailedGlyph
 
 	ModelIcon = "◇"
 	Times     = "×" // the multiplication sign in the cost report
-	Check     = "✓"
+	Check     = StatusSuccessGlyph
 	StarOn    = "★"
 	StarOff   = "☆"
 	Spinner   = "⋯"
@@ -257,17 +228,17 @@ const (
 	ScrollbarThumb = "┃"
 	ScrollbarTrack = "│"
 
-	RadioOn  = "◉"
-	RadioOff = "○"
+	RadioOn  = StatusCurrentGlyph
+	RadioOff = StatusPendingGlyph
 
-	TodoDone       = "✓"
-	TodoPending    = "•"
-	TodoInProgress = "→"
+	TodoDone       = StatusSuccessGlyph
+	TodoPending    = StatusPendingGlyph
+	TodoInProgress = StatusRunningGlyph
 
 	SkillIcon   = "▲"
 	Ellipsis    = "…"
-	WarningIcon = "⚠"
-	ErrorIcon   = "×" // before an LSP's error count, as WarningIcon before its warning count
+	WarningIcon = StatusWarningGlyph
+	ErrorIcon   = StatusFailedGlyph // before an LSP's error count, as WarningIcon before its warning count
 	ImageIcon   = "▣"
 	TextIcon    = "≡"
 	Minus       = "−"
@@ -754,30 +725,42 @@ func Sparkline(p Palette, samples []float64, width int) string {
 // Token is a Crush colour name.
 type Token string
 
-// Crush colour tokens.
+// Crush colour tokens. The design-pattern names are canonical; the older names stay aliases so existing screens and
+// extensions keep compiling while they move to the canonical set.
 const (
-	Primary        Token = "primary"
-	Secondary      Token = "secondary"
-	FgBase         Token = "fgBase"
-	FgSubtle       Token = "fgSubtle"
-	FgMoreSubtle   Token = "fgMoreSubtle"
+	Text        Token = "text"
+	TextMuted   Token = "textMuted"
+	TextSubtle  Token = "textSubtle"
+	Accent      Token = "accent"
+	Info        Token = "info"
+	Success     Token = "success"
+	Warning     Token = "warning"
+	Error       Token = "error"
+	Border      Token = "border"
+	BorderFocus Token = "borderFocus"
+	Surface     Token = "surface"
+	SelBg       Token = "selBg"
+	SelFg       Token = "selFg"
+	Chip        Token = "chip"
+
+	Primary              = Accent
+	Secondary            = Border
+	FgBase               = Text
+	FgSubtle             = TextMuted
+	FgMoreSubtle         = TextSubtle
 	FgMostSubtle   Token = "fgMostSubtle"
 	OnPrimary      Token = "onPrimary"
 	BgBase         Token = "bgBase"
-	BgMostVisible  Token = "bgMostVisible"
+	BgMostVisible        = SelBg
 	BgLessVisible  Token = "bgLessVisible"
-	BgLeastVisible Token = "bgLeastVisible"
+	BgLeastVisible       = Surface
 	Separator      Token = "separator"
 
-	Success           Token = "success"
 	SuccessMoreSubtle Token = "successMoreSubtle"
 	SuccessMostSubtle Token = "successMostSubtle"
-	Error             Token = "error"
-	Destructive       Token = "destructive"
+	Destructive             = Error
 	DestructiveSubtle Token = "destructiveSubtle"
-	Warning           Token = "warning"
 	WarningSubtle     Token = "warningSubtle"
-	Info              Token = "info"
 	InfoMoreSubtle    Token = "infoMoreSubtle"
 	InfoMostSubtle    Token = "infoMostSubtle"
 
@@ -790,13 +773,15 @@ const (
 
 // roles is the one place Crush tokens meet PiG theme tokens.
 var roles = map[Token]string{ //nolint:gochecknoglobals // the one token table
-	Primary: "accent", Secondary: "border", FgBase: "text", FgSubtle: "muted", FgMoreSubtle: "dim",
-	FgMostSubtle: "thinkingOff", OnPrimary: "pageBg", BgBase: "pageBg", BgMostVisible: "selectedBg",
-	BgLessVisible: "toolPendingBg", BgLeastVisible: "cardBg", Separator: "borderMuted", Success: "success",
-	SuccessMoreSubtle: "toolDiffAdded", SuccessMostSubtle: "toolSuccessBg", Error: "error", Destructive: "error",
-	DestructiveSubtle: "toolErrorBg", Warning: "warning", WarningSubtle: "searchMatchBg", Info: "mdLink",
-	InfoMoreSubtle: "thinkingLow", InfoMostSubtle: "infoBg", DiffAdded: "toolDiffAdded", DiffRemoved: "toolDiffRemoved",
-	DiffContext: "toolDiffContext",
+	Text: "text", TextMuted: "muted", TextSubtle: "dim", FgMostSubtle: "dim", Accent: "accent",
+	Info: "mdLink", Success: "success", Warning: "warning", Error: "error",
+	Border: "border", BorderFocus: "borderAccent", Surface: "cardBg",
+	SelBg: "selectedBg", SelFg: "text", Chip: "accent",
+	OnPrimary: "pageBg", BgBase: "pageBg", BgLessVisible: "toolPendingBg", Separator: "borderMuted",
+	SuccessMoreSubtle: "toolDiffAdded", SuccessMostSubtle: "toolSuccessBg",
+	DestructiveSubtle: "toolErrorBg", WarningSubtle: "searchMatchBg",
+	InfoMoreSubtle: "thinkingLow", InfoMostSubtle: "infoBg",
+	DiffAdded: "toolDiffAdded", DiffRemoved: "toolDiffRemoved", DiffContext: "toolDiffContext",
 }
 
 // Palette holds each Crush token as "#rrggbb". A token the theme leaves at the terminal's colour is absent.
@@ -804,18 +789,11 @@ type Palette map[Token]string
 
 // Resolve builds the palette of a theme; a nil theme gives an empty palette.
 func Resolve(theme *fe.Theme) Palette {
-	palette := Palette{}
 	if theme == nil {
-		return palette
+		return Palette{}
 	}
 
-	for token, role := range roles {
-		if hex, ok := theme.Colors[role]; ok {
-			palette[token] = hex
-		}
-	}
-
-	return palette
+	return NewStyles(theme).Palette
 }
 
 // Color returns the token's "#rrggbb", or "" for the terminal's own colour.

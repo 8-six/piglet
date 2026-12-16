@@ -2,7 +2,6 @@
 package agents
 
 import (
-	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -11,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/pig-crush/frontend/dialog"
+	"github.com/8-six/pig-crush/frontend/format"
 	"github.com/8-six/pig-crush/frontend/keys"
 	"github.com/8-six/pig-crush/frontend/modelpicker"
 	"github.com/8-six/pig-crush/frontend/style"
@@ -89,7 +89,7 @@ func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog
 	v.Reveal(page.itemLine, v.Cursor)
 
 	lines := dialog.Render(palette, width, dialog.Frame{
-		Title: "Agents", TitleInfo: v.titleInfo(palette), Parts: v.Visible(palette, page.lines, text, pad),
+		Title: "Agents", Meta: v.titleInfo(palette), Parts: v.Visible(palette, page.lines, text, pad),
 		Help: dialog.HelpLine(palette, v.hints(), width-dialog.BorderCells),
 	})
 	x, y := dialog.Place("", area, width, len(lines))
@@ -609,6 +609,11 @@ func (v *View) listLines(palette style.Palette, text, hover int) layout {
 	}
 
 	modesHeader := false
+	idWidth := idMin
+
+	for _, r := range v.Data.Runs {
+		idWidth = max(idWidth, ansi.StringWidth(r.ID))
+	}
 
 	for i, it := range items {
 		if !it.isRun && !modesHeader {
@@ -618,7 +623,7 @@ func (v *View) listLines(palette style.Palette, text, hover int) layout {
 			put(dialog.SectionHeader(palette, "Agents", text), -1)
 		}
 
-		put(v.row(palette, it, text, i == v.Cursor, i == hover), i)
+		put(v.row(palette, it, text, idWidth, i == v.Cursor, i == hover), i)
 	}
 
 	if len(v.Data.Modes) == 0 {
@@ -633,10 +638,10 @@ func (v *View) listLines(palette style.Palette, text, hover int) layout {
 }
 
 // row is one run or one mode, the focus mark first.
-func (v *View) row(palette style.Palette, it item, text int, focused, hovered bool) string {
+func (v *View) row(palette style.Palette, it item, text, idWidth int, focused, hovered bool) string {
 	var row string
 	if it.isRun {
-		row = v.runRow(palette, it.run, text-markCell)
+		row = v.runRow(palette, it.run, text-markCell, idWidth)
 	} else {
 		row = modeRow(palette, it.mode, text-markCell)
 	}
@@ -644,17 +649,20 @@ func (v *View) row(palette style.Palette, it item, text int, focused, hovered bo
 	return dialog.HighlightRow(palette, "  "+row, text, focused, hovered)
 }
 
-// runRow is "● id  task  status  tokens  time", the task taking the room the columns leave.
-func (v *View) runRow(palette style.Palette, r Run, room int) string {
-	status := palette.Fg(statusToken(r.Status), dialog.PadRight(r.Status, statCell))
+// runRow is "● id  task  status  tokens  time", the task taking the room the columns leave; idWidth keeps the columns
+// aligned when run ids differ in length.
+func (v *View) runRow(palette style.Palette, r Run, room, idWidth int) string {
+	status := palette.Fg(style.Status(r.Status).Token, dialog.PadRight(r.Status, statCell))
 	tokens := palette.Fg(style.FgMoreSubtle, dialog.PadLeft(Tokens(r.Tokens), tokCell))
 	elapsed := palette.Fg(style.FgMoreSubtle, dialog.PadLeft(elapsedText(v, r), timeCell))
-	id := palette.Fg(style.FgSubtle, dialog.PadRight(r.ID, idMin))
+	id := palette.Fg(style.FgSubtle, dialog.PadRight(r.ID, idWidth))
 
-	fixed := 2 + idMin + 1 + statCell + 1 + tokCell + 1 + timeCell + 1
+	fixed := 2 + idWidth + 1 + statCell + 1 + tokCell + 1 + timeCell + 1
 	task := dialog.PadRight(dialog.Cut(r.Description, max(room-fixed, 0)), max(room-fixed, 0))
 
-	return palette.Fg(statusToken(r.Status), style.StatusDot) + " " + id + " " + palette.Fg(style.FgBase, task) +
+	spec := style.Status(r.Status)
+
+	return palette.Fg(spec.Token, spec.Glyph) + " " + id + " " + palette.Fg(style.FgBase, task) +
 		" " + status + " " + tokens + " " + elapsed
 }
 
@@ -663,7 +671,7 @@ func elapsedText(v *View, r Run) string {
 		return ""
 	}
 
-	return Duration(r.Elapsed(v.Now))
+	return format.Duration(r.Elapsed(v.Now))
 }
 
 // modeRow is "name  role  description", the active mode marked.
@@ -680,22 +688,6 @@ func modeRow(palette style.Palette, m Mode, room int) string {
 	desc := palette.Fg(style.FgMoreSubtle, dialog.Cut(m.Description, max(room-left, 0)))
 
 	return name + " " + role + " " + desc + active
-}
-
-// statusToken is the colour of a run's status; the glyph is the same for all.
-func statusToken(status string) style.Token {
-	switch status {
-	case Running:
-		return style.Info
-	case Done:
-		return style.Success
-	case Failed:
-		return style.Error
-	case Queued:
-		return style.Warning
-	default:
-		return style.FgMostSubtle
-	}
 }
 
 // hits names the item rows in view; a detail page has none.
@@ -716,34 +708,13 @@ func Plural(n int, noun string) string {
 	return strconv.Itoa(n) + " " + noun + "s"
 }
 
-// Duration is d as 45s, 3m12s or 1h05m.
-func Duration(d time.Duration) string {
-	d = d.Round(time.Second)
-
-	switch {
-	case d < time.Minute:
-		return strconv.Itoa(int(d/time.Second)) + "s"
-	case d < time.Hour:
-		return fmt.Sprintf("%dm%02ds", int(d/time.Minute), int(d%time.Minute/time.Second))
-	default:
-		return fmt.Sprintf("%dh%02dm", int(d/time.Hour), int(d%time.Hour/time.Minute))
-	}
-}
-
-const thousand = 1000
-
 // Tokens is a token count as 512, 12.3k or 1.2M; "" for none.
 func Tokens(n int) string {
-	switch {
-	case n <= 0:
+	if n <= 0 {
 		return ""
-	case n >= thousand*thousand:
-		return fmt.Sprintf("%.1fM", float64(n)/(thousand*thousand))
-	case n >= thousand:
-		return fmt.Sprintf("%.1fk", float64(n)/thousand)
-	default:
-		return strconv.Itoa(n)
 	}
+
+	return format.Tokens(n)
 }
 
 // ModelName is the model without its provider, "default" when the run inherits it, with the thinking level after a dot.

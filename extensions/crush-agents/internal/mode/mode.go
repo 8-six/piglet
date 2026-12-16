@@ -226,7 +226,7 @@ type Mode struct {
 	// ToolPolicy preserves action-specific legacy tool list restrictions.
 	ToolPolicy permission.Policy
 
-	// Permission are the mode's permission rules, applied after the settings'.
+	// Permission are the mode's permission rules, a tightening overlay on the base policy.
 	Permission permission.Policy
 	// MaxTurns bounds a subagent's turns; 0 is the settings' limit.
 	MaxTurns int

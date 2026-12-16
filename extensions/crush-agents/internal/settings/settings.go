@@ -1,5 +1,5 @@
 // Package settings reads the crush-agents options: the global file the /settings page edits, then the workspace's file,
-// whose values win. Permission rules of both are kept, the project's after the global ones.
+// whose values win.
 package settings
 
 import (
@@ -10,8 +10,6 @@ import (
 	"path/filepath"
 
 	"gopkg.in/yaml.v3"
-
-	"github.com/8-six/pig-crush/extensions/crush-agents/internal/permission"
 )
 
 // GlobalPath is the global file under agentDir, the file the /settings page edits.
@@ -59,41 +57,12 @@ func Load(paths ...string) (Settings, error) {
 	return s, errors.Join(errs...)
 }
 
-// merge applies one file. JSON is YAML, so one parser reads both and keeps the order of permission rules.
+// merge applies one file. JSON is YAML, so one parser reads both; keys the file omits keep their earlier value.
 func merge(s *Settings, data []byte, source string) error {
-	var doc yaml.Node
-
-	err := yaml.Unmarshal(data, &doc)
+	err := yaml.Unmarshal(data, s)
 	if err != nil {
 		return fmt.Errorf("%s: %w", source, err)
 	}
-
-	if len(doc.Content) == 0 {
-		return nil
-	}
-
-	root := doc.Content[0]
-
-	err = root.Decode(s)
-	if err != nil {
-		return fmt.Errorf("%s: %w", source, err)
-	}
-
-	var raw struct {
-		Permission yaml.Node `yaml:"permission"`
-	}
-
-	err = root.Decode(&raw)
-	if err != nil {
-		return fmt.Errorf("%s: %w", source, err)
-	}
-
-	policy, err := permission.FromNode(&raw.Permission, source)
-	if err != nil {
-		return err
-	}
-
-	s.Permission = s.Permission.Then(policy)
 
 	return nil
 }
@@ -119,9 +88,6 @@ type Settings struct {
 
 	Subagents Subagents `yaml:"subagents"`
 	Worktrees Worktrees `yaml:"worktrees"`
-
-	// Permission is read separately to keep the rule order; see Load.
-	Permission permission.Policy `yaml:"-"`
 }
 
 // Subagents configures the crush_agent tool.

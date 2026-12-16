@@ -231,8 +231,6 @@ func (b *Bridge) consumeRaw(
 		return false
 	}
 
-	b.holdForPi(ctx, q, frame)
-
 	if ctx.Err() != nil || q.isAbandoned() {
 		return true
 	}
@@ -284,9 +282,6 @@ func (b *Bridge) consumeFrame(
 	ctx context.Context, host Host, q *QueryContext, frame map[string]any, res *consumeResult,
 ) (stop bool) {
 	typ := str(frame[keyType])
-	if typ == kindUser && topLevel(frame) {
-		b.answerWebCalls(frame)
-	}
 
 	// Lifecycle frames come before the currentPiStream gate: everything below it is content, which has nowhere to go
 	// once a turn ended on a tool call.
@@ -612,7 +607,7 @@ func (r *freshRun) prepare(ctx context.Context) *sdk.ModelEventStream {
 	b := r.b
 	// Resolved first: an unaccountable system prompt fails this query before anything is claimed or reset, leaving no
 	// half-built query behind.
-	r.tools = resolveMcpTools(r.piContext, b.deps.Config.Provider.EnabledWebTools())
+	r.tools = resolveMcpTools(r.piContext)
 
 	failed := r.resolvePromptAppend()
 	if failed != nil {
@@ -932,7 +927,7 @@ func (r *freshRun) spawnOptions() (ccproto.Options, ccproto.Handlers) { //nolint
 		// hooks, apiKeyHelper, env and plugins, and Claude Code trusts the workspace when it isn't interactive, so they
 		// would run with no prompt.
 		SettingSourcesSet: true, SettingSources: []string{"user"},
-		Tools: r.tools.builtin, ToolsSet: true, PermissionMode: "bypassPermissions", IncludePartialMessages: true,
+		Tools: []string{}, ToolsSet: true, PermissionMode: "bypassPermissions", IncludePartialMessages: true,
 		Settings: settings, DebugFile: debugFile, AppendSystemPrompt: r.systemPromptAppend, ExtraArgs: extraArgs,
 	}
 
@@ -1735,9 +1730,6 @@ type Bridge struct {
 	syncLocks map[string]*sync.Mutex
 	// historyRewritten holds the pi session ids pi rewrote (compact, tree) since their last query.
 	historyRewritten map[string]struct{}
-	// webCalls are the web tool calls handed to pi and not handed back yet, by tool use id.
-	webMu    sync.Mutex
-	webCalls map[string]*webCall
 	// contexts are the live queries armStaleContexts marks.
 	contexts map[*QueryContext]struct{}
 	// cwds maps a pi session id to its working directory.
@@ -1782,7 +1774,7 @@ func New(d Deps) *Bridge {
 		deps: d, sessions: map[string]*SessionState{}, loaded: map[string]bool{}, known: map[string]bool{},
 		writers: map[string]<-chan struct{}{}, syncLocks: map[string]*sync.Mutex{},
 		historyRewritten: map[string]struct{}{}, contexts: map[*QueryContext]struct{}{},
-		webCalls: map[string]*webCall{}, cwds: map[string]string{}, longContext: LongContextSettings(d.Config.Provider),
+		cwds: map[string]string{}, longContext: LongContextSettings(d.Config.Provider),
 	}
 	if p := d.Config.Provider; p != nil && p.FastMode != nil {
 		b.fastMode.Store(*p.FastMode)
@@ -2125,36 +2117,23 @@ func (b *Bridge) isolatedResult(model map[string]any, reply isolatedReply) map[s
 	}
 }
 
-// mcpToolSet is the pi tools split by how Claude Code reaches them, with the name maps in both directions.
+// mcpToolSet is the pi tools served over MCP, with the name maps in both directions.
 type mcpToolSet struct {
-	// served are the pi tools served over MCP.
 	served []map[string]any
-	// builtin are the Claude Code tools standing for web tools pi lists; never nil.
-	builtin []string
 	// toSdk maps a pi tool name to the SDK's, toPi the reverse.
 	toSdk, toPi map[string]string
 }
 
-// resolveMcpTools lists the pi tools to serve over MCP, minus excludeToolName, with the name maps in both directions
-// (each under the exact and the lower-cased SDK name, as Claude sometimes lowercases it).
-func resolveMcpTools(piContext map[string]any, webTools map[string]string) mcpToolSet {
-	set := mcpToolSet{builtin: []string{}, toSdk: map[string]string{}, toPi: map[string]string{}}
+// resolveMcpTools lists the pi tools to serve over MCP, with the name maps in both directions (each under the exact
+// and the lower-cased SDK name, as Claude sometimes lowercases it).
+func resolveMcpTools(piContext map[string]any) mcpToolSet {
+	set := mcpToolSet{toSdk: map[string]string{}, toPi: map[string]string{}}
 
 	for _, raw := range list(piContext["tools"]) {
 		tool := obj(raw)
 
 		name := str(tool[keyName])
 		if tool == nil {
-			continue
-		}
-
-		if cc, ok := webTools[name]; ok {
-			set.builtin = append(set.builtin, cc)
-			set.toSdk[name] = cc
-			set.toSdk[strings.ToLower(name)] = cc
-			set.toPi[cc] = name
-			set.toPi[strings.ToLower(cc)] = name
-
 			continue
 		}
 
@@ -2868,10 +2847,7 @@ func (b *Bridge) deliverToParked(ctx context.Context, call *streamCall, parked p
 
 	b.claimCurrentPiStream(call.stream, "tool-result", resultCtx)
 	resultCtx.resetTurnState(call.model)
-	// Web tool results are Claude Code's own: nothing to deliver.
-	allResults = b.takeWebResults(resultCtx, allResults)
 	resultCtx.mu.Lock()
-	resultCtx.releaseHoldLocked()
 	bind := resultCtx.bindRunSignal
 	resultCtx.mu.Unlock()
 
@@ -3191,12 +3167,6 @@ type QueryContext struct {
 	// queued input in order.
 	pendingSteerUUIDs []string
 
-	// piToolInMessage are the API message ids that hold a pi tool call, and
-	// hiddenWebCalls the verdict per web tool_use id: true keeps the call inside Claude Code (piToolNameLocked).
-	piToolInMessage map[string]bool
-	hiddenWebCalls  map[string]bool
-	// hold is closed to wake the frame loop waiting in holdForPi; nil while none waits.
-	hold chan struct{}
 	// recording is this query's live coverage of pi's history.
 	recording *LiveRecording
 	// assistantSteps are the complete SDK blocks keyed by API message id; they survive resetTurnState and late echoes
@@ -3261,8 +3231,7 @@ type emittedStep struct {
 func newQueryContext() *QueryContext {
 	q := &QueryContext{
 		pendingToolCalls: map[string]PendingToolCall{}, pendingResults: map[string]convert.McpResult{},
-		assistantSteps: map[string]*assistantStep{}, piToolInMessage: map[string]bool{},
-		hiddenWebCalls: map[string]bool{},
+		assistantSteps: map[string]*assistantStep{},
 	}
 	q.recording, _ = NewLiveRecording(nil, nil)
 
@@ -3594,7 +3563,6 @@ func (b *Bridge) drainForAbort(q *QueryContext) {
 	}
 
 	q.releasePendingToolCalls(errOperationAborted.Error())
-	b.endWebCalls(q, errOperationAborted.Error())
 }
 
 // discardRewrittenQuery drops a Claude Code query parked at a tool boundary whose conversation pi has since rewritten
@@ -3615,7 +3583,6 @@ func (b *Bridge) discardRewrittenQuery(ctx context.Context, q *QueryContext, rea
 	q.turnToolCallIDs = []string{}
 	ps := q.promptStream
 	q.promptStream = nil
-	q.releaseHoldLocked()
 	q.mu.Unlock()
 
 	b.mu.Lock()
@@ -3632,7 +3599,6 @@ func (b *Bridge) discardRewrittenQuery(ctx context.Context, q *QueryContext, rea
 	}
 	// Settle the parked handlers before killing the CLI: one left awaiting a dead subprocess never settles.
 	q.releasePendingToolCalls(reason)
-	b.endWebCalls(q, reason)
 	b.killClient(ctx, discarded)
 	q.mu.Lock()
 	if q.currentPiStream != nil && q.turnOutput != nil {
@@ -3869,7 +3835,6 @@ func (b *Bridge) teardownQuery(ctx context.Context, q *QueryContext, client ccpr
 
 	if own {
 		q.releasePendingToolCalls("Query ended")
-		b.endWebCalls(q, "Claude Code ended before the web tool returned")
 		b.unregisterContext(q)
 	}
 
@@ -5004,7 +4969,7 @@ func (b *Bridge) tapAssistantMessage(q *QueryContext, frame, msg map[string]any)
 	}
 
 	for _, raw := range list(msg[keyContent]) {
-		if block, ok := q.stepBlockLocked(id, obj(raw)); ok {
+		if block, ok := q.stepBlockLocked(obj(raw)); ok {
 			step.content = append(step.content, block)
 		}
 	}
@@ -5014,7 +4979,7 @@ func (b *Bridge) tapAssistantMessage(q *QueryContext, frame, msg map[string]any)
 }
 
 // stepBlockLocked converts a completed SDK block to the block pi was given, ok false for kinds it never sees.
-func (q *QueryContext) stepBlockLocked(id string, block map[string]any) (converted map[string]any, ok bool) {
+func (q *QueryContext) stepBlockLocked(block map[string]any) (converted map[string]any, ok bool) {
 	switch block[keyType] {
 	case kindText:
 		text := str(block[kindText])
@@ -5025,7 +4990,7 @@ func (q *QueryContext) stepBlockLocked(id string, block map[string]any) (convert
 			keyType: kindThinking, kindThinking: block[kindThinking], keyThinkingSignature: block["signature"],
 		}, true
 	case kindToolUse:
-		name, named := q.piToolNameLocked(id, block)
+		name, named := piToolNameFor(str(block[keyName]), q.customToolNameToPi)
 		if !named {
 			return nil, false
 		}
@@ -5811,7 +5776,6 @@ func (b *Bridge) finalizeCurrentStream(q *QueryContext, stopReason string) {
 // the result on its next call.
 func (b *Bridge) endOnToolUseLocked(q *QueryContext) {
 	q.turnOutput["stopReason"] = kindToolUseCamel
-	b.expectWebCallsLocked(q)
 	b.recordAssistantEmissionLocked(q)
 	q.endStreamLocked(map[string]any{keyType: eventDone, keyReason: kindToolUseCamel, keyMessage: deepCopy(q.turnOutput)})
 }
@@ -5945,11 +5909,10 @@ func (b *Bridge) streamBlockStartLocked(q *QueryContext, event map[string]any) {
 		block := withIndex(map[string]any{keyType: kindThinking, kindThinking: "", keyThinkingSignature: ""}, event)
 		q.emitLocked("thinking_start", q.addBlockLocked(block), nil)
 	case kindToolUse:
-		piName, ok := q.piToolNameLocked(q.turnStreamMessageID, cb)
+		piName, ok := piToolNameFor(str(cb[keyName]), q.customToolNameToPi)
 		if !ok {
 			b.debugf(
-				"processStreamEvent: skipping tool_use for %s [%s], not shown to pi: CC rejects it and retries, or runs it "+
-					"itself (a web call after a pi tool call)",
+				"processStreamEvent: skipping tool_use for %s [%s], not shown to pi: CC rejects it and retries",
 				str(cb[keyName]),
 				str(cb["id"]),
 			)
@@ -6175,7 +6138,7 @@ func (b *Bridge) processAssistantMessage(q *QueryContext, frame map[string]any) 
 	b.debugf("processAssistantMessage fallback: %d blocks, types=%s", len(content), strings.Join(types, ","))
 
 	for _, raw := range content {
-		b.emitFallbackBlockLocked(q, id, obj(raw))
+		b.emitFallbackBlockLocked(q, obj(raw))
 	}
 
 	if u := obj(msg["usage"]); u != nil {
@@ -6231,7 +6194,7 @@ func (b *Bridge) keepSyntheticLocked(q *QueryContext, msg map[string]any, conten
 }
 
 // emitFallbackBlockLocked delivers one block of a non-streaming message as the events a stream would have produced.
-func (b *Bridge) emitFallbackBlockLocked(q *QueryContext, id string, block map[string]any) {
+func (b *Bridge) emitFallbackBlockLocked(q *QueryContext, block map[string]any) {
 	switch block[keyType] {
 	case kindText:
 		text := str(block[kindText])
@@ -6259,19 +6222,18 @@ func (b *Bridge) emitFallbackBlockLocked(q *QueryContext, id string, block map[s
 
 		q.emitLocked("thinking_end", idx, map[string]any{keyContent: thinking})
 	case kindToolUse:
-		b.emitFallbackToolCallLocked(q, id, block)
+		b.emitFallbackToolCallLocked(q, block)
 	default:
 		b.debugf("processAssistantMessage: unhandled block type %v", block[keyType])
 	}
 }
 
 // emitFallbackToolCallLocked delivers a tool_use block of a non-streaming message. The caller holds q.mu.
-func (b *Bridge) emitFallbackToolCallLocked(q *QueryContext, id string, block map[string]any) {
-	piName, ok := q.piToolNameLocked(id, block)
+func (b *Bridge) emitFallbackToolCallLocked(q *QueryContext, block map[string]any) {
+	piName, ok := piToolNameFor(str(block[keyName]), q.customToolNameToPi)
 	if !ok {
 		b.debugf(
-			"processAssistantMessage: skipping tool_use for %s [%s], not shown to pi: CC rejects it and retries, or runs "+
-				"it itself (a web call after a pi tool call)",
+			"processAssistantMessage: skipping tool_use for %s [%s], not shown to pi: CC rejects it and retries",
 			str(block[keyName]),
 			str(block["id"]),
 		)
@@ -7336,340 +7298,6 @@ func (b *Bridge) publishUsage(host Host, s UsageSnapshot) {
 	if err != nil {
 		b.debugf("publish usage: %v", err)
 	}
-}
-
-// provider.webTools: Claude Code's own WebSearch and WebFetch, shown to pi as calls of web_search and web_fetch. Claude
-// Code runs the call itself; pi "runs" its tool, whose only work is to wait here for Claude Code's answer
-// (AwaitWebTool). So pi renders and records an ordinary tool call and result, and a session rebuilt from pi's history
-// carries them.
-//
-// Two things differ from a pi tool served over MCP, where Claude Code parks on the handler until pi answers:
-//   - Claude Code does not wait for pi. Once it has its answer it starts the next
-//     API message while pi is still handing the result back, so the frame loop
-//     holds that message until pi's next request attaches a stream (holdForPi).
-//   - Claude Code runs a message's tools in order and parks on an MCP call before
-//     starting a web call that follows it. pi answers only once all of its tools
-//     are done, so a web call it waited on there would never return: such a call
-//     stays inside Claude Code, unseen by pi (piToolNameLocked).
-
-// WebToolResult is Claude Code's answer to a web tool call.
-type WebToolResult struct {
-	Text    string
-	IsError bool
-}
-
-// ErrNoWebCall is AwaitWebTool's answer for a call no live query made: another provider's model called the tool, or the
-// query that made it has ended.
-var ErrNoWebCall = errors.New("no Claude Code query is running this web tool call")
-
-// webCall is one web tool call pi was handed. done closes once result is set.
-type webCall struct {
-	q      *QueryContext
-	done   chan struct{}
-	result WebToolResult
-	// ended is set when the query went away before Claude Code answered.
-	ended bool
-}
-
-// isWebToolLocked reports whether name is a Claude Code web tool of this query: the only names mapped to pi without the
-// MCP prefix. The caller holds q.mu.
-func (q *QueryContext) isWebToolLocked(name string) bool {
-	_, ok := q.customToolNameToPi[name]
-
-	return ok && !strings.HasPrefix(strings.ToLower(name), convert.MCPToolPrefix)
-}
-
-// isPiWebToolLocked reports whether name is the pi tool standing for a Claude Code web tool of this query.
-func (q *QueryContext) isPiWebToolLocked(name string) bool {
-	for sdkName, pi := range q.customToolNameToPi {
-		if pi == name && q.isWebToolLocked(sdkName) {
-			return true
-		}
-	}
-
-	return false
-}
-
-// piToolNameLocked is the pi tool a tool_use block of API message msgID is shown to pi as; ok is false for a block pi
-// must not see.
-func (q *QueryContext) piToolNameLocked(msgID string, block map[string]any) (string, bool) {
-	name := str(block[keyName])
-
-	pi, ok := piToolNameFor(name, q.customToolNameToPi)
-	if !ok {
-		return "", false
-	}
-
-	if !q.isWebToolLocked(name) {
-		q.piToolInMessage[msgID] = true
-
-		return pi, true
-	}
-
-	id := str(block["id"])
-
-	hidden, decided := q.hiddenWebCalls[id]
-	if !decided {
-		hidden = q.piToolInMessage[msgID]
-		q.hiddenWebCalls[id] = hidden
-	}
-
-	return pi, !hidden
-}
-
-// expectWebCallsLocked registers the web calls of the message pi is about to be handed, so the pi tool finds them.
-func (b *Bridge) expectWebCallsLocked(q *QueryContext) {
-	b.webMu.Lock()
-	defer b.webMu.Unlock()
-
-	for _, raw := range q.blocksLocked() {
-		block := obj(raw)
-
-		id := str(block["id"])
-		if block[keyType] != kindToolCall || id == "" || !q.isPiWebToolLocked(str(block[keyName])) {
-			continue
-		}
-
-		if _, known := b.webCalls[id]; !known {
-			b.webCalls[id] = &webCall{q: q, done: make(chan struct{})}
-		}
-	}
-}
-
-// answerWebCalls hands the tool results of a user frame to the web calls waiting on them.
-func (b *Bridge) answerWebCalls(frame map[string]any) {
-	for _, raw := range list(obj(frame[keyMessage])[keyContent]) {
-		block := obj(raw)
-		if block[keyType] != "tool_result" {
-			continue
-		}
-
-		b.webMu.Lock()
-
-		call := b.webCalls[str(block["tool_use_id"])]
-		if call != nil && !call.answered() {
-			call.result = WebToolResult{Text: toolResultText(block[keyContent]), IsError: typed[bool](block["is_error"])}
-			close(call.done)
-			b.debugf("web tool: Claude Code answered [%s]", str(block["tool_use_id"]))
-		}
-		b.webMu.Unlock()
-	}
-}
-
-func (c *webCall) answered() bool {
-	select {
-	case <-c.done:
-		return true
-	default:
-		return false
-	}
-}
-
-// toolResultText flattens a tool_result's content (a string, or text blocks) to text.
-func toolResultText(content any) string {
-	if s, ok := content.(string); ok {
-		return s
-	}
-
-	var parts []string
-
-	for _, raw := range list(content) {
-		if block := obj(raw); block[keyType] == kindText {
-			parts = append(parts, str(block[kindText]))
-		}
-	}
-
-	return strings.Join(parts, "\n")
-}
-
-// webCallCounts are q's web calls pi has not handed back yet, and how many of them Claude Code has not answered.
-func (b *Bridge) webCallCounts(q *QueryContext) (unanswered, total int) {
-	b.webMu.Lock()
-	defer b.webMu.Unlock()
-
-	for _, call := range b.webCalls {
-		if call.q != q {
-			continue
-		}
-
-		total++
-
-		if !call.answered() {
-			unanswered++
-		}
-	}
-
-	return unanswered, total
-}
-
-// takeWebResults drops from results the ones pi hands back for q's web calls: Claude Code produced them itself, so no
-// MCP handler waits for them.
-func (b *Bridge) takeWebResults(q *QueryContext, results []convert.McpResult) []convert.McpResult {
-	b.webMu.Lock()
-	defer b.webMu.Unlock()
-
-	kept := make([]convert.McpResult, 0, len(results))
-	for _, r := range results {
-		if call := b.webCalls[r.ToolCallID]; call != nil && call.q == q {
-			delete(b.webCalls, r.ToolCallID)
-
-			continue
-		}
-
-		kept = append(kept, r)
-	}
-
-	return kept
-}
-
-// endWebCalls settles q's web calls when its Claude Code process is going away: a pi tool still waiting is answered
-// with reason, and nothing of q stays behind.
-func (b *Bridge) endWebCalls(q *QueryContext, reason string) {
-	b.webMu.Lock()
-	defer b.webMu.Unlock()
-
-	for id, call := range b.webCalls {
-		if call.q != q {
-			continue
-		}
-
-		if !call.answered() {
-			call.result = WebToolResult{Text: reason, IsError: true}
-			call.ended = true
-			close(call.done)
-
-			continue
-		}
-
-		delete(b.webCalls, id)
-	}
-}
-
-// AwaitWebTool is the pi side of a web tool call: it returns what Claude Code answered the call toolCallID with,
-// waiting for it if need be.
-func (b *Bridge) AwaitWebTool(ctx context.Context, toolCallID string) (WebToolResult, error) {
-	b.webMu.Lock()
-	call := b.webCalls[toolCallID]
-	b.webMu.Unlock()
-
-	if call == nil {
-		return WebToolResult{}, ErrNoWebCall
-	}
-
-	select {
-	case <-call.done:
-		b.webMu.Lock()
-		if call.ended {
-			delete(b.webCalls, toolCallID)
-		}
-		b.webMu.Unlock()
-
-		return call.result, nil
-	case <-ctx.Done():
-		call.q.mu.Lock()
-		abort := call.q.abort
-		call.q.mu.Unlock()
-
-		if abort != nil {
-			b.debugf("web tool: pi gave up on [%s], aborting its query", toolCallID)
-			abort()
-		}
-
-		return WebToolResult{}, ctx.Err()
-	}
-}
-
-// piHoldChannel returns the channel released when pi's next request attaches a stream, and whether the frame loop must
-// wait on it: pi has no stream yet, the query lives, and every web call is answered.
-func (b *Bridge) piHoldChannel(q *QueryContext) (hold chan struct{}, waiting bool) {
-	q.mu.Lock()
-
-	waiting = q.currentPiStream == nil && !q.abandoned
-	if waiting && q.hold == nil {
-		q.hold = make(chan struct{})
-	}
-
-	hold = q.hold
-	q.mu.Unlock()
-
-	if !waiting {
-		return nil, false
-	}
-
-	if unanswered, total := b.webCallCounts(q); total == 0 || unanswered > 0 {
-		return nil, false
-	}
-
-	return hold, true
-}
-
-// holdsFrame reports whether frame is new content that must wait for pi: not a nested frame and not a late echo of a
-// message pi already has.
-func holdsFrame(q *QueryContext, frame map[string]any) bool {
-	switch str(frame[keyType]) {
-	case kindResult:
-		return true
-	case kindStreamEvent:
-		return topLevel(frame)
-	case kindAssistant:
-		q.mu.Lock()
-		step := q.assistantSteps[str(obj(frame[keyMessage])["id"])]
-		late := step != nil && step.emitted != nil
-		q.mu.Unlock()
-
-		return topLevel(frame) && !late
-	default:
-		return false
-	}
-}
-
-// holdForPi keeps the frame loop from reading past the point pi has caught up with.
-func (b *Bridge) holdForPi(ctx context.Context, q *QueryContext, frame map[string]any) {
-	if !holdsFrame(q, frame) {
-		return
-	}
-
-	held := false
-
-	for ctx.Err() == nil {
-		hold, waiting := b.piHoldChannel(q)
-		if !waiting {
-			break
-		}
-
-		if !held {
-			held = true
-
-			b.debugf("web tool: holding Claude Code's next %s until pi returns the web tool result", str(frame[keyType]))
-		}
-
-		select {
-		case <-hold:
-		case <-ctx.Done():
-		}
-	}
-
-	if held {
-		b.debugf("web tool: released, aborted=%t", ctx.Err() != nil)
-	}
-}
-
-// releaseHoldLocked wakes a frame loop waiting in holdForPi. The caller holds q.mu.
-func (q *QueryContext) releaseHoldLocked() {
-	if q.hold != nil {
-		close(q.hold)
-		q.hold = nil
-	}
-}
-
-// HasWebCall reports whether a live query handed pi the web call toolCallID, so its result will come from Claude Code.
-func (b *Bridge) HasWebCall(toolCallID string) bool {
-	b.webMu.Lock()
-	defer b.webMu.Unlock()
-
-	_, ok := b.webCalls[toolCallID]
-
-	return ok
 }
 
 // Frame and message kinds, the values of a "type" or "role" field.

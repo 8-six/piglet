@@ -22,14 +22,12 @@ const (
 	tokenAccent  = "accent"
 	tokenSuccess = "success"
 	tokenBorder  = "border"
-	tokenSelect  = "selectedBg"
 	tokenCode    = "mdCodeBlock"
 )
 
 const (
 	padCells    = 2 // a cell of padding on each side
 	indentCells = 4 // option descriptions sit under the label
-	tabCells    = 4 // a tab's padding and mark
 
 	reviewRowsEach = 3 // question, answer and a blank row
 	typeHint       = "Type something" + rowtext.GlyphEllipsis
@@ -52,14 +50,6 @@ func (p paint) bold(token, text string) string {
 	}
 
 	return "\x1b[1m" + p(token, text, false) + "\x1b[22m"
-}
-
-func (p paint) bg(token, text string) string {
-	if p == nil {
-		return text
-	}
-
-	return p(token, text, true)
 }
 
 // painter colours with the active theme; without a UI, or after the session was replaced, text stays plain.
@@ -151,7 +141,7 @@ func (m *model) view(p paint, width int) []string {
 }
 
 func (m *model) hints() []hint {
-	move := hint{"↑↓", "move"}
+	move := hint{"↑/↓", "move"}
 
 	switch {
 	case m.typing:
@@ -180,50 +170,146 @@ func pad(rows []string) []string {
 	return rows
 }
 
-// tabLine is one tab per question, a check once answered, then Submit; the open one is highlighted.
-func (m *model) tabLine(p paint, width int) (string, [][2]int) {
-	if len(m.questions) == 1 {
-		return p.fg(tokenAccent, rowtext.Cut(m.questions[0].Header, width)), nil
+// tabLine is one tab per question, a check once answered, then Submit, drawn as the shared tabs component: the
+// open tab is Accent and underlined, done tabs carry a check prefix, overflow shows the previous and next markers,
+// and complete labels stay around the open tab.
+func (m *model) tabLine(p paint, width int) (string, [][2]int) { //nolint:funlen,gocognit
+	names := m.tabNames()
+	spans := make([][2]int, len(names))
+
+	if len(names) == 0 || width <= 0 {
+		return "", spans
 	}
 
-	n := len(m.questions)
-	room := max((width-len("Submit")-2-n-n*tabCells)/n, 1)
-	parts := make([]string, 0, n+1)
+	current := min(max(m.tab, 0), len(names)-1)
+	start, end := tabWindow(names, width, current)
 
-	for i, q := range m.questions {
-		parts = append(parts, m.tabLabel(p, i, rowtext.Cut(q.Header, room)))
-	}
+	var out strings.Builder
 
-	parts = append(parts, m.tabLabel(p, n, "Submit"))
-
-	spans := make([][2]int, len(parts))
 	column := 0
-
-	for i, part := range parts {
-		spans[i] = [2]int{column, column + tui.VisibleWidth(part)}
-		column = spans[i][1] + 1
+	write := func(text string) {
+		_, _ = out.WriteString(text) // writes to a [strings.Builder] cannot fail
+		column += tui.VisibleWidth(text)
 	}
 
-	return strings.Join(parts, " "), spans
+	write(" ")
+
+	control := func(label string, index int) {
+		if column+2 > width {
+			return
+		}
+
+		begin := column
+
+		write(p.fg(tokenDim, label))
+
+		spans[index] = [2]int{begin, column}
+
+		write(" ")
+	}
+
+	if start > 0 {
+		control("‹", start-1)
+	}
+
+	for i := start; i < end; i++ {
+		reserve := 0
+		if end < len(names) {
+			reserve = 2
+		}
+
+		name := names[i]
+		if i < len(m.questions) && m.answered(i) {
+			name = rowtext.GlyphDone + " " + name
+		}
+
+		label := tui.TruncateToWidth(" "+name+" ", max(0, width-column-reserve), rowtext.GlyphEllipsis, false)
+		if i == current {
+			label = p.underline(p.bold(tokenAccent, label))
+		} else {
+			label = p.fg(tokenMuted, label)
+		}
+
+		begin := column
+
+		write(label)
+
+		spans[i] = [2]int{begin, column}
+
+		if column < width-reserve {
+			write(" ")
+		}
+	}
+
+	if end < len(names) {
+		control("›", end)
+	}
+
+	return out.String(), spans
 }
 
-// tabLabel is one tab's label, highlighted when it is open.
-func (m *model) tabLabel(p paint, i int, label string) string {
-	mark := ""
-
-	switch {
-	case i == len(m.questions):
-	case m.answered(i):
-		mark = p.fg(tokenSuccess, rowtext.GlyphDone+" ")
-	default:
-		mark = p.fg(tokenDim, rowtext.GlyphOff+" ")
+// tabNames are the tab labels of the ask dialog: the question headers, then Submit when there is more than one.
+func (m *model) tabNames() []string {
+	if len(m.questions) == 1 {
+		return []string{m.questions[0].Header}
 	}
 
-	if i == m.tab {
-		return p.bg(tokenSelect, " "+mark+p.bold(tokenAccent, label)+" ")
+	names := make([]string, 0, len(m.questions)+1)
+	for _, q := range m.questions {
+		names = append(names, q.Header)
 	}
 
-	return " " + mark + p.fg(tokenMuted, label) + " "
+	return append(names, "Submit")
+}
+
+// tabWindow is the inclusive range of tab indexes shown around current within width, keeping complete labels where
+// they fit and leaving two cells for an overflow marker at either end.
+func tabWindow(names []string, width, current int) (start, end int) {
+	start, end = current, current+1
+
+	cost := func(a, b int) int {
+		n := 1
+		if a > 0 {
+			n += 2
+		}
+
+		if b < len(names) {
+			n += 2
+		}
+
+		for i := a; i < b; i++ {
+			n += tui.VisibleWidth(names[i]) + len("   ")
+		}
+
+		return n
+	}
+
+	for {
+		if start > 0 && cost(start-1, end) <= width {
+			start--
+
+			continue
+		}
+
+		if end < len(names) && cost(start, end+1) <= width {
+			end++
+
+			continue
+		}
+
+		break
+	}
+
+	return start, end
+}
+
+// underline paints text underlined.
+func (p paint) underline(text string) string {
+	if p == nil || text == "" {
+		return text
+	}
+
+	return "\x1b[4m" + text + "\x1b[24m"
 }
 
 // optionRows draws row i of the open question: its glyph, label and description. The last row is the typed answer.
@@ -283,9 +369,9 @@ func labelLines(label string, width int) []string {
 func radio(multi, chosen bool) string {
 	switch {
 	case multi && chosen:
-		return "☒"
+		return rowtext.GlyphBoxOn
 	case multi:
-		return "☐"
+		return rowtext.GlyphBoxOff
 	case chosen:
 		return rowtext.GlyphOn
 	default:
@@ -762,7 +848,7 @@ func footer(p paint, hints []hint, width int) []string {
 	for _, h := range hints {
 		need := utf8.RuneCountInString(h.key + " " + h.label)
 		if len(parts) > 0 && used+utf8.RuneCountInString(sep)+need > width {
-			rows = append(rows, strings.Join(parts, p.fg(tokenBorder, sep)))
+			rows = append(rows, strings.Join(parts, p.fg(tokenDim, sep)))
 			parts, used = parts[:0:0], 0
 		}
 
@@ -770,12 +856,12 @@ func footer(p paint, hints []hint, width int) []string {
 			used += utf8.RuneCountInString(sep)
 		}
 
-		parts = append(parts, p.bold(tokenMuted, h.key)+" "+p.fg(tokenDim, h.label))
+		parts = append(parts, p.bold(tokenMuted, h.key)+" "+p.fg(tokenMuted, h.label))
 		used += need
 	}
 
 	if len(parts) > 0 {
-		rows = append(rows, strings.Join(parts, p.fg(tokenBorder, sep)))
+		rows = append(rows, strings.Join(parts, p.fg(tokenDim, sep)))
 	}
 
 	return rows

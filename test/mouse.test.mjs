@@ -27,13 +27,14 @@ function start(width, height, settings = { theme: 'dark' }) {
     `env ${exports} '${binary}' --model test-faux/faux-1`);
 }
 
-// The dark theme's accent: dark.json colors.accent = violet = okhsl(295 50% 67%), as "r;g;b" for capture-pane -e.
+// The dark theme's selection band: selectedBg = blueBg, as "r;g;b" for capture-pane -e.
 const colored = () => tmux('capture-pane', '-p', '-e', '-t', session).split('\n');
 const sgr = (code, column, row, end = 'M') => type(`\x1b[<${code};${column};${row}${end}`);
 const wheel = (up, column, row) => sgr(up ? 64 : 65, column, row);
 
 // The text painted on the primary background in a row, joined.
-const highlighted = (row) => [...row.matchAll(new RegExp(`48;2;${primary}[;0-9]*m([^\\x1b]*)`, 'g'))].map((m) => m[1]).join('');
+const selBg = '33;59;73';
+const highlighted = (row) => [...row.matchAll(new RegExp(`48;2;${selBg}[;0-9]*m([^\\x1b]*)`, 'g'))].map((m) => m[1]).join('');
 const highlightedText = () => colored().map(highlighted).filter(Boolean).join('\n');
 
 // Drags across `length` cells of row (1-based) from 0-based `column`, then lets go.
@@ -75,7 +76,7 @@ describe('mouse', () => {
     await until('the highlight', () => highlightedText() !== '');
     assert.equal(highlightedText(), 'hello-top');
     await until('the toast', has('Copied to clipboard'));
-    assert.ok(screen().includes('OKAY!'), 'the toast carries Crush\'s badge');
+    assert.ok(screen().includes('✓ Copied to clipboard'), 'the toast carries the success icon');
   });
 
   it('highlights a word on double click', async () => {
@@ -129,12 +130,12 @@ describe('mouse', () => {
     await until('the hover colour', () => colored()[row - 1] !== before);
     sgr(0, column + 1, row);
     sgr(0, column + 1, row, 'm');
-    await until('the body cut to ten rows', has('… (20 lines hidden) [click or space to expand]'));
+    await until('the body cut to ten rows', has('… 20 more lines · space to expand'));
     await sleep(500); // past the double-click window, so this is a second single click
     sgr(0, column + 1, row);
     sgr(0, column + 1, row, 'm');
-    await until('the card to expand', () => !screen().includes('lines hidden'));
-    assert.ok(rows().some((line) => /^\s+30\s*$/.test(line.slice(0, 98))), `line 30 is visible\n${rows().map((line) => line.slice(0, 108)).join("\n")}`);
+    await until('the card to expand', () => !screen().includes('more lines'));
+    assert.ok(rows().some((line) => /^\s*│\s+30\s*$/.test(line.slice(0, 98))), `line 30 is visible\n${rows().map((line) => line.slice(0, 108)).join("\n")}`);
   });
 
   it('shifts the colour of the model in the help row on hover', async () => {
@@ -189,12 +190,12 @@ describe('mouse selection without theme colours', () => {
   });
   after(stop);
 
-  it('still shows the selection, in reverse video', async () => {
+  it('still shows the selection with the fallback dark band', async () => {
     await submit('reply with exactly: hello-top');
     await until('the answer', () => rows().filter((row) => row.includes('hello-top')).length >= 2);
     const row = rows().findLastIndex((line) => line.includes('hello-top')) + 1;
     const column = rows()[row - 1].indexOf('hello-top');
     await drag(column, row, 'hello-top'.length);
-    await until('the reverse video', () => colored()[row - 1].match(/\x1b\[(?:[0-9;]*;)?7(?:;[0-9;]*)?m[^\x1b]*hello-top/) !== null);
+    await until('the selection band', () => colored()[row - 1].includes('\x1b[48;2;59;55;80mhello-top'));
   });
 });

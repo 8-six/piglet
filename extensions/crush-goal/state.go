@@ -21,17 +21,15 @@ const (
 	Request = "pig-crush:goal:request"
 	// CommandName is the slash command.
 	CommandName = "goal"
-	// ReportTitle is the title of the overlay marker the frontend replaces with its viewer.
-	ReportTitle = "Goal"
 	// ToolName is the goal tool the model calls to complete, block or inspect the goal.
 	ToolName = "goal"
 	// WidgetKey is the pill above the editor while a goal is active.
 	WidgetKey = "crush-goal"
-	// MaxText is the character limit of a goal objective.
+	// MaxText is the default character limit of a goal objective.
 	MaxText = 4000
-	// MaxTurns is the fixed continuation turn budget of a goal.
+	// MaxTurns is the default continuation turn budget of a goal.
 	MaxTurns = 20
-	// MaxTokens is the fixed token budget of a goal.
+	// MaxTokens is the default token budget of a goal.
 	MaxTokens = 200000
 )
 
@@ -86,7 +84,7 @@ var (
 // State is the goal and its usage. It is what the crush-goal custom session entry stores, what the extension publishes
 // on [Channel] and what the live file's "goal" field carries.
 type State struct {
-	// Text is the objective, at most [MaxText] characters.
+	// Text is the objective, at most the configured maxText characters.
 	Text string `json:"text"`
 	// Status is active, paused, completed, cleared or budget-exhausted.
 	Status string `json:"status"`
@@ -115,6 +113,7 @@ type host interface {
 	publish(state State)
 	widget(state State)
 	notify(message string)
+	settings() settings
 }
 
 // app is the session's goal state machine. A handler may run while another reads it, so every field goes through mu.
@@ -135,8 +134,8 @@ func (a *app) current() State {
 	return a.state
 }
 
-// parse reads the arguments of /goal into one command.
-func parse(args string) (kind, text string, err error) {
+// parse reads the arguments of /goal into one command; maxText bounds the objective length.
+func parse(args string, maxText int) (kind, text string, err error) {
 	raw := strings.TrimSpace(args)
 
 	switch raw {
@@ -154,7 +153,7 @@ func parse(args string) (kind, text string, err error) {
 			return "", "", fmt.Errorf("%w: /%s edit <text>", errUsage, CommandName)
 		}
 
-		err = validateText(text)
+		err = validateText(text, maxText)
 		if err != nil {
 			return "", "", err
 		}
@@ -162,7 +161,7 @@ func parse(args string) (kind, text string, err error) {
 		return commandEdit, text, nil
 	}
 
-	err = validateText(raw)
+	err = validateText(raw, maxText)
 	if err != nil {
 		return "", "", err
 	}
@@ -170,14 +169,14 @@ func parse(args string) (kind, text string, err error) {
 	return commandSet, raw, nil
 }
 
-// validateText checks the objective against the character limit.
-func validateText(text string) error {
+// validateText checks the objective against the character limit maxText.
+func validateText(text string, maxText int) error {
 	if strings.TrimSpace(text) == "" {
 		return errEmptyText
 	}
 
-	if n := utf8.RuneCountInString(text); n > MaxText {
-		return fmt.Errorf("%w: %d characters; the limit is %d", errTooLong, n, MaxText)
+	if n := utf8.RuneCountInString(text); n > maxText {
+		return fmt.Errorf("%w: %d characters; the limit is %d", errTooLong, n, maxText)
 	}
 
 	return nil
@@ -207,9 +206,11 @@ func (a *app) apply(h host, kind, text string) error {
 
 // start sets a new goal, resets its counters and sends its first message.
 func (a *app) start(h host, text string) {
+	cfg := h.settings()
 	nowSec := h.now().Unix()
 	state := State{
-		Text: text, Status: statusActive, MaxTurns: MaxTurns, MaxTokens: MaxTokens, CreatedAt: nowSec, UpdatedAt: nowSec,
+		Text: text, Status: statusActive, MaxTurns: cfg.MaxTurns, MaxTokens: cfg.MaxTokens, CreatedAt: nowSec,
+		UpdatedAt: nowSec,
 	}
 
 	a.activate(h, state)
@@ -222,6 +223,7 @@ func (a *app) edit(h host, text string) error {
 		return errNoGoal
 	}
 
+	cfg := h.settings()
 	created := old.CreatedAt
 	nowSec := h.now().Unix()
 
@@ -230,7 +232,8 @@ func (a *app) edit(h host, text string) error {
 	}
 
 	state := State{
-		Text: text, Status: statusActive, MaxTurns: MaxTurns, MaxTokens: MaxTokens, CreatedAt: created, UpdatedAt: nowSec,
+		Text: text, Status: statusActive, MaxTurns: cfg.MaxTurns, MaxTokens: cfg.MaxTokens, CreatedAt: created,
+		UpdatedAt: nowSec,
 	}
 
 	if old.Status == statusActive {
@@ -309,9 +312,10 @@ func (a *app) resume(h host) error {
 
 // clear wipes the goal and leaves a cleared tombstone so the clear survives resume.
 func (a *app) clear(h host) {
+	cfg := h.settings()
 	nowSec := h.now().Unix()
 	state := State{
-		Status: statusCleared, MaxTurns: MaxTurns, MaxTokens: MaxTokens, UpdatedAt: nowSec, StopReason: stopCleared,
+		Status: statusCleared, MaxTurns: cfg.MaxTurns, MaxTokens: cfg.MaxTokens, UpdatedAt: nowSec, StopReason: stopCleared,
 	}
 
 	a.mu.Lock()

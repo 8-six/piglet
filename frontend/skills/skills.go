@@ -62,7 +62,7 @@ func (v *View) Render(palette style.Palette, md *style.Markdown, theme *fe.Theme
 	}
 
 	lines := dialog.Render(palette, width, dialog.Frame{
-		Title: "Skill " + v.name, TitleInfo: dialog.ScrollInfo(palette, v.Offset(), v.Rows(), v.Total()), Parts: parts,
+		Title: "Skill " + v.name, Meta: dialog.ScrollInfo(palette, v.Offset(), v.Rows(), v.Total()), Parts: parts,
 		Help: dialog.HelpLine(palette, viewHints, width-dialog.BorderCells),
 	})
 	x, y := dialog.Place("", area, width, len(lines))
@@ -102,7 +102,7 @@ func Lines(palette style.Palette, md *style.Markdown, theme *fe.Theme, width int
 
 const (
 	tableMinKey  = 4
-	tableKeyGap  = 2
+	tableKeyGap  = 1 // the space dialog.KeyValue puts after the key column
 	tableKeyFrac = 3 // the key column is at most 1/3 of the text width
 )
 
@@ -141,15 +141,16 @@ func (v *View) table(palette style.Palette, width int) []string {
 
 	for _, f := range v.fields {
 		key := ansi.Truncate(f.Key, keyWidth, style.Ellipsis)
-		pad := strings.Repeat(" ", keyWidth-ansi.StringWidth(key)+tableKeyGap)
 
 		for i, line := range strings.Split(ansi.Wrap(f.Value, valueWidth, ""), "\n") {
-			label := strings.Repeat(" ", keyWidth+tableKeyGap)
 			if i == 0 {
-				label = palette.Fg(style.FgMoreSubtle, key) + pad
+				out = append(out, dialog.KeyValue(palette, key, line, keyWidth))
+
+				continue
 			}
 
-			out = append(out, label+palette.Fg(style.FgBase, line))
+			label := strings.Repeat(" ", keyWidth+tableKeyGap)
+			out = append(out, label+palette.Fg(style.Text, line))
 		}
 	}
 

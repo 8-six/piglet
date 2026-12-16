@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
-	"math"
 	"reflect"
 	"regexp"
 	"slices"
@@ -17,9 +16,13 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/editor"
+	"github.com/8-six/pig-crush/frontend/format"
 	"github.com/8-six/pig-crush/frontend/skills"
+	"github.com/8-six/pig-crush/frontend/states"
 	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/pig-crush/frontend/truncate"
 )
 
 // entry is one node of the transcript with its rendering at the width it was last drawn at.
@@ -428,7 +431,7 @@ func (c *Chat) box(foreground style.Token, line string, width int) string {
 	painted := c.palette.Fg(foreground, line)
 	filler := strings.Repeat(" ", max(0, width-ansi.StringWidth(line)))
 
-	return c.palette.Bg(style.BgLeastVisible, painted+filler)
+	return c.palette.Bg(style.Surface, painted+filler)
 }
 
 // Levels of a compact tool card: the header alone, the body cut to the row limit, the whole body.
@@ -500,10 +503,10 @@ func (c *Chat) toggleCompact(id string) bool {
 // hintRows is the rows a body adds besides its lines: the gap above it and the hint under it.
 const hintRows = 2
 
-// compactLines draws a compact card: the header, and below it the body at the card's level.
+// compactLines draws a compact card: the header, and below it the body at the card's level, behind the status bar.
 func (c *Chat) compactLines(id string, card fe.ToolCard, width int) []string {
 	inner := max(1, width-messagePad)
-	pad := strings.Repeat(" ", messagePad)
+	rail := c.toolBar(card)
 	header := make([]string, 1, 1+len(toolBody(card))+hintRows)
 	header[0] = c.compactHeader(id, card, inner)
 
@@ -511,7 +514,7 @@ func (c *Chat) compactLines(id string, card fe.ToolCard, width int) []string {
 	level := c.level(id, card)
 
 	if len(body) == 0 || level == levelHeader {
-		return prefixed(header, pad)
+		return prefixed(header, rail+" ")
 	}
 
 	if level == levelCut {
@@ -520,24 +523,25 @@ func (c *Chat) compactLines(id string, card fe.ToolCard, width int) []string {
 		}
 	}
 
-	return prefixed(append(header, c.bodyRows(id, body, inner)...), pad)
+	number := level == levelFull && card.Name == toolRead
+
+	return prefixed(append(header, c.bodyRowsNumbered(id, body, inner, number)...), rail+" ")
 }
 
-// bodyRows draws body rows on the faint block under a header, after a blank row.
-func (c *Chat) bodyRows(id string, body []string, inner int) []string {
+// toolBar is the left transcript bar of a tool card in its status colour.
+func (c *Chat) toolBar(card fe.ToolCard) string {
+	return c.palette.Fg(style.Status(toolStatus(card)).Token, style.BorderThin)
+}
+
+func (c *Chat) bodyRowsNumbered(id string, body []string, inner int, number bool) []string {
 	fg := c.fgFor(id)
 	blockWidth := max(1, inner-messagePad)
 	pad := strings.Repeat(" ", messagePad)
-	rows := []string{""}
+	rows := make([]string, 1, len(body)+1)
+	rows[0] = ""
 
-	for _, row := range body {
-		if text, isHint := strings.CutPrefix(row, hintMark); isHint {
-			rows = append(rows, pad+c.hint(fit(" "+text, blockWidth), blockWidth, fg))
-
-			continue
-		}
-
-		rows = append(rows, pad+c.box(style.FgSubtle, fit(" "+row, blockWidth), blockWidth))
+	for _, line := range c.wrapBody(body, blockWidth, fg, number) {
+		rows = append(rows, pad+line)
 	}
 
 	return rows
@@ -548,7 +552,7 @@ func (c *Chat) compactHeader(id string, card fe.ToolCard, width int) string {
 	fg := c.fgFor(id)
 	sum := summarize(card)
 
-	icon := c.toolIcon(card.Status)
+	icon := c.toolIcon(card)
 	if c.spinner != "" && (card.Status == fe.ToolPending || card.Status == fe.ToolRunning) {
 		icon = c.spinner
 	}
@@ -606,7 +610,7 @@ func (c *Chat) chipLines(lines []string) []string {
 		out[i] = imageToken.ReplaceAllStringFunc(line, func(token string) string {
 			chip := " " + strings.ReplaceAll(token, " ", " ") + " "
 
-			return c.palette.Bg(style.FgMoreSubtle, c.palette.Fg(style.FgBase, chip))
+			return c.palette.Bg(style.Chip, c.palette.Fg(style.OnPrimary, chip))
 		})
 	}
 
@@ -747,45 +751,49 @@ func (c *Chat) markdown(width int, src string) []string {
 	return strings.Split(out, "\n")
 }
 
-// userLines draws the message as a block: a `│ User` header, then the text behind the same primary `│`.
+// userLines draws the message as a block: a `│ User` header, then the text behind the same Accent `│`.
 func (c *Chat) userLines(text string, width int) []string {
-	bar := c.palette.Fg(style.Primary, style.BorderThin)
-	header := bar + " " + c.palette.Bold(style.Primary, labelUser)
+	bar := c.palette.Fg(style.Accent, style.BorderThin)
+	header := bar + " " + c.palette.Bold(style.Accent, labelUser)
 
-	body := c.markdown(textWidth(width)-messagePad, strings.TrimSpace(c.chipText(text)))
+	body := c.markdown(max(1, textWidth(width)-messagePad), strings.TrimSpace(c.chipText(text)))
 
 	return block(header, c.chipLines(body), bar+" ")
 }
 
-// assistantHeader is the `◇ Assistant` header row of an assistant block.
-func (c *Chat) assistantHeader() string {
-	icon := c.palette.Fg(style.FgSubtle, style.ModelIcon)
+// assistantBar is the left bar of an assistant block.
+func (c *Chat) assistantBar() string { return c.palette.Fg(style.TextMuted, style.BorderThin) }
 
-	return strings.Repeat(" ", messagePad) + blockHeader(icon, labelAssistant, style.FgSubtle, c.palette.Fg)
+// assistantHeader is the `│ Assistant` header row of an assistant block.
+func (c *Chat) assistantHeader() string {
+	return c.assistantBar() + " " + c.palette.Fg(style.TextMuted, labelAssistant)
 }
 
 // assistantBody is the text of an assistant block, under the label of its header.
 func (c *Chat) assistantBody(text string, width int) []string {
-	indent := strings.Repeat(" ", messagePad+messagePad) // the header's pad, then its icon
-
-	return prefixed(c.markdown(textWidth(width)-messagePad, text), indent)
+	return prefixed(c.markdown(max(1, textWidth(width)-messagePad), text), c.assistantBar()+" ")
 }
 
 func (c *Chat) errorLines(lines []string, width int) []string {
-	var out []string
-
-	for _, line := range lines {
-		for row := range strings.SplitSeq(ansi.Wrap(line, textWidth(width), ""), "\n") {
-			out = append(out, c.palette.Fg(style.Error, row))
-		}
+	if len(lines) == 0 {
+		return nil
 	}
 
-	return prefixed(out, strings.Repeat(" ", messagePad))
+	return states.Error(c.palette, "Error", strings.Join(lines, "\n"), max(1, textWidth(width)))
 }
 
-// noticeLines draws PiG's own lines, except a skill invocation whose source reaches us: that is Markdown, collapsed
-// like a tool body.
+// extensionErrorPrefix is the start of PiG's themed notice for an extension handler error.
+var extensionErrorPrefix = regexp.MustCompile(`^Extension "[^"]+" error: (.+)$`)
+
+// noticeLines draws PiG's own lines: an extension error becomes the shared error block with its path shortened, a
+// skill invocation whose source reaches us is Markdown, collapsed like a tool body, and anything else is n.Lines.
 func (c *Chat) noticeLines(n fe.Lines, width int) []string {
+	if message, ok := extensionErrorMessage(n.Lines); ok {
+		inner := max(1, textWidth(width))
+
+		return states.Error(c.palette, "Error", shortenErrorPath(message, max(1, inner-errorPad)), inner)
+	}
+
 	name, content, ok := skills.Source(n)
 	if !ok {
 		return n.Lines
@@ -802,6 +810,36 @@ func (c *Chat) noticeLines(n fe.Lines, width int) []string {
 	}
 
 	return kept
+}
+
+// extensionErrorMessage joins PiG's wrapped extension error notice lines and returns the message without its prefix.
+func extensionErrorMessage(lines []string) (string, bool) {
+	parts := make([]string, 0, len(lines))
+
+	for _, line := range lines {
+		if text := strings.TrimSpace(ansi.Strip(line)); text != "" {
+			parts = append(parts, text)
+		}
+	}
+
+	match := extensionErrorPrefix.FindStringSubmatch(strings.Join(parts, " "))
+	if match == nil {
+		return "", false
+	}
+
+	return match[1], true
+}
+
+// shortenErrorPath middle-truncates a leading path in an error message so path and detail fit in width cells.
+func shortenErrorPath(message string, width int) string {
+	path, rest, ok := strings.Cut(message, ": ")
+	if !ok || !strings.ContainsAny(path, `/\`) {
+		return message
+	}
+
+	room := max(minErrorPath, width-ansi.StringWidth(rest)-errorPathGap)
+
+	return truncate.Path(path, room) + ": " + rest
 }
 
 func prefixed(lines []string, prefix string) []string {
@@ -836,6 +874,8 @@ func (c *Chat) Render(width, height int) []string {
 }
 
 // rows is every row of the list, one blank row between items, and the entry each row toggles.
+//
+//nolint:gocognit // one walk builds the visible rows and their click targets
 func (c *Chat) rows(width int) (rows, targets []string) {
 	add := func(block []string, id string, clicks []int) {
 		if len(block) == 0 {
@@ -879,7 +919,36 @@ func (c *Chat) rows(width int) (rows, targets []string) {
 		add([]string{strings.Repeat(" ", messagePad) + c.working}, "", nil)
 	}
 
+	if len(rows) == 0 {
+		rows = c.welcome(width)
+	}
+
 	return rows, targets
+}
+
+const (
+	statusRunning = "running"
+	welcomeCwdMin = 8
+	welcomeCwdMax = 32
+	errorPad      = 2
+	minErrorPath  = 12
+	errorPathGap  = 2
+)
+
+// welcome is the empty-chat block: PiG, the short working directory and the first keys.
+func (c *Chat) welcome(width int) []string {
+	cwd := c.footer.Cwd
+	if cwd == "" {
+		cwd = "~"
+	} else {
+		cwd = truncate.Path(cwd, min(max(width-messagePad, welcomeCwdMin), welcomeCwdMax))
+	}
+
+	hint := cwd + " " + style.DetailSeparator + " ctrl+p commands " + style.DetailSeparator +
+		" / commands " + style.DetailSeparator + " ? keys"
+	lines := states.Empty(c.palette, "PiG", hint, max(1, min(width-messagePad, maxText)))
+
+	return prefixed(lines, strings.Repeat(" ", messagePad))
 }
 
 func isNotice(node fe.Node) bool {
@@ -939,7 +1008,7 @@ func (c *Chat) draw(id string, node fe.Node, width int) []string {
 	case fe.MarkdownText:
 		return c.drawText(n, width)
 	case fe.Thinking:
-		return c.thinkingLines(id, n, width)
+		return c.thinkingLines(id, n, width, 0)
 	case fe.ToolCard:
 		return c.toolLines(id, n, width)
 	case fe.AssistantTurn:
@@ -947,10 +1016,66 @@ func (c *Chat) draw(id string, node fe.Node, width int) []string {
 	case fe.Lines:
 		return c.noticeLines(n, width)
 	case fe.Toast:
-		return prefixed(strings.Split(c.palette.Fg(style.FgSubtle, n.Text), "\n"), strings.Repeat(" ", messagePad))
+		return c.toastLines(n, width)
 	default:
 		return nil
 	}
+}
+
+// toastLines draws a toast: the /goal status notice as the shared key/value block, anything else as a dim notice.
+func (c *Chat) toastLines(n fe.Toast, width int) []string {
+	inner := max(1, textWidth(width)-messagePad)
+	if lines, ok := goalStatusRows(c.palette, n.Text, inner); ok {
+		return prefixed(lines, strings.Repeat(" ", messagePad))
+	}
+
+	lines := strings.Split(ansi.Wrap(n.Text, inner, ""), "\n")
+	for i := range lines {
+		lines[i] = c.palette.Fg(style.FgSubtle, lines[i])
+	}
+
+	return prefixed(lines, strings.Repeat(" ", messagePad))
+}
+
+// goalStatusRows lays out the /goal status notice as S13 key/value rows wrapped in width cells.
+func goalStatusRows(palette style.Palette, text string, width int) ([]string, bool) {
+	const keyWidth = 11 // "Stop reason"
+
+	lines := strings.Split(text, "\n")
+
+	labels := [...]string{"Goal", "Status", "Turns", "Tokens", "Stop reason"}
+	if len(lines) < 4 || len(lines) > len(labels) {
+		return nil, false
+	}
+
+	keys := make([]string, len(lines))
+	values := make([]string, len(lines))
+
+	for i, line := range lines {
+		key, value, ok := strings.Cut(line, ": ")
+		if !ok || key != labels[i] {
+			return nil, false
+		}
+
+		keys[i], values[i] = key, value
+	}
+
+	valueWidth := max(1, width-keyWidth-1)
+	rows := make([]string, 0, len(lines))
+
+	for i := range keys {
+		for j, line := range strings.Split(ansi.Wrap(values[i], valueWidth, ""), "\n") {
+			if j == 0 {
+				rows = append(rows, dialog.KeyValue(palette, keys[i], line, keyWidth))
+
+				continue
+			}
+
+			rows = append(rows, strings.Repeat(" ", keyWidth+1)+palette.Fg(style.Text, line))
+		}
+	}
+
+	return rows, true
 }
 
 func scalar(value any) string {
@@ -1054,13 +1179,16 @@ func (c *Chat) withScrollbar(rows []string, width, top int) []string {
 
 // compactTools are the tools whose finished calls collapse to one header line.
 var compactTools = map[string]bool{ //nolint:gochecknoglobals // read-only table
-	toolRead: true, "grep": true, toolFind: true, "ls": true, toolBash: true, "edit": true, "write": true,
+	toolRead: true, toolGrep: true, toolFind: true, "ls": true, toolBash: true, toolEdit: true, toolWrite: true,
 }
 
 // Names of the tools PiG and Crush share.
 const (
-	toolRead = "read"
-	toolFind = "find"
+	toolRead  = "read"
+	toolFind  = "find"
+	toolGrep  = "grep"
+	toolEdit  = "edit"
+	toolWrite = "write"
 
 	// toolCompress is the crush-cache-aware-prune tool that replaces earlier tool outputs with a summary.
 	toolCompress = "crush_compress"
@@ -1160,14 +1288,8 @@ func bashDetail(card fe.ToolCard) string {
 	return "failed" + taken
 }
 
-// took is a duration with a decimal under ten seconds, `3.2s`, and whole after that.
-func took(d time.Duration) string {
-	if d < 10*time.Second {
-		return fmt.Sprintf("%.1fs", d.Seconds())
-	}
-
-	return formatDuration(d)
-}
+// took is an elapsed duration in the shared format.
+func took(d time.Duration) string { return format.Duration(d) }
 
 // exitCode is N from PiG's "Command exited with code N" line, or "".
 func exitCode(output string) string {
@@ -1260,12 +1382,14 @@ func (c *Chat) Toggle(id string) {
 	}
 }
 
-// thinkingLines draws the reasoning on a faint box, collapsed to its last lines unless expanded.
-func (c *Chat) thinkingLines(id string, t fe.Thinking, width int) []string {
-	inner := textWidth(width)
+// thinkingLines draws reasoning as a collapsed transcript block: a muted `Thought for 1s` header and muted body behind
+// a subtle bar, with no full-width band.
+func (c *Chat) thinkingLines(id string, t fe.Thinking, width int, duration time.Duration) []string {
+	inner := max(1, textWidth(width)-messagePad)
+	bar := c.palette.Fg(style.TextSubtle, style.BorderThin)
 
 	if t.Hidden {
-		return prefixed([]string{c.palette.Fg(style.FgMoreSubtle, "Thinking...")}, strings.Repeat(" ", messagePad))
+		return prefixed([]string{c.palette.Fg(style.TextMuted, "Thinking...")}, strings.Repeat(" ", messagePad))
 	}
 
 	text := readableThinking(t.Text)
@@ -1274,27 +1398,33 @@ func (c *Chat) thinkingLines(id string, t fe.Thinking, width int) []string {
 			return nil
 		}
 
-		return prefixed([]string{c.palette.Fg(style.FgMoreSubtle, "Thinking...")}, strings.Repeat(" ", messagePad))
+		return prefixed([]string{c.palette.Fg(style.TextMuted, "Thinking...")}, strings.Repeat(" ", messagePad))
 	}
 
+	label := "Thinking..."
+	if !t.Streaming && duration > 0 {
+		label = "Thought for " + format.Duration(duration)
+	}
+
+	header := bar + " " + c.palette.Fg(style.TextMuted, label)
 	lines := c.plainMarkdown(inner, text)
 
 	if !c.expanded[id] {
 		kept, hidden := collapseTail(lines, limit(c.thinkingRows))
 		if hidden > 0 {
-			lines = append([]string{c.palette.Fg(style.FgMoreSubtle, hiddenHint(hidden)), ""}, kept...)
+			lines = append([]string{c.palette.Fg(style.TextMuted, hiddenHint(hidden)), ""}, kept...)
 		}
 	}
 
 	for i, line := range lines {
-		lines[i] = c.box(style.FgSubtle, line, inner)
+		lines[i] = bar + " " + c.palette.Fg(style.TextMuted, line)
 	}
 
-	return prefixed(lines, strings.Repeat(" ", messagePad))
+	return append([]string{header}, lines...)
 }
 
 // readableThinking is the reasoning a person can read: the text without the encrypted reasoning tokens some providers
-// stream in the same field (SubQ sends "rt1.0.<base64>" in delta.reasoning).
+// stream in the same field ("rt1.0.<base64>" in delta.reasoning).
 func readableThinking(text string) string {
 	return strings.TrimSpace(opaqueReasoning.ReplaceAllString(text, ""))
 }
@@ -1318,17 +1448,11 @@ func (c *Chat) plainMarkdown(width int, src string) []string {
 	return lines
 }
 
-func (c *Chat) thoughtFooter(d time.Duration) []string {
-	title := c.palette.Fg(style.FgSubtle, "Thought for ")
-
-	return prefixed([]string{"", title + c.palette.Fg(style.FgSubtle, formatDuration(d))}, strings.Repeat(" ", messagePad))
-}
-
 // hintMark tags the hint row inside toolLines so it can be painted on its own.
 const hintMark = "\x00"
 
 // clickMarker is the text every expand hint carries.
-const clickMarker = "[click or space to expand]"
+const clickMarker = "space to expand"
 
 const (
 	toolBash        = "bash"
@@ -1354,7 +1478,7 @@ func (c *Chat) toolLines(id string, card fe.ToolCard, width int) []string {
 
 	body := toolBody(card)
 	if len(body) == 0 {
-		return prefixed(lines, strings.Repeat(" ", messagePad))
+		return prefixed(lines, c.toolBar(card)+" ")
 	}
 
 	if !c.expanded[id] && !card.Expanded {
@@ -1366,20 +1490,58 @@ func (c *Chat) toolLines(id string, card fe.ToolCard, width int) []string {
 
 	lines = append(lines, "")
 	blockWidth := max(1, inner-messagePad)
+	number := (c.expanded[id] || card.Expanded) && card.Name == toolRead
+
+	if number {
+		lines = append(lines, c.bodyLinesNumbered(body, blockWidth, fg)...)
+	} else {
+		lines = append(lines, c.bodyLines(body, blockWidth, fg)...)
+	}
+
+	return prefixed(lines, c.toolBar(card)+" ")
+}
+
+// bodyLines draws a card's body rows wrapped inside the card on the Surface band.
+func (c *Chat) bodyLines(body []string, blockWidth int, fg painter) []string {
+	return c.wrapBody(body, blockWidth, fg, false)
+}
+
+func (c *Chat) bodyLinesNumbered(body []string, blockWidth int, fg painter) []string {
+	return c.wrapBody(body, blockWidth, fg, true)
+}
+
+//nolint:revive // numbered selects the expanded read card's line numbers
+func (c *Chat) wrapBody(body []string, blockWidth int, fg painter, numbered bool) []string {
+	lines := make([]string, 0, len(body))
+	digits := len(strconv.Itoa(len(body)))
+	rowNo := 0
 
 	for _, row := range body {
 		if text, isHint := strings.CutPrefix(row, hintMark); isHint {
-			row = fit(" "+text, blockWidth)
-			lines = append(lines, strings.Repeat(" ", messagePad)+c.hint(row, blockWidth, fg))
+			hintRow := fit(" "+text, blockWidth)
+			lines = append(lines, c.hint(hintRow, blockWidth, fg))
 
 			continue
 		}
 
-		row = fit(" "+row, blockWidth)
-		lines = append(lines, strings.Repeat(" ", messagePad)+c.box(style.FgSubtle, row, blockWidth))
+		for wrapped := range strings.SplitSeq(row, "\n") {
+			rowNo++
+
+			for piece := range strings.SplitSeq(ansi.Wrap(wrapped, max(1, blockWidth), ""), "\n") {
+				text := " " + piece
+
+				if numbered {
+					prefix := fmt.Sprintf("%*d ", digits, rowNo)
+					text = c.palette.Fg(style.TextMuted, prefix) + piece
+				}
+
+				text = fit(text, blockWidth)
+				lines = append(lines, c.box(style.FgSubtle, text, blockWidth))
+			}
+		}
 	}
 
-	return prefixed(lines, strings.Repeat(" ", messagePad))
+	return lines
 }
 
 // fit cuts row to width with an ellipsis, unless only trailing blanks (a renderer's padding) overflow.
@@ -1401,7 +1563,12 @@ func (c *Chat) fgFor(id string) painter {
 }
 
 func (c *Chat) toolHeader(card fe.ToolCard, width int, fg painter) string {
-	prefix := blockHeader(c.toolIcon(card.Status), toolTitle(card.Name), style.Info, fg)
+	icon := c.toolIcon(card)
+	if (card.Status == fe.ToolPending || card.Status == fe.ToolRunning) && c.spinner != "" {
+		icon = c.spinner
+	}
+
+	prefix := blockHeader(icon, toolTitle(card.Name), style.Info, fg)
 	room := max(0, width-ansi.StringWidth(ansi.Strip(prefix)))
 	params := ansi.Truncate(toolParams(card), room, style.Ellipsis)
 
@@ -1437,19 +1604,42 @@ func clickRows(node fe.Node, lines []string) []int {
 	return rows
 }
 
-func (c *Chat) toolIcon(status fe.ToolStatus) string {
-	switch status {
-	case fe.ToolDone:
-		return c.palette.Fg(style.Success, style.ToolSuccess)
-	case fe.ToolError:
-		return c.palette.Fg(style.Error, style.ToolError)
-	case fe.ToolCancelled:
-		return c.palette.Fg(style.FgMoreSubtle, style.StatusDot)
-	case fe.ToolPending, fe.ToolRunning:
-		fallthrough
-	default:
-		return c.palette.Fg(style.SuccessMostSubtle, style.StatusDot)
+var toolStatusNames = map[fe.ToolStatus]string{ //nolint:gochecknoglobals // read-only mapping
+	fe.ToolDone: "done", fe.ToolError: "failed", fe.ToolCancelled: "paused",
+	fe.ToolPending: statusRunning, fe.ToolRunning: statusRunning,
+}
+
+// askDismissed is the result the ask tool returns when the user dismisses its dialog; the call itself succeeded, so
+// the card shows the warning status rather than done.
+const askDismissed = "The user dismissed the questions without answering."
+
+// toolStatus names the real status of a tool card: the call's status, except a dismissed ask and a blocked goal,
+// which warn.
+func toolStatus(card fe.ToolCard) string {
+	if card.Status == fe.ToolDone {
+		body := strings.TrimSpace(ansi.Strip(strings.Join(toolBody(card), "\n")))
+
+		if card.Name == "ask" && strings.HasPrefix(body, askDismissed) {
+			return "dismissed"
+		}
+
+		if card.Name == "goal" && (card.Arguments["action"] == "blocked" ||
+			strings.HasPrefix(strings.TrimSpace(ansi.Strip(card.Output)), "Goal paused as blocked:")) {
+			return "blocked"
+		}
 	}
+
+	if name := toolStatusNames[card.Status]; name != "" {
+		return name
+	}
+
+	return statusRunning
+}
+
+func (c *Chat) toolIcon(card fe.ToolCard) string {
+	spec := style.Status(toolStatus(card))
+
+	return c.palette.Fg(spec.Token, spec.Glyph)
 }
 
 // toolBody is the rows as plain text: the result a tool's renderer drew (the crush extension's bodies) when there is
@@ -1587,11 +1777,11 @@ func compressParams(n int) string {
 }
 
 // toolTitles are Crush's names for the tools it shares with PiG.
-var toolTitles = map[string]string{ //nolint:gochecknoglobals // read-only table
-	toolRead: "View", toolFind: "Glob", "ls": "List", "web_fetch": "Fetch", "web_search": "Search",
-	"lsp_diagnostics": "Diagnostics", toolTodo: "To-Do", toolCompress: "Compress", toolAgent: agentTitle,
-	toolLegacyAgent: agentTitle, "crush_agent_status": agentTitle, "crush_agent_steer": agentTitle,
-	"crush_agent_stop": agentTitle,
+var toolTitles = map[string]string{ //nolint:gochecknoglobals // the one display-name map
+	toolRead: "Read", toolFind: "Find", "ls": "List", toolGrep: "Grep", toolBash: "Bash",
+	toolEdit: "Edit", toolWrite: "Write", "lsp_diagnostics": "Diagnostics", toolTodo: "To-Do",
+	toolCompress: "Compress", toolAgent: agentTitle, toolLegacyAgent: agentTitle,
+	"crush_agent_status": agentTitle, "crush_agent_steer": agentTitle, "crush_agent_stop": agentTitle,
 }
 
 // toolTitle is the header name: Crush's where it has one, else the tool name with words capitalised.
@@ -1622,7 +1812,7 @@ func titleCase(name string) string {
 const (
 	collapsedLines = 10 // Crush's responseContextHeight
 
-	hiddenFormat = style.Ellipsis + " (%d lines hidden) [click or space to expand]"
+	hiddenFormat = style.Ellipsis + " %d more lines " + style.DetailSeparator + " space to expand"
 )
 
 // collapse keeps the first limit lines of a block that is longer than limit+1; hiding a single line would save no room.
@@ -1662,14 +1852,16 @@ func (c *Chat) turnLines(id string, turn fe.AssistantTurn, width int) []string {
 		out = append(out, rows...)
 	}
 
-	thought := false
 	header := c.assistantHeader() // the first text of the turn carries it
+
+	var duration time.Duration
+	if turn.TurnUsage != nil {
+		duration = turn.TurnUsage.Duration
+	}
 
 	for _, part := range turn.Parts {
 		if part.Thinking != nil {
-			add(c.thinkingLines(id, *part.Thinking, width))
-
-			thought = thought || finishedThought(part.Thinking)
+			add(c.thinkingLines(id, *part.Thinking, width, duration))
 		}
 
 		if part.Markdown != nil {
@@ -1682,18 +1874,9 @@ func (c *Chat) turnLines(id string, turn fe.AssistantTurn, width int) []string {
 		}
 	}
 
-	if thought && turn.TurnUsage != nil && turn.TurnUsage.Duration > 0 {
-		add(c.thoughtFooter(turn.TurnUsage.Duration))
-	}
-
 	add(c.errorLines(turn.TerminalError, width))
 
 	return out
-}
-
-// finishedThought reports whether the reasoning is whole and shows, so the turn ends with its duration.
-func finishedThought(t *fe.Thinking) bool {
-	return !t.Streaming && !t.Hidden && readableThinking(t.Text) != ""
 }
 
 // turnText draws one text part of a turn; header, when set, is the block header to put above the first one.
@@ -1711,7 +1894,7 @@ func (c *Chat) turnText(text fe.MarkdownText, width int, header string) []string
 		return body
 	}
 
-	return block(header, body, "")
+	return block(header, body, c.assistantBar()+" ")
 }
 
 // turnFooter is `◇ model via provider in <dur> · <tok/s> · in <n> · out <n> · cache <pct>`, drawn after the last
@@ -1738,10 +1921,10 @@ const minSpeedTime = 200 * time.Millisecond
 // turnFigures are the footer's parts after the model: the time, the output speed, the tokens in and out, and the share
 // of the prompt the cache served.
 func turnFigures(u *fe.TurnUsage) []string {
-	parts := []string{"in " + formatDuration(u.Duration)}
+	parts := []string{"in " + format.Duration(u.Duration)}
 
 	if u.Output > 0 && u.Duration >= minSpeedTime {
-		parts = append(parts, fmt.Sprintf("%.1f tok/s", float64(u.Output)/u.Duration.Seconds()))
+		parts = append(parts, format.Speed(float64(u.Output)/u.Duration.Seconds()))
 	}
 
 	if u.Input > 0 {
@@ -1753,25 +1936,10 @@ func turnFigures(u *fe.TurnUsage) []string {
 	}
 
 	if prompt := u.CacheRead + u.Input; prompt > 0 {
-		parts = append(parts, fmt.Sprintf("cache %d%%", int(math.Round(float64(u.CacheRead)*percentOf/float64(prompt)))))
+		parts = append(parts, "cache "+format.Percent(float64(u.CacheRead)*percentOf/float64(prompt)))
 	}
 
 	return parts
 }
 
 const percentOf = 100
-
-// formatDuration is Crush's elapsed-time format: `3s`, `1m 5s`, `2h 3m`.
-func formatDuration(d time.Duration) string {
-	minutes := int(d % time.Hour / time.Minute)
-	seconds := int(d % time.Minute / time.Second)
-
-	switch {
-	case d >= time.Hour:
-		return fmt.Sprintf("%dh %dm", int(d/time.Hour), minutes)
-	case d >= time.Minute:
-		return fmt.Sprintf("%dm %ds", minutes, seconds)
-	default:
-		return fmt.Sprintf("%ds", seconds)
-	}
-}

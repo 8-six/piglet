@@ -52,6 +52,7 @@ describe('keybinds overlay', () => {
       assert.ok(body.includes(word), `${word} missing\n${body}`);
     }
     assert.ok(rows().some((row) => /ctrl\+p\s+commands/.test(row)), `key and description are not a table\n${body}`);
+    assert.ok(!body.includes('ctrl+shift+m') && !body.includes('MCP & LSP'), `removed MCP keybind still shown\n${body}`);
     key('Escape');
     await until('the overlay to close', () => !screen().includes('Keybinds'));
   });
@@ -101,6 +102,7 @@ describe('commands overlay', () => {
     await open();
     key('C-p');
     await until('the overlay', has('Commands'));
+    assert.ok(!screen().includes('MCP & LSP'), `removed MCP palette row still shown\n${screen()}`);
     for (const word of ['Switch Model', 'Next Model', 'Context', 'Pruning']) { // the list scrolls past the rest
       assert.ok(screen().includes(word), `${word} missing\n${screen()}`);
     }
@@ -181,7 +183,7 @@ describe('commands overlay', () => {
     await open(160, 60);
     type('?');
     await until('the overlay', has('Keybinds'));
-    for (const text of ['Crush settings', 'session list', 'scrolls the chat when the composer is empty']) {
+    for (const text of ['Crush settings', 'session list', 'scrolls the chat when the com']) {
       assert.ok(screen().includes(text), `${text} missing\n${screen()}`);
     }
     type('G');

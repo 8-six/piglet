@@ -40,22 +40,6 @@ type ProviderConfig struct {
 	// ForceTwoHundredK lists model ids whose declared 1M context Claude Code does not actually serve; they are pinned
 	// to the bare id at 200K.
 	ForceTwoHundredK []string `json:"forceTwoHundredK,omitempty"`
-	// WebTools gives the model Claude Code's own WebSearch and WebFetch, as the PiG tools web_search and web_fetch.
-	WebTools *bool `json:"webTools,omitempty"`
-}
-
-// WebToolNames maps each PiG web tool to the Claude Code tool that runs it.
-var WebToolNames = map[string]string{ //nolint:gochecknoglobals // read-only table
-	"web_search": "WebSearch", "web_fetch": "WebFetch",
-}
-
-// EnabledWebTools are the web tools provider.webTools turns on (PiG name to Claude Code name), empty when it is off.
-func (p *ProviderConfig) EnabledWebTools() map[string]string {
-	if p != nil && p.WebTools != nil && !*p.WebTools {
-		return nil
-	}
-
-	return WebToolNames
 }
 
 // GlobalConfigPath is claude.json in pig-crush's folder of the agent directory, the file the extension writes and the

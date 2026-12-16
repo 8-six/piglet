@@ -53,7 +53,7 @@ const click = (text) => {
 // The highlighted row of the open dialog: the one painted on a background.
 const highlighted = () => {
   const row = colored().find((line) => line.includes('│') && line.includes('48;2;'));
-  return row ? strip(row).replace(/[│\s]+/g, ' ').trim().replace(/^[★☆] /, '') : '';
+  return row ? strip(row).replace(/[│\s]+/g, ' ').trim().replace(/^[▸ ]+/, '').replace(/^[★☆] /, '') : '';
 };
 
 const count = 200;

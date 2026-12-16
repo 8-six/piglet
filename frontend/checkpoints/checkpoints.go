@@ -14,8 +14,10 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/pig-crush/frontend/dialog"
+	"github.com/8-six/pig-crush/frontend/format"
 	"github.com/8-six/pig-crush/frontend/keys"
 	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/pig-crush/frontend/truncate"
 )
 
 // View is the Checkpoints overlay. The zero value is ready; Open resets it.
@@ -32,7 +34,6 @@ type View struct {
 	file     int          // index of the focused file on the file list
 	diff     []string     // the lines of the diff page, nil while it does not show
 	diffPath string       // the file the diff page shows
-	diffTool string       // the tool that changed the file, when not an edit or write
 }
 
 // item is a row that takes the focus: a checkpoint, or an undone one.
@@ -93,7 +94,7 @@ func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog
 	v.Reveal(layout.itemLine, v.focusIndex())
 
 	lines := dialog.Render(palette, width, dialog.Frame{
-		Title: "Checkpoints", TitleInfo: v.titleInfo(palette), Parts: v.Visible(palette, layout.lines, text, pad),
+		Title: "Checkpoints", Meta: v.titleInfo(palette), Parts: v.Visible(palette, layout.lines, text, pad),
 		Help: dialog.HelpLine(palette, v.hints(), width-dialog.BorderCells),
 	})
 	x, y := dialog.Place("", area, width, len(lines))
@@ -143,7 +144,7 @@ func (v *View) back() (closed bool) {
 		return true
 	}
 
-	v.diff, v.diffPath, v.diffTool = nil, "", ""
+	v.diff, v.diffPath = nil, ""
 	v.Restart()
 
 	return false
@@ -164,12 +165,7 @@ func (v *View) focusIndex() int {
 // titleInfo is the count and size right of the title.
 func (v *View) titleInfo(palette style.Palette) string {
 	if v.Diffing() {
-		path := palette.Fg(style.FgMostSubtle, v.diffPath)
-		if v.diffTool != "" {
-			return " " + palette.Fg(style.FgSubtle, v.diffTool) + " " + path
-		}
-
-		return " " + path
+		return " " + palette.Fg(style.FgMostSubtle, v.diffPath)
 	}
 
 	if !v.Data.Enabled || v.Data.Count() == 0 {
@@ -187,7 +183,7 @@ type layout struct {
 }
 
 // cut is s cut to width cells.
-func cut(s string, width int) string { return ansi.Truncate(s, max(width, 0), style.Ellipsis) }
+func cut(s string, width int) string { return truncate.End(s, width) }
 
 const keyWidth = 8
 
@@ -221,7 +217,6 @@ func (v *View) detailLines(palette style.Palette, text, hover int) layout {
 
 	v.file = min(max(v.file, 0), max(len(cp.Files)-1, 0))
 	v.fileRows(&l, palette, cp, text, hover)
-	skipRows(&l, palette, cp, text)
 
 	return l
 }
@@ -236,45 +231,24 @@ func (l *layout) put(line string, item int) {
 	l.rowAt = append(l.rowAt, dialog.ItemID(item))
 }
 
-// fileRows draws one row per file, with a tool column when any file names a non-edit tool.
+// fileRows draws one row per file.
 func (v *View) fileRows(l *layout, palette style.Palette, cp Checkpoint, text, hover int) {
-	width, toolWidth := 0, 0
+	width := 0
 	for _, f := range cp.Files {
 		width = max(width, len(f.Change))
-		toolWidth = max(toolWidth, len(f.Tool))
 	}
 
 	for i, f := range cp.Files {
 		size := Size(f.Size)
 
 		room := text - focusMarkWidth - 2 - width - 1 - 1 - ansi.StringWidth(size)
-		if toolWidth > 0 {
-			room -= toolWidth + 1
-		}
 
 		path := palette.Fg(style.FgBase, dialog.PadRight(cut(f.Path, room), max(room, 1)))
 		change := palette.Fg(changeToken(f.Change), dialog.PadRight(f.Change, width))
 
-		row := palette.Fg(changeToken(f.Change), style.StatusDot) + " " + change + " "
-		if toolWidth > 0 {
-			row += palette.Fg(style.FgMostSubtle, dialog.PadRight(f.Tool, toolWidth)) + " "
-		}
-
-		row += path + " " + palette.Fg(style.FgMoreSubtle, size)
+		row := palette.Fg(changeToken(f.Change), style.StatusDot) + " " + change + " " + path + " " +
+			palette.Fg(style.FgMoreSubtle, size)
 		l.put(dialog.HighlightRow(palette, "  "+row, text, i == v.file, i == hover), i)
-	}
-}
-
-// skipRows draws the skipped files and whole-call notices under the files.
-func skipRows(l *layout, palette style.Palette, cp Checkpoint, text int) {
-	for _, k := range cp.Skipped {
-		path := k.Path
-		if k.Tool != "" && k.Tool != k.Path {
-			path = "[" + k.Tool + "] " + path
-		}
-
-		line := style.WarningIcon + " " + path + " " + style.EmDash + " " + k.Reason
-		l.put(palette.Fg(style.FgMostSubtle, cut(line, text)), -1)
 	}
 }
 
@@ -313,13 +287,9 @@ func (v *View) DiffTarget() (File, bool) {
 	return cp.Files[v.file], true
 }
 
-// ShowDiff opens the diff page of the focused file with the lines [ReadDiff] made, keeping its tool marker.
+// ShowDiff opens the diff page of the focused file with the lines [ReadDiff] made.
 func (v *View) ShowDiff(path string, lines []string) {
-	v.diff, v.diffPath, v.diffTool = lines, path, ""
-	if cp, _, ok := v.Data.ByID(v.focus); ok && v.file >= 0 && v.file < len(cp.Files) && cp.Files[v.file].Path == path {
-		v.diffTool = cp.Files[v.file].Tool
-	}
-
+	v.diff, v.diffPath = lines, path
 	v.Rewind()
 	v.depth.Push()
 }
@@ -349,7 +319,8 @@ const (
 // errTooLarge reports kept content larger than diffReadLimit.
 var errTooLarge = errors.New("too large to diff")
 
-// ReadDiff is the unified diff of what the prompt did to f, from the kept contents, one line per element.
+// ReadDiff is the line-numbered display diff of what the prompt did to f, from the kept contents, one line per
+// element, without unified-diff file or hunk headers.
 func ReadDiff(f File) ([]string, error) {
 	if f.Incomplete {
 		return []string{noDiffIncomplete}, nil
@@ -374,7 +345,75 @@ func ReadDiff(f File) ([]string, error) {
 		return []string{noDiffSame}, nil
 	}
 
-	return strings.Split(strings.TrimRight(text, "\n"), "\n"), nil
+	return displayDiff(strings.Split(strings.TrimRight(text, "\n"), "\n"), before, after), nil
+}
+
+// displayDiff turns a unified diff into the line-numbered rows an Edit card shows: the context, removed and added
+// lines with their old or new line numbers, and an ellipsis between hunks; file and hunk headers are dropped.
+func displayDiff(unified []string, before, after []byte) []string {
+	width := len(strconv.Itoa(max(strings.Count(string(before), "\n"), strings.Count(string(after), "\n")) + 1))
+	rows := make([]string, 0, len(unified))
+	oldLine, newLine, hunks := 0, 0, 0
+
+	for _, line := range unified {
+		if oldStart, newStart, ok := hunkHeader(line); ok {
+			if hunks > 0 {
+				rows = append(rows, " "+strings.Repeat(" ", width)+" ...")
+			}
+
+			oldLine, newLine, hunks = oldStart, newStart, hunks+1
+
+			continue
+		}
+
+		if hunks == 0 || line == "" || strings.HasPrefix(line, "\\") {
+			continue
+		}
+
+		content := line[1:]
+		marker := line[:1]
+
+		switch marker {
+		case "+":
+			rows = append(rows, fmt.Sprintf("+%*d %s", width, newLine, content))
+			newLine++
+		case "-":
+			rows = append(rows, fmt.Sprintf("-%*d %s", width, oldLine, content))
+			oldLine++
+		default:
+			rows = append(rows, fmt.Sprintf(" %*d %s", width, newLine, content))
+			oldLine++
+			newLine++
+		}
+	}
+
+	return rows
+}
+
+// hunkHeader reads the starts of a unified diff hunk header, "@@ -1,2 +1,2 @@".
+func hunkHeader(line string) (oldStart, newStart int, ok bool) {
+	fields := strings.Fields(line)
+	if len(fields) < 3 || fields[0] != "@@" {
+		return 0, 0, false
+	}
+
+	oldPart, hasOld := strings.CutPrefix(fields[1], "-")
+	if !hasOld {
+		return 0, 0, false
+	}
+
+	newPart, hasNew := strings.CutPrefix(fields[2], "+")
+	if !hasNew {
+		return 0, 0, false
+	}
+
+	oldNumber, _, _ := strings.Cut(oldPart, ",")
+	newNumber, _, _ := strings.Cut(newPart, ",")
+
+	oldStart, oldErr := strconv.Atoi(oldNumber)
+	newStart, newErr := strconv.Atoi(newNumber)
+
+	return oldStart, newStart, oldErr == nil && newErr == nil
 }
 
 // readKept reads the kept content at path; no path is a file that did not exist, so it is empty.
@@ -403,8 +442,8 @@ func readKept(path string) ([]byte, error) {
 // tabCells is how wide a tab is drawn on the diff page.
 const tabCells = 4
 
-// diffLines is the diff page: added lines in the diff's added colour, removed ones in its removed colour, hunk headers
-// in the info colour, the file names dim and the context plain.
+// diffLines is the diff page: added lines in the diff's added colour, removed ones in its removed colour and context
+// plain, using the same display-diff rows as an Edit card.
 func (v *View) diffLines(palette style.Palette, text int) layout {
 	lines := make([]string, 0, len(v.diff))
 
@@ -412,18 +451,15 @@ func (v *View) diffLines(palette style.Palette, text int) layout {
 		token := style.DiffContext
 
 		switch {
-		case strings.HasPrefix(line, "+++"), strings.HasPrefix(line, "---"):
-			token = style.FgMoreSubtle
 		case strings.HasPrefix(line, "+"):
 			token = style.DiffAdded
 		case strings.HasPrefix(line, "-"):
 			token = style.DiffRemoved
-		case strings.HasPrefix(line, "@@"):
-			token = style.Info
 		default:
 		}
 
-		lines = append(lines, palette.Fg(token, cut(strings.ReplaceAll(line, "\t", strings.Repeat(" ", tabCells)), text)))
+		line = strings.ReplaceAll(line, "\t", strings.Repeat(" ", tabCells))
+		lines = append(lines, palette.Fg(token, cut(line, text)))
 	}
 
 	return layout{lines: lines}
@@ -630,15 +666,6 @@ type Checkpoint struct {
 	Time  int64  `json:"time"`
 	Size  int64  `json:"size"`
 	Files []File `json:"files"`
-	// Skipped are the changed files that were not kept, with the reason.
-	Skipped []Skipped `json:"skipped,omitempty"`
-}
-
-// Skipped is a file the extension refused to keep.
-type Skipped struct {
-	Path   string `json:"path"`
-	Reason string `json:"reason"`
-	Tool   string `json:"tool,omitempty"`
 }
 
 // File is one file of a checkpoint; Change is created, modified, deleted or unchanged.
@@ -648,8 +675,6 @@ type File struct {
 	Size   int64  `json:"size"`
 	// Incomplete means the content the agent left was not recorded, so the checkpoint cannot be restored.
 	Incomplete bool `json:"incomplete,omitempty"`
-	// Tool names the tool that changed the file when it is not an edit or write, such as "bash".
-	Tool string `json:"tool,omitempty"`
 	// Before and After are the paths of the kept contents before the prompt and as the agent left the file; "" for a
 	// file that did not exist or content that was not recorded. The diff page reads them.
 	Before string `json:"before,omitempty"`
@@ -713,8 +738,7 @@ const (
 
 	checkpointsOff = "Checkpoints are off, or crush-checkpoints did not report. " +
 		"Turn them on in the Checkpoints page of /settings."
-	noCheckpoints = "No checkpoints yet. Each file the agent edits, writes or changes through bash is kept here, " +
-		"per prompt, before it changes."
+	noCheckpoints = "No checkpoints yet. Each file the agent edits or writes is kept here, per prompt, before it changes."
 )
 
 // message is the page when there is nothing to list, in words.
@@ -875,19 +899,8 @@ func Plural(n int, noun string) string {
 	return strconv.Itoa(n) + " " + noun + "s"
 }
 
-const kibi = 1024
-
-// Size is a byte count as 512 B, 1.5 KiB or 3.2 MiB.
-func Size(n int64) string {
-	switch {
-	case n >= kibi*kibi:
-		return fmt.Sprintf("%.1f MiB", float64(n)/(kibi*kibi))
-	case n >= kibi:
-		return fmt.Sprintf("%.1f KiB", float64(n)/kibi)
-	default:
-		return strconv.FormatInt(n, 10) + " B"
-	}
-}
+// Size is a byte count with format.Bytes: 512 B, 1.5 KiB or 3.2 MiB.
+func Size(n int64) string { return format.Bytes(n) }
 
 // Age is the time since ms (Unix milliseconds) as "now", "42s", "3m", "2h" or "5d"; "" for an unknown time.
 func Age(ms int64, now time.Time) string {

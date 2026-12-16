@@ -13,6 +13,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/8-six/pig-crush/frontend/format"
 	"github.com/8-six/pig-crush/frontend/working"
 )
 
@@ -20,7 +21,7 @@ import (
 const (
 	DefaultToolLines     = 10 // Crush's responseContextHeight
 	DefaultThinkingLines = 10
-	DefaultToastSeconds  = 5 // Crush's DefaultStatusTTL
+	DefaultToastSeconds  = 3 // auto-dismiss 3s
 
 	// DefaultSidebarWidth is the sidebar's width unless set; MinSidebarWidth and MaxSidebarWidth bound it.
 	DefaultSidebarWidth = 40
@@ -394,6 +395,7 @@ type Field struct {
 	Min     int    `json:"min,omitempty"`
 	Max     int    `json:"max,omitempty"`
 	Step    int    `json:"step,omitempty"`
+	Unit    string `json:"unit,omitempty"`
 	Default any    `json:"default"`
 }
 
@@ -579,6 +581,13 @@ func (f Field) text(v any) string {
 		}
 
 		return "none"
+	case TypeInt:
+		n, _ := v.(int)
+		if f.Unit != "" {
+			return format.Tokens(n) + " " + f.Unit
+		}
+
+		return strconv.Itoa(n)
 	default:
 		return fmt.Sprint(v)
 	}
@@ -813,6 +822,10 @@ func (sp Spec) Shown(cur Settings) string {
 		}
 
 		return "off"
+	}
+
+	if sp.Kind == Number && strings.TrimSpace(sp.Unit) != "" {
+		return value + " " + strings.TrimSpace(sp.Unit)
 	}
 
 	return value + sp.Unit

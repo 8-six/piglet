@@ -72,6 +72,6 @@ describe('agent tool and /agent', () => {
     type('/agent plan');
     await sleep(300);
     enter();
-    await until('the sidebar mode', has('mode plan'), 30_000);
+    await until('the sidebar mode', has('Mode  plan'), 30_000);
   });
 });

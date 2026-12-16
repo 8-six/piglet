@@ -56,6 +56,8 @@ type Field struct {
 	Min  int `json:"min,omitempty"`
 	Max  int `json:"max,omitempty"`
 	Step int `json:"step,omitempty"`
+	// Unit labels a number's value, such as seconds, jobs or tokens.
+	Unit string `json:"unit,omitempty"`
 	// Default is the value used when the setting is absent.
 	Default any `json:"default"`
 }

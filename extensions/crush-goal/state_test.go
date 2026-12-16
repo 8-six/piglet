@@ -40,11 +40,14 @@ type fakeHost struct {
 	notices   []string
 	sendErr   error
 	appendErr error
+	cfg       settings
 }
 
 func newFakeHost() *fakeHost {
-	return &fakeHost{clock: time.Unix(1000, 0), idleOn: true}
+	return &fakeHost{clock: time.Unix(1000, 0), idleOn: true, cfg: defaultSettings()}
 }
+
+func (h *fakeHost) settings() settings { return h.cfg }
 
 func (h *fakeHost) now() time.Time { return h.clock }
 
@@ -85,7 +88,7 @@ func (h *fakeHost) lastReport() State { return h.reports[len(h.reports)-1] }
 func run(t *testing.T, h *fakeHost, a *app, args string) error {
 	t.Helper()
 
-	kind, text, err := parse(args)
+	kind, text, err := parse(args, h.settings().MaxText)
 	if err != nil {
 		return err
 	}
@@ -127,7 +130,7 @@ func TestParseCommands(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		kind, text, err := parse(tc.raw)
+		kind, text, err := parse(tc.raw, MaxText)
 		if err != nil {
 			t.Fatalf("parse(%q) error: %v", tc.raw, err)
 		}
@@ -137,24 +140,29 @@ func TestParseCommands(t *testing.T) {
 		}
 	}
 
-	_, _, err := parse("edit")
+	_, _, err := parse("edit", MaxText)
 	if !errors.Is(err, errUsage) {
 		t.Fatalf("parse(edit) = %v; want usage error", err)
 	}
 
-	_, _, err = parse("edit   ")
+	_, _, err = parse("edit   ", MaxText)
 	if !errors.Is(err, errUsage) {
 		t.Fatalf("parse(edit spaces) = %v; want usage error", err)
 	}
 
-	_, _, err = parse(strings.Repeat("x", MaxText))
+	_, _, err = parse(strings.Repeat("x", MaxText), MaxText)
 	if err != nil {
 		t.Fatalf("parse(MaxText) = %v", err)
 	}
 
-	_, _, err = parse(strings.Repeat("x", MaxText+1))
+	_, _, err = parse(strings.Repeat("x", MaxText+1), MaxText)
 	if !errors.Is(err, errTooLong) {
 		t.Fatalf("parse(MaxText+1) = %v; want too long", err)
+	}
+
+	_, _, err = parse(strings.Repeat("x", 101), 100)
+	if !errors.Is(err, errTooLong) {
+		t.Fatalf("parse(over configured maxText) = %v; want too long", err)
 	}
 }
 
@@ -599,5 +607,59 @@ func TestTokenAccountingWhileActiveOnly(t *testing.T) {
 
 	if got := a.current().Tokens; got != 120 {
 		t.Fatalf("paused token accounting = %d", got)
+	}
+}
+
+//nolint:cyclop // covers configured limits, edit and restored stored limits
+func TestConfiguredBudgetsAndRestoredLimits(t *testing.T) {
+	h := newFakeHost()
+	h.cfg = settings{MaxText: 100, MaxTurns: 3, MaxTokens: 1500}
+	a := &app{}
+
+	err := run(t, h, a, strings.Repeat("x", 101))
+	if !errors.Is(err, errTooLong) {
+		t.Fatalf("over maxText = %v; want errTooLong", err)
+	}
+
+	mustRun(t, h, a, strings.Repeat("x", 100))
+
+	state := a.current()
+	if state.MaxTurns != 3 || state.MaxTokens != 1500 {
+		t.Fatalf("configured state = %+v", state)
+	}
+
+	for range 3 {
+		a.agentStart()
+		a.settled(h, map[string]any{testAborted: false})
+	}
+
+	a.agentStart()
+	a.settled(h, map[string]any{testAborted: false})
+
+	if got := a.current(); got.Status != statusBudget || got.Turns != 3 {
+		t.Fatalf("configured budget stop = %+v", got)
+	}
+
+	h.cfg = settings{MaxText: MaxText, MaxTurns: 4, MaxTokens: 2500}
+	mustRun(t, h, a, "edit custom objective")
+
+	if got := a.current(); got.MaxTurns != 4 || got.MaxTokens != 2500 || got.Text != "custom objective" {
+		t.Fatalf("edited limits = %+v", got)
+	}
+
+	restored := newFakeHost()
+	restored.entries = []map[string]any{{
+		keyType: testCustom, testCustomType: EntryType,
+		testData: State{
+			Text: "stored limits", Status: statusActive, Turns: 1, MaxTurns: 7, MaxTokens: 9000, UpdatedAt: 1000,
+		},
+	}}
+
+	b := &app{}
+	b.restore(restored)
+
+	got := b.current()
+	if got.Text != "stored limits" || got.MaxTurns != 7 || got.MaxTokens != 9000 {
+		t.Fatalf("restored limits = %+v", got)
 	}
 }

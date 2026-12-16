@@ -1,31 +1,13 @@
 package crushgoal
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/cards"
-	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
-
-func TestMarkerShape(t *testing.T) {
-	m := &marker{}
-
-	lines := m.Render(80)
-	if len(lines) != 3 || lines[0] != ReportTitle || !strings.Contains(lines[len(lines)-1], "esc close") {
-		t.Fatalf("marker lines = %#v", lines)
-	}
-
-	res, err := m.HandleInput("\x1b")
-	if err != nil || !res.Done {
-		t.Fatalf("HandleInput(esc) = %+v, %v", res, err)
-	}
-
-	res, err = m.HandleMouse(sdk.MouseEvent{Type: sdk.MouseClick, Button: sdk.MouseButtonLeft})
-	if err != nil || !res.Done {
-		t.Fatalf("HandleMouse(click) = %+v, %v", res, err)
-	}
-}
 
 func TestGoalPromptAndSummary(t *testing.T) {
 	state := State{
@@ -79,7 +61,88 @@ func TestGoalToolMetadataAndBodyRows(t *testing.T) {
 
 func TestPillShape(t *testing.T) {
 	got := pill(nil, State{Turns: 1, MaxTurns: MaxTurns, Tokens: 1500, MaxTokens: MaxTokens})
-	if got != "Goal 1/20 · 1.5K/200.0K" {
+	if got != "Goal 1/20 turns · 1.5k/200k tokens" {
 		t.Fatalf("pill = %q", got)
+	}
+}
+
+func TestGoalSettingsLoader(t *testing.T) {
+	agent := t.TempDir()
+	path := goalPath(agent)
+
+	cfg, err := loadSettings(agent)
+	if err != nil || cfg != defaultSettings() {
+		t.Fatalf("defaults = %+v, %v", cfg, err)
+	}
+
+	err = os.MkdirAll(filepath.Dir(path), 0o750)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	cases := []struct {
+		name    string
+		body    string
+		want    settings
+		wantErr bool
+	}{
+		{"configured", `{"maxText":500,"maxTurns":5,"maxTokens":5000}`, settings{500, 5, 5000}, false},
+		{"clamped low", `{"maxText":1,"maxTurns":0,"maxTokens":10}`, settings{100, 1, 1000}, false},
+		{"clamped high", `{"maxText":99999,"maxTurns":9999,"maxTokens":999999999}`, settings{20000, 500, 10000000}, false},
+		{"broken", `{broken`, defaultSettings(), true},
+	}
+
+	for _, tc := range cases {
+		err = os.WriteFile(path, []byte(tc.body), 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		got, loadErr := loadSettings(agent)
+		if (loadErr != nil) != tc.wantErr || got != tc.want {
+			t.Fatalf("%s = %+v, %v; want %+v error=%v", tc.name, got, loadErr, tc.want, tc.wantErr)
+		}
+	}
+}
+
+//nolint:cyclop // checks every field of the page
+func TestGoalSettingsPage(t *testing.T) {
+	path := goalPath(t.TempDir())
+	page := settingsPage(path)
+
+	if page.ID != "crush-goal" || page.Title != "Goal" || page.Order != 65 || page.File != path {
+		t.Fatalf("page = %+v", page)
+	}
+
+	fields := map[string]TabField{}
+
+	for _, group := range page.Groups {
+		for _, field := range group.Fields {
+			fields[field.Key] = field
+		}
+	}
+
+	want := map[string]TabField{
+		"maxText": {
+			Key: "maxText", Type: typeInt, Min: 100, Max: 20000, Default: MaxText, Label: "Objective length",
+		},
+		"maxTurns": {
+			Key: "maxTurns", Type: typeInt, Min: 1, Max: 500, Default: MaxTurns, Label: "Turn budget",
+		},
+		"maxTokens": {
+			Key: "maxTokens", Type: typeInt, Min: 1000, Max: 10000000, Default: MaxTokens, Label: "Token budget",
+		},
+	}
+
+	if len(fields) != len(want) {
+		t.Fatalf("fields = %+v; want %d", fields, len(want))
+	}
+
+	for key, expected := range want {
+		got, ok := fields[key]
+		if !ok || got.Key != expected.Key || got.Type != expected.Type || got.Min != expected.Min ||
+			got.Max != expected.Max || got.Default != expected.Default || got.Label != expected.Label || got.Help == "" {
+			t.Fatalf("%s = %+v; want %+v", key, got, expected)
+		}
 	}
 }

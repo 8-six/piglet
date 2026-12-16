@@ -51,8 +51,8 @@ describe('chat', () => {
   });
 
   it('draws the turn footer after the answer', async () => {
-    await until('the turn footer', () => /◇ faux-1.* in \d+s/.test(screen()));
-    const line = rows().find((row) => /◇ faux-1.* in \d+s/.test(row));
+    await until('the turn footer', () => /◇ faux-1.* in (<1s|\d+s)/.test(screen()));
+    const line = rows().find((row) => /◇ faux-1.* in (<1s|\d+s)/.test(row));
     const from = line.search(/◇ faux-1/);
     assert.ok(!line.slice(from, from + 40).includes('─'), `the footer has no trailing rule\n${line}`);
   });
@@ -60,7 +60,7 @@ describe('chat', () => {
   it('collapses a finished bash call to one header with its outcome', async () => {
     await submit('Run: bash long output');
     await until('the header', () => /✓ Bash .*seq 1 30 · ok in/.test(screen()), 30_000);
-    assert.ok(!screen().includes('lines hidden'), 'the body stays folded');
+    assert.ok(!screen().includes('more lines'), 'the body stays folded');
     assert.ok(!/^\s+30\s*$/m.test(screen()), 'line 30 must be hidden');
   });
 

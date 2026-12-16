@@ -17,16 +17,20 @@ const (
 	hoursInWeek = 7 * hoursInDay
 )
 
-// Count is a token count in Crush's short form: 950, 12.4K, 1.2M.
+// Count is a token count in Crush's short form, with a lowercase k: 950, 12.4k, 1.2M.
 func Count(n int) string {
 	switch {
 	case n >= million:
-		return fmt.Sprintf("%.1fM", float64(n)/million)
+		return shortCount(float64(n)/million) + "M"
 	case n >= thousand:
-		return fmt.Sprintf("%.1fK", float64(n)/thousand)
+		return shortCount(float64(n)/thousand) + "k"
 	default:
 		return strconv.Itoa(n)
 	}
+}
+
+func shortCount(v float64) string {
+	return strings.TrimSuffix(fmt.Sprintf("%.1f", v), ".0")
 }
 
 // Until is how long from now to a Unix-seconds time: "now", "4h", "5d".
@@ -89,6 +93,8 @@ const (
 	GlyphTimes     = "×" // a multiplication in the cost report
 	GlyphDiagonal  = "╱" // a dialog title's fill
 	GlyphFocus     = "▸" // the focused option of a dialog
+	GlyphBoxOn     = "■" // a chosen option of a multiple-choice question
+	GlyphBoxOff    = "□" // an unchosen option of a multiple-choice question
 )
 
 // Paint colours text with a theme token; the nil Paint leaves text plain, as when there is no UI to draw on.

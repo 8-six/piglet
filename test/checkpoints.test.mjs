@@ -114,7 +114,7 @@ describe('checkpoints (live file fixture)', () => {
     await until('the editor', () => screen().trim().length > 0, 60_000);
     await sleep(1000);
     await openCheckpoints();
-    const sentence = 'No checkpoints yet. Each file the agent edits, writes or changes through bash is kept here, per prompt, before it changes.';
+    const sentence = 'No checkpoints yet. Each file the agent edits or writes is kept here, per prompt, before it changes.';
     assert.ok(dialogText().includes(sentence), `wrapped sentence missing\n${screen()}`);
   });
 
@@ -253,10 +253,10 @@ describe('checkpoints (the extension)', () => {
     enter();
     await until('the files', has('enter diff'));
     enter();
-    await until('the diff', () => screen().includes('-old line') && screen().includes('+new line'));
-    assert.ok(screen().includes(' same line') && screen().includes('esc back'), screen());
+    await until('the diff', () => screen().includes('-2 old line') && screen().includes('+2 new line'));
+    assert.ok(screen().includes(' 1 same line') && screen().includes('esc back'), screen());
     key('Escape');
-    await until('the files again', () => screen().includes('enter diff') && !screen().includes('+new line'));
+    await until('the files again', () => screen().includes('enter diff') && !screen().includes('+2 new line'));
   });
 
   it('keeps the file before each write, lists it, and undoes, redoes and restores', async () => {
@@ -311,83 +311,15 @@ describe('checkpoints (the extension)', () => {
     key('r');
     await until('the redo from the overlay', () => readFileSync(work('note.txt'), 'utf8') === 'v2\n', 30_000);
   });
-});
 
-const bash = (command) => `Run: ext tool bash ${JSON.stringify({ command })}`;
-
-describe('checkpoints (bash)', () => {
-  afterEach(stop);
-
-  it('checkpoints bash writes, creates and deletes with the bash marker, and undo, redo and restore put them back', async () => {
-    start(140, 50, { files: { 'note.txt': 'v0\n', 'gone.txt': 'bye\n' } });
-    await until('the editor', () => screen().trim().length > 0, 60_000);
-    await sleep(1500);
-
-    await submit(bash("printf 'v1\\n' > note.txt && printf 'new\\n' > made.txt && rm gone.txt"));
-    await until('the bash checkpoint', () => {
-      const cp = liveState().checkpoints?.checkpoints?.[0];
-      return cp?.files?.length === 3 && cp.files.every((f) => f.tool === 'bash');
-    }, 60_000);
-
-    let cp = liveState().checkpoints.checkpoints[0];
-    assert.equal(cp.label.startsWith('Run: ext tool bash'), true);
-    assert.deepEqual(Object.fromEntries(cp.files.map((f) => [f.path, f.change])), {
-      'made.txt': 'created', 'note.txt': 'modified', 'gone.txt': 'deleted',
-    });
-    assert.equal(cp.files.find((f) => f.path === 'note.txt').before !== undefined, true);
-    assert.equal(cp.files.find((f) => f.path === 'note.txt').after !== undefined, true);
-    await until('the sidebar bash marker', () => screen().includes('1 checkpoint') && screen().includes('bash'), 30_000);
-
-    await openCheckpoints();
-    enter();
-    await until('the bash file list', () => screen().includes('made.txt') && screen().includes('[bash]') === false && screen().includes('bash'), 30_000);
-    assert.match(screen(), /bash\s+made\.txt/);
-    assert.match(screen(), /bash\s+note\.txt/);
-    key('Escape');
-    await until('the list', () => screen().includes('esc close'));
-    key('Escape');
-    await until('closed', () => !screen().includes('esc close'));
-
-    await submit(bash("printf 'v2\\n' > note.txt"));
-    await until('the second checkpoint', () => {
-      const list = liveState().checkpoints?.checkpoints;
-      return list?.length === 2 && list[0]?.files?.[0]?.path === 'note.txt';
-    }, 60_000);
-    cp = liveState().checkpoints.checkpoints[0];
-    assert.equal(cp.files[0].tool, 'bash');
-    assert.equal(cp.files[0].change, 'modified');
-
-    type('/undo');
-    await sleep(300);
-    enter();
-    await until('the bash undo', () => readFileSync(work('note.txt'), 'utf8') === 'v1\n' &&
-      existsSync(work('made.txt')) && !existsSync(work('gone.txt')), 30_000);
-    await until('the undo report', () => liveState().checkpoints.undone.length === 1, 30_000);
-    await until('the undo block', has('✓ Checkpoints Undid #2'), 30_000);
-
-    type('/redo');
-    await sleep(300);
-    enter();
-    await until('the bash redo', () => readFileSync(work('note.txt'), 'utf8') === 'v2\n', 30_000);
-    await until('the redo report', () => liveState().checkpoints.undone.length === 0, 30_000);
-
-    type('/restore 1');
-    await sleep(300);
-    key('Escape');
-    await sleep(200);
-    enter();
-    await until('the bash restore', () => readFileSync(work('note.txt'), 'utf8') === 'v0\n' &&
-      readFileSync(work('gone.txt'), 'utf8') === 'bye\n' && !existsSync(work('made.txt')), 30_000);
-    await until('the restore report', () => liveState().checkpoints.undone.length === 2, 30_000);
-  });
-
-  it('asks for confirmation when the file changed since the bash call', async () => {
+  it('asks for confirmation when an edited file changed since the agent wrote it', async () => {
     start(140, 50, { files: { 'note.txt': 'v0\n' } });
     await until('the editor', () => screen().trim().length > 0, 60_000);
     await sleep(1500);
 
-    await submit(bash("printf 'v1\\n' > note.txt"));
-    await until('the bash checkpoint', () => liveState().checkpoints?.checkpoints?.[0]?.files?.[0]?.tool === 'bash', 60_000);
+    await submit(write('note.txt', 'v1\n'));
+    await until('the checkpoint', () => liveFiles().length === 1 &&
+      liveState().checkpoints?.checkpoints?.[0]?.files?.[0]?.change === 'modified', 40_000);
 
     writeFileSync(work('note.txt'), 'user\n');
 
@@ -400,38 +332,6 @@ describe('checkpoints (bash)', () => {
     assert.equal(readFileSync(work('note.txt'), 'utf8'), 'user\n');
 
     enter(); // Yes is preselected
-    await until('the forced bash undo', () => readFileSync(work('note.txt'), 'utf8') === 'v0\n', 30_000);
-  });
-
-  it('skips background jobs and oversized or binary files with notices', async () => {
-    start(140, 50, { files: { 'bin.dat': 'text\n' } });
-    await until('the editor', () => screen().trim().length > 0, 60_000);
-    await sleep(1500);
-
-    await submit(`Run: ext tool bash ${JSON.stringify({ command: "printf 'bg\\n' > bg.txt", background: true })}`);
-    await until('the editor again', () => screen().includes('Ready'), 30_000);
-    await until('the background skip', () => {
-      const cp = liveState().checkpoints?.checkpoints?.[0];
-      return cp?.skipped?.some((k) => k.reason === 'background job not tracked' && k.tool === 'bash') &&
-        cp.files.length === 0;
-    }, 60_000);
-
-    await submit(bash("dd if=/dev/zero of=bin.dat bs=1 count=4 2>/dev/null && truncate -s 17M big.dat && printf 'ok\\n' > ok.txt"));
-    await until('the second bash checkpoint', () => {
-      const cp = liveState().checkpoints?.checkpoints?.[0];
-      return cp?.files?.some((f) => f.path === 'ok.txt' && f.change === 'created' && f.tool === 'bash') &&
-        cp?.skipped?.some((k) => k.path === 'bin.dat' && k.reason === 'binary file' && k.tool === 'bash') &&
-        cp?.skipped?.some((k) => k.path === 'big.dat' && k.reason === 'too large to keep' && k.tool === 'bash');
-    }, 60_000);
-
-    await openCheckpoints();
-    await sleep(300);
-    enter();
-    await until('the skip notices', () => screen().includes('bin.dat') && screen().includes('binary file') &&
-      screen().includes('big.dat') && screen().includes('too large to keep'), 30_000);
-    assert.match(screen(), /bash\s+ok\.txt/);
-    assert.match(screen(), /\[bash\] bin\.dat/);
-    assert.match(screen(), /\[bash\] big\.dat/);
-    assert.ok(readFileSync(work('ok.txt'), 'utf8') === 'ok\n');
+    await until('the forced undo', () => readFileSync(work('note.txt'), 'utf8') === 'v0\n', 30_000);
   });
 });

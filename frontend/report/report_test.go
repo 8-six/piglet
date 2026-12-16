@@ -1,0 +1,55 @@
+package report
+
+import (
+	"strings"
+	"testing"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/pig-crush/frontend/dialog"
+	"github.com/8-six/pig-crush/frontend/style"
+)
+
+func testPalette() style.Palette {
+	return style.Palette{
+		style.Text: "#e2e0e8", style.TextMuted: "#b9b7c4", style.TextSubtle: "#9693a3",
+		style.Accent: "#b9a8f5", style.Separator: "#56546a", style.Secondary: "#8b87a1",
+	}
+}
+
+func TestCostTotalDashWithoutPrice(t *testing.T) {
+	rows := costLines(testPalette(), &Cost{Input: 4800, Output: 325, Messages: 12}, 70)
+
+	plain := ansi.Strip(strings.Join(rows, "\n"))
+	if !strings.Contains(plain, "Total") || !strings.Contains(plain, "—") {
+		t.Fatalf("cost rows = %q", plain)
+	}
+
+	for _, row := range rows {
+		if strings.HasPrefix(ansi.Strip(row), "Total") && strings.Contains(ansi.Strip(row), "by plan") {
+			t.Fatalf("Total still says by plan: %q", ansi.Strip(row))
+		}
+	}
+
+	note := rows[len(rows)-1]
+	if !strings.Contains(note, "\x1b[38;2;185;183;196m") {
+		t.Fatalf("note is not muted: %q", note)
+	}
+}
+
+func TestReportTitleShowsScrollPercent(t *testing.T) {
+	lines := make([]string, 80)
+	for i := range lines {
+		lines[i] = "line"
+	}
+
+	v := View{Title: TitlePrompts, Prompt: strings.Join(lines, "\n")}
+	block := v.Render(testPalette(), dialogArea(76, 24))
+
+	title := ansi.Strip(block.Lines[1])
+	if !strings.Contains(title, "%") {
+		t.Fatalf("title lacks scroll percent: %q", title)
+	}
+}
+
+func dialogArea(w, rows int) dialog.Area { return dialog.Area{X: 0, W: w, Rows: rows} }

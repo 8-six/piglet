@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"os"
 	"slices"
+	"strconv"
 	"strings"
 	"sync"
 	"time"
@@ -29,15 +30,20 @@ import (
 
 // agents is the extension's state: settings, modes, the primary mode, subagent runs, skills and permission grants.
 type agents struct {
-	mu       sync.Mutex // guards settings, catalog, latest, loadErr, handoffs, skills, grants and last
+	mu       sync.Mutex // guards settings, catalog, latest, loadErr, handoffs, skills, grants, permission cache and last
 	settings settings.Settings
 	catalog  *mode.Catalog
 	latest   *sdk.Context // the main session's latest context; nil before the first event
 	loadErr  error        // the last settings or mode file problem, reported once
 	handoffs map[string]*subagent.Handoff
 	skills   []mention.Skill
-	grants   map[string]map[string]bool // the rules the user allowed for the rest of a session, by session ID
+	grants   map[string]map[string]bool // the subjects the user allowed for the rest of a session, by session ID
 	last     []byte                     // the last report published
+
+	// perm, permErr and permStamp cache permissions.json until its modification time or size changes.
+	perm      permission.Config
+	permErr   error
+	permStamp string
 
 	primary  primary.Controller
 	registry *subagent.Registry
@@ -91,6 +97,35 @@ func (a *agents) settingsNow() settings.Settings {
 	defer a.mu.Unlock()
 
 	return a.settings
+}
+
+// baseConfig reads permissions.json again only when the file's modification time or size changed. fresh reports a
+// reload, so a broken file is reported once per change.
+func (a *agents) baseConfig() (cfg permission.Config, fresh bool, err error) {
+	dir, _ := sdk.AgentDir()
+	if dir == "" {
+		return permission.Config{}, false, nil
+	}
+
+	path := permission.Path(dir)
+	stamp := "missing"
+
+	info, statErr := os.Stat(path)
+	if statErr == nil {
+		stamp = info.ModTime().String() + "/" + strconv.FormatInt(info.Size(), 10)
+	}
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	if stamp == a.permStamp {
+		return a.perm, false, a.permErr
+	}
+
+	a.perm, a.permErr = permission.Load(path)
+	a.permStamp = stamp
+
+	return a.perm, true, a.permErr
 }
 
 func (a *agents) catalogNow() *mode.Catalog {
@@ -870,7 +905,8 @@ func modeNames(modes []mode.Mode) string {
 	return strings.Join(names, ", ")
 }
 
-// checkToolCall enforces permission rules.
+// checkToolCall enforces permission rules: base permissions.json intersected with the active primary mode in the main
+// session, and only the handoff policy in a child session.
 func (a *agents) checkToolCall(ctx sdk.Context, data map[string]any) (any, error) {
 	tool := cast.As[string](data["toolName"])
 	input := cast.As[map[string]any](data["input"])
@@ -882,17 +918,21 @@ func (a *agents) checkToolCall(ctx sdk.Context, data map[string]any) (any, error
 
 	a.touch(ctx)
 
-	// The settings' rules for the main session are crush's permission gate; only the active mode's apply here.
-	m, ok := a.primary.Current()
-	if !ok {
-		return nil, nil //nolint:nilnil // no mode, nothing to enforce
+	base, fresh, err := a.baseConfig()
+	if err != nil && fresh && ctx.HasUI() {
+		ctx.Notify("permissions: "+err.Error()+"; the base rules are ignored until the file is fixed", "warning")
 	}
 
-	decision := m.Permission.Intersect(m.ToolPolicy).Evaluate(tool, input)
+	var current *mode.Mode
+	if m, ok := a.primary.Current(); ok {
+		current = &m
+	}
+
+	decision := mainDecision(base, current, tool, input)
 
 	switch decision.Action {
 	case permission.Deny:
-		return block(denyReason(decision)), nil
+		return block(denyReason(tool, decision)), nil
 
 	case permission.Ask:
 		return a.askUser(ctx, tool, decision)
@@ -904,40 +944,72 @@ func (a *agents) checkToolCall(ctx sdk.Context, data map[string]any) (any, error
 	return nil, nil //nolint:nilnil // a nil result lets the call through
 }
 
+// mainPolicy is the main session's effective policy: the base rules, tightened by the active mode's rules and tool
+// list when there is one.
+func mainPolicy(base permission.Config, m *mode.Mode) permission.Policy {
+	policy := base.BasePolicy()
+	if m != nil {
+		return policy.Intersect(m.Permission).Intersect(m.ToolPolicy)
+	}
+
+	return policy
+}
+
+// mainDecision evaluates the main session's policy and applies yolo mode: a final ask becomes allow, while deny stays
+// deny.
+func mainDecision(
+	base permission.Config, m *mode.Mode, tool string, input map[string]any,
+) permission.Decision {
+	d := mainPolicy(base, m).Evaluate(tool, input)
+	if base.Enabled && base.Yolo && d.Action == permission.Ask {
+		d.Action = permission.Allow
+	}
+
+	return d
+}
+
 // askUser puts an ask decision to the user; a nil result allows the call.
 func (a *agents) askUser(ctx sdk.Context, tool string, decision permission.Decision) (any, error) {
-	if !ctx.HasUI() {
-		return block(unattendedDenyReason(tool, decision)), nil
-	}
-
-	subject := decision.Subject
-	if subject == "" {
-		subject = "(no arguments)"
-	}
-
 	sessionID, _ := ctx.SessionManager().GetSessionID()
-	grant := permission.Grant(decision)
+	grant := permission.Grant(tool, decision)
 
 	if a.granted(sessionID, grant) {
 		return nil, nil //nolint:nilnil // a nil result lets the call through
 	}
 
-	answer, ok, err := ctx.Select(permission.Title(tool, subject, ruleText(decision)), permission.Choices)
+	if !ctx.HasUI() {
+		return block("The " + tool + " call needs approval and there is nobody to ask. Ask the user in chat."), nil
+	}
+
+	answer, ok, err := ctx.Select(permission.Title(tool, decision.Subject, ruleText(decision)), permission.Choices)
 	if err != nil {
-		return nil, err
+		return block("The approval dialog failed: " + err.Error()), nil //nolint:nilerr // fail closed
 	}
 
 	choice := cast.As[string](answer)
 
 	switch {
+	case ok && choice == permission.AllowOnce:
+		return nil, nil //nolint:nilnil // a nil result lets the call through
 	case ok && choice == permission.AllowSession:
 		a.grant(sessionID, grant)
-	case ok && choice == permission.AllowOnce:
+
+		return nil, nil //nolint:nilnil // a nil result lets the call through
+	case ok && choice == permission.DenyReason:
+		return a.denyWithReason(ctx, tool)
 	default:
-		return block("The user declined this " + tool + " call. Ask them how to proceed instead of retrying."), nil
+		return block("The user denied this " + tool + " call. Ask them how to proceed instead of retrying."), nil
+	}
+}
+
+// denyWithReason asks why the call is denied and passes the reason to the model.
+func (a *agents) denyWithReason(ctx sdk.Context, tool string) (any, error) {
+	reason, given, _ := ctx.Input("Why deny this "+tool+" call?", "Tell the agent what to do instead")
+	if text, ok := reason.(string); given && ok && strings.TrimSpace(text) != "" {
+		return block("The user denied this " + tool + " call: " + strings.TrimSpace(text)), nil
 	}
 
-	return nil, nil //nolint:nilnil // a nil result lets the call through
+	return block("The user denied this " + tool + " call. Ask them how to proceed instead of retrying."), nil
 }
 
 // granted reports whether the user allowed grant for the rest of the session.
@@ -948,7 +1020,7 @@ func (a *agents) granted(sessionID, grant string) bool {
 	return grant != "" && a.grants[sessionID][grant]
 }
 
-// grant remembers "Allow for this session" for the rule behind grant.
+// grant remembers "Allow for this session" for the tool and subject behind grant.
 func (a *agents) grant(sessionID, grant string) {
 	if grant == "" {
 		return
@@ -994,32 +1066,36 @@ func denyAll() permission.Policy {
 	return permission.Policy{Rules: []permission.Rule{rule}}
 }
 
-// denyReason tells the model why a call was blocked and not to work around it.
+// unattendedDenyReason tells the model why a child's call was blocked and not to work around it; ask becomes deny.
 func unattendedDenyReason(tool string, d permission.Decision) string {
 	if d.Action == permission.Ask {
 		return fmt.Sprintf("Blocked: %s needs the user's approval (%s) and nobody can answer here. "+
 			"Report that this step needs approval instead of working around it.", tool, ruleText(d))
 	}
 
-	return denyReason(d)
+	return denyReason(tool, d)
 }
 
-func denyReason(d permission.Decision) string {
-	return fmt.Sprintf("Blocked by permission rule %s. Do not retry or work around it.", ruleText(d))
+// denyReason tells the model why a call was blocked: the rule's reason when it has one, else the rule text.
+func denyReason(tool string, d permission.Decision) string {
+	if d.Rule != nil && d.Rule.Reason != "" {
+		return "Permission denied for " + tool + ": " + d.Rule.Reason
+	}
+
+	return "Permission denied for " + tool + " by rule " + ruleText(d) + ". Do not retry it."
 }
 
+// ruleText is the rule that decided d as "tool" or "tool pattern", "*" when none matched.
 func ruleText(d permission.Decision) string {
 	if d.Rule == nil {
-		return "(none)"
+		return "*"
 	}
 
-	text := d.Rule.Tool
-
-	if d.Rule.Pattern != "" {
-		text += " " + d.Rule.Pattern
+	if d.Rule.Pattern == "" {
+		return d.Rule.Tool
 	}
 
-	return fmt.Sprintf("%q from %s", text, d.Rule.Source)
+	return d.Rule.Tool + " " + d.Rule.Pattern
 }
 
 const (
@@ -1232,10 +1308,10 @@ type TabGroup = settingspage.Group
 // TabField is one setting, [settingspage.Field].
 type TabField = settingspage.Field
 
-// announcer announces the page when a session starts and whenever it is asked for (the crush extension may subscribe
-// after this one started). Without pig-crush nobody listens.
+// announcer announces the permissions and agents pages when a session starts and whenever they are asked for (the
+// crush extension may subscribe after this one started). Without pig-crush nobody listens.
 func announcer() func(sdk.Context) {
-	var pages settingspage.Announcer
+	var permissionPages, agentPages settingspage.Announcer
 
 	return func(ctx sdk.Context) {
 		dir, _ := sdk.AgentDir() // without an agent directory the settings keep their defaults
@@ -1243,26 +1319,49 @@ func announcer() func(sdk.Context) {
 			return
 		}
 
+		permissionPages.Announce(ctx, permissionSettingsPage(permission.Path(dir)))
+
 		page := settingsPage(settings.GlobalPath(dir))
 		if cwd := ctx.Cwd(); cwd != "" {
 			page.Project = settings.ProjectPath(cwd)
 		}
 
-		pages.Announce(ctx, page)
+		agentPages.Announce(ctx, page)
 	}
 }
 
 const (
 	typeBool, typeInt, typeString = "bool", "int", "string"
 	pageTitle                     = "Agents"
+	permissionsTitle              = "Permissions"
 	settingsStep                  = 5
 	maxConcurrentLimit            = 32
 	maxDepthLimit                 = 8
 	maxTurnsLimit                 = 500
 	maxGraceTurnsLimit            = 20
 	maxFinishedLimit              = 200
-	tabOrder                      = 60 // after pig-crush's own tabs, the Pruning page and the Checkpoints page
+	permissionTabOrder            = 45 // before Checkpoints
+	tabOrder                      = 60 // after pig-crush's own tabs, the Pruning and Checkpoints pages
 )
+
+// permissionSettingsPage is the Permissions page for permissions.json at file.
+func permissionSettingsPage(file string) Tab {
+	field := func(key, label, kind string, def any, help string) TabField {
+		return TabField{Key: key, Label: label, Type: kind, Default: def, Help: help}
+	}
+
+	return Tab{
+		ID: "crush-permissions", Title: permissionsTitle, Order: permissionTabOrder, File: file,
+		Note: "Saved to " + file + ". Rules go in its \"permission\" map, in pigpen's format: a tool, or a tool " +
+			"with wildcard patterns over its command or path, set to allow, ask or deny; the last matching rule wins. " +
+			"A convenience, not a sandbox: docs/ref/permissions.md lists what a rule cannot catch.",
+		Groups: []TabGroup{{Title: permissionsTitle, Fields: []TabField{
+			field("enabled", "Permission rules", typeBool, false, "Check each tool call against the rules."),
+			field("yoloMode", "Yolo mode", typeBool, false, "Allow what the rules would ask about."),
+			field("permission.*", "Default", typeString, "", "allow, ask or deny for a call no rule names; empty allows."),
+		}}},
+	}
+}
 
 // settingsPage is the page for the global file at file; a workspace .pi/crush-agents.json still wins for the keys it
 // sets.
@@ -1271,8 +1370,8 @@ func settingsPage(file string) Tab {
 
 	return Tab{
 		ID: "crush-agents", Title: pageTitle, Order: tabOrder, File: file,
-		Note: "Saved to " + file + ". Applies from the next session or /agent-reload. Permission rules stay in the " +
-			"file; a workspace .pi/crush-agents.json wins for the keys it sets, marked project.",
+		Note: "Saved to " + file + ". Applies from the next session or /agent-reload. A workspace " +
+			".pi/crush-agents.json wins for the keys it sets, marked project.",
 		Groups: []TabGroup{
 			{Title: "Modes", Fields: []TabField{
 				{
@@ -1287,18 +1386,19 @@ func settingsPage(file string) Tab {
 			{Title: "Subagents", Fields: []TabField{
 				{
 					Key: "subagents.maxConcurrent", Label: "Running at once", Type: typeInt, Min: 1, Max: maxConcurrentLimit,
-					Default: d.Subagents.MaxConcurrent, Help: "Runs that go at once; more wait in a queue.",
+					Unit: "jobs", Default: d.Subagents.MaxConcurrent, Help: "Runs that go at once; more wait in a queue.",
 				},
 				{
-					Key: "subagents.maxDepth", Label: "Nesting depth", Type: typeInt, Max: maxDepthLimit,
+					Key: "subagents.maxDepth", Label: "Nesting depth", Type: typeInt, Max: maxDepthLimit, Unit: "levels",
 					Default: d.Subagents.MaxDepth, Help: "Levels of subagents that may start their own; 0 means none.",
 				},
 				{
 					Key: "subagents.defaultMaxTurns", Label: "Turn limit", Type: typeInt, Max: maxTurnsLimit, Step: settingsStep,
-					Default: d.Subagents.DefaultMaxTurns, Help: "Turns a run may take when its mode sets no limit; 0 is unlimited.",
+					Unit: "turns", Default: d.Subagents.DefaultMaxTurns,
+					Help: "Turns a run may take when its mode sets no limit; 0 is unlimited.",
 				},
 				{
-					Key: "subagents.graceTurns", Label: "Grace turns", Type: typeInt, Max: maxGraceTurnsLimit,
+					Key: "subagents.graceTurns", Label: "Grace turns", Type: typeInt, Max: maxGraceTurnsLimit, Unit: "turns",
 					Default: d.Subagents.GraceTurns,
 					Help:    "Turns past the limit a run may take to wrap up before it is stopped.",
 				},
@@ -1307,7 +1407,7 @@ func settingsPage(file string) Tab {
 					Help: "Start runs asynchronously unless the call says otherwise.",
 				},
 				{
-					Key: "subagents.keepFinished", Label: "Finished runs kept", Type: typeInt, Max: maxFinishedLimit,
+					Key: "subagents.keepFinished", Label: "Finished runs kept", Type: typeInt, Max: maxFinishedLimit, Unit: "runs",
 					Step:    settingsStep,
 					Default: d.Subagents.KeepFinished, Help: "Finished runs that stay listed and resumable.",
 				},
@@ -1391,10 +1491,14 @@ func spawnTool(a *agents) sdk.ToolDefinition {
 			if child := a.childOf(ctx); child != nil {
 				req.ParentPolicy = child.Policy
 			} else {
-				req.ParentPolicy = a.settingsNow().Permission
-				if current, ok := a.primary.Current(); ok {
-					req.ParentPolicy = req.ParentPolicy.Then(current.Permission).Intersect(current.ToolPolicy)
+				base, _, _ := a.baseConfig() // a broken file is reported by the tool_call gate
+
+				var current *mode.Mode
+				if m, ok := a.primary.Current(); ok {
+					current = &m
 				}
+
+				req.ParentPolicy = mainPolicy(base, current)
 			}
 
 			run, err := a.manager.Start(ctx, req, a.depth(ctx))

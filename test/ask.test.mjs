@@ -114,20 +114,21 @@ describe('ask', () => {
     key('Escape');
     await until('the dialog closed', () => !screen().includes('Questions ╱'));
     await until('the dismissal reaches the model', () => screen().includes('dismissed the questions'), 30_000);
+    await until('the dismissed ask warning', () => screen().includes('! Ask'));
   });
 
   it('walks tabs, multi-select and the review tab, then submits', async () => {
     await open(single, second);
-    assert.ok(screen().includes('○ Database') && screen().includes('Extras') && screen().includes('Submit'), screen());
+    assert.ok(screen().includes('Database') && screen().includes('Extras') && screen().includes('Submit'), screen());
     enter();
     await until('the second question', () => screen().includes('Which extras do you want?'));
     assert.ok(screen().includes('✓ Database'), 'the answered tab carries a check');
-    assert.ok(screen().includes('☐ Metrics'), screen());
+    assert.ok(screen().includes('□ Metrics'), screen());
     key('Space');
-    await until('the toggle', () => screen().includes('☒ Metrics'));
+    await until('the toggle', () => screen().includes('■ Metrics'));
     key('Down');
     key('Space');
-    await until('both toggled', () => screen().includes('☒ Tracing'));
+    await until('both toggled', () => screen().includes('■ Tracing'));
     enter();
     await until('the review tab', () => screen().includes('Postgres (Recommended)') && screen().includes('→ '), 30_000);
     assert.ok(screen().includes('Metrics, Tracing'), screen());
@@ -179,11 +180,11 @@ describe('ask', () => {
     click('SQLite');
     await until('the second question', () => screen().includes('Which extras do you want?'));
     click('Tracing');
-    await until('the toggle', () => screen().includes('☒ Tracing'));
+    await until('the toggle', () => screen().includes('■ Tracing'));
     click('Tracing');
-    await until('the toggle off', () => screen().includes('☐ Tracing'));
+    await until('the toggle off', () => screen().includes('□ Tracing'));
     click('Metrics');
-    await until('the toggle on', () => screen().includes('☒ Metrics'));
+    await until('the toggle on', () => screen().includes('■ Metrics'));
     click('Submit');
     await until('the review tab', () => screen().includes('enter submit'));
     click('Submit');

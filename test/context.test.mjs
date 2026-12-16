@@ -177,8 +177,8 @@ describe('context overlay (live file fixture)', () => {
     await until('the editor', () => screen().trim().length > 0, 60_000);
     await sleep(1500);
     type('\x1b[99;6u');
-    await until('the empty context overlay', () => screen().includes('No context data yet.'), 20_000);
-    const sentence = 'No context data yet. The crush extension writes it after the first turn.';
+    await until('the empty context overlay', () => screen().includes('No context data yet'), 20_000);
+    const sentence = 'The crush extension writes it after the first turn.';
     assert.ok(dialogText().includes(sentence), `wrapped sentence missing\n${screen()}`);
   });
 
@@ -222,7 +222,7 @@ describe('context overlay (real extension data)', () => {
     const workDir = join(dir, 'work');
     const once = (label) => {
       const lines = rows();
-      assert.equal(lines.filter((row) => row.includes(workDir)).length, 1, `${label}: path line:\n${screen()}`);
+      assert.equal(lines.filter((row) => row.includes(workDir)).length, 2, `${label}: path lines:\n${screen()}`);
       const figures = lines.filter((row) => row.includes('CONTEXT') && row.includes('/128k'));
       assert.equal(figures.length, 1, `${label}: context figures:\n${screen()}`);
       assert.ok(!screen().includes('(auto)'), `${label}: PiG footer status line still drawn:\n${screen()}`);

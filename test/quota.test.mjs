@@ -104,7 +104,7 @@ describe('quota (live file fixture)', () => {
     click('5h 23%');
     await until('the overlay', () => screen().includes('Credits and spend'));
     const shown = screen();
-    for (const want of ['Quota', 'Openai Codex', 'Plus', 'Plan usage', '5h', '23%', 'Weekly', '91%',
+    for (const want of ['Quota', 'OpenAI Codex', 'Plus', 'Plan usage', '5h', '23%', 'Weekly', '91%',
       '12.5', 'Models', 'gpt-6-astra', 'History', 'tokens', 'Analytics', 'read 1.5k', 'Local messages', '20 to 30',
       'Read 5m ago', '↑/↓ choose • enter details • c copy • esc close']) {
       assert.ok(shown.includes(want), `${want} missing\n${shown}`);
@@ -173,7 +173,7 @@ describe('quota (live file fixture)', () => {
     type('quota');
     enter();
     await until('the empty overlay', () => screen().includes('No quota data yet'));
-    const sentence = "No quota data yet. Turn on a provider's fetch in the Crush settings, or install an extension that publishes it.";
+    const sentence = "Turn on a provider's fetch in the Crush settings, or install an extension that publishes it.";
     assert.ok(dialogText().includes(sentence), `wrapped sentence missing\n${screen()}`);
     assert.ok(!screen().includes('plugin'), screen());
   });
@@ -182,8 +182,8 @@ describe('quota (live file fixture)', () => {
     const live = (streaming) => writeFileSync(join(dir, 'live.json'),
       JSON.stringify({ updatedAt: Date.now(), streaming }));
     start(140, 50, { updatedAt: 1, streaming: { out: 500, speed: 42, guess: true } });
-    await until('the predicted figures', () => screen().includes('~42.0 tok/s'), 60_000);
+    await until('the predicted figures', () => screen().includes('~42 tok/s'), 60_000);
     live({ out: 500, speed: 42 });
-    await until('the corrected figures', () => screen().includes('42.0 tok/s') && !screen().includes('~42.0'));
+    await until('the corrected figures', () => screen().includes('42 tok/s') && !screen().includes('~42'));
   });
 });

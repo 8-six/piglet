@@ -59,12 +59,10 @@ describe('editor', () => {
     assert.equal(rows().slice(top - 1, top).map(pane).join('').trim(), '', 'no chip row without chips');
   });
 
-  it('paints the ::: rows in the help bar description colour', () => {
+  it('paints the ::: rows in the TextSubtle colour', () => {
     const colored = tmux('capture-pane', '-p', '-e', '-t', session).split('\n');
-    const fg = (row, text) => (row.slice(0, row.indexOf(text)).match(/\x1b\[[0-9;]*m/g) ?? []).filter((c) => /38[;:]/.test(c)).pop();
     const pad = colored.find((row) => row.includes(':::'));
-    const help = colored.find((row) => row.includes('send'));
-    assert.ok(fg(pad, ':::') === fg(help, 'send'), `${JSON.stringify(pad)}\n${JSON.stringify(help)}`);
+    assert.ok(pad.includes('38;2;126;136;142m::: '), `the ::: rows are not TextSubtle\n${JSON.stringify(pad)}`);
   });
 
   it('lists ctrl+j newline in the help bar and no refresh icon anywhere', () => {
@@ -131,6 +129,13 @@ describe('overlay shortcuts', () => {
       await until('closed', () => !screen().includes('╭'));
     });
   }
+
+  it('does not open an overlay on the removed ctrl+shift+m shortcut', async () => {
+    csi('\x1b[109;6u');
+    await sleep(500);
+    assert.ok(!screen().includes('MCP & LSP'), screen());
+    assert.ok(!screen().includes('╭'), screen());
+  });
 
   it('keeps ctrl+k and ctrl+h from opening anything and ctrl+j a newline', async () => {
     type('abc');

@@ -1,5 +1,6 @@
 // Goal e2e: the goal extension continues the model without another user message, the model completes or blocks it
-// through the goal tool, pause/resume/clear clear the pill, the budget stops continuation, and a denied tool call in a
+// through the goal tool, pause/resume/clear clear the pill, configurable budgets in /settings apply to new goals,
+// /goal reports the status without an overlay, the budget stops continuation, and a denied tool call in a
 // continuation still asks permission.
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
@@ -16,6 +17,8 @@ const POST = 'POST';
 const CHAT = '/chat/completions';
 const agentDir = () => join(dirname(workDir()), 'agent');
 const permissionsFile = () => join(agentDir(), 'pig-crush', 'permissions.json');
+const goalSettingsFile = () => join(agentDir(), 'pig-crush', 'goal.json');
+const goalSettings = () => JSON.parse(readFileSync(goalSettingsFile(), 'utf8'));
 const work = (name) => join(workDir(), name);
 const goal = () => {
   try {
@@ -25,16 +28,6 @@ const goal = () => {
   }
 };
 const posts = (mock) => mock.requests.filter((request) => request.method === POST);
-const closeOverlay = async () => {
-  key('Escape');
-  await until('the Goal overlay to close', () => !screen().includes('esc close'));
-  await sleep(200);
-};
-const openByKey = async () => {
-  type('\x1b[103;6u'); // ctrl+shift+g in the kitty form
-  await until('the Goal overlay', () => screen().includes('╭') && screen().includes('Goal') &&
-    screen().includes('esc close'), 10_000);
-};
 
 function contentOf(message) {
   if (Array.isArray(message.content)) {
@@ -297,7 +290,7 @@ describe('goal', () => {
     await sleep(2000);
 
     await submit('/goal Ship the milestone');
-    await until('the goal to continue', () => goal()?.status === 'active' && goal()?.turns >= 1, 30_000);
+    await until('the goal to continue', () => goal()?.turns >= 1 || goal()?.status === 'completed', 30_000);
     await until('the goal to complete', () => goal()?.status === 'completed', 30_000);
 
     const state = goal();
@@ -324,50 +317,35 @@ describe('goal', () => {
     assert.ok(!screen().includes('Goal 1/20'), 'the active pill stayed after completion');
   });
 
-  it('opens the Goal overlay from the keybind, ctrl+p, /goal and the sidebar at both sizes', async () => {
-    await openByKey();
-    for (const want of ['Goal', 'Status', 'completed', 'Turns', '1/20', 'Tokens', '2000/200000', 'Objective',
-      'Ship the milestone', 'Reason', 'milestone shipped', 'p resume', 'c clear', 'e edit', 'esc close']) {
-      assert.ok(screen().includes(want), `overlay lacks ${want}\n${screen()}`);
-    }
-    await closeOverlay();
+  it('reports the goal status on /goal and has no Goal overlay, keybind or palette row', async () => {
+    await until('the completed sidebar', () => screen().includes('Goal ─') && screen().includes('Ship the milestone') &&
+      screen().includes('completed'), 10_000);
 
     key('C-p');
     await until('the commands', () => screen().includes('Switch Model'));
     type('goal');
-    await until('the Goal row', () => screen().includes('Goal') && !screen().includes('Switch Model'));
-    enter();
-    await until('the ctrl+p overlay', () => screen().includes('Objective') && screen().includes('esc close'));
-    await closeOverlay();
+    await until('no Goal palette row', () => !screen().includes('Switch Model') && screen().includes('No matches.'));
+    key('Escape');
+    await until('the commands to close', () => !screen().includes('No matches.'));
 
-    type('/goal');
-    await sleep(300);
-    enter();
-    await until('the slash overlay', () => screen().includes('Objective') && screen().includes('Ship the milestone') &&
-      screen().includes('esc close'));
-    await closeOverlay();
+    type('?');
+    await until('the keybinds', () => screen().includes('Keybinds'));
+    assert.ok(!screen().includes('ctrl+shift+g') && !screen().includes('Goal overlay'), screen());
+    key('Escape');
+    await until('the keybinds to close', () => !screen().includes('Keybinds'));
 
-    const row = rows().findIndex((line) => line.includes('● Ship the milestone'));
-    assert.ok(row >= 0, screen());
-    const column = rows()[row].indexOf('Ship the milestone') + 1;
-    type(`\x1b[<0;${column};${row + 1}M`);
-    type(`\x1b[<0;${column};${row + 1}m`);
-    await until('the sidebar-click overlay', () => screen().includes('Objective') && screen().includes('esc close'));
-    await closeOverlay();
-
-    resize(119, 30);
-    await sleep(500);
-    await openByKey();
-    assert.ok(screen().includes('Ship the milestone') && screen().includes('esc close'), screen());
-    await closeOverlay();
-    resize(140, 40);
-    await sleep(500);
+    await submit('/goal');
+    await until('the status notice', () => ['Goal        Ship the milestone', 'Status      completed',
+      'Turns       1/20', 'Tokens      2000/200000', 'Stop reason completed', 'milestone shipped']
+      .every((text) => screen().includes(text)), 10_000);
+    assert.ok(!screen().includes('esc close'), `a Goal overlay opened\n${screen()}`);
   });
 
   it('pauses, resumes and clears the goal without continuing after each command', async () => {
     const before = posts(mock).length;
     await submit('/goal Pausable task');
     await until('the pausable goal to start', () => goal()?.status === 'active' && posts(mock).length > before, 30_000);
+    await until('the active pill', () => /Goal \d+\/20/.test(screen()) && screen().includes('Goal ─'), 10_000);
     await submit('/goal pause');
     await until('the paused state', () => goal()?.status === 'paused' && goal()?.stopReason === 'paused', 10_000);
     await sleep(1800);
@@ -388,9 +366,9 @@ describe('goal', () => {
     await sleep(1800);
     assert.equal(posts(mock).length, pausedPosts + 1, 'continuation ran after clear');
     await until('the sidebar to hide the goal', () => !screen().includes('Goal ─'));
-    await openByKey();
-    assert.ok(screen().includes('No goal set'), screen());
-    await closeOverlay();
+    await submit('/goal');
+    await until('the cleared status notice', () => screen().includes('Goal cleared.'), 10_000);
+    assert.ok(!screen().includes('esc close'), `a Goal overlay opened\n${screen()}`);
   });
 
   it('stops continuation when the token budget is exhausted', async () => {
@@ -438,25 +416,113 @@ describe('goal', () => {
     assert.ok(checkpoint, JSON.stringify(liveState().checkpoints));
   });
 
-  it('shows a blocked goal in the sidebar and overlay at both sizes', async () => {
+  it('shows a blocked goal in the sidebar and reports its status at both sizes', async () => {
     await submit('/goal Blocked capture');
     await until('the blocked goal', () => goal()?.status === 'paused' && goal()?.stopReason === 'blocked' &&
       goal()?.reason === 'waiting for review', 30_000);
     await until('the paused sidebar', () => screen().includes('Goal ─') && screen().includes('Blocked capture') &&
-      screen().includes('paused'), 10_000);
+      screen().includes('paused') && screen().includes('blocked'), 10_000);
 
     for (const [w, h] of [[140, 40], [119, 30]]) {
       resize(w, h);
       await sleep(500);
-      await openByKey();
-      for (const want of ['Goal', 'paused', 'blocked', 'Blocked capture', 'waiting for review', 'esc close']) {
-        assert.ok(screen().includes(want), `${w}x${h} overlay lacks ${want}\n${screen()}`);
-      }
-      await closeOverlay();
+      await submit('/goal');
+      await until(`the ${w}x${h} status notice`, () => ['Goal        Blocked capture', 'Status      paused',
+        'Stop reason blocked (waiting for review)'].every((text) => screen().includes(text)), 10_000);
+      assert.ok(!screen().includes('esc close'), `${w}x${h} opened a Goal overlay\n${screen()}`);
     }
 
     resize(140, 40);
     await sleep(300);
+  });
+
+  after(async () => {
+    stop();
+    await mock?.close();
+  });
+});
+
+describe('goal budgets settings', () => {
+  const openGoalSettings = async () => {
+    type('/settings');
+    await sleep(400);
+    enter();
+    await until('the settings', () => screen().includes('Settings'), 10_000);
+    for (let i = 0; i < 15 && !screen().includes('Objective length'); i += 1) {
+      key('Tab');
+      await sleep(120);
+    }
+    await until('the Goal settings page', () => ['Objective length', 'Turn budget', 'Token budget'].every(
+      (text) => screen().includes(text)), 10_000);
+  };
+
+  const editField = async (label, input, shown, key, expected) => {
+    enter();
+    await sleep(150);
+    type(input);
+    await sleep(100);
+    enter();
+    await until(`the ${label} value`, () => rows().some((row) => row.includes(label) && row.includes(shown)) &&
+      goalSettings()[key] === expected, 10_000);
+  };
+
+  it('edits budgets in /settings and applies them to new goals', async () => {
+    mock = await startGoalMock();
+    prepareSession();
+    launch();
+    await until('the editor', () => screen().trim().length > 0, 60_000);
+    await sleep(2000);
+
+    await openGoalSettings();
+    assert.ok(rows().some((row) => row.includes('Objective length') && row.includes('4k chars')), screen());
+    assert.ok(rows().some((row) => row.includes('Turn budget') && row.includes('20 turns')), screen());
+    assert.ok(rows().some((row) => row.includes('Token budget') && row.includes('200k tokens')), screen());
+
+    await editField('Objective length', '100', '100 chars', 'maxText', 100);
+    key('Down');
+    await sleep(150);
+    await editField('Turn budget', '3', '3 turns', 'maxTurns', 3);
+    key('Down');
+    await sleep(150);
+    await editField('Token budget', '5000', '5k tokens', 'maxTokens', 5000);
+    assert.deepEqual(goalSettings(), { maxText: 100, maxTurns: 3, maxTokens: 5000 });
+    key('Escape');
+    await until('the settings to close', () => !screen().includes('Objective length'), 10_000);
+
+    await submit(`/goal ${'x'.repeat(101)}`);
+    await until('the objective limit notice', () => screen().includes('goal text is too long') &&
+      screen().includes('limit is 100'), 10_000);
+    assert.ok(!goal()?.text && !goal()?.status, `the rejected objective started a goal\n${JSON.stringify(goal())}`);
+
+    await submit('/goal Pausable task');
+    await until('the configured goal', () => goal()?.status === 'active' && goal()?.maxTurns === 3 &&
+      goal()?.maxTokens === 5000, 30_000);
+    await until('the configured active pill and sidebar', () => /Goal \d+\/3/.test(screen()) &&
+      screen().includes('/5k active') && screen().includes('Goal ─') &&
+      screen().includes('Pausable task'), 10_000);
+    await submit('/goal pause');
+    await until('the paused configured goal', () => goal()?.status === 'paused', 10_000);
+    await submit('/goal');
+    await until('the configured status notice', () => screen().includes('Goal        Pausable task') &&
+      screen().includes('Status      paused') && /Turns       \d+\/3/.test(screen()) &&
+      /Tokens      \d+\/5000/.test(screen()), 10_000);
+    assert.ok(!screen().includes('esc close'), `a Goal overlay opened\n${screen()}`);
+    await sleep(1800);
+
+    const before = posts(mock).length;
+    await submit('/goal Budget task');
+    await until('the configured budget stop', () => goal()?.status === 'budget-exhausted', 30_000);
+    const state = goal();
+    assert.equal(state.stopReason, 'budget');
+    assert.equal(state.maxTurns, 3);
+    assert.equal(state.maxTokens, 5000);
+    assert.ok(state.tokens >= 5000, JSON.stringify(state));
+    await sleep(1000);
+    assert.equal(posts(mock).length, before + 1, 'continuation ran after the configured budget stop');
+    await submit('/goal');
+    await until('the budget status notice', () => screen().includes('Goal        Budget task') &&
+      screen().includes('Status      budget-exhausted') && /Turns       \d+\/3/.test(screen()) &&
+      /Tokens      \d+\/5000/.test(screen()), 10_000);
   });
 
   after(async () => {
@@ -494,11 +560,10 @@ describe('goal persistence', () => {
     await sleep(1000);
     assert.equal(posts(mock).length, postsBefore, 'reopening a paused goal started a run');
 
-    await openByKey();
-    for (const want of ['Reopen task', 'paused', 'blocked', 'needs the user', 'esc close']) {
-      assert.ok(screen().includes(want), `reopened overlay lacks ${want}\n${screen()}`);
-    }
-    await closeOverlay();
+    await submit('/goal');
+    await until('the reopened status notice', () => ['Goal        Reopen task', 'Status      paused',
+      'Stop reason blocked (needs the user)'].every((text) => screen().includes(text)), 10_000);
+    assert.ok(!screen().includes('esc close'), `reopening opened a Goal overlay\n${screen()}`);
   });
 
   after(async () => {

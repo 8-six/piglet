@@ -104,7 +104,7 @@ func (v *View) Render(palette style.Palette, area dialog.Area) dialog.Block {
 	v.Scroll(0)
 
 	block := dialog.Render(palette, width, dialog.Frame{
-		Title: v.Title, TitleInfo: dialog.ScrollInfo(palette, v.Offset(), v.Rows(), v.Total()),
+		Title: v.Title, Meta: dialog.ScrollInfo(palette, v.Offset(), v.Rows(), v.Total()),
 		Parts: v.Visible(palette, lines, text, pad),
 		Help:  dialog.HelpLine(palette, viewHints, width-dialog.BorderCells),
 	})
@@ -208,16 +208,16 @@ func costLines(palette style.Palette, c *Cost, width int) []string {
 		palette.Fg(style.FgMoreSubtle, fmt.Sprintf("%d assistant messages on this branch.", c.Messages)))
 
 	if !c.priced() {
-		rows = append(rows, palette.Fg(style.FgMoreSubtle, "The model has no per-token price (billed by plan)."))
+		rows = append(rows, palette.Fg(style.TextMuted, "The model has no per-token price (billed by plan)."))
 	}
 
 	return rows
 }
 
-// costText is the session's cost in dollars, or "by plan" for a model without a per-token price.
+// costText is the session's cost in dollars, or an em dash for a model without a per-token price.
 func costText(palette style.Palette, c *Cost) string {
 	if !c.priced() {
-		return palette.Fg(style.FgSubtle, "by plan")
+		return palette.Fg(style.TextMuted, style.EmDash)
 	}
 
 	return palette.Fg(style.Primary, fmt.Sprintf("$%.2f", c.cost()))

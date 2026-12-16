@@ -184,7 +184,7 @@ describe('own session list', () => {
     type('\x1bd');
     await until('the delete confirmation', () => screen().includes('Delete session') &&
       screen().includes('"Renamed beta"?') && screen().includes('y delete') &&
-      screen().includes('esc cancel'), 10_000);
+      screen().includes('n cancel'), 10_000);
     key('Escape');
     await until('the declined delete', () => screen().includes('Sessions ╱') &&
       !screen().includes('Delete session') && screen().includes('Renamed beta'), 10_000);

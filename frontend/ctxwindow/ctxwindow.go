@@ -13,6 +13,7 @@ import (
 	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/keys"
 	"github.com/8-six/pig-crush/frontend/prune"
+	"github.com/8-six/pig-crush/frontend/states"
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
@@ -140,6 +141,8 @@ func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog
 		hints = readingHints
 	case v.Previewing():
 		hints = previewHints
+	case v.Data.Empty():
+		hints = []dialog.Hint{dialog.HintClose}
 	default: // the list page
 	}
 
@@ -554,15 +557,13 @@ func (v *View) back() (closed bool) {
 	return false
 }
 
-// noContext is the page when the extension has written no figures, in words.
-const noContext = "No context data yet. The crush extension writes it after the first turn."
-
 // listLines is the list page: the grid, the map, the category table and the footer.
 func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 	var layout pageLayout
 
 	if v.Data.Empty() {
-		layout.lines = dialog.Wrap(palette, style.FgMostSubtle, noContext, text)
+		layout.lines = states.Empty(palette, "No context data yet",
+			"The crush extension writes it after the first turn.", text)
 
 		v.addPruning(palette, text, &layout)
 
@@ -576,7 +577,7 @@ func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 
 	layout.lines = append(layout.lines, dialog.SectionHeader(palette, "Usage", text))
 	layout.lines = append(layout.lines,
-		dialog.ValueLine(palette, "Model "+v.Data.Model, v.Data.Summary(), text, style.FgBase))
+		dialog.ValueLines(palette, "Model "+v.Data.Model, v.Data.Summary(), text, style.FgBase)...)
 	layout.tableFrom = len(layout.lines)
 
 	v.table(palette, text, hover, &layout)
@@ -781,7 +782,7 @@ func (v *View) previewTitle(palette style.Palette, item Item, text, index, hover
 
 	switch index {
 	case v.item:
-		return palette.Fill(style.Primary, style.OnPrimary, ansi.Strip(row))
+		return palette.Fill(style.SelBg, style.SelFg, ansi.Strip(row))
 	case hover:
 		return palette.FgHover(style.FgBase, ansi.Strip(row))
 	default:
@@ -1010,7 +1011,7 @@ func (v *View) itemLine(palette style.Palette, it entry, text int, mark rowMark)
 
 	line := v.leader(palette, left, it.row.Tokens, text, style.FgSubtle)
 	if mark == markFocus {
-		return palette.Fill(style.Primary, style.OnPrimary, ansi.Strip(line))
+		return palette.Fill(style.SelBg, style.SelFg, ansi.Strip(line))
 	}
 
 	if mark == markHover {

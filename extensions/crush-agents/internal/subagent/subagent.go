@@ -238,7 +238,7 @@ func (m *Manager) startRun(
 		ID: m.Registry.NewID(md.Name), Mode: md.Name, Description: first(req.Description, summarize(req.Prompt)),
 		Prompt: req.Prompt, Model: modelName, Thinking: thinking, Depth: depth + 1,
 		Background: pick(req.Background, md.Background, cfg.BackgroundByDefault()),
-		Policy:     req.ParentPolicy.Intersect(cfg.Permission.Then(md.Permission)).Intersect(md.ToolPolicy), status: Queued,
+		Policy:     req.ParentPolicy.Intersect(md.Permission).Intersect(md.ToolPolicy), status: Queued,
 		maxTurns: first0(md.MaxTurns, cfg.Subagents.DefaultMaxTurns), done: make(chan struct{}),
 	}
 
@@ -253,7 +253,7 @@ func (m *Manager) startRun(
 		run.Worktree, cwd = wt, wt.Dir
 	}
 
-	session, err := ctx.CreateAgentSession(m.sessionOptions(md, run, cwd, model, thinking))
+	session, err := ctx.CreateAgentSession(m.sessionOptions(ctx, md, run, cwd, model, thinking))
 	if err != nil {
 		cleanupErr := m.discardWorktree(run)
 
@@ -299,12 +299,14 @@ func (m *Manager) subagentMode(name string) (mode.Mode, error) {
 }
 
 // sessionOptions are the child session's options: the mode's model, thinking, tools and prompt, and no subagent tools
-// past the depth limit.
+// past the depth limit. The child loads crush-agents itself so its handoff permission gate runs in the child session;
+// a fused Piglet Binary loads no member by default.
 func (m *Manager) sessionOptions(
-	md mode.Mode, run *Run, cwd string, model any, thinking string,
+	ctx sdk.Context, md mode.Mode, run *Run, cwd string, model any, thinking string,
 ) sdk.CreateAgentSessionOptions {
 	options := sdk.CreateAgentSessionOptions{
 		Cwd: cwd, Model: model, ThinkingLevel: thinking, Tools: md.Tools, ExcludeTools: md.DisallowedTools,
+		Resources: sdk.ResourceOptions{AdditionalExtensionPaths: []string{extensionPath(ctx)}},
 	}
 
 	if run.Depth > m.Settings().Subagents.MaxDepth {
@@ -320,6 +322,19 @@ func (m *Manager) sessionOptions(
 	}
 
 	return options
+}
+
+// extensionPath names crush-agents for a child session: its source path when the host knows it, else its fused member
+// name, which is how a Piglet Binary carries the extension.
+func extensionPath(ctx sdk.Context) string {
+	if info, ok := ctx.ExtensionSourceInfo(); ok {
+		p := info.Path
+		if strings.HasPrefix(p, "builtin:") || strings.ContainsAny(p, `/\`) {
+			return p
+		}
+	}
+
+	return "builtin:crush-agents"
 }
 
 // bind writes the child's handoff, then starts the child's extensions, whose crush-agents instance reads it.

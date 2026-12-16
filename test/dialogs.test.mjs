@@ -61,15 +61,16 @@ describe('dialogs', () => {
     assert.ok(help > 0 && help === bottom - 1, `help line not just above the bottom border\n${screen()}`);
   });
 
-  it('paints the selected row primary with the page background as text', async () => {
+  it('paints the selected row on the SelBg band with SelFg text', async () => {
     start(140, 40);
     await until('the editor', () => screen().includes(' > '), 60_000);
     await sleep(1000);
     key('C-l');
     await until('the selector frame', () => screen().includes('╭'), 20_000);
-    const selected = colored().filter((row) => row.includes(`48;2;${primary}m`));
+    const selBg = '33;59;73';
+    const selected = colored().filter((row) => row.includes(`48;2;${selBg}m`));
     assert.equal(selected.length, 1, `want one selected row\n${colored().join('\n')}`);
-    assert.ok(/38;2;\d+;\d+;\d+m/.test(selected[0].slice(selected[0].indexOf(`48;2;${primary}m`))), 'no onPrimary text colour');
+    assert.ok(selected[0].includes('38;2;222;224;225m') && selected[0].includes('▸'), `no SelFg text colour or cursor\n${selected[0]}`);
   });
 
   it('stays usable through PiG: keys reach the selector and esc closes it', async () => {

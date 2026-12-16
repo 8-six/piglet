@@ -25,8 +25,8 @@ describe('mock provider', () => {
     await sleep(150);
     enter();
     await until('the streamed reply', () => screen().includes('OK from mock model.'), 30_000);
-    await until('the speed figure', () => /\d+\.\d+ tok\/s/.test(screen()), 30_000);
-    await until('the cache figure', () => /60\.00% hit/.test(screen()), 30_000);
+    await until('the speed figure', () => /\d+ tok\/s/.test(screen()), 30_000);
+    await until('the cache figure', () => /60% hit/.test(screen()), 30_000);
     const posts = mock.requests.filter((request) => request.method === 'POST');
     assert.equal(posts.length, 1, JSON.stringify(mock.requests.map((request) => request.url)));
     assert.match(posts[0].url, /\/chat\/completions$/);
@@ -46,9 +46,9 @@ describe('mock provider', () => {
     type('read main.go');
     await sleep(150);
     enter();
-    await until('the read card header', () => rows().some((row) => row.includes('View main.go') && row.includes('5 lines')),
+    await until('the read card header', () => rows().some((row) => row.includes('Read main.go') && row.includes('5 lines')),
       30_000);
-    assert.ok(!rows().some((row) => row.includes('View main.go') && row.includes('4 lines')), screen());
+    assert.ok(!rows().some((row) => row.includes('Read main.go') && row.includes('4 lines')), screen());
 
     const click = (text) => {
       const row = rowOf(text);
@@ -56,15 +56,16 @@ describe('mock provider', () => {
       type(`\x1b[<0;${column};${row}M`);
       type(`\x1b[<0;${column};${row}m`);
     };
-    click('View main.go');
+    click('Read main.go');
     const numbered = (n) => rows().map((row) => row.slice(0, 80).trimEnd())
-      .find((row) => new RegExp(`^\\s+${n}(?:  |$)`).test(row));
+      .find((row) => new RegExp(`^\\s*│\\s+${n}(?:  |$)`).test(row))
+      ?.replace(/^\s*│\s+/, '');
     await until('the expanded body', () => numbered(5)?.endsWith('func main() { fmt.Println("hi") }'), 10_000);
-    assert.equal(numbered(1), '      1  package main', screen());
-    assert.equal(numbered(2), '      2', screen());
-    assert.equal(numbered(3), '      3  import "fmt"', screen());
-    assert.equal(numbered(4), '      4', screen());
-    assert.equal(numbered(5), '      5  func main() { fmt.Println("hi") }', screen());
+    assert.equal(numbered(1), '1  package main', screen());
+    assert.equal(numbered(2), '2', screen());
+    assert.equal(numbered(3), '3  import "fmt"', screen());
+    assert.equal(numbered(4), '4', screen());
+    assert.equal(numbered(5), '5  func main() { fmt.Println("hi") }', screen());
   });
 
   it('draws a finished background job as a card, not a raw tag', async () => {

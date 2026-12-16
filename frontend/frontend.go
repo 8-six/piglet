@@ -8,11 +8,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"io"
-	"math/rand/v2"
 	"os"
 	"os/exec"
 	"os/signal"
 	"path/filepath"
+	"regexp"
 	"slices"
 	"strconv"
 	"strings"
@@ -32,11 +32,9 @@ import (
 	"github.com/8-six/pig-crush/frontend/ctxwindow"
 	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/editor"
-	goalview "github.com/8-six/pig-crush/frontend/goal"
 	"github.com/8-six/pig-crush/frontend/keybinds"
 	"github.com/8-six/pig-crush/frontend/keys"
 	"github.com/8-six/pig-crush/frontend/layout"
-	"github.com/8-six/pig-crush/frontend/mcp"
 	"github.com/8-six/pig-crush/frontend/modelpicker"
 	"github.com/8-six/pig-crush/frontend/prune"
 	"github.com/8-six/pig-crush/frontend/quota"
@@ -45,7 +43,9 @@ import (
 	"github.com/8-six/pig-crush/frontend/settings"
 	"github.com/8-six/pig-crush/frontend/sidebar"
 	"github.com/8-six/pig-crush/frontend/skills"
+	"github.com/8-six/pig-crush/frontend/states"
 	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/pig-crush/frontend/truncate"
 	"github.com/8-six/pig-crush/frontend/working"
 )
 
@@ -96,8 +96,6 @@ type session struct {
 	todos             todoView
 	checkpoints       checkpoints.View
 	agents            agents.View
-	mcp               mcp.View
-	goal              goalview.View
 	sessions          sessionList
 	reportView        report.View
 	viewer            viewerKind // the full-screen viewer showing, one at a time
@@ -135,7 +133,7 @@ func newSession(env fe.Env) *session {
 		env: env, columns: env.Columns, rows: defaultRows,
 		animDone: make(chan struct{}), liveWake: make(chan struct{}, 1),
 	}
-	s.pick = rand.Int() //nolint:gosec // picks a placeholder text
+	s.pick = 0 // deterministic placeholder; tests and goldens stay stable
 	s.refreshSize()
 
 	if env.Out != nil {
@@ -1083,130 +1081,6 @@ func (s *session) runClock(beat <-chan time.Time) {
 	}
 }
 
-// mcpTarget names the hot target of the sidebar's MCP and LSP rows.
-const mcpTarget = "mcp"
-
-// syncMCP gives the overlay the live file's crush-mcp report.
-func (s *session) syncMCP() {
-	if d := s.live.state.MCP; d != nil {
-		s.mcp.Data = *d
-	} else {
-		s.mcp.Data = mcp.Data{}
-	}
-}
-
-// openMCP shows the MCP & LSP overlay.
-func (s *session) openMCP() {
-	s.refreshLive()
-	s.syncMCP()
-	s.mcp.Open()
-	s.viewer = viewerMCP
-	s.clearHover()
-	s.mouse.clearSelection()
-}
-
-// mcpInput handles a key while the MCP & LSP overlay is open and reports whether it took it.
-func (s *session) mcpInput(input string) bool {
-	if keybinds.OpensMCP(input) {
-		s.closeViewerAndOverlay()
-		_ = s.paint() // a failed repaint is retried by the next one
-
-		return true
-	}
-
-	act, taken := s.mcp.Key(input)
-	if !taken {
-		return false
-	}
-
-	command := ""
-
-	switch act { //nolint:exhaustive // None does nothing
-	case mcp.Close:
-		s.closeViewerAndOverlay()
-	case mcp.Send:
-		command = s.mcp.Command()
-	default:
-	}
-
-	if command != "" {
-		s.closeViewerAndOverlay()
-		s.sendCommand(command)
-	}
-
-	s.mouse.clearSelection()
-	_ = s.paint() // a failed repaint is retried by the next one
-
-	return true
-}
-
-// goalTarget names the hot target of the sidebar's goal rows.
-const goalTarget = "goal"
-
-// syncGoal gives the overlay the live file's crush-goal report.
-func (s *session) syncGoal() {
-	if d := s.live.state.Goal; d != nil {
-		s.goal.Data = *d
-	} else {
-		s.goal.Data = goalview.Data{}
-	}
-}
-
-// openGoal shows the Goal overlay.
-func (s *session) openGoal() {
-	s.refreshLive()
-	s.syncGoal()
-	s.goal.Open()
-	s.viewer = viewerGoal
-	s.clearHover()
-	s.mouse.clearSelection()
-}
-
-// goalInput handles a key while the Goal overlay is open and reports whether it took it.
-func (s *session) goalInput(input string) bool {
-	if keybinds.OpensGoal(input) {
-		s.closeViewerAndOverlay()
-		_ = s.paint() // a failed repaint is retried by the next one
-
-		return true
-	}
-
-	act, taken := s.goal.Key(input)
-	if !taken {
-		return false
-	}
-
-	command := ""
-
-	switch act { //nolint:exhaustive // None does nothing
-	case goalview.Close:
-		s.closeViewerAndOverlay()
-	case goalview.Send:
-		command = s.goal.Command()
-	default:
-	}
-
-	if command != "" {
-		s.closeViewerAndOverlay()
-		s.sendCommand(command)
-	}
-
-	s.mouse.clearSelection()
-	_ = s.paint() // a failed repaint is retried by the next one
-
-	return true
-}
-
-// mcpClick opens the detail of the clicked server row.
-func (s *session) mcpClick(at mousePoint) bool {
-	index, err := strconv.Atoi(s.hotName(at, kindRow))
-	if err != nil {
-		return false
-	}
-
-	return s.mcp.Click(index)
-}
-
 // countsTime reports whether the screen shows a figure that changes with the clock alone. The caller holds the lock.
 func (s *session) countsTime() bool {
 	return !s.closed && s.live.cfg.ChipResets() && s.live.view().Quota.Usable()
@@ -1227,8 +1101,6 @@ func commandActions() map[string]func(*session) {
 		paletteSessions:      (*session).openSessions,
 		paletteCheckpoints:   (*session).openCheckpoints,
 		paletteAgents:        (*session).openAgents,
-		paletteMCP:           (*session).openMCP,
-		paletteGoal:          (*session).openGoal,
 		paletteSettings:      (*session).openSettings,
 		paletteKeybinds:      (*session).openKeybinds,
 	}
@@ -1297,8 +1169,6 @@ const (
 	paletteQuota         = "quota"
 	paletteCheckpoints   = "checkpoints"
 	paletteAgents        = "agents"
-	paletteMCP           = "mcp"
-	paletteGoal          = "goal"
 	palettePruned        = "pruned"
 	paletteTodo          = "todos"
 	paletteSessions      = "sessions"
@@ -1322,8 +1192,6 @@ func paletteList() []paletteCommand {
 		{ID: paletteQuota, Title: "Quota", Bind: keybinds.BindQuota},
 		{ID: paletteCheckpoints, Title: "Checkpoints", Bind: keybinds.BindCheckpoints},
 		{ID: paletteAgents, Title: "Agents", Bind: keybinds.BindAgents},
-		{ID: paletteMCP, Title: "MCP & LSP", Bind: keybinds.BindMCP},
-		{ID: paletteGoal, Title: "Goal", Bind: keybinds.BindGoal},
 		{ID: "switch-mode", Title: "Switch Mode", Send: "/agent"},
 		{ID: "undo", Title: "Undo", Send: "/undo"},
 		{ID: "redo", Title: "Redo", Send: "/redo"},
@@ -1850,9 +1718,19 @@ func helpResetIn(left time.Duration) string {
 	return "now"
 }
 
-// helpQuotaChip is the whole chip as plain text; a zero now leaves the reset times out.
-func helpQuotaChip(q *quota.Data, now time.Time) string {
-	return strings.Join(helpQuotaWindows(q, now), helpQuotaSep)
+// helpQuotaWindowsBrief is the chip's windows without their reset times, for a narrow help row.
+func helpQuotaWindowsBrief(q *quota.Data) []string {
+	if !q.Usable() {
+		return nil
+	}
+
+	parts := make([]string, 0, len(q.Windows))
+
+	for _, w := range q.Windows {
+		parts = append(parts, fmt.Sprintf("%s %d%%", w.Label, w.Percent()))
+	}
+
+	return parts
 }
 
 // helpNearest is the index of the window closest to its limit, the only one the chip colours.
@@ -1933,7 +1811,7 @@ func (s *session) helpRow(foot fe.Footer, area layout.Rect) string {
 
 		painted := s.hot.Paint(s.palette, c.id, c.token, c.text)
 		if c.id == hotID(kindQuota, quotaTarget) {
-			painted = s.paintQuotaChip(s.live.view().Quota, c.id, time.Now())
+			painted = s.paintQuotaChip(s.live.view().Quota, c.id, c.parts)
 		}
 
 		lead = append(lead, painted, s.palette.Fg(style.Separator, helpInfoSep))
@@ -1981,19 +1859,24 @@ const chipParts = 2
 type helpChip struct {
 	id, text string
 	token    style.Token
+	parts    []string // quota window texts, painted one by one by threshold
 }
 
-// helpChips are the runs the hidden sidebar would have shown: the plan usage, then the context.
+// helpChips are the runs the hidden sidebar would have shown: the plan usage, then the context. Both stay visible;
+// the quota chip drops reset times first when the row would take more than half its width.
 func (s *session) helpChips(foot fe.Footer, width int) []helpChip {
 	var chips []helpChip
 
 	if q := s.live.view().Quota; q.Usable() {
-		text := helpQuotaChip(q, s.chipClock(time.Now()))
-		chips = append(chips, helpChip{hotID(kindQuota, quotaTarget), text, style.FgMostSubtle})
+		parts := helpQuotaWindows(q, s.chipClock(time.Now()))
+		chips = append(chips, helpChip{
+			id: hotID(kindQuota, quotaTarget), text: strings.Join(parts, helpQuotaSep),
+			token: style.FgMostSubtle, parts: parts,
+		})
 	}
 
 	if text := helpContextChip(foot.ContextUsage); s.compact && text != "" {
-		chips = append(chips, helpChip{hotID(kindContext, contextTarget), text, style.FgMostSubtle})
+		chips = append(chips, helpChip{id: hotID(kindContext, contextTarget), text: text, token: style.FgMostSubtle})
 	}
 
 	cells := func() (total int) {
@@ -2004,8 +1887,18 @@ func (s *session) helpChips(foot fe.Footer, width int) []helpChip {
 		return total
 	}
 
-	for len(chips) > 0 && cells() > width/2 {
-		chips = chips[1:]
+	if cells() <= width/2 {
+		return chips
+	}
+
+	for i := range chips {
+		if chips[i].id != hotID(kindQuota, quotaTarget) {
+			continue
+		}
+
+		parts := helpQuotaWindowsBrief(s.live.view().Quota)
+		chips[i].parts = parts
+		chips[i].text = strings.Join(parts, helpQuotaSep)
 	}
 
 	return chips
@@ -2035,11 +1928,10 @@ func (s *session) infoText(model, thinking string) (text string, modelCells, thi
 	return text, modelCells, modelCells + ansi.StringWidth(helpInfoSep)
 }
 
-// paintQuotaChip paints the quota chip: every window dim, except the one nearest its limit, which takes the warning
-// colour of its threshold when the settings allow it. The whole chip is one hover target.
-func (s *session) paintQuotaChip(q *quota.Data, id string, now time.Time) string {
-	windows := helpQuotaWindows(q, s.chipClock(now))
-	if windows == nil {
+// paintQuotaChip paints the quota chip's windows: every window dim, except the one nearest its limit, which takes the
+// warning colour of its threshold when the settings allow it. The whole chip is one hover target.
+func (s *session) paintQuotaChip(q *quota.Data, id string, windows []string) string {
+	if len(windows) == 0 || q == nil {
 		return ""
 	}
 
@@ -2271,8 +2163,6 @@ func (s *session) shortcut(input string) bool {
 }
 
 // openByKey opens the overlay whose own key input is, and reports whether there was one.
-//
-//nolint:cyclop // one branch per overlay key
 func (s *session) openByKey(input string) bool {
 	switch {
 	case keybinds.OpensContext(input):
@@ -2283,10 +2173,6 @@ func (s *session) openByKey(input string) bool {
 		s.openCheckpoints()
 	case keybinds.OpensAgents(input):
 		s.openAgents()
-	case keybinds.OpensMCP(input):
-		s.openMCP()
-	case keybinds.OpensGoal(input):
-		s.openGoal()
 	case keybinds.OpensPruned(input):
 		s.openPruned()
 	case keybinds.OpensTodo(input):
@@ -2391,10 +2277,6 @@ func (s *session) sessionEntries() []sessionEntry {
 	entries := make([]scored, 0, len(s.sessions.rows)+1)
 
 	add := func(e sessionEntry) {
-		if e.current {
-			e.title = style.StatusDot + " " + e.title
-		}
-
 		score, match, ok := dialog.Fuzzy(e.title, query)
 		if !ok {
 			return
@@ -2437,7 +2319,7 @@ func (s *session) sessionListBlock() dialog.Block {
 	if c := s.sessions.confirm; c != nil {
 		return s.modal.Confirm(s.palette, sessionsConfirmID, dialog.Confirm{
 			Title: deleteTitle, Text: "Delete " + strconv.Quote(c.title) + "? This cannot be undone.",
-			Hints: []dialog.Hint{{Key: "y", Desc: "delete"}, {Key: keyEsc, Desc: keyCancel}},
+			Hints: []dialog.Hint{{Key: "y", Desc: "delete"}, {Key: "n", Desc: keyCancel}},
 		}, s.dialogArea())
 	}
 
@@ -2445,7 +2327,7 @@ func (s *session) sessionListBlock() dialog.Block {
 	rows := make([]dialog.Row, len(entries))
 
 	for i, e := range entries {
-		rows[i] = dialog.Row{Title: e.title, Info: e.age, Match: e.match}
+		rows[i] = dialog.Row{Title: e.title, Info: e.age, Current: e.current, Match: e.match}
 	}
 
 	f := s.sessions.filter
@@ -2608,7 +2490,7 @@ func (s *session) sessionDeleteKey(key keys.Key) {
 		return
 	}
 
-	if key.Name == keys.Escape {
+	if key.Name == keys.Escape || key.Plain() && key.Text == "n" {
 		s.sessions.confirm = nil
 
 		return
@@ -2924,7 +2806,6 @@ func (s *session) sidebarRows(area layout.Rect, foot fe.Footer) []string {
 		HoverSkill: s.hot.HoverOf(kindSkill), HoverSection: s.hot.HoverOf(kindSection),
 		HoverCheckpoints: s.hot.HoverOf(kindCheckpoints) != "",
 		HoverAgents:      s.hot.HoverOf(kindAgents) != "",
-		HoverGoal:        s.hot.HoverOf(kindGoal) != "",
 		Dim:              s.live.cfg.Contrast() == settings.ContrastDim,
 		Card:             s.live.cfg.Usage() == settings.UsageCard, Focused: s.sidebarFocused,
 	}, area.W, area.H)
@@ -2999,12 +2880,23 @@ func (s *session) overlayBlocks() []dialog.Block {
 	return blocks
 }
 
+// dimBackground paints the chat, sidebar and dock behind a modal overlay in TextSubtle so they do not compete with it.
+func (s *session) dimBackground(grid [][]segment) {
+	for r := range grid {
+		for i := range grid[r] {
+			text := ansi.Strip(grid[r][i].text)
+			grid[r][i].text = s.palette.Fg(style.TextSubtle, text)
+		}
+	}
+}
+
 // putBlocks registers blocks as panes and draws them over the grid.
 func (s *session) putBlocks(grid [][]segment, blocks []dialog.Block) {
 	s.mouse.blocks = blocks
 
 	if len(blocks) > 0 {
 		s.hot.Mask()
+		s.dimBackground(grid)
 	}
 
 	for n := range blocks {
@@ -3063,7 +2955,7 @@ func cover(segments []segment, column int, text string, columns int) []segment {
 		}
 
 		if seg.column < column {
-			out = append(out, segment{column: seg.column, text: ansi.Cut(seg.text, 0, column-seg.column) + "\x1b[0m"})
+			out = append(out, segment{column: seg.column, text: ansi.Cut(seg.text, 0, column-seg.column) + style.Reset})
 		}
 
 		if end > column+width {
@@ -3071,7 +2963,7 @@ func cover(segments []segment, column int, text string, columns int) []segment {
 		}
 	}
 
-	return append(out, segment{column: column, text: ansi.Truncate(text, max(0, columns-column), "") + "\x1b[0m"})
+	return append(out, segment{column: column, text: ansi.Truncate(text, max(0, columns-column), "") + style.Reset})
 }
 
 const (
@@ -3167,8 +3059,6 @@ const (
 
 	kindCheckpoints = "checkpoints" // the sidebar's checkpoint rows
 	kindAgents      = "agents"      // the sidebar's agents rows
-	kindMCP         = "mcp"         // the sidebar's MCP and LSP rows
-	kindGoal        = "goal"        // the sidebar's goal rows
 )
 
 // hotName is the name of the target under a cell when it is of the kind, "" otherwise.
@@ -3202,10 +3092,6 @@ func (s *session) opener(id string) func() {
 		return s.openCheckpoints
 	case hotID(kindAgents, agentsTarget):
 		return s.openAgents
-	case hotID(kindMCP, mcpTarget):
-		return s.openMCP
-	case hotID(kindGoal, goalTarget):
-		return s.openGoal
 	case hotID(kindContext, contextTarget):
 		return s.openContext
 	default:
@@ -3345,20 +3231,6 @@ func (s *session) sidebarClick(at mousePoint, count int) bool {
 		if name == sidebar.TitleContext {
 			s.sidebarFocused = false
 			s.openContext()
-
-			return true
-		}
-
-		if name == sidebar.TitleMCPs || name == sidebar.TitleLSPs {
-			s.sidebarFocused = false
-			s.openMCP()
-
-			return true
-		}
-
-		if name == sidebar.TitleGoal {
-			s.sidebarFocused = false
-			s.openGoal()
 
 			return true
 		}
@@ -3913,7 +3785,7 @@ func mouseHighlight(line string, column int, span mouseSpan, wrap func(string) s
 
 	width := ansi.StringWidth(line)
 
-	return ansi.Cut(line, 0, from) + wrap(ansi.Strip(ansi.Cut(line, from, to))) + "\x1b[0m" + ansi.Cut(line, to, width)
+	return ansi.Cut(line, 0, from) + wrap(ansi.Strip(ansi.Cut(line, from, to))) + style.Reset + ansi.Cut(line, to, width)
 }
 
 type mouseClass int
@@ -4099,7 +3971,7 @@ func (s *session) compose() []string {
 		}
 
 		for i, line := range shown {
-			grid[r.Y+i] = append(grid[r.Y+i], segment{column: r.X, text: line + "\x1b[0m"})
+			grid[r.Y+i] = append(grid[r.Y+i], segment{column: r.X, text: line + style.Reset})
 		}
 	}
 
@@ -4162,8 +4034,6 @@ func (s *session) prepareChat(foot fe.Footer) {
 
 // registerHot registers the clickable runs of the chat and the sidebar at their screen cells: a chat entry is clickable
 // on every row it covers.
-//
-//nolint:gocognit // registers every clickable region from the frame
 func (s *session) registerHot(column, bar layout.Rect) {
 	for row := range column.H {
 		if id, ok := s.chat.Target(row); ok {
@@ -4189,28 +4059,58 @@ func (s *session) registerHot(column, bar layout.Rect) {
 			id = hotID(kindAgents, agentsTarget)
 		}
 
-		if hit.MCP {
-			id = hotID(kindMCP, mcpTarget)
-		}
-
-		if hit.Goal {
-			id = hotID(kindGoal, goalTarget)
-		}
-
 		s.hot.Add(hotTarget{ID: id, Row: bar.Y + hit.Row, From: bar.X + hit.From, To: bar.X + min(hit.To, bar.W)})
 	}
 }
 
-// putPopup draws the autocomplete list over the chat in area, each row padded so the chat does not show through.
+// putPopup draws the autocomplete list over the chat in area, restyled as the shared S5 list: selected row on a SelBg
+// band with a ▸ prefix, descriptions cut with an ellipsis, and the position counter right-aligned in the meta column.
 func (s *session) putPopup(grid [][]segment, area layout.Rect, popup []string) {
 	if area.H <= 0 {
 		return
 	}
 
-	for i, line := range fit(area, popup[:area.H]) {
-		padding := strings.Repeat(" ", max(0, area.W-ansi.StringWidth(line)))
-		grid[area.Y+i] = cover(grid[area.Y+i], area.X, line+"\x1b[0m"+padding, s.columns)
+	lines := s.stylePopup(popup[:area.H], area.W)
+	for i, line := range lines {
+		rendered := ansi.Truncate(line, area.W, style.Ellipsis)
+		padding := strings.Repeat(" ", max(0, area.W-ansi.StringWidth(rendered)))
+		grid[area.Y+i] = cover(grid[area.Y+i], area.X, rendered+style.Reset+padding, s.columns)
 	}
+}
+
+var popupCounter = regexp.MustCompile(`\(?(\d+)/(\d+)\)?`)
+
+// stylePopup turns PiG's autocomplete rows into the shared list look.
+func (s *session) stylePopup(lines []string, width int) []string {
+	out := make([]string, len(lines))
+
+	for i, raw := range lines {
+		plain := ansi.Strip(raw)
+		selected := strings.Contains(plain, "→")
+		plain = strings.Replace(plain, "→", "", 1)
+
+		if m := popupCounter.FindStringSubmatch(plain); m != nil && len(strings.Fields(plain)) == 1 {
+			counter := m[1] + "/" + m[2]
+			counter = s.palette.Fg(style.TextMuted, counter)
+			out[i] = strings.Repeat(" ", max(0, width-ansi.StringWidth(counter)-1)) + counter + " "
+
+			continue
+		}
+
+		text := strings.TrimLeft(plain, " ")
+		if selected {
+			text = style.ListCursor + " " + text
+			text = truncate.End(text, max(1, width-1))
+			out[i] = s.palette.Fill(style.SelBg, style.SelFg, truncate.End(text, width-1)+" ")
+
+			continue
+		}
+
+		text = "  " + truncate.End(text, max(1, width-1))
+		out[i] = s.palette.Fg(style.TextMuted, text)
+	}
+
+	return out
 }
 
 // joinRows turns the grid into the escape sequence that draws each row.
@@ -4266,6 +4166,13 @@ func (s *session) currentFooter() fe.Footer {
 
 	if ok {
 		s.foot = foot
+	}
+
+	if data := s.live.state.Context; data != nil && data.Window > 0 {
+		s.foot.ContextUsage = fe.ContextUsage{
+			Tokens: data.Used, ContextWindow: data.Window,
+			Percent: float64(data.Used) * 100 / float64(data.Window),
+		}
 	}
 
 	return s.foot
@@ -4383,9 +4290,9 @@ func (s *session) register(p pane) []string {
 	return out
 }
 
-// highlightText paints selected text onPrimary on primary.
+// highlightText paints selected text on SelFg over SelBg.
 func (s *session) highlightText(text string) string {
-	return s.palette.Fill(style.Primary, style.OnPrimary, text)
+	return s.palette.Fill(style.SelBg, style.SelFg, text)
 }
 
 // paneAt finds the topmost pane under p; while a dialog is open only dialogs can be hit.
@@ -5067,8 +4974,6 @@ const (
 	quotaReportTitle       = "Quota"
 	checkpointsReportTitle = "Checkpoints"
 	agentsReportTitle      = "Agents"
-	mcpReportTitle         = "MCP & LSP"
-	goalReportTitle        = "Goal"
 	todoReportTitle        = "To-Do"
 	prunedReportTitle      = "Pruned Results"
 	sessionsReportTitle    = "Sessions"
@@ -5086,7 +4991,7 @@ func reportTitle(o fe.Overlay) string {
 
 	switch title {
 	case contextReportTitle, report.TitleTools, report.TitleCost, report.TitlePrompts,
-		quotaReportTitle, checkpointsReportTitle, agentsReportTitle, mcpReportTitle, goalReportTitle, todoReportTitle,
+		quotaReportTitle, checkpointsReportTitle, agentsReportTitle, todoReportTitle,
 		prunedReportTitle, sessionsReportTitle:
 	default:
 		return ""
@@ -5146,10 +5051,6 @@ func openMarkerOverlay(s *session, title string) {
 		s.openCheckpoints()
 	case agentsReportTitle:
 		s.openAgents()
-	case mcpReportTitle:
-		s.openMCP()
-	case goalReportTitle:
-		s.openGoal()
 	case todoReportTitle:
 		s.openTodo()
 	case prunedReportTitle:
@@ -5412,27 +5313,25 @@ func (s *session) settingsHints(st *settingsUI, tab setTab, at int) []dialog.Hin
 	return hints
 }
 
-//nolint:cyclop,revive // filtering changes which keys remain available to the row
+// settingRowHints are the actions a row takes, in the one settings hint order: change, toggle, then edit.
+//
+//nolint:revive // filtering suppresses the row actions while the filter owns the keys
 func settingRowHints(r setRow, filtering bool) []dialog.Hint {
 	var hints []dialog.Hint
 
-	boolean := r.spec != nil && r.spec.Kind == settings.Bool || r.field != nil && r.field.Type == settings.TypeBool
+	boolean := r.boolean()
 	text := r.spec != nil && r.spec.Kind == settings.Text || r.field != nil && r.field.Typed() && !r.numeric()
 
-	if boolean && !filtering {
-		hints = append(hints, dialog.Hint{Key: "space", Desc: "toggle"})
+	if !filtering && !boolean && !text {
+		hints = append(hints, dialog.Hint{Key: style.ArrowLeft + "/" + style.Arrow, Desc: "change"})
 	}
 
-	if !text && !filtering {
-		hints = append(hints, dialog.Hint{Key: style.ArrowLeft + "/" + style.Arrow, Desc: "change"})
+	if !filtering && boolean {
+		hints = append(hints, dialog.Hint{Key: "space", Desc: "toggle"})
 	}
 
 	if r.numeric() || text {
 		hints = append(hints, dialog.Hint{Key: "enter", Desc: "edit"})
-	}
-
-	if r.own() {
-		hints = append(hints, dialog.Hint{Key: "ctrl+r", Desc: "reset"})
 	}
 
 	return hints
@@ -5986,7 +5885,7 @@ func (s *session) pageRows(page *settings.Page, query string) []setRow {
 
 	for g := range page.Groups {
 		group := &page.Groups[g]
-		if query == "" && group.Title != "" && len(group.Fields) > 0 {
+		if query == "" && group.Title != "" && group.Title != page.Title && len(group.Fields) > 0 {
 			rows = append(rows, setRow{id: page.ID + "#" + group.Title, label: group.Title, header: true})
 		}
 
@@ -6017,10 +5916,37 @@ func fieldRow(page *settings.Page, field *settings.Field, doc, project settings.
 // shownValue is a PiG setting's value, the one just asked for while no frame shows it yet.
 func (s *session) shownValue(item *fe.Setting) string {
 	if p, ok := s.picker.set.pending[item.ID]; ok && time.Since(p.at) < pendingLife {
-		return p.value
+		return normalizeSettingValue(p.value)
 	}
 
-	return item.Value
+	return normalizeSettingValue(item.Value)
+}
+
+// normalizeSettingValue turns PiG setting values into the dialog's vocabulary: booleans as on/off and lowercase
+// enum words such as always trust.
+func normalizeSettingValue(value string) string {
+	lower := strings.ToLower(strings.TrimSpace(value))
+
+	switch lower {
+	case "true":
+		return "on"
+	case "false":
+		return "off"
+	}
+
+	if lower == "" {
+		return value
+	}
+
+	for _, r := range lower {
+		if unicode.IsLetter(r) || unicode.IsSpace(r) || r == '-' || r == '_' {
+			continue
+		}
+
+		return value
+	}
+
+	return lower
 }
 
 // settingsState keeps the dialog's state for the node, starting over for another one.
@@ -6389,22 +6315,22 @@ func (s *session) putToast(grid [][]segment, geo layout.Geometry) {
 		return
 	}
 
-	label, bg, soft := " OKAY! ", style.Success, style.SuccessMostSubtle
+	level, soft := "info", style.SuccessMostSubtle
 
-	switch s.mouse.toastLevel { //nolint:exhaustive // anything but a warning or an error is the OKAY badge
+	switch s.mouse.toastLevel { //nolint:exhaustive // anything but warning or error is an info toast
 	case fe.ToastWarning:
-		label, bg, soft = " WARNING ", style.Warning, style.WarningSubtle
+		level, soft = "warning", style.WarningSubtle
 	case fe.ToastError:
-		label, bg, soft = " ERROR ", style.Error, style.DestructiveSubtle
+		level, soft = "error", style.DestructiveSubtle
 	default:
 	}
 
-	badge := s.palette.Fill(bg, style.OnPrimary, style.Strong(label))
-	room := max(0, geo.Status.W-1-ansi.StringWidth(ansi.Strip(badge)))
-	message := ansi.Truncate(" "+s.mouse.toast, room, style.Ellipsis)
-	message += strings.Repeat(" ", max(0, room-ansi.StringWidth(message)))
+	const toastPad = 2
 
-	text := badge + s.palette.Bg(soft, s.palette.Fg(style.FgBase, message))
+	room := max(0, geo.Status.W-1)
+	plain := states.Toast(s.palette, s.mouse.toast, level, max(0, room-toastPad))
+	plain += strings.Repeat(" ", max(0, room-ansi.StringWidth(ansi.Strip(plain))))
+	text := s.palette.Bg(soft, plain)
 	grid[row] = cover(grid[row], geo.Status.X+1, text, s.columns)
 }
 
@@ -6461,7 +6387,7 @@ func (v *todoView) Render(palette style.Palette, area dialog.Area) dialog.Block 
 	v.Scroll(0)
 
 	block := dialog.Render(palette, width, dialog.Frame{
-		Title: "To-Do", TitleInfo: v.progress(palette), Parts: v.Visible(palette, lines, text, todoGutter),
+		Title: "To-Do", Meta: v.progress(palette), Parts: v.Visible(palette, lines, text, todoGutter),
 		Help: dialog.HelpLine(palette, todoHints, width-dialog.BorderCells),
 	})
 	x, y := dialog.Place("", area, width, len(block))
@@ -6556,8 +6482,6 @@ const (
 	viewerQuota
 	viewerCheckpoints
 	viewerAgents
-	viewerMCP
-	viewerGoal
 	viewerPruned
 	viewerTodo
 	viewerSessions
@@ -6581,8 +6505,6 @@ type scroller interface {
 }
 
 // viewerOf is the registry of viewers: the one place a new overlay is added. viewerNone has no entry.
-//
-//nolint:cyclop,funlen // one branch per viewer in the registry
 func (s *session) viewerOf(kind viewerKind) (viewer, bool) {
 	hot := s.hotIndex
 
@@ -6621,18 +6543,6 @@ func (s *session) viewerOf(kind viewerKind) (viewer, bool) {
 			s.syncAgents()
 
 			return s.agents.Render(s.palette, s.dialogArea(), hot())
-		}}, true
-	case viewerMCP:
-		return viewer{Keys: s.mcpInput, Scroll: &s.mcp, Click: s.mcpClick, Render: func() dialog.Block {
-			s.syncMCP()
-
-			return s.mcp.Render(s.palette, s.dialogArea(), hot())
-		}}, true
-	case viewerGoal:
-		return viewer{Keys: s.goalInput, Scroll: &s.goal, Render: func() dialog.Block {
-			s.syncGoal()
-
-			return s.goal.Render(s.palette, s.dialogArea())
 		}}, true
 	case viewerPruned:
 		return viewer{Keys: s.prunedInput, Scroll: &s.pruned, Click: s.prunedClick, Render: func() dialog.Block {

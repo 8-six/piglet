@@ -84,8 +84,8 @@ describe('todo', () => {
     await until('the section', () => sidebar(140).includes('To-do ─'), 30_000);
     const text = sidebar(140);
     assert.ok(text.includes('✓ Plan the work'), text);
-    assert.ok(text.includes('→ Writing the tests'), text);
-    assert.ok(text.includes('• Ship it'), text);
+    assert.ok(text.includes('⋯ Writing the tests'), text);
+    assert.ok(text.includes('○ Ship it'), text);
     assert.ok(text.indexOf('To-do ─') > text.indexOf('Skills ─'), 'the section sits last, below Skills');
   });
 
@@ -118,14 +118,14 @@ describe('todo', () => {
     stopSession();
     start(140, 50, '--continue');
     await until('the pill after reload', () => screen().includes('To-Do 1/3'), 60_000);
-    await until('the sidebar after reload', () => sidebar(140).includes('→ Writing the tests'), 30_000);
+    await until('the sidebar after reload', () => sidebar(140).includes('⋯ Writing the tests'), 30_000);
   });
 
   it('drops the pill once everything is done and keeps the sidebar list', async () => {
     await sleep(1000);
     await submit(todos(...plan.map((todo) => ({ ...todo, status: 'completed' }))));
     await until('the pill gone', () => !screen().includes('To-Do 3/3'), 30_000);
-    await until('all checked in the sidebar', () => !sidebar(140).includes('• ') && sidebar(140).includes('✓ Ship it'), 30_000);
+    await until('all checked in the sidebar', () => !sidebar(140).includes('○ ') && sidebar(140).includes('✓ Ship it'), 30_000);
   });
 
   it('clears the list', async () => {

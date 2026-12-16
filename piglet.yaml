@@ -26,16 +26,8 @@ extensions:
     origins: [local:extensions/crush-checkpoints]
     tools: []
 
-  - name: crush-permissions
-    origins: [local:extensions/crush-permissions]
-    tools: []
-
   - name: crush-quota
     origins: [local:extensions/crush-quota]
-    tools: []
-
-  - name: crush-provider-subq
-    origins: [local:extensions/crush-provider-subq]
     tools: []
 
   - name: crush-todo
@@ -57,14 +49,6 @@ extensions:
   - name: crush-cache-aware-prune
     origins: [local:extensions/crush-cache-aware-prune]
     tools: [crush_compress]
-
-  - name: crush-web-tools
-    origins: [local:extensions/crush-web-tools]
-    tools: [web_fetch, web_search]
-
-  - name: crush-mcp
-    origins: [local:extensions/crush-mcp]
-    tools: []
 
   - name: crush-goal
     origins: [local:extensions/crush-goal]

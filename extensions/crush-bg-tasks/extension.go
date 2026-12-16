@@ -393,7 +393,7 @@ func settingsPage(dir string) Tab {
 		Note: "Applies to the next command. A project .pi/crush-bg-tasks.json may only lower the foreground timeout.",
 		Groups: []TabGroup{{Title: "Background tasks", Fields: []TabField{
 			{
-				Key: "foregroundTimeout", Label: "Foreground timeout", Type: "int", Min: 1, Max: maxForegroundSeconds,
+				Key: "foregroundTimeout", Label: "Foreground timeout", Type: "int", Min: 1, Max: maxForegroundSeconds, Unit: "s",
 				Default: settings.Defaults().ForegroundTimeout,
 				Help:    "Seconds before a foreground command is promoted or stopped.",
 			},
@@ -402,7 +402,7 @@ func settingsPage(dir string) Tab {
 				Help: "Start an agent turn when a background command finishes.",
 			},
 			{
-				Key: "keepFinished", Label: "Finished jobs kept", Type: "int", Min: 1, Max: maxKeptJobs,
+				Key: "keepFinished", Label: "Finished jobs kept", Type: "int", Min: 1, Max: maxKeptJobs, Unit: "jobs",
 				Default: settings.Defaults().KeepFinished, Help: "Number of finished jobs retained.",
 			},
 		}}},

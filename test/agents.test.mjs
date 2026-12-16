@@ -98,7 +98,7 @@ describe('agents (live file fixture)', () => {
   it('shows the section in the sidebar with the mode and the latest runs', async () => {
     start(140, 50, { makeLive: live });
     await until('the section', () => screen().includes('Agents ─'), 60_000);
-    for (const want of ['mode plan · 1 running', 'explore-2 find the parser', '12.3k', 'general-1 fix tests']) {
+    for (const want of ['Mode  plan · 1 running', 'explore-2 find the parser', '12.3k', 'general-1 fix tests']) {
       assert.ok(screen().includes(want), `${want}\n${screen()}`);
     }
   });
@@ -118,9 +118,10 @@ describe('agents (live file fixture)', () => {
     await until('the section', () => screen().includes('explore-2 find the parser'), 60_000);
     click('explore-2 find the parser');
     await until('the overlay', has('enter open'));
-    for (const want of ['Subagents', 'running', '1m1', 'done', 'Agents', 'primary', 'active', 'x stop', 'esc close']) {
+    for (const want of ['Subagents', 'running', 'done', 'Agents', 'primary', 'active', 'x stop', 'esc close']) {
       assert.ok(screen().includes(want), `${want}\n${screen()}`);
     }
+    assert.match(screen(), /1m \d+s/);
     key('Escape');
     await until('closed', () => !screen().includes('enter open'));
     await openAgents();
@@ -198,11 +199,18 @@ describe('agents (the extension)', () => {
     assert.equal(report.mode, 'default');
     assert.deepEqual(report.modes.map((mode) => mode.name).sort(), ['explore', 'general', 'plan']);
     assert.equal(report.maxConcurrent, 4);
+    const tabs = liveState().settingsTabs ?? [];
+    const permissions = tabs.find((tab) => tab.id === 'crush-permissions');
+    const agents = tabs.find((tab) => tab.id === 'crush-agents');
+    assert.equal(permissions?.title, 'Permissions');
+    assert.equal(permissions?.order, 45);
+    assert.equal(agents?.title, 'Agents');
+    assert.equal(agents?.order, 60);
 
-    await until('default mode at startup', () => screen().includes('Agents ─') && screen().includes('mode default'), 30_000);
+    await until('default mode at startup', () => screen().includes('Agents ─') && screen().includes('Mode  default'), 30_000);
     tmux('send-keys', '-t', session, '-l', '\x1b[97;3u'); // alt+a in the kitty form
     await until('the mode is active', () => liveFiles().length === 1 && liveState().agents?.mode === 'plan', 30_000);
-    await until('the sidebar section', () => screen().includes('mode plan'), 30_000);
+    await until('the sidebar section', () => screen().includes('Mode  plan'), 30_000);
     assert.ok(!screen().includes('╭'), `nothing opened\n${screen()}`);
   });
 });

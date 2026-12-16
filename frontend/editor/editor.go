@@ -15,6 +15,7 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/pig-crush/frontend/hints"
 	"github.com/8-six/pig-crush/frontend/keys"
 	"github.com/8-six/pig-crush/frontend/style"
 )
@@ -206,7 +207,7 @@ func ChipRow(palette style.Palette, labels []string, width int) string {
 	for _, label := range shown {
 		chip := " " + textIcon + " " + label + " "
 		// Writes to a [strings.Builder] cannot fail.
-		_, _ = row.WriteString(palette.Bg(style.FgMoreSubtle, palette.Fg(style.FgBase, chip)) + " ")
+		_, _ = row.WriteString(palette.Bg(style.Chip, palette.Fg(style.OnPrimary, chip)) + " ")
 	}
 
 	if more > 0 {
@@ -595,39 +596,39 @@ type Hint struct {
 
 // Hints are the keys the help row lists, in the order it shows them; a narrow row keeps them by Rank.
 func Hints(state State) []Hint {
-	hints := []Hint{
+	row := []Hint{
 		{"enter", "send", 0}, {"ctrl+j", "newline", 3}, {"ctrl+p", "commands", 2}, {"?", "keys", 1},
 	}
 	if state.hasText() {
-		hints = append(hints, Hint{"ctrl+c", "clear", 4})
+		row = append(row, Hint{"ctrl+c", "clear", 4})
 	}
 
 	if state == Ready {
-		hints = append(hints, Hint{"ctrl+d", "quit", 5})
+		row = append(row, Hint{"ctrl+d", "quit", 5})
 	}
 
 	if state.working() {
-		hints = append([]Hint{{"esc", "cancel", 0}}, hints...)
+		row = append([]Hint{{"esc", "cancel", 0}}, row...)
 	}
 
-	return hints
+	return row
 }
 
 // fitHints marks which hints fit in room cells next to the parts already shown, keeping lower ranks first and
 // dropping every lower-ranked hint once one does not fit.
-func fitHints(hints []Hint, room int, shown int, sepWidth int) []bool {
-	order := make([]int, len(hints))
+func fitHints(list []Hint, room int, shown int, sepWidth int) []bool {
+	order := make([]int, len(list))
 	for i := range order {
 		order[i] = i
 	}
 
-	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(hints[a].Rank, hints[b].Rank) })
+	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(list[a].Rank, list[b].Rank) })
 
-	keep := make([]bool, len(hints))
+	keep := make([]bool, len(list))
 	used := 0
 
 	for _, i := range order {
-		need := ansi.StringWidth(hints[i].Key + " " + hints[i].Desc)
+		need := ansi.StringWidth(list[i].Key + " " + list[i].Desc)
 		if shown > 0 || used > 0 {
 			need += sepWidth
 		}
@@ -676,55 +677,66 @@ func StatusItems(statuses []string) []Item {
 	return items
 }
 
-// HelpRow paints the row under the editor: status items, then the hints that fit, joined by "•".
+// HelpRow paints the row under the editor: fact status items as Chips joined by ` · `, then key hints from help.Model
+// joined by ` • `; only the hints that fit are shown.
 func HelpRow(palette style.Palette, width int, statuses []string, state State) string {
-	sep := " " + palette.Fg(style.Separator, style.Bullet) + " "
-	sepWidth := ansi.StringWidth(" " + style.Bullet + " ")
+	bullet := " " + palette.Fg(style.TextSubtle, style.Bullet) + " "
+	dot := hints.Separator(palette)
+	dotWidth := ansi.StringWidth(" " + style.DetailSeparator + " ")
+	bulletWidth := ansi.StringWidth(" " + style.Bullet + " ")
 
-	var parts []string
+	var statusParts []string
 
 	used := 0
 
-	add := func(plain, painted string) bool {
-		need := ansi.StringWidth(plain)
-		if len(parts) > 0 {
-			need += sepWidth
+	const (
+		chipPad   = " "
+		chipSides = 2
+	)
+
+	for _, item := range StatusItems(statuses) {
+		plain := strings.TrimSpace(item.Key + " " + item.Value)
+		need := ansi.StringWidth(plain) + chipSides*ansi.StringWidth(chipPad)
+
+		if len(statusParts) > 0 {
+			need += dotWidth
 		}
 
 		if used+need > width {
-			return false
+			break
 		}
 
-		parts = append(parts, painted)
+		painted := palette.Fill(style.Chip, style.OnPrimary, chipPad+plain+chipPad)
+
+		statusParts = append(statusParts, painted)
 		used += need
-
-		return true
 	}
 
-	for _, item := range StatusItems(statuses) {
-		painted := palette.Bold(style.FgMoreSubtle, item.Key)
-		if item.Value != "" {
-			painted += " " + palette.Fg(style.FgMostSubtle, item.Value)
-		}
+	statusText := strings.Join(statusParts, dot)
+	if len(statusParts) > 0 {
+		used += bulletWidth
+	}
 
-		if !add(strings.TrimSpace(item.Key+" "+item.Value), painted) {
-			return strings.Join(parts, sep)
+	all := Hints(state)
+	keep := fitHints(all, width-used, len(statusParts), bulletWidth)
+	list := make([]hints.Item, 0, len(all))
+
+	for i, hint := range all {
+		if keep[i] {
+			list = append(list, hints.Item{Key: hint.Key, Desc: hint.Desc})
 		}
 	}
 
-	hints := Hints(state)
-	keep := fitHints(hints, width-used, len(parts), sepWidth)
-
-	for i, hint := range hints {
-		if !keep[i] {
-			continue
-		}
-
-		painted := palette.Fg(style.FgMoreSubtle, hint.Key) + " " + palette.Fg(style.FgMostSubtle, hint.Desc)
-		add(hint.Key+" "+hint.Desc, painted)
+	hintText := hints.Render(palette, list)
+	if statusText == "" {
+		return hintText
 	}
 
-	return strings.Join(parts, sep)
+	if hintText == "" {
+		return statusText
+	}
+
+	return statusText + bullet + hintText
 }
 
 // imageIcon is the glyph of an image block, next to the text attachment's icon.
@@ -880,7 +892,7 @@ func utf16Units(s string) []uint16 { return units16([]rune(s)) }
 //nolint:gochecknoglobals // Crush's fixed placeholder texts
 var (
 	readyPlaceholders   = []string{"Ready!", "Ready...", "Ready?", "Ready for instructions"}
-	workingPlaceholders = []string{"Working!", "Working...", "Brrrrr...", "Prrrrrrrr...", "Processing...", "Thinking..."}
+	workingPlaceholders = []string{"Working!", "Working...", "Processing...", "Thinking..."}
 )
 
 // Placeholder is the hint shown while the editor is empty; pick selects one of Crush's texts and stays fixed per run.
@@ -950,7 +962,7 @@ func promptAt(palette style.Palette, row int) string {
 		return promptFirst(palette)
 	}
 
-	return palette.Fg(style.FgMostSubtle, style.PromptMore)
+	return palette.Fg(style.TextSubtle, style.PromptMore)
 }
 
 // withCursor draws a block cursor on the cell at col of s, or after it.
@@ -959,12 +971,12 @@ func withCursor(s string, col int) string {
 	rest := ansi.Cut(s, col, ansi.StringWidth(s)+1)
 
 	if rest == "" {
-		return head + "\x1b[7m \x1b[27m"
+		return head + style.Reverse(" ")
 	}
 
 	cell := ansi.Truncate(rest, 1, "")
 
-	return head + "\x1b[7m" + cell + "\x1b[27m" + ansi.Cut(rest, 1, ansi.StringWidth(rest)+1)
+	return head + style.Reverse(cell) + ansi.Cut(rest, 1, ansi.StringWidth(rest)+1)
 }
 
 // paintRow draws the atoms of a row: image blocks as chips, the rest with the selection.
@@ -988,11 +1000,11 @@ func paintRow(palette style.Palette, atoms []Atom, opt Options) string {
 func paintBlock(palette style.Palette, a Atom, opt Options) string {
 	switch {
 	case opt.From < opt.To && a.Start >= opt.From && a.Block.To <= opt.To:
-		return palette.Fill(style.Primary, style.OnPrimary, a.Text)
+		return palette.Fill(style.Accent, style.OnPrimary, a.Text)
 	case opt.Hover == a.Start:
-		return palette.Bg(style.FgSubtle, palette.Fg(style.FgBase, a.Text))
+		return palette.Bg(style.Chip, palette.Fg(style.OnPrimary, a.Text))
 	default:
-		return palette.Bg(style.FgMoreSubtle, palette.Fg(style.FgBase, a.Text))
+		return palette.Bg(style.Chip, palette.Fg(style.OnPrimary, a.Text))
 	}
 }
 
@@ -1002,7 +1014,7 @@ func paintSpan(palette style.Palette, row string, start, from, to int) string {
 
 	flush := func() {
 		if run.Len() > 0 {
-			_, _ = out.WriteString(palette.Fill(style.Primary, style.OnPrimary, run.String()))
+			_, _ = out.WriteString(palette.Fill(style.SelBg, style.SelFg, run.String()))
 			run.Reset()
 		}
 	}

@@ -14,7 +14,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/pig-crush/frontend/dialog"
+	"github.com/8-six/pig-crush/frontend/format"
 	"github.com/8-six/pig-crush/frontend/keys"
+	"github.com/8-six/pig-crush/frontend/states"
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
@@ -24,14 +26,16 @@ type Data struct {
 	Paused   bool `json:"paused"`
 	Requests int  `json:"requests"`
 
-	Profile  Profile  `json:"profile"`
-	Cache    Cache    `json:"cache"`
-	Applied  Applied  `json:"applied"`
-	Pending  Pending  `json:"pending"`
-	Decision Decision `json:"decision"`
-	Cap      Cap      `json:"cap"`
-	Compress Compress `json:"compress"`
-	Pruned   []Call   `json:"pruned,omitempty"` // oldest first
+	Profile  Profile        `json:"profile"`
+	Cache    Cache          `json:"cache"`
+	Applied  Applied        `json:"applied"`
+	Pending  Pending        `json:"pending"`
+	Decision Decision       `json:"decision"`
+	Cap      Cap            `json:"cap"`
+	Compress Compress       `json:"compress"`
+	Nudge    Nudge          `json:"nudge"`
+	Settings SettingsStatus `json:"settings"`
+	Pruned   []Call         `json:"pruned,omitempty"` // oldest first
 }
 
 // Call is a tool call whose result the last request carried as a placeholder.
@@ -46,8 +50,12 @@ type Call struct {
 
 // Profile is how the active model's cache is priced. TTLSeconds is the cache's lifetime, 0 when unknown.
 type Profile struct {
-	Name       string `json:"name"`
-	TTLSeconds int    `json:"ttlSeconds"`
+	Name        string  `json:"name"`
+	Read        float64 `json:"read"`
+	Write       float64 `json:"write"`
+	TTLSeconds  int     `json:"ttlSeconds"`
+	TTLObserved bool    `json:"ttlObserved"`
+	Known       bool    `json:"known"`
 }
 
 // Cache is the state when the report was made: warm, cold, invalidated or unknown. LastResponseAt is Unix milliseconds.
@@ -56,12 +64,15 @@ type Cache struct {
 	LastResponseAt int64  `json:"lastResponseAt,omitempty"`
 }
 
-// Applied is what pruning removed. ByKind is token-requests by kind; Tokens is their sum.
+// Applied is what pruning removed. ByKind and Tokens are PiG's token estimates; RebuildCost and NetSavings come from
+// real session usage entries (cache-miss tokens and saved token-requests minus rebuild cost).
 type Applied struct {
 	Results     map[string]int `json:"results"`
 	LastRequest int            `json:"lastRequest"`
 	Tokens      int            `json:"tokens"`
 	ByKind      map[string]int `json:"byKind"`
+	RebuildCost int            `json:"rebuildCost"`
+	NetSavings  int            `json:"netSavings"`
 }
 
 // Pending is what waits for the gate.
@@ -72,9 +83,16 @@ type Pending struct {
 
 // Decision is the gate's last verdict, with its reason in words.
 type Decision struct {
-	Apply  bool   `json:"apply"`
-	Warm   bool   `json:"warm"`
-	Reason string `json:"reason,omitempty"`
+	Apply       bool    `json:"apply"`
+	Warm        bool    `json:"warm"`
+	Reason      string  `json:"reason,omitempty"`
+	Horizon     int     `json:"horizon"`
+	Removed     int     `json:"removed"`
+	Tail        int     `json:"tail"`
+	Margin      float64 `json:"margin"`
+	Saving      float64 `json:"saving"`
+	Rebuild     float64 `json:"rebuild"`
+	RebuildCost int     `json:"rebuildCost"`
 }
 
 // Cap is the context cap; Percent is used over MaxTokens and may pass 100 until the next compaction.
@@ -86,12 +104,28 @@ type Cap struct {
 	Percent     float64 `json:"percent,omitempty"`
 	Compacting  bool    `json:"compacting"`
 	Compactions int     `json:"compactions"`
+	PreExpiries int     `json:"preExpiries,omitempty"`
 }
 
 // Compress is the optional compress tool; Results counts the outputs it replaced.
 type Compress struct {
-	Enabled bool `json:"enabled"`
-	Results int  `json:"results"`
+	Enabled      bool `json:"enabled"`
+	Results      int  `json:"results"`
+	Queued       int  `json:"queued"`
+	QueuedTokens int  `json:"queuedTokens"`
+}
+
+// Nudge is the compression nudge state.
+type Nudge struct {
+	Count      int   `json:"count"`
+	LastTokens int   `json:"lastTokens,omitempty"`
+	LastAt     int64 `json:"lastAt,omitempty"`
+}
+
+// SettingsStatus lists pruning settings validation errors and unknown keys.
+type SettingsStatus struct {
+	Errors      []string `json:"errors,omitempty"`
+	UnknownKeys []string `json:"unknownKeys,omitempty"`
 }
 
 // Kinds are the kinds of prune in the order they are listed, with the words the overlay uses.
@@ -100,6 +134,7 @@ var Kinds = []Kind{ //nolint:gochecknoglobals // fixed labels
 	{"superseded", "Superseded reads"},
 	{"failed", "Failed calls"},
 	{"compress", "Compressed"},
+	{"hand", "Pruned by hand"},
 }
 
 // Kind is one kind of prune and its label.
@@ -122,20 +157,12 @@ func (d Data) Brief() string {
 		return "Prune off"
 	}
 
-	line := "Prune saved " + compact(d.Applied.LastRequest)
+	line := "Prune saved " + format.Tokens(d.Applied.LastRequest)
 	if d.Pending.Tokens > 0 {
-		line += " " + style.DetailSeparator + " " + compact(d.Pending.Tokens) + " pending"
+		line += " " + style.DetailSeparator + " " + format.Tokens(d.Pending.Tokens) + " pending"
 	}
 
 	return line
-}
-
-func compact(tokens int) string {
-	if tokens >= 1000 { //nolint:mnd // thousands
-		return fmt.Sprintf("%.1fk", float64(tokens)/1000) //nolint:mnd // as above
-	}
-
-	return strconv.Itoa(tokens)
 }
 
 // Age is the time since the last response, false when none is known.
@@ -161,34 +188,20 @@ func (d Data) CacheLine(now time.Time) string {
 
 	ttl := time.Duration(d.Profile.TTLSeconds) * time.Second
 	if ttl <= 0 {
-		return state + " " + style.DetailSeparator + " " + Duration(age) + " old"
+		return state + " " + style.DetailSeparator + " " + format.Duration(age) + " old"
 	}
 
 	left := ttl - age
 	if left > 0 {
-		return state + " " + style.DetailSeparator + " " + Duration(age) + " old " +
-			style.DetailSeparator + " " + Duration(left) + " left"
+		return state + " " + style.DetailSeparator + " " + format.Duration(age) + " old " +
+			style.DetailSeparator + " " + format.Duration(left) + " left"
 	}
 
 	if state == "warm" {
 		state = "cold"
 	}
 
-	return state + " " + style.DetailSeparator + " " + Duration(age) + " old"
-}
-
-// Duration is d to the second as "1m 05s", "42s" or "1h 02m".
-func Duration(d time.Duration) string {
-	secs := int(d.Round(time.Second) / time.Second)
-
-	switch {
-	case secs >= 3600: //nolint:mnd // seconds in an hour
-		return fmt.Sprintf("%dh %02dm", secs/3600, secs%3600/60) //nolint:mnd // as above
-	case secs >= 60: //nolint:mnd // seconds in a minute
-		return fmt.Sprintf("%dm %02ds", secs/60, secs%60) //nolint:mnd // as above
-	default:
-		return fmt.Sprintf("%ds", secs)
-	}
+	return state + " " + style.DetailSeparator + " " + format.Duration(age) + " old"
 }
 
 // Restore is the Pruned overlay: the tool calls whose results pruning replaced, newest first. Enter or a click on one
@@ -228,7 +241,10 @@ func (r *Restore) Render(palette style.Palette, area dialog.Area, hover int) dia
 
 	if len(calls) == 0 {
 		r.view = 1
-		parts = []string{" " + palette.Fg(style.FgSubtle, emptyRestore)}
+
+		for _, line := range states.Empty(palette, "Nothing is pruned", "", inner) {
+			parts = append(parts, " "+line)
+		}
 	} else {
 		list := make([]dialog.Row, len(calls))
 		for i, c := range calls {
@@ -252,9 +268,6 @@ func (r *Restore) Render(palette style.Palette, area dialog.Area, hover int) dia
 
 	return dialog.Block{Lines: lines, X: x, Y: y, List: hit}
 }
-
-// emptyRestore is the overlay's text while nothing is pruned.
-const emptyRestore = "Nothing is pruned."
 
 // rows are the calls newest first.
 func (r *Restore) rows() []Call {
@@ -374,6 +387,8 @@ const (
 
 // Lines is the Pruning section of the Context overlay, width cells wide: what pruning saved by kind, what waits, the
 // cache with a live age, the gate's reason and the context cap. It is empty when the extension reported nothing.
+//
+//nolint:cyclop,gocognit,funlen // one report pane assembling its rows
 func Lines(palette style.Palette, d Data, now time.Time, width int) []string {
 	if !d.Shown() {
 		return nil
@@ -381,7 +396,7 @@ func Lines(palette style.Palette, d Data, now time.Time, width int) []string {
 
 	lines := []string{dialog.SectionHeader(palette, "Pruning", width)}
 	row := func(label, value string) {
-		lines = append(lines, dialog.ValueLine(palette, label, value, width, style.FgBase))
+		lines = append(lines, dialog.ValueLines(palette, label, value, width, style.FgBase)...)
 	}
 
 	row("Status", d.Status())
@@ -390,17 +405,45 @@ func Lines(palette style.Palette, d Data, now time.Time, width int) []string {
 	for _, kind := range Kinds {
 		if tokens := d.Saved(kind.ID); tokens > 0 {
 			value := style.Short(tokens) + " tokens"
-			nested := dialog.ValueLine(palette, kind.Label, value, width-indent, style.FgMostSubtle)
-			lines = append(lines, strings.Repeat(" ", indent)+nested)
+
+			for _, line := range dialog.ValueLines(palette, kind.Label, value, width-indent, style.FgMostSubtle) {
+				lines = append(lines, strings.Repeat(" ", indent)+line)
+			}
 		}
+	}
+
+	if d.Applied.RebuildCost > 0 || d.Applied.NetSavings != 0 {
+		row("Rebuild", style.Short(d.Applied.RebuildCost)+" tokens paid")
+		row("Net", style.Short(d.Applied.NetSavings)+" tokens")
 	}
 
 	row("Last", style.Short(d.Applied.LastRequest)+" tokens left out of the last request")
 	row("Pending", fmt.Sprintf("%d results, %s tokens", d.Pending.Results, style.Short(d.Pending.Tokens)))
+
+	if d.Compress.Queued > 0 {
+		row("Queued", fmt.Sprintf("%d compress results, %s tokens", d.Compress.Queued, style.Short(d.Compress.QueuedTokens)))
+	}
+
 	row("Cache", d.CacheLine(now))
+
+	if d.Profile.Name != "" {
+		row("Price", profileLine(d.Profile))
+	}
 
 	if d.Decision.Reason != "" {
 		row("Gate", d.Decision.Reason)
+	}
+
+	if d.decisionNumbers() != "" {
+		row("Gate cost", d.decisionNumbers())
+	}
+
+	if d.Nudge.Count > 0 {
+		row("Nudge", fmt.Sprintf("%d so far, last at %s tokens", d.Nudge.Count, style.Short(d.Nudge.LastTokens)))
+	}
+
+	if d.settingsErrors() != "" {
+		lines = append(lines, states.Error(palette, "Settings", d.settingsErrors(), width)...)
 	}
 
 	if d.Cap.Enabled {
@@ -408,6 +451,50 @@ func Lines(palette style.Palette, d Data, now time.Time, width int) []string {
 	}
 
 	return lines
+}
+
+// profileLine is the price source, read/write multiples and TTL with whether it was observed.
+func profileLine(p Profile) string {
+	ttl := time.Duration(p.TTLSeconds) * time.Second
+
+	observed := "default"
+	if p.TTLObserved {
+		observed = "observed"
+	}
+
+	line := p.Name
+	if p.Read != 0 || p.Write != 0 {
+		line += fmt.Sprintf(" · read %.3g · write %.3g", p.Read, p.Write)
+	}
+
+	if ttl > 0 {
+		line += " · TTL " + format.Duration(ttl) + " (" + observed + ")"
+	}
+
+	return line
+}
+
+func (d Data) decisionNumbers() string {
+	dec := d.Decision
+	if dec.Horizon == 0 && dec.Removed == 0 && dec.Tail == 0 && dec.Saving == 0 && dec.Rebuild == 0 {
+		return ""
+	}
+
+	line := fmt.Sprintf("horizon %d · removed %s · tail %s · margin %.2g · saving %.0f · rebuild %.0f",
+		dec.Horizon, style.Short(dec.Removed), style.Short(dec.Tail), dec.Margin, dec.Saving, dec.Rebuild)
+	if dec.RebuildCost > 0 {
+		line += fmt.Sprintf(" · paid %d", dec.RebuildCost)
+	}
+
+	return line
+}
+
+func (d Data) settingsErrors() string {
+	if len(d.Settings.Errors) > 0 {
+		return strings.Join(d.Settings.Errors, "; ")
+	}
+
+	return strings.Join(d.Settings.UnknownKeys, "; ")
 }
 
 // Status is whether pruning acts now, in words.
@@ -436,15 +523,12 @@ func capLines(palette style.Palette, d Data, width int) []string {
 	}
 
 	room := max(width-labelWidth-ansi.StringWidth(style.Percent(c.Percent))-1, 0)
-	line := dialog.ValueLine(palette, "Cap", figures, width, style.FgBase)
+	lines := dialog.ValueLines(palette, "Cap", figures, width, style.FgBase)
 
 	if room < minCapBar {
-		return []string{line}
+		return lines
 	}
 
-	return []string{
-		line,
-		strings.Repeat(" ", labelWidth) + style.Bar(palette, c.Percent, room, style.LimitToken(c.Percent)) + " " +
-			palette.Bold(style.FgBase, style.Percent(c.Percent)),
-	}
+	return append(lines, strings.Repeat(" ", labelWidth)+style.Bar(palette, c.Percent, room, style.LimitToken(c.Percent))+
+		" "+palette.Bold(style.FgBase, style.Percent(c.Percent)))
 }

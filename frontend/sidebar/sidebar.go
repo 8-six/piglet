@@ -15,20 +15,19 @@ import (
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
-	"github.com/rivo/uniseg"
 
 	"github.com/8-six/pig-crush/frontend/agents"
 	"github.com/8-six/pig-crush/frontend/checkpoints"
 	"github.com/8-six/pig-crush/frontend/ctxwindow"
-	goalview "github.com/8-six/pig-crush/frontend/goal"
+	"github.com/8-six/pig-crush/frontend/format"
 	"github.com/8-six/pig-crush/frontend/layout"
-	mcpview "github.com/8-six/pig-crush/frontend/mcp"
 	"github.com/8-six/pig-crush/frontend/modelpicker"
 	"github.com/8-six/pig-crush/frontend/prune"
 	"github.com/8-six/pig-crush/frontend/quota"
 	"github.com/8-six/pig-crush/frontend/report"
 	"github.com/8-six/pig-crush/frontend/settings"
 	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/pig-crush/frontend/truncate"
 )
 
 const (
@@ -53,12 +52,6 @@ type Sidebar struct {
 	checkpointRows int
 	agentsTop      int // line of the first agents row, 0 when the rows are absent or folded
 	agentsRows     int
-	lspTop         int // line of the first LSP row, 0 when the rows are absent or folded
-	lspRows        int
-	mcpTop         int // line of the first MCP row, 0 when the rows are absent or folded
-	mcpRows        int
-	goalTop        int // line of the first goal row, 0 when the rows are absent or folded
-	goalRows       int
 
 	collapsed map[string]bool // titles of the sections folded to their header
 	open      map[string]bool // SPEED and CACHE titles unfolded to their details
@@ -183,9 +176,6 @@ func (s *Sidebar) Render(p style.Palette, in Input, width, height int) []string 
 func (s *Sidebar) measureReports(laid built) {
 	s.checkpointTop, s.checkpointRows = laid.cpTop, s.shownRows(titleCheckpoints, laid.cpTop, laid.cpRows)
 	s.agentsTop, s.agentsRows = laid.agTop, s.shownRows(titleAgents, laid.agTop, laid.agRows)
-	s.lspTop, s.lspRows = laid.lspTop, s.shownRows(titleLSPs, laid.lspTop, laid.lspRows)
-	s.mcpTop, s.mcpRows = laid.mcpTop, s.shownRows(titleMCPs, laid.mcpTop, laid.mcpRows)
-	s.goalTop, s.goalRows = laid.goalTop, s.shownRows(titleGoal, laid.goalTop, laid.goalRows)
 }
 
 func clamp(offset, total, view int) int {
@@ -197,17 +187,29 @@ const percentOf = 100
 // blockState is how a SPEED or CACHE block draws: its details open, the pointer over its header, the card layout.
 type blockState struct{ open, hover, card, guess bool }
 
-// head is a block's header, shifted in colour while the pointer is over it.
+// head is a block's header with its fold chevron, shifted in colour while the pointer is over it.
 func head(p style.Palette, title string, st blockState) string {
+	label := foldGlyph(!st.open) + " " + title
 	if st.hover {
-		return style.Strong(p.FgHover(style.Primary, title))
+		return style.Strong(p.FgHover(style.Primary, label))
 	}
 
-	return p.Bold(style.Primary, title)
+	return p.Bold(style.Primary, label)
+}
+
+// foldGlyph is the chevron of a section header: open sections point down, folded ones right.
+//
+//nolint:revive // collapsed selects the chevron
+func foldGlyph(collapsed bool) string {
+	if collapsed {
+		return style.FoldClosed
+	}
+
+	return style.FoldOpen
 }
 
 func pair(p style.Palette, name, value string) string {
-	return p.Fg(style.FgMoreSubtle, name) + " " + p.Fg(style.FgSubtle, value)
+	return p.Fg(style.TextMuted, name) + " " + p.Fg(style.TextMuted, value)
 }
 
 // sideBySide puts two blocks in columns, the left one padded to width cells.
@@ -236,7 +238,7 @@ func cacheBlock(p style.Palette, s *Stats, now time.Time, width int, st blockSta
 
 	if total := s.CacheRead + s.NewInput; total > 0 {
 		hit := float64(s.CacheRead) * percentOf / float64(total)
-		value = fmt.Sprintf("%.2f%% hit", hit)
+		value = format.Percent(hit) + " hit"
 	}
 
 	rows := []string{head(p, titleCache, st), p.Bold(style.FgBase, ansi.Truncate(value, width, ""))}
@@ -264,18 +266,7 @@ func cacheBlock(p style.Palette, s *Stats, now time.Time, width int, st blockSta
 }
 
 // idleText is the time since the last turn ended: 30s, 1m, 3h, 2d.
-func idleText(d time.Duration) string {
-	switch {
-	case d < time.Minute:
-		return fmt.Sprintf("%ds", max(0, int(d.Seconds())))
-	case d < time.Hour:
-		return fmt.Sprintf("%dm", int(d.Minutes()))
-	case d < day:
-		return fmt.Sprintf("%dh", int(d.Hours()))
-	default:
-		return fmt.Sprintf("%dd", int(d/day))
-	}
-}
+func idleText(d time.Duration) string { return format.Duration(d) }
 
 // Input is everything the sidebar draws from.
 type Input struct {
@@ -289,8 +280,6 @@ type Input struct {
 	HoverCheckpoints bool
 	// HoverAgents is set while the pointer is over the agents rows.
 	HoverAgents bool
-	// HoverGoal is set while the pointer is over the goal rows.
-	HoverGoal bool
 	// HoverSection is the title of the section header under the pointer, "" for none.
 	HoverSection string
 	// Collapsed holds the titles of the sections folded to their header.
@@ -317,13 +306,6 @@ const (
 	titleGoal        = "Goal"
 )
 
-// Titles of the clickable MCP, LSP and goal section headers, for the frontend.
-const (
-	TitleMCPs = titleMCPs
-	TitleLSPs = titleLSPs
-	TitleGoal = titleGoal
-)
-
 // built is the content with where its clickable parts sit.
 type built struct {
 	lines    []string
@@ -335,12 +317,6 @@ type built struct {
 	cpRows   int            // checkpoint rows drawn
 	agTop    int            // line of the first agents row, 0 when the section is absent
 	agRows   int            // agents rows drawn
-	lspTop   int            // line of the first LSP row, 0 when the section is absent
-	lspRows  int            // LSP rows drawn
-	mcpTop   int            // line of the first MCP row, 0 when the section is absent
-	mcpRows  int            // MCP rows drawn
-	goalTop  int            // line of the first goal row, 0 when the section is absent
-	goalRows int            // goal rows drawn
 }
 
 // build draws the content in p; lit is the palette of what the pointer is over.
@@ -377,15 +353,8 @@ func build(p, lit style.Palette, in Input, width int) built {
 		}
 	}
 
-	out.lspTop = len(out.lines) + 2 //nolint:mnd // the header and a blank row
-	lsps := lspRows(p, in.Live.LSPs, width)
-	out.lspRows = len(lsps)
-	add(titleLSPs, lsps, true)
-
-	out.mcpTop = len(out.lines) + 2 //nolint:mnd // the header and a blank row
-	mcps := mcpRows(p, in.Live.MCPs, width)
-	out.mcpRows = len(mcps)
-	add(titleMCPs, mcps, true)
+	add(titleLSPs, lspRows(p, in.Live.LSPs, width), true)
+	add(titleMCPs, mcpRows(p, in.Live.MCPs, width), true)
 
 	out.skillTop = len(out.lines) + 2 //nolint:mnd // the header and a blank row
 
@@ -404,10 +373,7 @@ func build(p, lit style.Palette, in Input, width int) built {
 	return out
 }
 
-const (
-	warnPercent = 80 // Crush flags context use above this
-	hotPercent  = 90
-)
+const warnPercent = 80 // Crush flags context use above this
 
 // contextBlock is the context bar with its header, the pruning line when there is one, and the spots that open the
 // Context overlay.
@@ -491,9 +457,9 @@ func cardContext(p style.Palette, u fe.ContextUsage, width int, hover string, gu
 
 const minBar = 4
 
-// pruneRow is the compact pruning line under the context bar, dim, or in the warning colour while pruning is paused.
+// pruneRow is the compact pruning line under the context bar, muted, or in the warning colour while pruning is paused.
 func pruneRow(p style.Palette, d prune.Data, width int) string {
-	token := style.FgMostSubtle
+	token := style.TextMuted
 	if d.Paused {
 		token = style.Warning
 	}
@@ -501,15 +467,9 @@ func pruneRow(p style.Palette, d prune.Data, width int) string {
 	return p.Fg(token, ansi.Truncate(d.Brief(), width, style.Ellipsis))
 }
 
-// bar is a full-width bar filled to percent in the accent colour over a dim track; the fill turns to the error colour
-// from hotPercent.
+// bar is a full-width bar filled to percent with the shared threshold colours over a dim track.
 func bar(p style.Palette, percent float64, width int) string {
-	token := style.Primary
-	if percent >= hotPercent {
-		token = style.Error
-	}
-
-	return style.Bar(p, percent, width, token)
+	return style.Bar(p, percent, width, style.LimitToken(percent))
 }
 
 const (
@@ -549,7 +509,7 @@ func HeaderDetails(p style.Palette, f fe.Footer, live Live, width int) []string 
 		room -= separators + ansi.StringWidth(part)
 	}
 
-	where := branch + p.Fg(style.FgMoreSubtle, ShortenPath(f.Cwd, homeDir(), room))
+	where := branch + p.Fg(style.TextMuted, displayCwd(f.Cwd, homeDir(), room))
 
 	return append([]string{where}, rest...)
 }
@@ -574,8 +534,6 @@ type Hit struct {
 	Quota          bool // a plan usage row, which opens the Quota overlay
 	Checkpoints    bool // a checkpoint row, which opens the Checkpoints overlay
 	Agents         bool // an agents row, which opens the Agents overlay
-	MCP            bool // an MCP or LSP row, which opens the MCP & LSP overlay
-	Goal           bool // a goal row, which opens the Goal overlay
 	Row            int
 	From, To       int
 }
@@ -603,17 +561,13 @@ func (s *Sidebar) SkillNamed(name string) (Skill, bool) {
 	return Skill{}, false
 }
 
-// reportHit is the hit of a checkpoint, agents, LSP or MCP row, when line is one.
+// reportHit is the hit of a checkpoint or agents row, when line is one.
 func (s *Sidebar) reportHit(line, row int) (Hit, bool) {
 	switch {
 	case within(line, s.checkpointTop, s.checkpointRows):
 		return Hit{Checkpoints: true, Row: row, To: s.width}, true
 	case within(line, s.agentsTop, s.agentsRows):
 		return Hit{Agents: true, Row: row, To: s.width}, true
-	case within(line, s.lspTop, s.lspRows), within(line, s.mcpTop, s.mcpRows):
-		return Hit{MCP: true, Row: row, To: s.width}, true
-	case within(line, s.goalTop, s.goalRows):
-		return Hit{Goal: true, Row: row, To: s.width}, true
 	default:
 		return Hit{}, false
 	}
@@ -703,10 +657,8 @@ type Live struct {
 	Checkpoints *checkpoints.Data `json:"checkpoints,omitempty"`
 	// Agents is the crush-agents report; nil until that extension published one.
 	Agents *agents.Data `json:"agents,omitempty"`
-	// MCP is the crush-mcp report; nil until that extension published one.
-	MCP *mcpview.Data `json:"mcp,omitempty"`
 	// Goal is the crush-goal report; nil until that extension published one.
-	Goal *goalview.Data `json:"goal,omitempty"`
+	Goal *GoalData `json:"goal,omitempty"`
 	// Commands are the slash commands extensions registered; nil until the crush extension wrote them.
 	Commands []string `json:"commands,omitempty"`
 	// SettingsTabs are the pages extensions add to /settings after the Crush tab.
@@ -888,13 +840,12 @@ func bigLogo(p style.Palette, width int, version string) []string {
 	return lines
 }
 
-// pathLines puts the branch and its git status above the working directory, which is shortened fish-style when it does
-// not fit.
+// pathLines puts the branch and its git status above the working directory, middle-truncated to width.
 func pathLines(p style.Palette, f fe.Footer, git *Git, width int) []string {
 	var lines []string
 
 	if f.GitBranch != "" {
-		branch := p.Fg(style.FgMoreSubtle, f.GitBranch)
+		branch := p.Fg(style.TextMuted, f.GitBranch)
 		if marks := gitMarks(p, git); marks != "" {
 			branch += " " + marks
 		}
@@ -902,7 +853,7 @@ func pathLines(p style.Palette, f fe.Footer, git *Git, width int) []string {
 		lines = append(lines, ansi.Truncate(branch, width, style.Ellipsis))
 	}
 
-	return append(lines, p.Fg(style.FgMoreSubtle, ShortenPath(f.Cwd, homeDir(), width)))
+	return append(lines, p.Fg(style.TextMuted, displayCwd(f.Cwd, homeDir(), width)))
 }
 
 // gitMarks is the status after the branch, starship-like: the operation in progress, then the counts that are not zero
@@ -925,11 +876,11 @@ func gitMarks(p style.Palette, g *Git) string {
 	}{
 		{style.GitBehind, g.Behind, style.Info},
 		{style.GitAhead, g.Ahead, style.Info},
-		{"*", g.Stashes, style.FgSubtle},
+		{"*", g.Stashes, style.TextMuted},
 		{"~", g.Conflicts, style.Error},
 		{"+", g.Staged, style.Success},
 		{"!", g.Unstaged, style.Warning},
-		{"?", g.Untracked, style.FgSubtle},
+		{"?", g.Untracked, style.TextMuted},
 	}
 
 	for _, c := range counts {
@@ -951,70 +902,19 @@ func homeDir() string {
 	return home
 }
 
-// ShortenPath fits path into width cells the way fish's prompt_pwd does: home becomes "~", then the directories shorten
-// to their first letter (a hidden one keeps its dot) from the left, one at a time and only as far as needed.
-func ShortenPath(path, home string, width int) string {
+// displayCwd replaces the home prefix with "~", then middle-truncates the path to width cells.
+func displayCwd(path, home string, width int) string {
 	if home != "" && home != "/" && (path == home || strings.HasPrefix(path, home+"/")) {
 		path = "~" + strings.TrimPrefix(path, home)
 	}
 
-	if ansi.StringWidth(path) <= width {
-		return path
-	}
-
-	parts := strings.Split(path, "/")
-
-	// parts[0] is "" for an absolute path or "~"; neither shortens. The last part never does.
-	for i := 1; i < len(parts)-1; i++ {
-		parts[i] = initial(parts[i])
-
-		if joined := strings.Join(parts, "/"); ansi.StringWidth(joined) <= width {
-			return joined
-		}
-	}
-
-	if width < 1 {
-		return ""
-	}
-
-	joined := strings.Join(parts, "/")
-	cut := ansi.StringWidth(joined) - width + 1
-	tail := ansi.TruncateLeft(joined, cut, "")
-
-	// A wide rune cut in half leaves its other half behind, so cut on until the ellipsis and the tail fit.
-	for ansi.StringWidth(tail) > width-1 {
-		cut++
-		tail = ansi.TruncateLeft(joined, cut, "")
-	}
-
-	return style.Ellipsis + tail
-}
-
-// initial is the first letter of a directory name, with its dot when it is hidden; a letter is a whole grapheme, so an
-// emoji with modifiers is never cut.
-func initial(dir string) string {
-	if rest, hidden := strings.CutPrefix(dir, "."); hidden && rest != "" {
-		return "." + firstGrapheme(rest)
-	}
-
-	return firstGrapheme(dir)
-}
-
-func firstGrapheme(text string) string {
-	graphemes := uniseg.NewGraphemes(text)
-	graphemes.Next()
-
-	return graphemes.Str()
+	return truncate.Path(path, width)
 }
 
 // reportSections adds the sections of the extensions that publish a report: goal, checkpoints, then agents.
 func (b *built) reportSections(p style.Palette, in Input, width int, add func(string, []string, bool)) {
 	if d := in.Live.Goal; d != nil && d.Shown() {
-		b.goalTop = len(b.lines) + 2 //nolint:mnd // the header and a blank row
-		rows := goalRows(p, d, width, in.HoverGoal)
-		b.goalRows = len(rows)
-
-		add(titleGoal, rows, true)
+		add(titleGoal, goalRows(p, d, width), true)
 	}
 
 	if in.Live.Checkpoints.Shown() {
@@ -1034,23 +934,31 @@ func (b *built) reportSections(p style.Palette, in Input, width int, add func(st
 	}
 }
 
+// GoalData is the read-only crush-goal report the sidebar draws: the state the extension publishes on
+// pig-crush:goal.
+type GoalData struct {
+	Text       string `json:"text"`
+	Status     string `json:"status"`
+	Turns      int    `json:"turns"`
+	MaxTurns   int    `json:"maxTurns"`
+	Tokens     int    `json:"tokens"`
+	MaxTokens  int    `json:"maxTokens"`
+	CreatedAt  int64  `json:"createdAt,omitempty"`
+	UpdatedAt  int64  `json:"updatedAt,omitempty"`
+	StopReason string `json:"stopReason,omitempty"`
+	Reason     string `json:"reason,omitempty"`
+}
+
+// Shown reports whether the sidebar has a goal to show.
+func (d GoalData) Shown() bool {
+	return d.Status != "" && d.Status != "cleared" && d.Text != ""
+}
+
 // goalRows is the Goal section: the status dot and objective, then usage and state.
-func goalRows(p style.Palette, d *goalview.Data, width int, hot bool) []string {
-	token := style.FgMostSubtle
-
-	switch d.Status {
-	case "active":
-		token = style.Info
-	case "paused":
-		token = style.Warning
-	case "completed":
-		token = style.Success
-	case "budget-exhausted":
-		token = style.Error
-	default:
-	}
-
+func goalRows(p style.Palette, d *GoalData, width int) []string {
+	spec := style.Status(d.Status)
 	status := d.Status
+
 	if d.StopReason != "" && d.StopReason != d.Status {
 		status += " " + style.DetailSeparator + " " + d.StopReason
 	}
@@ -1059,8 +967,8 @@ func goalRows(p style.Palette, d *goalview.Data, width int, hot bool) []string {
 		style.Compact(d.Tokens), style.Compact(d.MaxTokens))
 
 	return []string{
-		row{icon: p.Fg(token, style.StatusDot), title: d.Text, hot: hot}.render(p, width),
-		row{title: usage, desc: status, hot: hot}.render(p, width),
+		row{icon: p.Fg(spec.Token, spec.Glyph), title: d.Text}.render(p, width),
+		row{title: usage, desc: status}.render(p, width),
 	}
 }
 
@@ -1075,32 +983,16 @@ func checkpointRows(p style.Palette, d *checkpoints.Data, now time.Time, width i
 
 	for _, cp := range latest {
 		desc := checkpoints.Plural(len(cp.Files), "file")
-		if tools := checkpointTools(cp); tools != "" {
-			desc += " " + style.DetailSeparator + " " + tools
-		}
-
 		if age := checkpoints.Age(cp.Time, now); age != "" {
 			desc += " " + style.DetailSeparator + " " + age
 		}
 
-		icon := p.Fg(style.Success, style.StatusDot)
+		icon := p.Fg(style.Status("done").Token, style.Status("done").Glyph)
 		title := "#" + strconv.Itoa(cp.ID) + " " + cp.Label
 		rows = append(rows, row{icon: icon, title: title, desc: desc, hot: hot}.render(p, width))
 	}
 
 	return rows
-}
-
-// checkpointTools lists the non-edit tools that changed files in cp, once each.
-func checkpointTools(cp checkpoints.Checkpoint) string {
-	var tools []string
-	for _, f := range cp.Files {
-		if f.Tool != "" && !slices.Contains(tools, f.Tool) {
-			tools = append(tools, f.Tool)
-		}
-	}
-
-	return strings.Join(tools, ", ")
 }
 
 // latestRuns is how many of the newest runs the sidebar lists under its summary line.
@@ -1110,52 +1002,63 @@ const latestRuns = 3
 func agentRows(p style.Palette, d *agents.Data, now time.Time, width int, hot bool) []string {
 	latest := d.Runs[:min(len(d.Runs), latestRuns)]
 	rows := make([]string, 0, 1+len(latest))
-	rows = append(rows, row{title: d.Summary(), hot: hot}.render(p, width))
+	rows = append(rows, agentSummaryRow(p, d, width, hot))
 
 	for _, r := range latest {
-		token := style.FgMostSubtle
+		spec := style.Status(r.Status)
+		desc := format.Duration(r.Elapsed(now))
 
-		switch r.Status {
-		case agents.Running:
-			token = style.Info
-		case agents.Done:
-			token = style.Success
-		case agents.Failed:
-			token = style.Error
-		case agents.Queued:
-			token = style.Warning
-		default:
-		}
-
-		desc := agents.Duration(r.Elapsed(now))
 		if tokens := agents.Tokens(r.Tokens); tokens != "" {
 			desc = tokens + " " + style.DetailSeparator + " " + desc
 		}
 
 		rows = append(rows, row{
-			icon: p.Fg(token, style.StatusDot), title: r.ID + " " + r.Description, desc: desc, hot: hot,
+			icon: p.Fg(spec.Token, spec.Glyph), title: r.ID + " " + r.Description, desc: desc, hot: hot,
 		}.render(p, width))
 	}
 
 	return rows
 }
 
+// agentSummaryRow is the Agents section's first row: the active mode as a key/value pair, then the run count or
+// activity.
+//
+//nolint:revive // hot selects the hover colour
+func agentSummaryRow(p style.Palette, d *agents.Data, width int, hot bool) string {
+	const (
+		key = "Mode"
+		gap = 2
+	)
+
+	value := strings.TrimPrefix(d.Summary(), "mode ")
+	value = ansi.Truncate(value, max(0, width-len(key)-gap), style.Ellipsis)
+
+	if hot {
+		return p.Fg(style.TextMuted, key) + strings.Repeat(" ", gap) + p.FgHover(style.FgBase, value)
+	}
+
+	return p.Fg(style.TextMuted, key) + strings.Repeat(" ", gap) + p.Fg(style.Text, value)
+}
+
 const (
-	none     = "None"
+	none     = "none"
 	minRoom  = 2 // a description or extra shorter than this is dropped
 	thousand = 1_000
 	million  = 1_000_000
 	day      = 24 * time.Hour
 )
 
-// section draws a header, `Title ───…` to width, then a blank row and the rows; no rows read None.
+// section draws a header, `▾ Title ───…` to width, then a blank row and the rows; folded sections show `▸ Title` only
+// and no rows read None.
 func section(p, lit style.Palette, title string, width int, rows []string, state sectionState) []string {
-	head := p.Fg(style.FgSubtle, ansi.Truncate(title, width, style.Ellipsis))
+	label := foldGlyph(state.collapsed) + " " + title
+
+	head := p.Fg(style.FgSubtle, ansi.Truncate(label, width, style.Ellipsis))
 	if state.hover {
-		head = lit.FgHover(style.FgSubtle, ansi.Truncate(title, width, style.Ellipsis))
+		head = lit.FgHover(style.FgSubtle, ansi.Truncate(label, width, style.Ellipsis))
 	}
 
-	if rest := width - ansi.StringWidth(title) - 1; rest > 0 {
+	if rest := width - ansi.StringWidth(label) - 1; rest > 0 {
 		head += " " + p.Fg(style.Separator, strings.Repeat(style.SectionSeparator, rest))
 	}
 
@@ -1164,7 +1067,7 @@ func section(p, lit style.Palette, title string, width int, rows []string, state
 	}
 
 	if len(rows) == 0 {
-		rows = []string{p.Fg(style.FgMostSubtle, none)}
+		rows = []string{p.Fg(style.TextMuted, none)}
 	}
 
 	return append([]string{head, ""}, rows...)
@@ -1204,7 +1107,7 @@ func (r row) render(p style.Palette, width int) string {
 
 	if r.desc != "" {
 		if room := width - used - ansi.StringWidth(title) - 1; room >= minRoom {
-			parts = append(parts, p.Fg(style.FgMoreSubtle, ansi.Truncate(r.desc, room, style.Ellipsis)))
+			parts = append(parts, p.Fg(style.TextMuted, ansi.Truncate(r.desc, room, style.Ellipsis)))
 		}
 	}
 
@@ -1225,19 +1128,21 @@ func lspRows(p style.Palette, lsps []LSP, width int) []string {
 	for _, lsp := range lsps {
 		r := row{title: lsp.Name}
 
+		spec := style.Status(lsp.State)
+		r.icon = p.Fg(spec.Token, spec.Glyph)
+
 		switch lsp.State {
 		case "ready":
-			r.icon = p.Fg(style.Success, style.StatusDot)
 			r.extra = diagnostics(p, lsp)
 		case "starting":
-			r.icon, r.desc = p.Fg(style.Warning, style.StatusDot), "starting..."
+			r.desc = "starting..."
 		case "error":
-			r.icon, r.desc = p.Fg(style.Error, style.StatusDot), "error"
+			r.desc = "error"
 			if lsp.Error != "" {
 				r.desc += ": " + lsp.Error
 			}
 		default:
-			r.icon, r.desc = p.Fg(style.FgMostSubtle, style.StatusDot), "idle"
+			r.desc = "idle"
 		}
 
 		rows = append(rows, r.render(p, width))
@@ -1278,7 +1183,8 @@ func mcpRows(p style.Palette, mcps []MCP, width int) []string {
 			desc = "1 tool"
 		}
 
-		rows = append(rows, row{icon: p.Fg(style.Success, style.StatusDot), title: mcp.Name, desc: desc}.render(p, width))
+		spec := style.Status("ready")
+		rows = append(rows, row{icon: p.Fg(spec.Token, spec.Glyph), title: mcp.Name, desc: desc}.render(p, width))
 	}
 
 	return rows
@@ -1306,7 +1212,7 @@ func skillRows(p, lit style.Palette, skills []Skill, hover string, width int) []
 func speedBlock(p style.Palette, s *Stats, width int, st blockState) []string {
 	value := dash
 	if n := len(s.Speeds); n > 0 {
-		value = estimate(fmt.Sprintf("%.1f", s.Speeds[n-1]), st.guess) + " tok/s"
+		value = estimate(format.Speed(s.Speeds[n-1]), st.guess)
 	}
 
 	rows := make([]string, 0, 5) //nolint:mnd // header, value and three details
@@ -1318,8 +1224,8 @@ func speedBlock(p style.Palette, s *Stats, width int, st blockState) []string {
 
 	return append(
 		rows,
-		pair(p, "avg", fmt.Sprintf("%.1f", s.Avg)),
-		pair(p, "peak", fmt.Sprintf("%.0f", s.Peak)),
+		pair(p, "avg", format.Speed(s.Avg)),
+		pair(p, "peak", format.Speed(s.Peak)),
 		pair(p, "out", style.Compact(s.Out)),
 	)
 }
@@ -1398,7 +1304,7 @@ func usageRows(
 		open: opt.card || opt.open[titleCache], hover: opt.hover == titleCache, card: opt.card,
 	})
 
-	cost := p.Fg(style.FgMostSubtle, fmt.Sprintf("$%.2f", f.UsageTotals.Cost))
+	cost := p.Fg(style.TextMuted, fmt.Sprintf("$%.2f", f.UsageTotals.Cost))
 
 	if side {
 		line := len(rows)
@@ -1472,24 +1378,17 @@ var marks = map[bool]string{true: "~"} //nolint:gochecknoglobals // the two mark
 // estimate marks a figure that is a prediction.
 func estimate(text string, guessed bool) string { return marks[guessed] + text }
 
-// TodoRows draws the to-do list, for the sidebar section and the To-Do overlay, with Crush's glyphs: a green check, an
-// arrow for the item in progress, a bullet otherwise.
+// TodoRows draws the to-do list, for the sidebar section and the To-Do overlay, with the status icons of the task's
+// real state.
 func TodoRows(p style.Palette, tasks []Task, width int) []string {
 	rows := make([]string, 0, len(tasks))
 
 	for _, task := range tasks {
-		r := row{icon: p.Fg(style.FgMoreSubtle, style.TodoPending), title: task.Content}
+		spec := style.Status(task.Status)
+		r := row{icon: p.Fg(spec.Token, spec.Glyph), title: task.Content}
 
-		switch task.Status {
-		case "completed":
-			r.icon = p.Fg(style.Success, style.TodoDone)
-		case "in_progress":
-			r.icon = p.Fg(style.Primary, style.TodoInProgress)
-
-			if task.ActiveForm != "" {
-				r.title = task.ActiveForm
-			}
-		default:
+		if task.Status == "in_progress" && task.ActiveForm != "" {
+			r.title = task.ActiveForm
 		}
 
 		rows = append(rows, r.render(p, width))

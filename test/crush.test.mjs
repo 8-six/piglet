@@ -80,9 +80,9 @@ describe('crush extension', () => {
 
   it('draws a read as numbered lines', async () => {
     await submit('Run: read parity-read-target.txt');
-    await until('the read header', () => /✓ View parity-read-target\.txt · 3 lines/.test(screen()), 30_000);
+    await until('the read header', () => /✓ Read parity-read-target\.txt · 3 lines/.test(screen()), 30_000);
     assert.ok(!/1 {2}alpha/.test(screen()), 'the body stays folded');
-    clickText('View parity-read-target');
+    clickText('Read parity-read-target');
     await until('the numbered lines', () => /1 {2}alpha/.test(screen()), 10_000);
     assert.match(screen(), /3 {2}gamma/);
   });
@@ -120,7 +120,7 @@ describe('crush extension', () => {
 
   it('lists sessions with /sessions', async () => {
     await command('/sessions');
-    await until('the sessions dialog', () => screen().includes('Sessions') && screen().includes('hello-live'), 30_000);
+    await until('the sessions dialog', () => screen().includes('Sessions ╱') && screen().includes('New session'), 30_000);
     key('Escape');
   });
 });

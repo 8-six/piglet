@@ -1,6 +1,8 @@
 package checkpoints
 
 import (
+	"os"
+	"path/filepath"
 	"strings"
 	"testing"
 
@@ -10,20 +12,14 @@ import (
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
-const bashTool = "bash"
-
 func fixture() Data {
 	return Data{
 		Enabled: true, Tools: []string{"edit", "write"},
 		Checkpoints: []Checkpoint{{
-			ID: 1, Label: "bash prompt", Time: 1_700_000_000_000, Size: 12,
+			ID: 1, Label: "fix the parser", Time: 1_700_000_000_000, Size: 12,
 			Files: []File{
-				{Path: "a.txt", Change: "modified", Size: 8, Tool: bashTool},
+				{Path: "a.txt", Change: "modified", Size: 8},
 				{Path: "b.txt", Change: "created", Size: 4},
-			},
-			Skipped: []Skipped{
-				{Path: "bin.dat", Reason: "binary file", Tool: bashTool},
-				{Path: bashTool, Reason: "baseline limit exceeded", Tool: bashTool},
 			},
 		}},
 	}
@@ -62,13 +58,23 @@ func assertContains(t *testing.T, got string, wants ...string) {
 	}
 }
 
-func TestRenderDetailMarksBashAndNoticesAtBothSizes(t *testing.T) {
+func assertNotContains(t *testing.T, got string, unwanted ...string) {
+	t.Helper()
+
+	for _, text := range unwanted {
+		if strings.Contains(got, text) {
+			t.Errorf("%q unexpectedly present\n%s", text, got)
+		}
+	}
+}
+
+func TestRenderDetailAtBothSizes(t *testing.T) {
 	for _, size := range []struct{ w, h int }{{140, 40}, {119, 30}} {
 		v := &View{Data: fixture()}
 		v.Open()
 
 		got := renderText(t, v, size.w, size.h)
-		assertContains(t, got, "Checkpoints", "bash prompt", "2 files")
+		assertContains(t, got, "Checkpoints", "fix the parser", "2 files")
 
 		act, taken := v.Key("\r")
 		if act != None || !taken || !v.Detailed() {
@@ -76,12 +82,12 @@ func TestRenderDetailMarksBashAndNoticesAtBothSizes(t *testing.T) {
 		}
 
 		got = renderText(t, v, size.w, size.h)
-		assertContains(t, got, "modified", "created", bashTool, "a.txt", "b.txt",
-			"[bash] bin.dat", "binary file", "bash — baseline limit exceeded")
+		assertContains(t, got, "modified", "created", "a.txt", "b.txt")
+		assertNotContains(t, got, "bash", "tool")
 	}
 }
 
-func TestRenderDiffTitleKeepsToolAndEmptyStateMentionsBash(t *testing.T) {
+func TestRenderDiffTitleAndEmptyState(t *testing.T) {
 	v := &View{Data: fixture()}
 	v.Open()
 
@@ -89,11 +95,59 @@ func TestRenderDiffTitleKeepsToolAndEmptyStateMentionsBash(t *testing.T) {
 	v.ShowDiff("a.txt", []string{"@@ -1 +1 @@", "-old", "+new"})
 
 	got := renderText(t, v, 140, 40)
-	assertContains(t, got, "bash a.txt", "-old", "+new")
+	assertContains(t, got, "a.txt", "-old", "+new")
+	assertNotContains(t, got, "bash")
 
 	empty := &View{Data: Data{Enabled: true, Tools: []string{"edit", "write"}}}
 	empty.Open()
 
 	got = renderText(t, empty, 119, 30)
-	assertContains(t, got, "changes through bash")
+	assertContains(t, got, "Each file the agent edits or writes is kept here")
+	assertNotContains(t, got, "bash")
+}
+
+func TestReadDiffUsesDisplayRows(t *testing.T) {
+	dir := t.TempDir()
+	before := filepath.Join(dir, "before")
+	after := filepath.Join(dir, "after")
+
+	err := os.WriteFile(before, []byte("same line\nold line\n"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	err = os.WriteFile(after, []byte("same line\nnew line\n"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	rows, err := ReadDiff(File{Path: "note.txt", Before: before, After: after})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	got := strings.Join(rows, "\n")
+	for _, want := range []string{" 1 same line", "-2 old line", "+2 new line"} {
+		if !strings.Contains(got, want) {
+			t.Errorf("%q missing\n%s", want, got)
+		}
+	}
+
+	for _, unwanted := range []string{"---", "+++", "@@"} {
+		if strings.Contains(got, unwanted) {
+			t.Errorf("raw unified diff marker %q kept\n%s", unwanted, got)
+		}
+	}
+}
+
+func TestChangeTypeTokens(t *testing.T) {
+	for change, want := range map[string]style.Token{
+		"modified": style.Warning,
+		"created":  style.Success,
+		"deleted":  style.Error,
+	} {
+		if got := changeToken(change); got != want {
+			t.Errorf("changeToken(%q) = %q, want %q", change, got, want)
+		}
+	}
 }

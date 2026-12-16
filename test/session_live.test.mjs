@@ -53,7 +53,7 @@ describe('session transitions', () => {
     enter();
     await until('the mock reply', () => screen().includes('OK from mock model.'), 30_000);
     await until('the sidebar from the first session', () => screen().includes('Prune saved 0') &&
-      screen().includes('mode default') && screen().includes('mock · Mock Model'), 10_000);
+      screen().includes('Mode  default') && screen().includes('mock · Mock Model'), 10_000);
 
     type('/new');
     await sleep(150);
@@ -84,7 +84,7 @@ describe('session transitions', () => {
     await sleep(Math.max(0, 500 - (Date.now() - switchAt)));
     const afterSwitch = screen();
     assert.ok(afterSwitch.includes('Alpha plan prompt'), `the switched chat is missing at 0.5 s:\n${afterSwitch}`);
-    assert.ok(afterSwitch.includes('Prune saved 0') && afterSwitch.includes('mode default'),
+    assert.ok(afterSwitch.includes('Prune saved 0') && afterSwitch.includes('Mode  default'),
       `the new session's sidebar is missing at 0.5 s:\n${afterSwitch}`);
     assert.ok(!afterSwitch.includes('tok/s') && !afterSwitch.includes('% hit'),
       `the old session's sidebar stayed at 0.5 s after the switch:\n${afterSwitch}`);
