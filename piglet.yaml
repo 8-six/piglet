@@ -61,7 +61,7 @@ extensions:
 
   - name: crush-cache-aware-prune
     origins: [package:crush-cache-aware-prune]
-    tools: [crush_compress]
+    tools: [compressor]
 
   - name: crush-goal
     origins: [package:crush-goal]

@@ -199,7 +199,7 @@ func TestNudgeIsCreatedWithoutInjectingIntoThePrompt(t *testing.T) {
 		t.Fatalf("nudge rewrite = %+v", out)
 	}
 
-	if !strings.Contains(out.Nudge.Text, "crush_compress") || out.Nudge.Tokens <= 150_000 {
+	if !strings.Contains(out.Nudge.Text, "compressor") || out.Nudge.Tokens <= 150_000 {
 		t.Fatalf("nudge = %+v", out.Nudge)
 	}
 
