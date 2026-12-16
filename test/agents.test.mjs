@@ -19,7 +19,7 @@ function start(width, height, { makeLive, files = {} } = {}) {
   session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
   dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
-  writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark' }));
+  writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, 'work', name), text);
   const env = {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),

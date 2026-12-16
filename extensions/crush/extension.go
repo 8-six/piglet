@@ -1216,6 +1216,14 @@ const (
 	// crush-agents publishes its modes and subagent runs on agentsChannel.
 	agentsChannel = "pig-crush:agents"
 	agentsRequest = "pig-crush:agents:request"
+
+	// crush-mcp publishes its MCP/LSP report on mcpChannel.
+	mcpChannel = "pig-crush:mcp"
+	mcpRequest = "pig-crush:mcp:request"
+
+	// crush-goal publishes its goal state on goalChannel.
+	goalChannel = "pig-crush:goal"
+	goalRequest = "pig-crush:goal:request"
 )
 
 // settingsTab is a /settings page an extension announced; only its id and order are read here, the rest is relayed.
@@ -1241,12 +1249,16 @@ func (s *state) listenRelayed(ctx sdk.Context) {
 	s.on(ctx, pruneChannel, func(data any) error { return s.storeRaw(&s.prune, "prune report", data) })
 	s.on(ctx, checkpointsChannel, func(data any) error { return s.storeRaw(&s.checkpoints, "checkpoints report", data) })
 	s.on(ctx, agentsChannel, func(data any) error { return s.storeRaw(&s.agents, "agents report", data) })
+	s.on(ctx, mcpChannel, func(data any) error { return s.storeRaw(&s.mcp, "mcp report", data) })
+	s.on(ctx, goalChannel, func(data any) error { return s.storeRaw(&s.goal, "goal report", data) })
 	s.on(ctx, settingsChannel, s.storeSettingsTab)
 	// events are best effort; without the bus the panel stays empty
 	_ = ctx.Events().Emit(settingsRequest, nil)    // events are best effort; without the bus the panel stays empty
 	_ = ctx.Events().Emit(pruneRequest, nil)       // events are best effort; without the bus the panel stays empty
 	_ = ctx.Events().Emit(checkpointsRequest, nil) // events are best effort; without the bus the panel stays empty
 	_ = ctx.Events().Emit(agentsRequest, nil)      // events are best effort; without the bus the panel stays empty
+	_ = ctx.Events().Emit(mcpRequest, nil)         // events are best effort; without the bus the panel stays empty
+	_ = ctx.Events().Emit(goalRequest, nil)        // events are best effort; without the bus the panel stays empty
 }
 
 // on listens on channel; store keeps the payload and the live file is republished after it.
@@ -1596,6 +1608,10 @@ type liveFile struct {
 	Checkpoints json.RawMessage `json:"checkpoints,omitempty"`
 	// Agents is crush-agents' report, relayed as it came (see its report type for the keys).
 	Agents json.RawMessage `json:"agents,omitempty"`
+	// MCP is crush-mcp's report, relayed as it came (see its report type for the keys).
+	MCP json.RawMessage `json:"mcp,omitempty"`
+	// Goal is crush-goal's state, relayed as it came (see its report type for the keys).
+	Goal json.RawMessage `json:"goal,omitempty"`
 	// Commands are the names of the slash commands extensions registered, so ctrl+p can hide an entry whose extension
 	// is not installed; nil when PiG did not answer.
 	Commands []string `json:"commands,omitempty"`
@@ -1869,7 +1885,7 @@ func (p prompt) mcps() []mcpState {
 	counts := map[string]int{}
 
 	for _, t := range p.tools {
-		if t.Active && t.MCP {
+		if t.MCP {
 			counts[mcpServer(t.Name, t.Source)]++
 		}
 	}
@@ -2777,6 +2793,8 @@ type state struct {
 	prune       json.RawMessage
 	checkpoints json.RawMessage
 	agents      json.RawMessage
+	mcp         json.RawMessage
+	goal        json.RawMessage
 	tabs        map[string]settingsTab // by id
 	git         *git.Status
 	speed       stats.SpeedLog
@@ -2835,8 +2853,10 @@ func (s *state) write(ctx sdk.Context) {
 
 	s.mu.Lock()
 	live := liveFile{
-		Prune: s.prune, Checkpoints: s.checkpoints, Agents: s.agents, SettingsTabs: s.settingsTabs(),
-		Quota: s.quotaRaw(provider), LSPs: s.lsps, MCPs: prompt.mcps(), Skills: prompt.skills, Todos: s.todos, Git: s.git,
+		Prune: s.prune, Checkpoints: s.checkpoints, Agents: s.agents, MCP: s.mcp, Goal: s.goal,
+		SettingsTabs: s.settingsTabs(),
+		Quota:        s.quotaRaw(provider), LSPs: s.lsps, MCPs: prompt.mcps(), Skills: prompt.skills,
+		Todos: s.todos, Git: s.git,
 		Stats: s.speed.File(branchSum), Models: models, Context: contextReport, Tools: toolEntries(prompt, calls),
 		Cost: costFileOf(r), SystemPrompt: prompt.text, Commands: extensionCommands(ctx),
 	}

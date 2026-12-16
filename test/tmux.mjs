@@ -86,7 +86,7 @@ export async function startMock({
   session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
   dir = mkdtempSync(join(tmpdir(), 'pig-crush-mock-'));
   for (const sub of ['agent', 'agent/pig-crush', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
-  writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme }));
+  writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme, defaultProjectTrust: 'always' }));
   writeFileSync(join(dir, 'agent', 'models.json'), JSON.stringify({ providers: {
     [provider]: {
       baseUrl: server.url, api: 'openai-completions', apiKey: 'mock',

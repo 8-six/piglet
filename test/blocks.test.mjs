@@ -14,7 +14,7 @@ function start(width, height, { settings, live, thinking, history } = {}) {
   session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
   dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
-  writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark' }));
+  writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   if (thinking) {
     writeFileSync(join(dir, 'agent', 'models.json'), JSON.stringify({ providers: { 'test-reasoner': {
       baseUrl: 'http://localhost:0', api: 'openai-completions', apiKey: 'fixture', models: [{

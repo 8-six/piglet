@@ -184,6 +184,14 @@ func OpensPruned(input string) bool { return chord(input, "r") }
 // keyboard protocol).
 func OpensTodo(input string) bool { return chord(input, "t") }
 
+// OpensMCP reports whether input is ctrl+shift+m, which toggles the MCP & LSP overlay where the terminal sends it
+// (kitty keyboard protocol).
+func OpensMCP(input string) bool { return chord(input, "m") }
+
+// OpensGoal reports whether input is ctrl+shift+g, which toggles the Goal overlay where the terminal sends it (kitty
+// keyboard protocol).
+func OpensGoal(input string) bool { return chord(input, "g") }
+
 // chord reports whether input is ctrl+shift and letter, pressed rather than released.
 func chord(input, letter string) bool {
 	k, ok := keys.Parse(input)
@@ -228,6 +236,8 @@ const (
 	BindAgents      = "agents"
 	BindPruned      = "pruned"
 	BindTodo        = "todo"
+	BindMCP         = "mcp"
+	BindGoal        = "goal"
 	BindKeybinds    = "keybinds"
 )
 
@@ -248,6 +258,8 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	{Category: CategoryOverlays, Keys: "ctrl+shift+a", Desc: "agents", ID: BindAgents},
 	{Category: CategoryOverlays, Keys: "ctrl+shift+r", Desc: "pruned results", ID: BindPruned},
 	{Category: CategoryOverlays, Keys: "ctrl+shift+t", Desc: "to-do list", ID: BindTodo},
+	{Category: CategoryOverlays, Keys: "ctrl+shift+m", Desc: "MCP & LSP", ID: BindMCP},
+	{Category: CategoryOverlays, Keys: "ctrl+shift+g", Desc: "goal", ID: BindGoal},
 	{Category: CategoryOverlays, Keys: "ctrl+shift+b", Desc: "move the running bash command to the background"},
 	{Category: CategoryOverlays, Keys: "? or ctrl+/", Desc: "keybinds", ID: BindKeybinds},
 
@@ -293,6 +305,7 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	{Category: CategoryDialogs, Keys: "ctrl+r", Desc: "reset a setting to default"},
 	{Category: CategoryDialogs, Keys: "j/k", Desc: "scroll viewers"},
 	{Category: CategoryDialogs, Keys: "u / r / s", Desc: "undo / redo / restore in the Checkpoints overlay"},
+	{Category: CategoryDialogs, Keys: "p / c / e", Desc: "pause or resume / clear / edit in the Goal overlay"},
 	{Category: CategoryDialogs, Keys: "m / x", Desc: "switch mode / stop a run in the Agents overlay"},
 	{Category: CategoryDialogs, Keys: "p or alt+p", Desc: "pin or unpin the model (alt+p while filtering)"},
 	{Category: CategoryDialogs, Keys: "type", Desc: "filter the list"},

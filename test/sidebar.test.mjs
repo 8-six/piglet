@@ -13,6 +13,7 @@ function start(width, height, live, prepare) {
   session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
   dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
+  writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   if (prepare) prepare(join(dir, 'work'));
   const env = {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
@@ -110,15 +111,15 @@ describe('sidebar', () => {
       assert.ok(at > last, `${want} out of order\n${side}`);
       return at;
     }, -1);
-    const header = rowOf('MCPs ─');
-    const column = rows()[header - 1].indexOf('MCPs') + 1;
+    const header = rowOf('Skills ─');
+    const column = rows()[header - 1].indexOf('Skills') + 1;
     for (let i = 0; i < 2; i += 1) {
       type(`\x1b[<0;${column};${header}M`);
       type(`\x1b[<0;${column};${header}m`);
     }
-    await until('folded once', () => !screen().includes('4 tools'));
+    await until('folded once', () => !screen().includes('review'));
     await sleep(700);
-    assert.ok(!screen().includes('4 tools'), 'a double click folds once and does not unfold again');
+    assert.ok(!screen().includes('review'), 'a double click folds once and does not unfold again');
   });
 
   it('lists the sections and never Modified Files', async () => {

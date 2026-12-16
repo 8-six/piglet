@@ -8,8 +8,6 @@ import (
 	"errors"
 	"fmt"
 	"math"
-	"os"
-	"path/filepath"
 	"slices"
 	"strings"
 	"sync"
@@ -155,8 +153,8 @@ func Extension() *sdk.Extension {
 	return e
 }
 
-// visibility keeps the tools active while they can run: the setting is on, or the model is a Claude one whose provider
-// runs them. It restores only the tools it hid, so a tool the user turned off stays off.
+// visibility keeps the tools active while they can run: the effective config for the model's provider is on. It
+// restores only the tools it hid, so a tool the user turned off stays off.
 func visibility() sdk.EventFunc {
 	var (
 		mu     sync.Mutex // guards hidden
@@ -177,7 +175,8 @@ func visibility() sdk.EventFunc {
 			return nil, nil //nolint:nilerr // no session yet
 		}
 
-		on := provider == claudeProvider || loadConfig(configPath()).Enabled
+		res, cfgErr := resolvedFor(provider)
+		on := cfgErr == nil && res.Enabled
 
 		mu.Lock()
 
@@ -259,98 +258,6 @@ type TabGroup = settingspage.Group
 // TabField is one setting, [settingspage.Field].
 type TabField = settingspage.Field
 
-// config is the settings file. The zero value makes no network call: the tools stay off until Enabled is set.
-type config struct {
-	Enabled    bool   `json:"enabled"`
-	Backend    string `json:"backend"`
-	MaxResults int    `json:"maxResults"`
-	SearXNGURL string `json:"searxngUrl"`
-}
-
-// backend is the search backend the settings pick, Brave when unset.
-func (c config) backend() string {
-	b := strings.ToLower(strings.TrimSpace(c.Backend))
-	if b == "" {
-		return search.Brave
-	}
-
-	return b
-}
-
-// results is how many results a search keeps when the call does not say.
-func (c config) results() int {
-	if c.MaxResults <= 0 {
-		return defaultResults
-	}
-
-	return min(c.MaxResults, maxResults)
-}
-
-const (
-	typeBool, typeInt, typeString = "bool", "int", "string"
-
-	defaultResults = 5
-	maxResults     = 20
-	pageTitle      = "Web Tools"
-	pageOrder      = 55 // after Checkpoints
-)
-
-// configPath is the settings file under the agent directory, "" when it is unknown.
-func configPath() string {
-	dir, err := sdk.AgentDir()
-	if err != nil || dir == "" {
-		return ""
-	}
-
-	return filepath.Join(dir, "pig-crush", "web-tools.json")
-}
-
-// loadConfig reads the settings file; a missing or broken file is the zero value.
-func loadConfig(path string) config {
-	var c config
-
-	if path == "" {
-		return c
-	}
-
-	data, err := os.ReadFile(path) //nolint:gosec // pig-crush's own settings file
-	if err == nil {
-		_ = json.Unmarshal(data, &c) // malformed input keeps the zero value
-	}
-
-	return c
-}
-
-// keyEnv is the environment variable that holds a backend's key when PiG's credential store has none.
-func keyEnv(id string) string {
-	switch id {
-	case search.Brave:
-		return "BRAVE_SEARCH_API_KEY"
-	case search.Jina:
-		return "JINA_API_KEY"
-	case search.SearXNG:
-		return "SEARXNG_API_KEY"
-	default:
-		return ""
-	}
-}
-
-// backendOf is the search backend c picks, with its key from PiG's credential store or the environment.
-func backendOf(ctx sdk.Context, c config) search.Backend {
-	b := search.Backend{ID: c.backend()}
-	if b.ID == search.SearXNG {
-		b.BaseURL = c.SearXNGURL
-	}
-
-	if key := ctx.ModelRegistry().GetApiKeyForProvider(b.ID); key != nil && *key != "" {
-		b.Key = *key
-	} else {
-		b.Key = os.Getenv(keyEnv(b.ID))
-	}
-
-	return b
-}
-
 // announcer publishes the settings page at session start and whenever the crush extension asks for the pages again.
 func announcer() sdk.EventFunc {
 	var pages settingspage.Announcer
@@ -366,33 +273,6 @@ func announcer() sdk.EventFunc {
 		pages.Announce(ctx, page)
 
 		return nil, nil
-	}
-}
-
-func settingsPage(file string) Tab {
-	return Tab{
-		ID: "crush-web-tools", Title: pageTitle, Order: pageOrder, File: file,
-		Note: "Saved to " + file + ". Keys come from PiG's credential store or the environment (" +
-			strings.Join([]string{keyEnv(search.Brave), keyEnv(search.Jina), keyEnv(search.SearXNG)}, ", ") +
-			"). On Claude models with crush-provider-claude's web tools on, Claude Code runs the calls itself.",
-		Groups: []TabGroup{{Title: pageTitle, Fields: []TabField{
-			{
-				Key: "enabled", Label: "Web search and fetch", Type: typeBool, Default: false,
-				Help: "Give every model web_search and web_fetch. Off makes no network call.",
-			},
-			{
-				Key: "backend", Label: "Search backend", Type: typeString, Default: search.Brave,
-				Help: strings.Join(search.IDs(), ", ") + ". Only backends that answer a GET are offered.",
-			},
-			{
-				Key: "maxResults", Label: "Results", Type: typeInt, Min: 1, Max: maxResults, Default: defaultResults,
-				Help: "How many results a search returns when the model does not say.",
-			},
-			{
-				Key: "searxngUrl", Label: "SearXNG URL", Type: typeString, Default: "",
-				Help: "Your SearXNG instance, such as https://searx.example.org.",
-			},
-		}}},
 	}
 }
 
@@ -422,12 +302,20 @@ func searchTool(a *answers) sdk.ToolDefinition {
 			"blocked_domains": stringList("Never include results from these domains."),
 		}},
 		Execute: func(ctx sdk.Context, args map[string]any) (any, error) {
-			if res, ok := byProvider(ctx, a); ok {
-				return res, nil
+			res, cfgErr := resolvedFor(ctx.ModelProvider())
+			if cfgErr != nil {
+				return failed(SearchTool, cfgErr), nil
 			}
 
-			cfg := loadConfig(configPath())
-			if !cfg.Enabled {
+			if !res.Enabled {
+				return off(SearchTool), nil
+			}
+
+			if result, ok := a.byProvider(ctx, res); ok {
+				return result, nil
+			}
+
+			if !res.BackendAllowed {
 				return off(SearchTool), nil
 			}
 
@@ -437,14 +325,14 @@ func searchTool(a *answers) sdk.ToolDefinition {
 			}
 
 			q := search.Query{
-				Text: query, Max: cfg.results(),
+				Text: query, Max: res.MaxResults,
 				Allowed: strs(args["allowed_domains"]), Blocked: strs(args["blocked_domains"]),
 			}
 			if n, ok := args["max_results"].(float64); ok && n > 0 {
 				q.Max = clampResults(n)
 			}
 
-			results, err := search.Run(runContext(ctx), nil, backendOf(ctx, cfg), q)
+			results, err := search.Run(runContext(ctx), nil, backendOf(ctx, res), q)
 			if err != nil {
 				return failed(SearchTool, err), nil
 			}
@@ -470,11 +358,20 @@ func fetchTool(a *answers) sdk.ToolDefinition {
 			"raw": map[string]any{keyType: "boolean", keyDescription: "Return the HTML instead of its text."},
 		}},
 		Execute: func(ctx sdk.Context, args map[string]any) (any, error) {
-			if res, ok := byProvider(ctx, a); ok {
-				return res, nil
+			res, cfgErr := resolvedFor(ctx.ModelProvider())
+			if cfgErr != nil {
+				return failed(FetchTool, cfgErr), nil
 			}
 
-			if !loadConfig(configPath()).Enabled {
+			if !res.Enabled {
+				return off(FetchTool), nil
+			}
+
+			if result, ok := a.byProvider(ctx, res); ok {
+				return result, nil
+			}
+
+			if !res.BackendAllowed {
 				return off(FetchTool), nil
 			}
 
@@ -492,15 +389,22 @@ func fetchTool(a *answers) sdk.ToolDefinition {
 	}
 }
 
-// byProvider is the result of a call Claude Code ran itself, when the model is a claude-bridge one and
-// crush-provider-claude claims the call.
-func byProvider(ctx sdk.Context, a *answers) (sdk.ToolResult, bool) {
-	if ctx.ModelProvider() != claudeProvider {
+// byProvider is the result of a call Claude Code ran itself, when the model is a claude-bridge one in auto mode and
+// crush-provider-claude claims the call. An error from the provider falls back to the backend when it is allowed.
+func (a *answers) byProvider(ctx sdk.Context, res resolved) (sdk.ToolResult, bool) {
+	return a.native(runContext(ctx), res, ctx.ToolCallID(), ctx.Events().Emit)
+}
+
+// native is byProvider without the host context, so a test can drive the webbus directly.
+func (a *answers) native(
+	ctx context.Context, res resolved, id string, emit func(channel string, data any) error,
+) (sdk.ToolResult, bool) {
+	if res.Provider != claudeProvider || res.Mode != modeAuto {
 		return sdk.ToolResult{}, false
 	}
 
-	ans, ok := a.claimed(runContext(ctx), ctx.Events().Emit, ctx.ToolCallID())
-	if !ok {
+	ans, ok := a.claimed(ctx, emit, id)
+	if !ok || (ans.IsError && res.BackendAllowed) {
 		return sdk.ToolResult{}, false
 	}
 

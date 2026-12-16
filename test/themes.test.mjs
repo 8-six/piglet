@@ -14,7 +14,7 @@ function start(width, height, { theme, crush } = {}) {
   session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
   dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
-  writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme }));
+  writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme, defaultProjectTrust: 'always' }));
   if (crush) {
     mkdirSync(join(dir, 'agent', 'pig-crush'));
     writeFileSync(join(dir, 'agent', 'pig-crush', 'settings.json'), JSON.stringify(crush));

@@ -326,16 +326,40 @@ const (
 	projectFile = "crush-checkpoints.json"
 )
 
+// Bash checkpointing constants: tool name, skip reasons and limits in MiB for the settings file.
+const (
+	bashTool             = "bash"
+	backgroundSkipReason = "background job not tracked"
+	baselineLimitReason  = "baseline limit exceeded"
+	maxBashMaxFiles      = 20000
+	maxBashMaxBytes      = 512
+	mibShift             = 20
+)
+
 // config are the options, with the files merged over [defaultConfig].
 type config struct {
 	// Enabled turns checkpoints on. A workspace may turn it on or off.
 	Enabled bool
 	// Tools are the tools whose changes are kept; their calls must name the file in input.path or input.file_path.
 	Tools []string
+	// Bash checkpoints files a foreground agent bash call changes. A workspace may turn it on or off.
+	Bash bool
+	// BashMaxFiles bounds the regular files one baseline scans.
+	BashMaxFiles int
+	// BashMaxBytes bounds the MiB of content one baseline reads and keeps in memory.
+	BashMaxBytes int
 }
 
 // defaultConfig are the settings without a file.
-func defaultConfig() config { return config{Enabled: true, Tools: []string{"edit", "write"}} }
+func defaultConfig() config {
+	return config{
+		Enabled: true, Tools: []string{"edit", "write"}, Bash: true,
+		BashMaxFiles: store.MaxBaselineFiles, BashMaxBytes: maxBaselineMiB,
+	}
+}
+
+// maxBaselineMiB is the default baseline byte limit in MiB.
+const maxBaselineMiB = store.MaxBaselineBytes >> mibShift
 
 // globalPath is the global file under agentDir, the file the /settings page edits.
 func globalPath(agentDir string) string { return filepath.Join(agentDir, "pig-crush", globalFile) }
@@ -358,6 +382,9 @@ func loadConfig(agentDir, cwd string) (config, error) {
 		}
 
 		s.Enabled = f.enabled(s.Enabled)
+		s.Bash = f.bash(s.Bash)
+		s.BashMaxFiles = limitSetting(f.BashMaxFiles, s.BashMaxFiles, maxBashMaxFiles)
+		s.BashMaxBytes = limitSetting(f.BashMaxBytes, s.BashMaxBytes, maxBashMaxBytes)
 	}
 
 	if cwd != "" {
@@ -365,6 +392,7 @@ func loadConfig(agentDir, cwd string) (config, error) {
 		errs = append(errs, err)
 
 		s.Enabled = f.enabled(s.Enabled)
+		s.Bash = f.bash(s.Bash)
 	}
 
 	return s, errors.Join(errs...)
@@ -372,8 +400,11 @@ func loadConfig(agentDir, cwd string) (config, error) {
 
 // configFile is a settings file as written: a key the file leaves out is nil and changes nothing.
 type configFile struct {
-	Enabled *bool    `json:"enabled"`
-	Tools   []string `json:"tools"`
+	Enabled      *bool    `json:"enabled"`
+	Tools        []string `json:"tools"`
+	Bash         *bool    `json:"bash"`
+	BashMaxFiles *int     `json:"bashMaxFiles"`
+	BashMaxBytes *int     `json:"bashMaxBytes"`
 }
 
 // enabled is the file's setting, or def when the file leaves it out.
@@ -383,6 +414,24 @@ func (f configFile) enabled(def bool) bool {
 	}
 
 	return *f.Enabled
+}
+
+// bash is the file's bash setting, or def when the file leaves it out.
+func (f configFile) bash(def bool) bool {
+	if f.Bash == nil {
+		return def
+	}
+
+	return *f.Bash
+}
+
+// limitSetting is v clamped to [1, maxLimit], or def when the file leaves it out.
+func limitSetting(v *int, def, maxLimit int) int {
+	if v == nil {
+		return def
+	}
+
+	return min(max(*v, 1), maxLimit)
 }
 
 // readConfigFile decodes the file at path; a missing or broken file reads as one that sets nothing.
@@ -456,6 +505,11 @@ func agentStart(c *checkpoints) sdk.EventFunc {
 func toolCall(c *checkpoints) sdk.EventFunc {
 	return func(ctx sdk.Context, data map[string]any) (any, error) {
 		tool, _ := data["toolName"].(string)
+		if tool == bashTool {
+			c.bashToolCall(ctx, data)
+
+			return noResult()
+		}
 
 		st := c.tracked(tool)
 		if st == nil {
@@ -484,6 +538,16 @@ func toolCall(c *checkpoints) sdk.EventFunc {
 func toolResult(c *checkpoints) sdk.EventFunc {
 	return func(ctx sdk.Context, data map[string]any) (any, error) {
 		tool, _ := data["toolName"].(string)
+		if tool == bashTool {
+			err := c.finishBash(callID(ctx, data))
+			if err != nil && ctx.HasUI() {
+				ctx.Notify(fmt.Sprintf("checkpoints: bash diff: %v", err), "warning")
+			}
+
+			c.publish(ctx)
+
+			return noResult()
+		}
 
 		st := c.tracked(tool)
 		if st == nil {
@@ -501,6 +565,126 @@ func toolResult(c *checkpoints) sdk.EventFunc {
 		}
 
 		c.publish(ctx)
+
+		return noResult()
+	}
+}
+
+// bashToolCall starts a baseline for a foreground bash call, skips background calls, and warns when the baseline
+// exceeds its limits.
+func (c *checkpoints) bashToolCall(ctx sdk.Context, data map[string]any) {
+	st, cfg := c.bashSettings()
+	if st == nil {
+		return
+	}
+
+	input, _ := data["input"].(map[string]any)
+	if background, _ := input["background"].(bool); background {
+		c.backgroundBash(st)
+		c.publish(ctx)
+
+		return
+	}
+
+	warn := c.beginBash(st, cfg, callID(ctx, data))
+	if warn != "" && ctx.HasUI() {
+		ctx.Notify(warn, "warning")
+	}
+
+	c.publish(ctx)
+}
+
+// backgroundBash records once per turn that a background job's changes are not tracked.
+func (c *checkpoints) backgroundBash(st *store.Store) {
+	_ = st.Skip(st.TurnID(), bashTool, bashTool, backgroundSkipReason) // best effort; the notice is on the report
+}
+
+// bashSettings returns the store and settings when bash checkpointing is on, else nil.
+func (c *checkpoints) bashSettings() (*store.Store, config) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.store == nil || !c.settings.Bash {
+		return nil, config{}
+	}
+
+	return c.store, c.settings
+}
+
+// beginBash pins the open turn, captures a baseline for a foreground bash call and keys it by callID. It records a
+// skipped entry on a baseline limit, and returns a warning to show for a limit or another error.
+func (c *checkpoints) beginBash(st *store.Store, cfg config, callID string) string {
+	turn := st.TurnID()
+	st.Pin(turn)
+
+	base, err := st.Baseline(cfg.BashMaxFiles, int64(cfg.BashMaxBytes)<<mibShift)
+	if errors.Is(err, store.ErrBaselineLimit) {
+		st.Unpin(turn)
+		_ = st.Skip(turn, bashTool, bashTool, baselineLimitReason) // best effort; the notice is on the report
+
+		return "checkpoints: bash changes not tracked: " + err.Error()
+	}
+
+	if err != nil {
+		st.Unpin(turn)
+
+		return "checkpoints: bash baseline: " + err.Error()
+	}
+
+	if callID == "" {
+		st.Unpin(turn)
+
+		return ""
+	}
+
+	c.mu.Lock()
+	if c.bashCalls == nil {
+		c.bashCalls = make(map[string]bashCall)
+	}
+
+	c.bashCalls[callID] = bashCall{store: st, turn: turn, base: base}
+	c.mu.Unlock()
+
+	return ""
+}
+
+// finishBash commits the pending baseline of callID to its turn and releases it.
+func (c *checkpoints) finishBash(callID string) error {
+	c.mu.Lock()
+
+	call, ok := c.bashCalls[callID]
+	if ok {
+		delete(c.bashCalls, callID)
+	}
+	c.mu.Unlock()
+
+	if !ok {
+		return nil
+	}
+
+	err := call.store.Diff(call.turn, call.base, bashTool)
+	call.store.Unpin(call.turn)
+
+	return err
+}
+
+// dropBash discards every pending bash baseline, unpins its turn and collects any unreferenced blobs.
+func (c *checkpoints) dropBash() {
+	c.mu.Lock()
+	calls := c.bashCalls
+	c.bashCalls = nil
+	c.mu.Unlock()
+
+	for _, call := range calls {
+		call.store.Unpin(call.turn)
+		_ = call.store.Collect() // best effort; there are no unreferenced blobs in normal use
+	}
+}
+
+// sessionShutdown drops pending bash baselines when the session ends.
+func sessionShutdown(c *checkpoints) sdk.EventFunc {
+	return func(_ sdk.Context, _ map[string]any) (any, error) {
+		c.dropBash()
 
 		return noResult()
 	}
@@ -596,12 +780,12 @@ func checkpointOf(t store.TurnInfo, cwd string) Checkpoint {
 	for _, f := range t.Files {
 		cp.Files = append(cp.Files, CheckpointFile{
 			Path: relPath(cwd, f.Path), Change: string(f.Change), Size: f.Size, Incomplete: f.Incomplete,
-			Before: f.Before, After: f.After,
+			Tool: f.Tool, Before: f.Before, After: f.After,
 		})
 	}
 
 	for _, k := range t.Skipped {
-		cp.Skipped = append(cp.Skipped, SkippedFile{Path: relPath(cwd, k.Path), Reason: k.Reason})
+		cp.Skipped = append(cp.Skipped, SkippedFile{Path: relPath(cwd, k.Path), Reason: k.Reason, Tool: k.Tool})
 	}
 
 	return cp
@@ -613,16 +797,24 @@ const (
 	noSession  = "no-session"
 )
 
+// bashCall is one foreground bash call's pending baseline and the turn it belongs to.
+type bashCall struct {
+	store *store.Store
+	turn  int
+	base  *store.Baseline
+}
+
 // checkpoints is the state shared by the event and command handlers; safe for concurrent use.
 type checkpoints struct {
-	mu       sync.Mutex // guards the fields below
-	store    *store.Store
-	settings config
-	failure  error // the settings error to show once, until the files change
-	session  string
-	label    string         // the newest prompt, which labels the next turn
-	last     []byte         // the last report published
-	calls    map[string]int // turn that started each running tool call, by tool call id
+	mu        sync.Mutex // guards the fields below
+	store     *store.Store
+	settings  config
+	failure   error // the settings error to show once, until the files change
+	session   string
+	label     string              // the newest prompt, which labels the next turn
+	last      []byte              // the last report published
+	calls     map[string]int      // turn that started each running tool call, by tool call id
+	bashCalls map[string]bashCall // pending bash baselines, by tool call id
 }
 
 // refresh rereads the settings and opens or drops the session's store to match.
@@ -695,7 +887,7 @@ func (c *checkpoints) closeStore() {
 		_ = c.store.Close() // nothing to do if close fails after the data is written
 	}
 
-	c.store, c.session, c.calls = nil, "", nil
+	c.store, c.session, c.calls, c.bashCalls = nil, "", nil, nil
 }
 
 // setLabel keeps the prompt that will label the next turn.
@@ -795,6 +987,7 @@ func Extension() *sdk.Extension {
 	e.OnEvent(sdk.EventAgentStart, agentStart(c))
 	e.OnEvent(sdk.EventToolCall, toolCall(c))
 	e.OnEvent(sdk.EventToolResult, toolResult(c))
+	e.OnEvent(sdk.EventSessionShutdown, sessionShutdown(c))
 	e.RegisterCommand(UndoCommand, sdk.CommandOptions{
 		Description: undoDescription, Handler: undoCommand(c), GetArgumentCompletions: forceCompletions,
 	})
@@ -891,6 +1084,8 @@ type SkippedFile struct {
 	Path string `json:"path"`
 	// Reason explains why the file was skipped.
 	Reason string `json:"reason"`
+	// Tool names the tool that changed it when it is not an edit or write, such as "bash".
+	Tool string `json:"tool,omitempty"`
 }
 
 // CheckpointFile is one file of a checkpoint.
@@ -901,6 +1096,8 @@ type CheckpointFile struct {
 	Size   int64  `json:"size"`
 	// Incomplete means the content the agent left could not be recorded, so the checkpoint cannot be restored.
 	Incomplete bool `json:"incomplete,omitempty"`
+	// Tool names the tool that changed it when it is not an edit or write, such as "bash".
+	Tool string `json:"tool,omitempty"`
 	// Before and After are the paths of the kept contents before the prompt and as the agent left the file, which the
 	// overlay diffs; absent for a file that did not exist or content that was not recorded.
 	Before string `json:"before,omitempty"`
@@ -917,9 +1114,9 @@ type TabGroup = settingspage.Group
 type TabField = settingspage.Field
 
 const (
-	typeBool, typeList = "bool", "list"
-	pageTitle          = "Checkpoints"
-	tabOrder           = 50 // after pig-crush's own tabs and the Pruning page
+	typeBool, typeList, typeInt = "bool", "list", "int"
+	pageTitle                   = "Checkpoints"
+	tabOrder                    = 50 // after pig-crush's own tabs and the Pruning page
 )
 
 // announcer announces the page when a session starts and whenever it is asked for (the crush extension may subscribe
@@ -946,7 +1143,7 @@ func settingsPage(file string) Tab {
 	return Tab{
 		ID: "crush-checkpoints", Title: pageTitle, Order: tabOrder, File: file,
 		Note: "Saved to " + file + ". Applies from the next prompt. A workspace .pi/crush-checkpoints.json may turn " +
-			"checkpoints on or off.",
+			"checkpoints or bash tracking on or off.",
 		Groups: []TabGroup{{Title: pageTitle, Fields: []TabField{
 			{
 				Key: "enabled", Label: "Checkpoints", Type: typeBool, Default: d.Enabled,
@@ -955,6 +1152,20 @@ func settingsPage(file string) Tab {
 			{
 				Key: "tools", Label: "Tracked tools", Type: typeList, Default: d.Tools,
 				Help: "Tools whose calls are checkpointed; each must name the file in its path argument.",
+			},
+			{
+				Key: "bash", Label: "Bash changes", Type: typeBool, Default: d.Bash,
+				Help: "Checkpoint files a foreground bash tool call creates, changes or deletes.",
+			},
+			{
+				Key: "bashMaxFiles", Label: "Bash file limit", Type: typeInt, Min: 1, Max: maxBashMaxFiles,
+				Default: d.BashMaxFiles,
+				Help:    "Skip a bash call's checkpoint with a notice when the workspace has more files than this.",
+			},
+			{
+				Key: "bashMaxBytes", Label: "Bash size limit", Type: typeInt, Min: 1, Max: maxBashMaxBytes,
+				Default: d.BashMaxBytes,
+				Help:    "Skip a bash call's checkpoint with a notice when the workspace content exceeds this many MiB.",
 			},
 		}}},
 	}

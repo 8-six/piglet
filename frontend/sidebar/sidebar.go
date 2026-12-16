@@ -20,7 +20,9 @@ import (
 	"github.com/8-six/pig-crush/frontend/agents"
 	"github.com/8-six/pig-crush/frontend/checkpoints"
 	"github.com/8-six/pig-crush/frontend/ctxwindow"
+	goalview "github.com/8-six/pig-crush/frontend/goal"
 	"github.com/8-six/pig-crush/frontend/layout"
+	mcpview "github.com/8-six/pig-crush/frontend/mcp"
 	"github.com/8-six/pig-crush/frontend/modelpicker"
 	"github.com/8-six/pig-crush/frontend/prune"
 	"github.com/8-six/pig-crush/frontend/quota"
@@ -51,6 +53,12 @@ type Sidebar struct {
 	checkpointRows int
 	agentsTop      int // line of the first agents row, 0 when the rows are absent or folded
 	agentsRows     int
+	lspTop         int // line of the first LSP row, 0 when the rows are absent or folded
+	lspRows        int
+	mcpTop         int // line of the first MCP row, 0 when the rows are absent or folded
+	mcpRows        int
+	goalTop        int // line of the first goal row, 0 when the rows are absent or folded
+	goalRows       int
 
 	collapsed map[string]bool // titles of the sections folded to their header
 	open      map[string]bool // SPEED and CACHE titles unfolded to their details
@@ -148,9 +156,7 @@ func (s *Sidebar) Render(p style.Palette, in Input, width, height int) []string 
 		s.planCount = len(in.Live.Quota.Windows)
 	}
 
-	s.checkpointTop, s.checkpointRows = laid.cpTop, s.shownRows(titleCheckpoints, laid.cpTop, laid.cpRows)
-
-	s.agentsTop, s.agentsRows = laid.agTop, s.shownRows(titleAgents, laid.agTop, laid.agRows)
+	s.measureReports(laid)
 
 	s.offset = clamp(s.offset, s.total, s.view)
 
@@ -171,6 +177,15 @@ func (s *Sidebar) Render(p style.Palette, in Input, width, height int) []string 
 	}
 
 	return lines
+}
+
+// measureReports records the visible rows of the clickable report sections.
+func (s *Sidebar) measureReports(laid built) {
+	s.checkpointTop, s.checkpointRows = laid.cpTop, s.shownRows(titleCheckpoints, laid.cpTop, laid.cpRows)
+	s.agentsTop, s.agentsRows = laid.agTop, s.shownRows(titleAgents, laid.agTop, laid.agRows)
+	s.lspTop, s.lspRows = laid.lspTop, s.shownRows(titleLSPs, laid.lspTop, laid.lspRows)
+	s.mcpTop, s.mcpRows = laid.mcpTop, s.shownRows(titleMCPs, laid.mcpTop, laid.mcpRows)
+	s.goalTop, s.goalRows = laid.goalTop, s.shownRows(titleGoal, laid.goalTop, laid.goalRows)
 }
 
 func clamp(offset, total, view int) int {
@@ -274,6 +289,8 @@ type Input struct {
 	HoverCheckpoints bool
 	// HoverAgents is set while the pointer is over the agents rows.
 	HoverAgents bool
+	// HoverGoal is set while the pointer is over the goal rows.
+	HoverGoal bool
 	// HoverSection is the title of the section header under the pointer, "" for none.
 	HoverSection string
 	// Collapsed holds the titles of the sections folded to their header.
@@ -297,6 +314,14 @@ const (
 	titleLSPs        = "LSPs"
 	titleMCPs        = "MCPs"
 	titleSkills      = "Skills"
+	titleGoal        = "Goal"
+)
+
+// Titles of the clickable MCP, LSP and goal section headers, for the frontend.
+const (
+	TitleMCPs = titleMCPs
+	TitleLSPs = titleLSPs
+	TitleGoal = titleGoal
 )
 
 // built is the content with where its clickable parts sit.
@@ -310,6 +335,12 @@ type built struct {
 	cpRows   int            // checkpoint rows drawn
 	agTop    int            // line of the first agents row, 0 when the section is absent
 	agRows   int            // agents rows drawn
+	lspTop   int            // line of the first LSP row, 0 when the section is absent
+	lspRows  int            // LSP rows drawn
+	mcpTop   int            // line of the first MCP row, 0 when the section is absent
+	mcpRows  int            // MCP rows drawn
+	goalTop  int            // line of the first goal row, 0 when the section is absent
+	goalRows int            // goal rows drawn
 }
 
 // build draws the content in p; lit is the palette of what the pointer is over.
@@ -346,8 +377,15 @@ func build(p, lit style.Palette, in Input, width int) built {
 		}
 	}
 
-	add(titleLSPs, lspRows(p, in.Live.LSPs, width), true)
-	add(titleMCPs, mcpRows(p, in.Live.MCPs, width), true)
+	out.lspTop = len(out.lines) + 2 //nolint:mnd // the header and a blank row
+	lsps := lspRows(p, in.Live.LSPs, width)
+	out.lspRows = len(lsps)
+	add(titleLSPs, lsps, true)
+
+	out.mcpTop = len(out.lines) + 2 //nolint:mnd // the header and a blank row
+	mcps := mcpRows(p, in.Live.MCPs, width)
+	out.mcpRows = len(mcps)
+	add(titleMCPs, mcps, true)
 
 	out.skillTop = len(out.lines) + 2 //nolint:mnd // the header and a blank row
 
@@ -536,6 +574,8 @@ type Hit struct {
 	Quota          bool // a plan usage row, which opens the Quota overlay
 	Checkpoints    bool // a checkpoint row, which opens the Checkpoints overlay
 	Agents         bool // an agents row, which opens the Agents overlay
+	MCP            bool // an MCP or LSP row, which opens the MCP & LSP overlay
+	Goal           bool // a goal row, which opens the Goal overlay
 	Row            int
 	From, To       int
 }
@@ -563,16 +603,24 @@ func (s *Sidebar) SkillNamed(name string) (Skill, bool) {
 	return Skill{}, false
 }
 
-// reportHit is the hit of a checkpoint or agents row, when line is one.
+// reportHit is the hit of a checkpoint, agents, LSP or MCP row, when line is one.
 func (s *Sidebar) reportHit(line, row int) (Hit, bool) {
 	switch {
-	case s.checkpointRows > 0 && line >= s.checkpointTop && line < s.checkpointTop+s.checkpointRows:
+	case within(line, s.checkpointTop, s.checkpointRows):
 		return Hit{Checkpoints: true, Row: row, To: s.width}, true
-	case s.agentsRows > 0 && line >= s.agentsTop && line < s.agentsTop+s.agentsRows:
+	case within(line, s.agentsTop, s.agentsRows):
 		return Hit{Agents: true, Row: row, To: s.width}, true
+	case within(line, s.lspTop, s.lspRows), within(line, s.mcpTop, s.mcpRows):
+		return Hit{MCP: true, Row: row, To: s.width}, true
+	case within(line, s.goalTop, s.goalRows):
+		return Hit{Goal: true, Row: row, To: s.width}, true
 	default:
 		return Hit{}, false
 	}
+}
+
+func within(line, top, rows int) bool {
+	return rows > 0 && line >= top && line < top+rows
 }
 
 // shownRows is how many rows of a section show: none when it is absent (top 0) or folded.
@@ -655,6 +703,10 @@ type Live struct {
 	Checkpoints *checkpoints.Data `json:"checkpoints,omitempty"`
 	// Agents is the crush-agents report; nil until that extension published one.
 	Agents *agents.Data `json:"agents,omitempty"`
+	// MCP is the crush-mcp report; nil until that extension published one.
+	MCP *mcpview.Data `json:"mcp,omitempty"`
+	// Goal is the crush-goal report; nil until that extension published one.
+	Goal *goalview.Data `json:"goal,omitempty"`
 	// Commands are the slash commands extensions registered; nil until the crush extension wrote them.
 	Commands []string `json:"commands,omitempty"`
 	// SettingsTabs are the pages extensions add to /settings after the Crush tab.
@@ -955,8 +1007,16 @@ func firstGrapheme(text string) string {
 	return graphemes.Str()
 }
 
-// reportSections adds the sections of the extensions that publish a report: checkpoints, then agents.
+// reportSections adds the sections of the extensions that publish a report: goal, checkpoints, then agents.
 func (b *built) reportSections(p style.Palette, in Input, width int, add func(string, []string, bool)) {
+	if d := in.Live.Goal; d != nil && d.Shown() {
+		b.goalTop = len(b.lines) + 2 //nolint:mnd // the header and a blank row
+		rows := goalRows(p, d, width, in.HoverGoal)
+		b.goalRows = len(rows)
+
+		add(titleGoal, rows, true)
+	}
+
 	if in.Live.Checkpoints.Shown() {
 		b.cpTop = len(b.lines) + 2 //nolint:mnd // the header and a blank row
 		rows := checkpointRows(p, in.Live.Checkpoints, in.Now, width, in.HoverCheckpoints)
@@ -974,6 +1034,36 @@ func (b *built) reportSections(p style.Palette, in Input, width int, add func(st
 	}
 }
 
+// goalRows is the Goal section: the status dot and objective, then usage and state.
+func goalRows(p style.Palette, d *goalview.Data, width int, hot bool) []string {
+	token := style.FgMostSubtle
+
+	switch d.Status {
+	case "active":
+		token = style.Info
+	case "paused":
+		token = style.Warning
+	case "completed":
+		token = style.Success
+	case "budget-exhausted":
+		token = style.Error
+	default:
+	}
+
+	status := d.Status
+	if d.StopReason != "" && d.StopReason != d.Status {
+		status += " " + style.DetailSeparator + " " + d.StopReason
+	}
+
+	usage := fmt.Sprintf("%d/%d %s %s/%s", d.Turns, d.MaxTurns, style.DetailSeparator,
+		style.Compact(d.Tokens), style.Compact(d.MaxTokens))
+
+	return []string{
+		row{icon: p.Fg(token, style.StatusDot), title: d.Text, hot: hot}.render(p, width),
+		row{title: usage, desc: status, hot: hot}.render(p, width),
+	}
+}
+
 // latestCheckpoints is how many of the newest checkpoints the sidebar lists under its summary line.
 const latestCheckpoints = 3
 
@@ -985,6 +1075,10 @@ func checkpointRows(p style.Palette, d *checkpoints.Data, now time.Time, width i
 
 	for _, cp := range latest {
 		desc := checkpoints.Plural(len(cp.Files), "file")
+		if tools := checkpointTools(cp); tools != "" {
+			desc += " " + style.DetailSeparator + " " + tools
+		}
+
 		if age := checkpoints.Age(cp.Time, now); age != "" {
 			desc += " " + style.DetailSeparator + " " + age
 		}
@@ -995,6 +1089,18 @@ func checkpointRows(p style.Palette, d *checkpoints.Data, now time.Time, width i
 	}
 
 	return rows
+}
+
+// checkpointTools lists the non-edit tools that changed files in cp, once each.
+func checkpointTools(cp checkpoints.Checkpoint) string {
+	var tools []string
+	for _, f := range cp.Files {
+		if f.Tool != "" && !slices.Contains(tools, f.Tool) {
+			tools = append(tools, f.Tool)
+		}
+	}
+
+	return strings.Join(tools, ", ")
 }
 
 // latestRuns is how many of the newest runs the sidebar lists under its summary line.

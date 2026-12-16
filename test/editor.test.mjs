@@ -2,7 +2,7 @@ import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 // Editor e2e: drives the built pig-crush binary in tmux with PiG's faux provider.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop } from './tmux.mjs';
@@ -14,6 +14,7 @@ function start(width, height) {
   session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
   dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
+  writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   const env = {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
@@ -26,8 +27,9 @@ function start(width, height) {
     `env ${exports} '${binary}' --model test-faux/faux-1`);
 }
 
-const promptRows = () => rows().filter((row) => row.includes('::: ') && row.replace(/[:\s]/g, '') !== '');
-const padRows = () => rows().filter((row) => row.trim() === ':::');
+const pane = (row) => row.slice(0, 100);
+const promptRows = () => rows().map(pane).filter((row) => row.includes('::: ') && row.replace(/[:\s]/g, '') !== '');
+const padRows = () => rows().map(pane).filter((row) => row.trim() === ':::');
 const editorTop = () => rows().findIndex((row) => row.includes(' > '));
 
 describe('editor', () => {
@@ -45,16 +47,16 @@ describe('editor', () => {
 
   it('fills its default height with ::: rows below the prompt', () => {
     const top = editorTop();
-    assert.equal(rows()[top + 1].trim(), ':::', screen());
-    assert.equal(rows()[top + 2].trim(), ':::', screen());
+    assert.equal(pane(rows()[top + 1]).trim(), ':::', screen());
+    assert.equal(pane(rows()[top + 2]).trim(), ':::', screen());
     assert.equal(padRows().length, 2, screen());
   });
 
   it('has exactly three text rows, then the blank margin, then the help bar', () => {
     const top = editorTop();
-    assert.equal(rows()[top + 3].trim(), '', screen());
+    assert.equal(pane(rows()[top + 3]).trim(), '', screen());
     assert.ok(rows()[top + 5].includes('ctrl+j newline'), screen());
-    assert.equal(rows().slice(top - 1, top).join('').trim(), '', 'no chip row without chips');
+    assert.equal(rows().slice(top - 1, top).map(pane).join('').trim(), '', 'no chip row without chips');
   });
 
   it('paints the ::: rows in the help bar description colour', () => {

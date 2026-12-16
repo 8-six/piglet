@@ -42,17 +42,26 @@ func (s *Store) put(path string) (state, error) {
 
 	h := hash(snap.data)
 
-	_, err = os.Stat(s.blob(h))
-	if err == nil {
-		return state{hash: h, mode: snap.mode}, nil
-	}
-
-	err = writeDurable(filepath.Join(s.dir, blobDir), h, snap.data)
+	err = s.keep(h, snap.data)
 	if err != nil {
 		return state{}, fmt.Errorf("keep %s: %w", path, err)
 	}
 
 	return state{hash: h, mode: snap.mode}, nil
+}
+
+// keep puts data in the blobs under its hash h unless the blob is already there.
+func (s *Store) keep(h string, data []byte) error {
+	_, err := os.Stat(s.blob(h))
+	if err == nil {
+		return nil
+	}
+
+	if !errors.Is(err, fs.ErrNotExist) {
+		return fmt.Errorf("stat blob %s: %w", h, err)
+	}
+
+	return writeDurable(filepath.Join(s.dir, blobDir), h, data)
 }
 
 // get returns the content with hash h, checking that it still matches the hash.
@@ -102,8 +111,8 @@ func hash(data []byte) string {
 	return hex.EncodeToString(sum[:])
 }
 
-// collect removes blobs no index entry names and leftover temporary files.
-func (s *Store) collect() error {
+// collectBlobs removes blobs no index entry names and leftover temporary files.
+func (s *Store) collectBlobs() error {
 	used := make(map[string]bool)
 
 	for _, turns := range [][]Turn{s.idx.Turns, s.idx.Redo} {
@@ -274,6 +283,12 @@ func syncDir(dir string) {
 
 // ErrTooLarge is returned for a file over [MaxFileSize].
 var ErrTooLarge = errors.New("file too large to checkpoint")
+
+// ErrBinary is returned for a file with a NUL byte in its first [binaryScan] bytes.
+var ErrBinary = errors.New("binary file")
+
+// ErrBaselineLimit is returned when a baseline scan exceeds its file or byte limit.
+var ErrBaselineLimit = errors.New("baseline limit exceeded")
 
 // ErrUnsupportedFile is returned for anything that is not a regular file, such as a directory, a symlink or a device.
 var ErrUnsupportedFile = errors.New("unsupported file type")
@@ -482,7 +497,7 @@ func (s *Store) Begin(label string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if s.current >= 0 && s.idx.Turns[s.current].empty() {
+	if s.current >= 0 && s.idx.Turns[s.current].empty() && s.pins[s.idx.Turns[s.current].ID] == 0 {
 		s.idx.Turns = s.idx.Turns[:s.current]
 	}
 
@@ -513,7 +528,7 @@ func (s *Store) Before(path string) (int, error) {
 
 	st, err := s.put(path)
 	if err != nil {
-		return t.ID, errors.Join(err, s.skip(t, path, err))
+		return t.ID, errors.Join(err, s.skipCause(t, path, err))
 	}
 
 	t.Files = append(t.Files, File{Path: path, Before: st.hash, After: st.hash, BeforeMode: st.mode, AfterMode: st.mode})
@@ -524,7 +539,7 @@ func (s *Store) Before(path string) (int, error) {
 		return t.ID, err
 	}
 
-	return t.ID, s.collect()
+	return t.ID, s.collectBlobs()
 }
 
 // After records what the agent left at path in the turn with id turn, for the conflict check on undo; turn 0 means the
@@ -575,14 +590,39 @@ func (s *Store) turn(id int) *Turn {
 }
 
 // skip records that path was not kept and saves. The caller holds mu.
-func (s *Store) skip(t *Turn, path string, cause error) error {
-	if slices.ContainsFunc(t.Skipped, func(k Skip) bool { return k.Path == path }) {
+func (s *Store) skipCause(t *Turn, path string, cause error) error {
+	if !appendSkip(t, "", path, reason(cause)) {
 		return nil
 	}
 
-	t.Skipped = append(t.Skipped, Skip{Path: path, Reason: reason(cause)})
+	return s.save()
+}
+
+// Skip records that path was not kept for tool with reason shown to the user, in the turn with id turn (0 is the
+// open turn), and saves.
+func (s *Store) Skip(turn int, tool, path, reason string) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	t := s.turn(turn)
+	if t == nil || !appendSkip(t, tool, path, reason) {
+		return nil
+	}
 
 	return s.save()
+}
+
+// appendSkip adds one skipped entry unless the turn already has the same one, and reports whether it added it.
+func appendSkip(t *Turn, tool, path, reason string) bool {
+	if slices.ContainsFunc(t.Skipped, func(k Skip) bool {
+		return k.Path == path && k.Tool == tool && k.Reason == reason
+	}) {
+		return false
+	}
+
+	t.Skipped = append(t.Skipped, Skip{Path: path, Tool: tool, Reason: reason})
+
+	return true
 }
 
 // reason is cause in the words the report shows.
@@ -592,6 +632,8 @@ func reason(cause error) string {
 		return "outside the workspace"
 	case errors.Is(cause, ErrTooLarge):
 		return "too large to keep"
+	case errors.Is(cause, ErrBinary):
+		return "binary file"
 	case errors.Is(cause, ErrUnsupportedFile):
 		return "not a regular file"
 	case errors.Is(cause, ErrChanged):
@@ -863,6 +905,8 @@ type Store struct {
 	// dir holds index.json and the content blobs, named by hash.
 	dir string
 	ws  *workspace
+	// storeRel is dir relative to the workspace root when it lies inside it, slash-separated; "" otherwise.
+	storeRel string
 
 	// mu guards idx and current.
 	mu sync.Mutex
@@ -870,6 +914,8 @@ type Store struct {
 	idx index
 	// current is the index into idx.Turns of the open turn; -1 when none.
 	current int
+	// pins counts pending tool results per turn id, so Begin keeps an empty turn that still expects one.
+	pins map[int]int
 
 	// afterApply is a test seam: it runs once the files of a restore are replaced and before the index is saved.
 	afterApply func()
@@ -900,7 +946,25 @@ func Open(dir, root string) (*Store, error) {
 		return nil, err
 	}
 
-	return &Store{dir: dir, ws: ws, idx: idx, current: -1}, nil
+	return &Store{dir: dir, ws: ws, storeRel: storeRel(ws, dir), idx: idx, current: -1}, nil
+}
+
+// storeRel is dir relative to the workspace root, slash-separated, when it lies inside it; "" otherwise.
+func storeRel(ws *workspace, dir string) string {
+	resolved, err := filepath.EvalSymlinks(dir)
+	if err != nil {
+		resolved, err = filepath.Abs(dir)
+		if err != nil {
+			return ""
+		}
+	}
+
+	rel, err := filepath.Rel(ws.resolved, resolved)
+	if err != nil || rel == "." || !filepath.IsLocal(rel) {
+		return ""
+	}
+
+	return filepath.ToSlash(rel)
 }
 
 // Close releases the workspace directory the store holds open.
@@ -909,6 +973,53 @@ func (s *Store) Close() error {
 	defer s.mu.Unlock()
 
 	return s.ws.rt.Close()
+}
+
+// TurnID returns the id of the open turn, opening one without a prompt when none is open.
+func (s *Store) TurnID() int {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.current < 0 {
+		s.open(NoPrompt)
+	}
+
+	return s.idx.Turns[s.current].ID
+}
+
+// Pin keeps turn from being dropped as empty when a newer turn begins, while its tool result is pending. Every Pin
+// needs one [Store.Unpin].
+func (s *Store) Pin(turn int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.pins == nil {
+		s.pins = make(map[int]int)
+	}
+
+	s.pins[turn]++
+}
+
+// Unpin releases one pin on turn.
+func (s *Store) Unpin(turn int) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.pins[turn] <= 1 {
+		delete(s.pins, turn)
+
+		return
+	}
+
+	s.pins[turn]--
+}
+
+// Collect removes blobs that no turn references.
+func (s *Store) Collect() error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.collectBlobs()
 }
 
 // Change is what a turn did to one file.
@@ -935,6 +1046,8 @@ type FileInfo struct {
 	Size int64
 	// Incomplete means the content the agent left could not be recorded, so the turn cannot be restored.
 	Incomplete bool
+	// Tool names the tool that changed the file when it is not an edit or write, such as "bash".
+	Tool string
 	// Before and After are the kept contents before the turn and as the agent left the file, as paths of the store's
 	// blobs; "" for a file that did not exist, and After "" too when the content was not recorded. A diff reads them.
 	Before, After string
@@ -993,7 +1106,7 @@ func (s *Store) info(t Turn) TurnInfo {
 
 	for _, f := range t.Files {
 		fi := FileInfo{
-			Path: f.Path, Change: changeOf(f), Size: s.size(f.After), Incomplete: f.Incomplete,
+			Path: f.Path, Change: changeOf(f), Size: s.size(f.After), Incomplete: f.Incomplete, Tool: f.Tool,
 			Before: s.blobPath(f.Before), After: s.blobPath(f.After),
 		}
 		if f.Incomplete {
@@ -1037,6 +1150,8 @@ type File struct {
 	BeforeMode fs.FileMode `json:"beforeMode,omitempty"`
 	// AfterMode records the resulting file mode.
 	AfterMode fs.FileMode `json:"afterMode,omitempty"`
+	// Tool names the tool that changed the file when it is not an edit or write, such as "bash".
+	Tool string `json:"tool,omitempty"`
 }
 
 // Skip is a file a tool changed that the store refused to keep, with the reason shown to the user.
@@ -1045,6 +1160,8 @@ type Skip struct {
 	Path string `json:"path"`
 	// Reason explains why the file was skipped.
 	Reason string `json:"reason"`
+	// Tool names the tool that changed the file when it is not an edit or write, such as "bash".
+	Tool string `json:"tool,omitempty"`
 }
 
 // Turn is the files one prompt changed.

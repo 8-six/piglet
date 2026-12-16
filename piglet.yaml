@@ -62,6 +62,17 @@ extensions:
     origins: [local:extensions/crush-web-tools]
     tools: [web_fetch, web_search]
 
+  - name: crush-mcp
+    origins: [local:extensions/crush-mcp]
+    tools: []
+
+  - name: crush-goal
+    origins: [local:extensions/crush-goal]
+    tools: [goal]
+
+  # Keeps MCP tools in the tool registry: a Piglet with an extensions list removes them without this entry.
+  - name: pig-mcp-adapter
+
 skills: []
 
 discovery:

@@ -2,7 +2,7 @@
 
 [PiG](https://github.com/Pi-in-Go/PiG) in the layout of [Charm's Crush](https://github.com/charmbracelet/crush): chat
 with Crush's message and tool cards on the left, a sidebar on the right (logo, path, context, speed and cache, cost,
-LSPs, MCPs, skills, plan usage, to-dos), Crush's dialogs, question dialog, to-do list and context screens. It is a
+LSPs, MCPs, skills, Goal, plan usage, to-dos), Crush's dialogs, question dialog, to-do list and context screens. It is a
 Piglet: a frontend plus extensions, built into one binary:
 
 - `crush`: the Crush tool cards, the live file the frontend reads, the context and cost reports, and the settings relay.
@@ -11,9 +11,12 @@ Piglet: a frontend plus extensions, built into one binary:
 - `crush-todo`: the todo tool, its card, the pill above the editor and the list the sidebar shows.
 - `crush-base24`: the Base24 themes.
 - `crush-quota`: plan usage from the providers' usage endpoints, published as `pig-crush:quota`.
-- `crush-checkpoints`: file checkpoints with undo, redo and restore.
+- `crush-checkpoints`: file checkpoints with undo, redo and restore, including files changed by foreground `bash`.
 - `crush-permissions`: allow, ask and deny rules over each tool call (see [Permissions](docs/ref/permissions.md)).
-- `crush-web-tools`: `web_search` and `web_fetch` for every model (see [Web tools](docs/ref/web-tools.md)).
+- `crush-web-tools`: `web_search` and `web_fetch` for every model with per-provider settings (see
+  [Web tools](docs/ref/web-tools.md)).
+- `crush-mcp`: MCP server and LSP status management for `mcp.json`.
+- `crush-goal`: the `/goal` mode, its model tool and its continuation.
 - `crush-agents`, `crush-bg-tasks`, `crush-cache-aware-prune` and `crush-provider-claude`, described below.
 
 `extensions/crush-shared` is not an extension: it holds the helpers the extensions share (row text, Crush cards, the
@@ -44,9 +47,9 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
   closes a dialog.
 - `ctrl+p` opens the commands overlay (like opencode's command palette), which the frontend takes before PiG sees the
   key: a filterable list of Switch Model, Reasoning Effort, Next Model, Previous Model, Context, Pruning, Prune Now,
-  Prune On, Prune Off, Pruned Results, Quota, Checkpoints, Agents, Switch Mode, Undo, Redo, Sessions, Settings,
-  Keybinds, To-Do List, Tools, Cost and System Prompt, each with its key, run with `enter` or a double click. It works
-  like the model overlay. Next and Previous Model replace PiG's `ctrl+p` model cycling.
+  Prune On, Prune Off, Pruned Results, Quota, Checkpoints, Agents, MCP & LSP, Goal, Switch Mode, Undo, Redo, Sessions,
+  Settings, Keybinds, To-Do List, Tools, Cost and System Prompt, each with its key, run with `enter` or a double click.
+  It works like the model overlay. Next and Previous Model replace PiG's `ctrl+p` model cycling.
 - `?` on an empty composer, or `ctrl+/` in a terminal with the kitty keyboard protocol, opens the keybinds overlay:
   every key and mouse gesture from one table, as an accent-coloured key column and a description column under category
   headers (Overlays, Editing, Chat, Dialogs, Mouse, Session), scrolled with the same keys and wheel as the other
@@ -60,12 +63,13 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
 - The slash autocomplete list opens above the editor, over the bottom of the chat, at most eight rows tall.
 - A click on a tool card header expands its output; `space` does it for the clicked card while the editor is empty.
 - Extra shortcuts, which need the kitty keyboard protocol (a terminal without it has the slash commands): `ctrl+,` opens
-  the tabbed settings dialog on its Crush tab, `ctrl+shift+j` the frontend's session list (not `/resume`) and
-  `ctrl+shift+s` focuses the sidebar, keeping its scrollbar visible and scrolling it with the arrow keys, `j`/`k`,
-  `pgup`/`pgdn` and `home`/`end` (`esc` leaves). They are not listed in the help row. PiG's own overlays (its settings,
-  tree, thinking and model selectors) cannot be opened by an extension, and `Env.Send` leaves such an overlay without
-  input, so they have no extra key; `ctrl+l` opens the model selector. `ctrl+k` stays with PiG and deletes to the end of
-  the line; a legacy `ctrl+h` is PiG's backspace, and the kitty form of `ctrl+h` has no binding.
+  the tabbed settings dialog on its Crush tab, `ctrl+shift+j` the frontend's session list (not `/resume`),
+  `ctrl+shift+m` the MCP & LSP overlay and `ctrl+shift+g` the Goal overlay. `ctrl+shift+s` focuses the sidebar, keeping
+  its scrollbar visible and scrolling it with the arrow keys, `j`/`k`, `pgup`/`pgdn` and `home`/`end` (`esc` leaves).
+  They are not listed in the help row. PiG's own overlays (its settings, tree, thinking and model selectors) cannot be
+  opened by an extension, and `Env.Send` leaves such an overlay without input, so they have no extra key; `ctrl+l` opens
+  the model selector. `ctrl+k` stays with PiG and deletes to the end of the line; a legacy `ctrl+h` is PiG's backspace,
+  and the kitty form of `ctrl+h` has no binding.
 - A click on CONTEXT in the sidebar (or `ctrl+shift+c` with the kitty keyboard protocol, which also reaches it when the
   sidebar is hidden) opens the Context overlay, titled `Context`: a Usage line with the model and `127.1k/272k (47%)`
   (or `~` before it when PiG gave no count), then, unless `contextGrid` is `off`, a grid of `█` cells for the window
@@ -81,8 +85,9 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
   estimates (4 characters per token) scaled to PiG's own total when it has one.
 - Slash commands from the extensions: `/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, `/quota`, `/checkpoints`,
   `/agents`, `/todo`, `/pruned`, `/prune` (`now`, `on` or `off`), `/undo`, `/redo`, `/restore N`, `/agent [name]`,
-  `/agent-stop <id>`, `/agent-clean`, `/agent-reload`, `/bg` (`stop <id>`) and `/claude` (`fast`, `account`, `add` or
-  `remove`), plus PiG's own.
+  `/agent-stop <id>`, `/agent-clean`, `/agent-reload`, `/bg` (`stop <id>`), `/mcp-lsp` (`add`, `remove`, `enable`,
+  `disable`, `exposure`, `reload` and `-l` for a trusted project), `/goal` (`<text>`, `edit`, `pause`, `resume`,
+  `clear`, `done`) and `/claude` (`fast`, `account`, `add` or `remove`), plus PiG's own.
 - Overlays (PiG's selectors and settings, the skill viewer) share one key decoder and keymap: `up`/`down`,
   `pgup`/`pgdn`, `home`/`end`, `enter`, `esc`, `tab`/`shift+tab`, `left`/`right`; the wheel scrolls them wherever the
   pointer is. Text inputs take word moves, `ctrl+u`, `ctrl+w`, `shift` selection, `ctrl+c` and `ctrl+x`.
@@ -153,13 +158,13 @@ Left out on purpose: the compact breakpoints (a smaller terminal needs the compa
 selection, copy and hover features all rest on it), the native clipboard fallback (it only runs when `wl-copy` or
 `xclip` exists) and the scrollbar auto-hide.
 
-The sidebar's plan usage, LSP, MCP and skill sections read a live file the `crush` extension writes and refreshes:
-`<agent dir>/pig-crush/live/<hash of the session file>.json`, removed when the session ends. Its `stats` object (output
-speed samples, cache read, write and new tokens, end of the last message) feeds the SPEED and CACHE columns of the
-sidebar's usage block. Its `context` object (model, window, used, buffer, categories with children and a capped preview
-of five items of 400 characters each) feeds the Context overlay; the extension rewrites it on turn end, message end,
-compaction and model change. `PIG_CRUSH_LIVE_FILE` points the sidebar at another file; the end-to-end tests use it for
-fixtures. Sections without data read `None`.
+The sidebar's plan usage, LSP, MCP, skill, Checkpoints, Agents and Goal sections read a live file the `crush` extension
+writes and refreshes: `<agent dir>/pig-crush/live/<hash of the session file>.json`, removed when the session ends. Its
+`stats` object (output speed samples, cache read, write and new tokens, end of the last message) feeds the SPEED and
+CACHE columns of the sidebar's usage block. Its `context` object (model, window, used, buffer, categories with children
+and a capped preview of five items of 400 characters each) feeds the Context overlay; the extension rewrites it on turn
+end, message end, compaction and model change. `PIG_CRUSH_LIVE_FILE` points the sidebar at another file; the end-to-end
+tests use it for fixtures. Sections without data read `None`.
 
 ## Context pruning
 
@@ -188,16 +193,43 @@ live file; the schema is in `docs/ref/prune.md`.
 `crush-checkpoints` descends from pigpen's `pig-checkpoints` (same author, copied and restructured; pigpen keeps its own
 copy). Before each `edit` or `write` call it keeps the file as it was, grouped by the prompt that led to it, in
 `<agent dir>/pig-crush/checkpoints/<session id>/` (contents once each by hash, with an `index.json`, so `/resume` keeps
-them). `/undo` puts the last prompt's files back (removing files it created), `/redo` reapplies them and `/restore N`
-restores the files as they were before checkpoint N, undoing every newer prompt too. A file the user changed since the
-agent did is listed and never overwritten without a confirmation (`force` skips it). The model is told on its next turn
-which files came back. `bash` changes are not tracked. The three commands are silent: they show a toast and a compact
-block. The list of checkpoints is the Checkpoints overlay (`ctrl+shift+k`, a click on the sidebar's Checkpoints rows, or
-`ctrl+p`), and `ctrl+p` also has Undo and Redo.
+them). It also tracks foreground agent `bash` calls: it takes a workspace baseline before the call and records created,
+modified and deleted regular text files (up to 16 MiB each, 4000 files and 64 MiB per baseline; `.git` and `.pi` are
+excluded; binary files, symlinks, oversized files, limit breaches and background jobs are skipped with a notice; user
+`!` bash and background jobs are not tracked). `/undo` puts the last prompt's files back (removing files it created),
+`/redo` reapplies them and `/restore N` restores the files as they were before checkpoint N, undoing every newer prompt
+too. A file the user changed since the agent did is listed and never overwritten without a confirmation (`force` skips
+it). The model is told on its next turn which files came back. The three commands are silent: they show a toast and a
+compact block. The list of checkpoints is the Checkpoints overlay (`ctrl+shift+k`, a click on the sidebar's Checkpoints
+rows, or `ctrl+p`), and `ctrl+p` also has Undo and Redo.
 
 Its options are the "Checkpoints" page of `/settings`, stored in `<agent dir>/pig-crush/checkpoints.json`; a workspace
-`.pi/crush-checkpoints.json` may turn it on or off. The page and the list reach the frontend through the live file; the
-schema is in `docs/ref/checkpoints.md`.
+`.pi/crush-checkpoints.json` may turn it on or off and set `bash` (limits `bashMaxFiles` and `bashMaxBytes` are global).
+The page and the list reach the frontend through the live file; the schema is in `docs/ref/checkpoints.md`.
+
+## MCP and LSP
+
+`crush-mcp` manages MCP servers in PiG's `mcp.json` without touching unrelated fields: `/mcp-lsp` lists, adds
+(`command [args...]` or `--url <url>`) and removes servers, toggles `enable`/`disable`, sets `exposure` to `codemode`,
+`deferred`, `direct` or `hidden`, and reloads PiG's MCP servers. It edits the user `<agent dir>/mcp.json` by default;
+`-l` or `--project` edits a trusted workspace's `.pig/mcp.json` (refused while the project is untrusted). OAuth stays
+with PiG (`/mcp`, `pig mcp login`). LSP management is read-only there: the extension reports `pig-lsp` status from PiG's
+`pig-lsp:status` event because PiG 0.9.5 exposes no LSP config API. The MCP & LSP overlay opens with `ctrl+shift+m`,
+`ctrl+p`, `/mcp-lsp` or a sidebar MCP row; add/edit, enable/disable, exposure cycling, remove confirmation and reload
+work there.
+
+## Goal
+
+`crush-goal` runs a goal until the model completes it or a budget or command stops it. `/goal <text>` starts one (up to
+4000 characters), `/goal` opens the Goal overlay, `/goal edit <text>` replaces the objective, `/goal done` marks it
+completed, and `/goal pause`, `/goal resume` and `/goal clear` control it. The model calls the `goal` tool (`complete`,
+`blocked` or `status`); when a turn settles while the goal is active, the extension sends one continuation prompt with
+the objective, status and usage, up to 20 turns and 200000 tokens. Continuation stops on completion, `blocked`, pause,
+clear, budget, user abort or agent error, and never grants new permissions: tool calls in a continuation still ask or
+deny by the normal rules. State is a `crush-goal` custom session entry, restored when the session reopens. The sidebar
+Goal section shows the status dot, objective, usage and stop reason; the active Goal pill sits above the editor; the
+Goal overlay (`ctrl+shift+g`, `ctrl+p`, `/goal` or a sidebar click) shows the status, turns, tokens, objective and
+reason, with `p` pause/resume, `c` clear, `e` edit and `esc` close.
 
 ## Base24 themes
 
@@ -272,9 +304,12 @@ the ones they deny. It is off until `<agent dir>/pig-crush/permissions.json` ena
 
 ## Web tools
 
-`crush-web-tools` gives every model `web_search` (Brave, Jina or SearXNG) and `web_fetch`, with GET requests only, once
-its "Web tools" setting is on. On Claude models Claude Code's own search answers the same tools. See
-[Web tools](docs/ref/web-tools.md).
+`crush-web-tools` gives every model `web_search` (Brave, Jina or SearXNG) and `web_fetch`, with GET requests only, per
+provider: `providers.<id>` in `web-tools.json` overrides `enabled`, `mode` (`auto`, `backend` or `off`), `backend`,
+`maxResults` and `searxngUrl`, falling back to the global settings. In `auto` mode Claude models ask Claude Code's own
+search first over webbus and fall back to the configured backend when unclaimed or failed; `backend` skips the bus and
+`off` hides that provider's tools. The "Web Tools" settings page edits the global rows and the provider groups for
+claude, openai, anthropic and openrouter. See [Web tools](docs/ref/web-tools.md).
 
 ## Bash
 

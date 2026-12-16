@@ -32,9 +32,11 @@ import (
 	"github.com/8-six/pig-crush/frontend/ctxwindow"
 	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/editor"
+	goalview "github.com/8-six/pig-crush/frontend/goal"
 	"github.com/8-six/pig-crush/frontend/keybinds"
 	"github.com/8-six/pig-crush/frontend/keys"
 	"github.com/8-six/pig-crush/frontend/layout"
+	"github.com/8-six/pig-crush/frontend/mcp"
 	"github.com/8-six/pig-crush/frontend/modelpicker"
 	"github.com/8-six/pig-crush/frontend/prune"
 	"github.com/8-six/pig-crush/frontend/quota"
@@ -94,6 +96,8 @@ type session struct {
 	todos             todoView
 	checkpoints       checkpoints.View
 	agents            agents.View
+	mcp               mcp.View
+	goal              goalview.View
 	sessions          sessionList
 	reportView        report.View
 	viewer            viewerKind // the full-screen viewer showing, one at a time
@@ -1079,6 +1083,130 @@ func (s *session) runClock(beat <-chan time.Time) {
 	}
 }
 
+// mcpTarget names the hot target of the sidebar's MCP and LSP rows.
+const mcpTarget = "mcp"
+
+// syncMCP gives the overlay the live file's crush-mcp report.
+func (s *session) syncMCP() {
+	if d := s.live.state.MCP; d != nil {
+		s.mcp.Data = *d
+	} else {
+		s.mcp.Data = mcp.Data{}
+	}
+}
+
+// openMCP shows the MCP & LSP overlay.
+func (s *session) openMCP() {
+	s.refreshLive()
+	s.syncMCP()
+	s.mcp.Open()
+	s.viewer = viewerMCP
+	s.clearHover()
+	s.mouse.clearSelection()
+}
+
+// mcpInput handles a key while the MCP & LSP overlay is open and reports whether it took it.
+func (s *session) mcpInput(input string) bool {
+	if keybinds.OpensMCP(input) {
+		s.closeViewerAndOverlay()
+		_ = s.paint() // a failed repaint is retried by the next one
+
+		return true
+	}
+
+	act, taken := s.mcp.Key(input)
+	if !taken {
+		return false
+	}
+
+	command := ""
+
+	switch act { //nolint:exhaustive // None does nothing
+	case mcp.Close:
+		s.closeViewerAndOverlay()
+	case mcp.Send:
+		command = s.mcp.Command()
+	default:
+	}
+
+	if command != "" {
+		s.closeViewerAndOverlay()
+		s.sendCommand(command)
+	}
+
+	s.mouse.clearSelection()
+	_ = s.paint() // a failed repaint is retried by the next one
+
+	return true
+}
+
+// goalTarget names the hot target of the sidebar's goal rows.
+const goalTarget = "goal"
+
+// syncGoal gives the overlay the live file's crush-goal report.
+func (s *session) syncGoal() {
+	if d := s.live.state.Goal; d != nil {
+		s.goal.Data = *d
+	} else {
+		s.goal.Data = goalview.Data{}
+	}
+}
+
+// openGoal shows the Goal overlay.
+func (s *session) openGoal() {
+	s.refreshLive()
+	s.syncGoal()
+	s.goal.Open()
+	s.viewer = viewerGoal
+	s.clearHover()
+	s.mouse.clearSelection()
+}
+
+// goalInput handles a key while the Goal overlay is open and reports whether it took it.
+func (s *session) goalInput(input string) bool {
+	if keybinds.OpensGoal(input) {
+		s.closeViewerAndOverlay()
+		_ = s.paint() // a failed repaint is retried by the next one
+
+		return true
+	}
+
+	act, taken := s.goal.Key(input)
+	if !taken {
+		return false
+	}
+
+	command := ""
+
+	switch act { //nolint:exhaustive // None does nothing
+	case goalview.Close:
+		s.closeViewerAndOverlay()
+	case goalview.Send:
+		command = s.goal.Command()
+	default:
+	}
+
+	if command != "" {
+		s.closeViewerAndOverlay()
+		s.sendCommand(command)
+	}
+
+	s.mouse.clearSelection()
+	_ = s.paint() // a failed repaint is retried by the next one
+
+	return true
+}
+
+// mcpClick opens the detail of the clicked server row.
+func (s *session) mcpClick(at mousePoint) bool {
+	index, err := strconv.Atoi(s.hotName(at, kindRow))
+	if err != nil {
+		return false
+	}
+
+	return s.mcp.Click(index)
+}
+
 // countsTime reports whether the screen shows a figure that changes with the clock alone. The caller holds the lock.
 func (s *session) countsTime() bool {
 	return !s.closed && s.live.cfg.ChipResets() && s.live.view().Quota.Usable()
@@ -1099,6 +1227,8 @@ func commandActions() map[string]func(*session) {
 		paletteSessions:      (*session).openSessions,
 		paletteCheckpoints:   (*session).openCheckpoints,
 		paletteAgents:        (*session).openAgents,
+		paletteMCP:           (*session).openMCP,
+		paletteGoal:          (*session).openGoal,
 		paletteSettings:      (*session).openSettings,
 		paletteKeybinds:      (*session).openKeybinds,
 	}
@@ -1167,6 +1297,8 @@ const (
 	paletteQuota         = "quota"
 	paletteCheckpoints   = "checkpoints"
 	paletteAgents        = "agents"
+	paletteMCP           = "mcp"
+	paletteGoal          = "goal"
 	palettePruned        = "pruned"
 	paletteTodo          = "todos"
 	paletteSessions      = "sessions"
@@ -1190,6 +1322,8 @@ func paletteList() []paletteCommand {
 		{ID: paletteQuota, Title: "Quota", Bind: keybinds.BindQuota},
 		{ID: paletteCheckpoints, Title: "Checkpoints", Bind: keybinds.BindCheckpoints},
 		{ID: paletteAgents, Title: "Agents", Bind: keybinds.BindAgents},
+		{ID: paletteMCP, Title: "MCP & LSP", Bind: keybinds.BindMCP},
+		{ID: paletteGoal, Title: "Goal", Bind: keybinds.BindGoal},
 		{ID: "switch-mode", Title: "Switch Mode", Send: "/agent"},
 		{ID: "undo", Title: "Undo", Send: "/undo"},
 		{ID: "redo", Title: "Redo", Send: "/redo"},
@@ -2137,6 +2271,8 @@ func (s *session) shortcut(input string) bool {
 }
 
 // openByKey opens the overlay whose own key input is, and reports whether there was one.
+//
+//nolint:cyclop // one branch per overlay key
 func (s *session) openByKey(input string) bool {
 	switch {
 	case keybinds.OpensContext(input):
@@ -2147,6 +2283,10 @@ func (s *session) openByKey(input string) bool {
 		s.openCheckpoints()
 	case keybinds.OpensAgents(input):
 		s.openAgents()
+	case keybinds.OpensMCP(input):
+		s.openMCP()
+	case keybinds.OpensGoal(input):
+		s.openGoal()
 	case keybinds.OpensPruned(input):
 		s.openPruned()
 	case keybinds.OpensTodo(input):
@@ -2783,8 +2923,10 @@ func (s *session) sidebarRows(area layout.Rect, foot fe.Footer) []string {
 		Footer: foot, Live: s.live.view(), Version: s.env.Version, Now: time.Now(),
 		HoverSkill: s.hot.HoverOf(kindSkill), HoverSection: s.hot.HoverOf(kindSection),
 		HoverCheckpoints: s.hot.HoverOf(kindCheckpoints) != "",
-		HoverAgents:      s.hot.HoverOf(kindAgents) != "", Dim: s.live.cfg.Contrast() == settings.ContrastDim,
-		Card: s.live.cfg.Usage() == settings.UsageCard, Focused: s.sidebarFocused,
+		HoverAgents:      s.hot.HoverOf(kindAgents) != "",
+		HoverGoal:        s.hot.HoverOf(kindGoal) != "",
+		Dim:              s.live.cfg.Contrast() == settings.ContrastDim,
+		Card:             s.live.cfg.Usage() == settings.UsageCard, Focused: s.sidebarFocused,
 	}, area.W, area.H)
 }
 
@@ -3025,6 +3167,8 @@ const (
 
 	kindCheckpoints = "checkpoints" // the sidebar's checkpoint rows
 	kindAgents      = "agents"      // the sidebar's agents rows
+	kindMCP         = "mcp"         // the sidebar's MCP and LSP rows
+	kindGoal        = "goal"        // the sidebar's goal rows
 )
 
 // hotName is the name of the target under a cell when it is of the kind, "" otherwise.
@@ -3058,6 +3202,10 @@ func (s *session) opener(id string) func() {
 		return s.openCheckpoints
 	case hotID(kindAgents, agentsTarget):
 		return s.openAgents
+	case hotID(kindMCP, mcpTarget):
+		return s.openMCP
+	case hotID(kindGoal, goalTarget):
+		return s.openGoal
 	case hotID(kindContext, contextTarget):
 		return s.openContext
 	default:
@@ -3197,6 +3345,20 @@ func (s *session) sidebarClick(at mousePoint, count int) bool {
 		if name == sidebar.TitleContext {
 			s.sidebarFocused = false
 			s.openContext()
+
+			return true
+		}
+
+		if name == sidebar.TitleMCPs || name == sidebar.TitleLSPs {
+			s.sidebarFocused = false
+			s.openMCP()
+
+			return true
+		}
+
+		if name == sidebar.TitleGoal {
+			s.sidebarFocused = false
+			s.openGoal()
 
 			return true
 		}
@@ -4000,6 +4162,8 @@ func (s *session) prepareChat(foot fe.Footer) {
 
 // registerHot registers the clickable runs of the chat and the sidebar at their screen cells: a chat entry is clickable
 // on every row it covers.
+//
+//nolint:gocognit // registers every clickable region from the frame
 func (s *session) registerHot(column, bar layout.Rect) {
 	for row := range column.H {
 		if id, ok := s.chat.Target(row); ok {
@@ -4023,6 +4187,14 @@ func (s *session) registerHot(column, bar layout.Rect) {
 
 		if hit.Agents {
 			id = hotID(kindAgents, agentsTarget)
+		}
+
+		if hit.MCP {
+			id = hotID(kindMCP, mcpTarget)
+		}
+
+		if hit.Goal {
+			id = hotID(kindGoal, goalTarget)
 		}
 
 		s.hot.Add(hotTarget{ID: id, Row: bar.Y + hit.Row, From: bar.X + hit.From, To: bar.X + min(hit.To, bar.W)})
@@ -4895,6 +5067,8 @@ const (
 	quotaReportTitle       = "Quota"
 	checkpointsReportTitle = "Checkpoints"
 	agentsReportTitle      = "Agents"
+	mcpReportTitle         = "MCP & LSP"
+	goalReportTitle        = "Goal"
 	todoReportTitle        = "To-Do"
 	prunedReportTitle      = "Pruned Results"
 	sessionsReportTitle    = "Sessions"
@@ -4912,8 +5086,8 @@ func reportTitle(o fe.Overlay) string {
 
 	switch title {
 	case contextReportTitle, report.TitleTools, report.TitleCost, report.TitlePrompts,
-		quotaReportTitle, checkpointsReportTitle, agentsReportTitle, todoReportTitle, prunedReportTitle,
-		sessionsReportTitle:
+		quotaReportTitle, checkpointsReportTitle, agentsReportTitle, mcpReportTitle, goalReportTitle, todoReportTitle,
+		prunedReportTitle, sessionsReportTitle:
 	default:
 		return ""
 	}
@@ -4972,6 +5146,10 @@ func openMarkerOverlay(s *session, title string) {
 		s.openCheckpoints()
 	case agentsReportTitle:
 		s.openAgents()
+	case mcpReportTitle:
+		s.openMCP()
+	case goalReportTitle:
+		s.openGoal()
 	case todoReportTitle:
 		s.openTodo()
 	case prunedReportTitle:
@@ -6378,6 +6556,8 @@ const (
 	viewerQuota
 	viewerCheckpoints
 	viewerAgents
+	viewerMCP
+	viewerGoal
 	viewerPruned
 	viewerTodo
 	viewerSessions
@@ -6401,6 +6581,8 @@ type scroller interface {
 }
 
 // viewerOf is the registry of viewers: the one place a new overlay is added. viewerNone has no entry.
+//
+//nolint:cyclop,funlen // one branch per viewer in the registry
 func (s *session) viewerOf(kind viewerKind) (viewer, bool) {
 	hot := s.hotIndex
 
@@ -6439,6 +6621,18 @@ func (s *session) viewerOf(kind viewerKind) (viewer, bool) {
 			s.syncAgents()
 
 			return s.agents.Render(s.palette, s.dialogArea(), hot())
+		}}, true
+	case viewerMCP:
+		return viewer{Keys: s.mcpInput, Scroll: &s.mcp, Click: s.mcpClick, Render: func() dialog.Block {
+			s.syncMCP()
+
+			return s.mcp.Render(s.palette, s.dialogArea(), hot())
+		}}, true
+	case viewerGoal:
+		return viewer{Keys: s.goalInput, Scroll: &s.goal, Render: func() dialog.Block {
+			s.syncGoal()
+
+			return s.goal.Render(s.palette, s.dialogArea())
 		}}, true
 	case viewerPruned:
 		return viewer{Keys: s.prunedInput, Scroll: &s.pruned, Click: s.prunedClick, Render: func() dialog.Block {

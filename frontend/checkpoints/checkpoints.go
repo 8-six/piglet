@@ -32,6 +32,7 @@ type View struct {
 	file     int          // index of the focused file on the file list
 	diff     []string     // the lines of the diff page, nil while it does not show
 	diffPath string       // the file the diff page shows
+	diffTool string       // the tool that changed the file, when not an edit or write
 }
 
 // item is a row that takes the focus: a checkpoint, or an undone one.
@@ -142,7 +143,7 @@ func (v *View) back() (closed bool) {
 		return true
 	}
 
-	v.diff, v.diffPath = nil, ""
+	v.diff, v.diffPath, v.diffTool = nil, "", ""
 	v.Restart()
 
 	return false
@@ -163,7 +164,12 @@ func (v *View) focusIndex() int {
 // titleInfo is the count and size right of the title.
 func (v *View) titleInfo(palette style.Palette) string {
 	if v.Diffing() {
-		return " " + palette.Fg(style.FgMostSubtle, v.diffPath)
+		path := palette.Fg(style.FgMostSubtle, v.diffPath)
+		if v.diffTool != "" {
+			return " " + palette.Fg(style.FgSubtle, v.diffTool) + " " + path
+		}
+
+		return " " + path
 	}
 
 	if !v.Data.Enabled || v.Data.Count() == 0 {
@@ -185,9 +191,6 @@ func cut(s string, width int) string { return ansi.Truncate(s, max(width, 0), st
 
 const keyWidth = 8
 
-// skippedMarkWidth is the warning glyph and the space after it, in front of a skipped path.
-const skippedMarkWidth = 2
-
 // detailLines is the page of one checkpoint: its prompt, time, count and size, then one row per file with what was done
 // to it.
 func (v *View) detailLines(palette style.Palette, text, hover int) layout {
@@ -203,15 +206,6 @@ func (v *View) detailLines(palette style.Palette, text, hover int) layout {
 
 	var l layout
 
-	put := func(line string, item int) {
-		if item >= 0 {
-			l.itemLine = append(l.itemLine, len(l.lines))
-		}
-
-		l.lines = append(l.lines, line)
-		l.rowAt = append(l.rowAt, dialog.ItemID(item))
-	}
-
 	header := []string{
 		dialog.KeyValue(palette, "Prompt", cut(cp.Label, text-keyWidth-1), keyWidth),
 		dialog.KeyValue(palette, "Time", Clock(cp.Time)+ageSuffix(cp, v), keyWidth),
@@ -222,35 +216,66 @@ func (v *View) detailLines(palette style.Palette, text, hover int) layout {
 	}
 
 	for _, line := range header {
-		put(line, -1)
+		l.put(line, -1)
 	}
 
 	v.file = min(max(v.file, 0), max(len(cp.Files)-1, 0))
+	v.fileRows(&l, palette, cp, text, hover)
+	skipRows(&l, palette, cp, text)
 
-	width := 0
+	return l
+}
+
+// put appends one detail row and records the item it focuses, when item is non-negative.
+func (l *layout) put(line string, item int) {
+	if item >= 0 {
+		l.itemLine = append(l.itemLine, len(l.lines))
+	}
+
+	l.lines = append(l.lines, line)
+	l.rowAt = append(l.rowAt, dialog.ItemID(item))
+}
+
+// fileRows draws one row per file, with a tool column when any file names a non-edit tool.
+func (v *View) fileRows(l *layout, palette style.Palette, cp Checkpoint, text, hover int) {
+	width, toolWidth := 0, 0
 	for _, f := range cp.Files {
 		width = max(width, len(f.Change))
+		toolWidth = max(toolWidth, len(f.Tool))
 	}
 
 	for i, f := range cp.Files {
 		size := Size(f.Size)
+
 		room := text - focusMarkWidth - 2 - width - 1 - 1 - ansi.StringWidth(size)
+		if toolWidth > 0 {
+			room -= toolWidth + 1
+		}
 
 		path := palette.Fg(style.FgBase, dialog.PadRight(cut(f.Path, room), max(room, 1)))
 		change := palette.Fg(changeToken(f.Change), dialog.PadRight(f.Change, width))
-		row := palette.Fg(changeToken(f.Change), style.StatusDot) + " " + change + " " + path + " " +
-			palette.Fg(style.FgMoreSubtle, size)
 
-		put(dialog.HighlightRow(palette, "  "+row, text, i == v.file, i == hover), i)
+		row := palette.Fg(changeToken(f.Change), style.StatusDot) + " " + change + " "
+		if toolWidth > 0 {
+			row += palette.Fg(style.FgMostSubtle, dialog.PadRight(f.Tool, toolWidth)) + " "
+		}
+
+		row += path + " " + palette.Fg(style.FgMoreSubtle, size)
+		l.put(dialog.HighlightRow(palette, "  "+row, text, i == v.file, i == hover), i)
 	}
+}
 
+// skipRows draws the skipped files and whole-call notices under the files.
+func skipRows(l *layout, palette style.Palette, cp Checkpoint, text int) {
 	for _, k := range cp.Skipped {
-		path := cut(k.Path, text-skippedMarkWidth)
+		path := k.Path
+		if k.Tool != "" && k.Tool != k.Path {
+			path = "[" + k.Tool + "] " + path
+		}
 
-		put(palette.Fg(style.FgMostSubtle, style.WarningIcon+" "+path+" "+style.EmDash+" "+k.Reason), -1)
+		line := style.WarningIcon + " " + path + " " + style.EmDash + " " + k.Reason
+		l.put(palette.Fg(style.FgMostSubtle, cut(line, text)), -1)
 	}
-
-	return l
 }
 
 func ageSuffix(cp Checkpoint, v *View) string {
@@ -288,9 +313,13 @@ func (v *View) DiffTarget() (File, bool) {
 	return cp.Files[v.file], true
 }
 
-// ShowDiff opens the diff page of the focused file with the lines [ReadDiff] made.
+// ShowDiff opens the diff page of the focused file with the lines [ReadDiff] made, keeping its tool marker.
 func (v *View) ShowDiff(path string, lines []string) {
-	v.diff, v.diffPath = lines, path
+	v.diff, v.diffPath, v.diffTool = lines, path, ""
+	if cp, _, ok := v.Data.ByID(v.focus); ok && v.file >= 0 && v.file < len(cp.Files) && cp.Files[v.file].Path == path {
+		v.diffTool = cp.Files[v.file].Tool
+	}
+
 	v.Rewind()
 	v.depth.Push()
 }
@@ -609,6 +638,7 @@ type Checkpoint struct {
 type Skipped struct {
 	Path   string `json:"path"`
 	Reason string `json:"reason"`
+	Tool   string `json:"tool,omitempty"`
 }
 
 // File is one file of a checkpoint; Change is created, modified, deleted or unchanged.
@@ -618,6 +648,8 @@ type File struct {
 	Size   int64  `json:"size"`
 	// Incomplete means the content the agent left was not recorded, so the checkpoint cannot be restored.
 	Incomplete bool `json:"incomplete,omitempty"`
+	// Tool names the tool that changed the file when it is not an edit or write, such as "bash".
+	Tool string `json:"tool,omitempty"`
 	// Before and After are the paths of the kept contents before the prompt and as the agent left the file; "" for a
 	// file that did not exist or content that was not recorded. The diff page reads them.
 	Before string `json:"before,omitempty"`
@@ -681,7 +713,8 @@ const (
 
 	checkpointsOff = "Checkpoints are off, or crush-checkpoints did not report. " +
 		"Turn them on in the Checkpoints page of /settings."
-	noCheckpoints = "No checkpoints yet. Each file the agent edits or writes is kept here, per prompt, before it changes."
+	noCheckpoints = "No checkpoints yet. Each file the agent edits, writes or changes through bash is kept here, " +
+		"per prompt, before it changes."
 )
 
 // message is the page when there is nothing to list, in words.
