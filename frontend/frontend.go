@@ -650,6 +650,38 @@ func (s *session) openChooser(kind string) {
 	s.clearHover()
 }
 
+// chooserRow is the row of one chooser entry: the model pins and puts the current check after the model id.
+func chooserRow(kind string, e modelpicker.Entry, query string) dialog.Row {
+	row := dialog.Row{Title: e.Title, Info: e.Info, Header: e.Header, Match: dialog.Matches(e.Title, query)}
+	if kind == palettePick {
+		row.Info = e.Detail
+	}
+
+	if e.Default {
+		row.InfoTag = "default"
+	}
+
+	if kind != modelpicker.PickModel || e.Header {
+		if e.Current {
+			row.Note = style.Check
+		}
+
+		return row
+	}
+
+	row.Pin = dialog.PinOff
+	if e.Tag == modelpicker.PinnedTag {
+		row.Pin = dialog.PinOn
+	}
+
+	if e.Current {
+		id, rest, _ := strings.Cut(e.Info, " ")
+		row.Info = strings.TrimSpace(id + " " + style.Check + " " + rest)
+	}
+
+	return row
+}
+
 // chooserBlock draws the open overlay.
 func (s *session) chooserBlock() dialog.Block {
 	entries := s.entries()
@@ -657,25 +689,7 @@ func (s *session) chooserBlock() dialog.Block {
 	query := s.choose.filter.String()
 
 	for i, e := range entries {
-		rows[i] = dialog.Row{Title: e.Title, Info: e.Info, Header: e.Header, Match: dialog.Matches(e.Title, query)}
-		if s.choose.kind == palettePick {
-			rows[i].Info = e.Detail
-		}
-
-		if e.Default {
-			rows[i].InfoTag = "default"
-		}
-
-		if e.Current {
-			rows[i].Note = style.Check
-		}
-
-		if s.choose.kind == modelpicker.PickModel && !e.Header {
-			rows[i].Pin = dialog.PinOff
-			if e.Tag == modelpicker.PinnedTag {
-				rows[i].Pin = dialog.PinOn
-			}
-		}
+		rows[i] = chooserRow(s.choose.kind, e, query)
 	}
 
 	title, confirm := "Select model", "confirm"

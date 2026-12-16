@@ -172,8 +172,8 @@ describe('model overlay', () => {
     models: {
       current: 'test-faux/faux-1', thinking: 'high', levels: ['off', 'low', 'high'],
       available: [
-        { provider: 'test-faux', id: 'faux-1', name: 'faux-1' },
-        { provider: 'zeta', id: 'big', name: 'Zeta Big' },
+        { provider: 'test-faux', id: 'faux-1', name: 'faux-1', contextWindow: 128000 },
+        { provider: 'zeta', id: 'big', name: 'Zeta Big', contextWindow: 272000 },
       ],
     },
   };
@@ -190,7 +190,8 @@ describe('model overlay', () => {
     await open({ live: models });
     click('faux-1');
     await until('the overlay', has('Select model'));
-    assert.ok(/test-faux ─/.test(screen()) && /✓ faux-1/.test(screen()) && screen().includes('Zeta Big'), screen());
+    assert.ok(/test-faux ─/.test(screen()) && /faux-1 ✓ 128k/.test(screen()) && /big 272k/.test(screen()) &&
+      screen().includes('Zeta Big'), screen());
     type('zeta');
     await until('the filter', () => !screen().includes('test-faux ─') && screen().includes('Zeta Big'));
     csi('\x1b[27;1:1u');
@@ -203,7 +204,8 @@ describe('model overlay', () => {
     await sleep(1500); // the live file with the model list is read every 500 ms
     key('C-l');
     await until('the overlay', has('Select model'));
-    assert.ok(/test-faux ─/.test(screen()) && /✓ faux-1/.test(screen()) && screen().includes('Zeta Big'), screen());
+    assert.ok(/test-faux ─/.test(screen()) && /faux-1 ✓ 128k/.test(screen()) && /big 272k/.test(screen()) &&
+      screen().includes('Zeta Big'), screen());
     csi('\x1b[27;1:1u');
     await until('esc closes', () => !screen().includes('Select model'), 5_000);
   });
@@ -230,7 +232,7 @@ describe('model overlay', () => {
 
   it('draws a bare /model as our overlay, with groups and the current mark, and esc gives the editor back', async () => {
     await slash('/model', 'Select model');
-    await until('our groups', () => /test-faux ─/.test(screen()) && /✓ faux-1/.test(screen()));
+    await until('our groups', () => /test-faux ─/.test(screen()) && /faux-1 ✓ 128k/.test(screen()));
     assert.ok(!screen().includes('scoped'), `PiG's own selector shows\n${screen()}`);
     csi('\x1b[27;1:1u');
     await until('esc closes', () => !screen().includes('Select model'), 5_000);

@@ -920,7 +920,7 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 
 	limit := min(MaxHeight, area.Rows)
 	if p.settings {
-		limit = max(1, area.Rows-BorderCells)
+		limit = max(1, min(MaxHeight, area.Rows-BorderCells))
 	}
 
 	below := p.below
@@ -1145,7 +1145,7 @@ type Row struct {
 	Modified    bool
 	// Header marks a noninteractive section label.
 	Header bool
-	// InfoTag is a dim marker inserted before the final word of Info when it fits.
+	// InfoTag is a dim marker inserted after the first word of Info when it fits, or after a one-word Info.
 	InfoTag string
 	// Tag is dim text after the title, such as the owner of a setting.
 	Tag, Note string
@@ -1282,17 +1282,17 @@ func (r Row) taggedInfo(palette style.Palette, info string, width int, state row
 		return info
 	}
 
-	before, last, found := strings.Cut(info, " ")
-	if !found {
-		last, before = before, ""
-	}
-
 	tag := r.InfoTag
 	if state != focused {
 		tag = palette.Fg(style.FgMostSubtle, tag)
 	}
 
-	return strings.TrimSpace(before + " " + tag + " " + last)
+	first, rest, found := strings.Cut(info, " ")
+	if !found {
+		return strings.TrimSpace(info + " " + tag)
+	}
+
+	return strings.TrimSpace(first + " " + tag + " " + rest)
 }
 
 // joinNote puts the marker before the info: a check and a space, a word and a dot.

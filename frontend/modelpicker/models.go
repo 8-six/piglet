@@ -151,7 +151,7 @@ func (l List) entry(m Model) Entry {
 		Info: m.ID, Current: m.Spec() == l.Current, Default: m.Spec() == l.Default,
 	}
 	if m.ContextWindow > 0 {
-		e.Info = style.Compact(m.ContextWindow) + " " + e.Info
+		e.Info += " " + style.Compact(m.ContextWindow)
 	}
 
 	if slices.Contains(l.Pinned, m.Spec()) {

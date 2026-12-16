@@ -147,18 +147,18 @@ describe('commands overlay', () => {
   it('opens the tabbed settings on the Crush tab from ctrl+, and from the commands overlay, and closes on esc', async () => {
     await open();
     csi('\x1b[44;5u');
-    await until('the tabbed settings', has('Quota warning threshold'));
+    await until('the tabbed settings', has('Tool card lines'));
     assert.ok(/Settings/.test(screen()), screen());
     key('Escape');
-    await until('the dialog to close', () => !screen().includes('Quota warning threshold'));
+    await until('the dialog to close', () => !screen().includes('Tool card lines'));
     key('C-p');
     await until('the commands overlay', has('Switch Model'));
     type('Settings');
     await sleep(300);
     enter();
-    await until('the same tabbed settings', has('Quota warning threshold'));
+    await until('the same tabbed settings', has('Tool card lines'));
     key('Escape');
-    await until('the dialog to close', () => !screen().includes('Quota warning threshold'));
+    await until('the dialog to close', () => !screen().includes('Tool card lines'));
     type('still typing');
     await until('the editor to take input again', has('still typing'));
   });

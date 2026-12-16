@@ -119,7 +119,7 @@ describe('overlay shortcuts', () => {
   const csi = (sequence) => tmux('send-keys', '-t', session, '-l', sequence);
 
   for (const [name, sequence, title] of [
-    ['ctrl+comma opens the tabbed settings on the Crush tab', '\x1b[44;5u', 'Quota warning threshold'],
+    ['ctrl+comma opens the tabbed settings on the Crush tab', '\x1b[44;5u', 'Tool card lines'],
     ['ctrl+shift+j opens the session list', '\x1b[106;6u', 'Sessions'],
   ]) {
     it(name, async () => {
