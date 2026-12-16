@@ -58,7 +58,7 @@ func TestGoldenScreens(t *testing.T) { //nolint:gocognit,cyclop,funlen // test t
 			}
 
 			c.Apply(fe.Op{ID: "u", Kind: fe.Insert, Node: fe.MarkdownText{Role: fe.RoleUser, Text: "Show me main.go"}})
-			c.Apply(fe.Op{ID: "a", Kind: fe.Insert, Node: fe.MarkdownText{
+			c.Apply(fe.Op{ID: "a", Kind: fe.Insert, Index: 1, Node: fe.MarkdownText{
 				Role: fe.RoleAssistant, Text: "Here is the file:\n\n```go\npackage main\n```",
 			}})
 			c.SetFooter(fe.Footer{Model: fauxModel, Provider: "test-faux"})
@@ -75,7 +75,7 @@ func TestGoldenScreens(t *testing.T) { //nolint:gocognit,cyclop,funlen // test t
 				Name: "read", Status: fe.ToolDone, Arguments: map[string]any{"path": "main.go"},
 				Output: "package main\n\nfunc main() {}\n",
 			}})
-			c.Apply(fe.Op{ID: "e", Kind: fe.Insert, Node: fe.ToolCard{
+			c.Apply(fe.Op{ID: "e", Kind: fe.Insert, Index: 1, Node: fe.ToolCard{
 				Name: "bash", Status: fe.ToolError, Arguments: map[string]any{"command": "false"}, Output: "failed",
 			}})
 
