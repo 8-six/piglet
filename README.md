@@ -113,13 +113,13 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
 
 Mouse capture is on. Wheel scrolls the pane under the pointer. Drag selects text in the chat, sidebar and dialogs; a
 double click selects a word, a triple click a line. Releasing the button copies the selection (OSC 52, and `wl-copy` or
-`xclip` when present) and shows `OKAY!` over the help row; one notice shows at a time and a new one replaces it. Tool
-cards and dialog rows change colour under the pointer, and a click on a card toggles it. A click on a sidebar section
-header (`LSPs`, `Skills`, ...) folds it; a double or triple click on a header only toggles, it selects nothing. A click
-on an image block in the composer selects it. A click on the model or the thinking level at the right of the help row
-opens an overlay to switch the model or the reasoning effort (filter, `up`/`down`, `enter`, `esc`, clicks and the
-wheel); the choice is sent as PiG's own `/model provider/id` or `/thinking level`, so it applies only while the composer
-takes input.
+`xclip` when present) and shows `✓ Copied to clipboard` over the help row; one notice shows at a time and a new one
+replaces it. Tool cards and dialog rows change colour under the pointer, and a click on a card toggles it. A click on a
+sidebar section header (`LSPs`, `Skills`, ...) folds it; a double or triple click on a header only toggles, it selects
+nothing. A click on an image block in the composer selects it. A click on the model or the thinking level at the right
+of the help row opens an overlay to switch the model or the reasoning effort (filter, `up`/`down`, `enter`, `esc`,
+clicks and the wheel); the choice is sent as PiG's own `/model provider/id` or `/thinking level`, so it applies only
+while the composer takes input.
 
 ## Settings and live file
 
@@ -138,7 +138,8 @@ value is the default, which is how pig-crush looked before the file existed.
   Default `auto`.
 - `gitMarks`: the git status after the branch in the sidebar and header. Default `true`.
 - `helpStatus`: extension statuses (plan usage) in the help row. Default `true`.
-- `toastSeconds`: how long a notice such as `OKAY!` stays over the help row. Default 5; steps 2, 5, 10, 30.
+- `toastSeconds`: how long a notice such as `✓ Copied to clipboard` stays over the help row. Default 3; steps 2, 3, 5,
+  10, 30.
 - `gitSeconds`: how often the `crush` extension looks at the working tree. Default 3; steps 1, 3, 5, 10, 30.
 - `workingAnimation`: the indicator under the last chat message while PiG works. One of `shimmer` (default), `waves`,
   `dna`, `cylon`, `snake`, `dots`, `pulse` or `none`; the picker steps through them. It runs only while PiG works.

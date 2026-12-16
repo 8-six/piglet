@@ -99,7 +99,12 @@ func TestGoldenScreens(t *testing.T) { //nolint:gocognit,cyclop,funlen // test t
 			block := m.Tabs(pal, "settings", dialog.Tabs{
 				Title: "Settings", Names: []string{"Display", "Pruning"}, Current: 0, Selected: 0,
 				Rows: []dialog.Row{{Title: "Theme", Info: darkTheme}, {Title: "Toast", Info: "3 s"}},
-				Note: defaultNote, Hints: []dialog.Hint{dialog.HintChoose, dialog.HintClose},
+				Note: defaultNote, Hints: []dialog.Hint{
+					dialog.HintChoose,
+					{Key: "tab/shift+tab", Desc: "tabs"},
+					{Key: style.ArrowLeft + "/" + style.Arrow, Desc: "change"},
+					dialog.HintClose,
+				},
 			}, dialog.Area{X: 0, W: min(v.width, 100), Rows: v.rows})
 
 			return block.Lines
