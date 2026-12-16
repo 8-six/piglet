@@ -1002,7 +1002,7 @@ func baseSpecs() []Spec {
 		boolSpec("gitMarks", "Git status marks", Settings.ShowGit, func(s *Settings, v *bool) { s.GitMarks = v }),
 		boolSpec("helpStatus", "Statuses in the help row", Settings.ShowStatuses,
 			func(s *Settings, v *bool) { s.HelpStatus = v }),
-		numberSpec("toastSeconds", "Notice seconds", "s", DefaultToastSeconds, maxSeconds, []int{2, 5, 10, 30},
+		numberSpec("toastSeconds", "Notice seconds", "s", DefaultToastSeconds, maxSeconds, []int{2, 3, 5, 10, 30},
 			func(s Settings) int { return int(s.ToastLife().Seconds()) }, func(s *Settings, n int) { s.ToastSeconds = n }),
 		numberSpec("gitSeconds", "Git refresh seconds", "s", DefaultGitSeconds, maxGitSeconds, []int{1, 3, 5, 10, 30},
 			func(s Settings) int { return cmp.Or(s.GitSeconds, DefaultGitSeconds) },
