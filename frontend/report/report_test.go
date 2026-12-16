@@ -53,3 +53,18 @@ func TestReportTitleShowsScrollPercent(t *testing.T) {
 }
 
 func dialogArea(w, rows int) dialog.Area { return dialog.Area{X: 0, W: w, Rows: rows} }
+
+func TestCostShowsRecordedUsage(t *testing.T) {
+	c := &Cost{Input: 1000, Messages: 1, Extra: []Extra{{Kind: "subagent", Calls: 2, Tokens: 1500, Cost: 0.25}}}
+	plain := ansi.Strip(strings.Join(costLines(testPalette(), c, 70), "\n"))
+
+	for _, want := range []string{"Subagents", "2 calls · 1.5k tokens = $0.25", "$0.25", "billed by plan"} {
+		if !strings.Contains(plain, want) {
+			t.Errorf("cost rows lack %q:\n%s", want, plain)
+		}
+	}
+
+	if strings.Contains(plain, "/M") {
+		t.Errorf("an unpriced model shows per-token prices:\n%s", plain)
+	}
+}

@@ -1649,15 +1649,16 @@ type toolEntry struct {
 
 // costFile is the /cost screen: the branch's token totals and the model's prices per million tokens.
 type costFile struct {
-	Input          int     `json:"input,omitempty"`
-	Output         int     `json:"output,omitempty"`
-	CacheRead      int     `json:"cacheRead,omitempty"`
-	CacheWrite     int     `json:"cacheWrite,omitempty"`
-	Messages       int     `json:"messages,omitempty"`
-	InputRate      float64 `json:"inputRate,omitempty"`
-	OutputRate     float64 `json:"outputRate,omitempty"`
-	CacheReadRate  float64 `json:"cacheReadRate,omitempty"`
-	CacheWriteRate float64 `json:"cacheWriteRate,omitempty"`
+	Input          int           `json:"input,omitempty"`
+	Output         int           `json:"output,omitempty"`
+	CacheRead      int           `json:"cacheRead,omitempty"`
+	CacheWrite     int           `json:"cacheWrite,omitempty"`
+	Messages       int           `json:"messages,omitempty"`
+	InputRate      float64       `json:"inputRate,omitempty"`
+	OutputRate     float64       `json:"outputRate,omitempty"`
+	CacheReadRate  float64       `json:"cacheReadRate,omitempty"`
+	CacheWriteRate float64       `json:"cacheWriteRate,omitempty"`
+	Extra          []stats.Extra `json:"extra,omitempty"`
 }
 
 // liveDirMode is the mode of the live directory.
@@ -2031,6 +2032,7 @@ type report struct {
 	Totals stats.Totals
 	Rates  rates
 	Calls  map[string]int // tool calls on the branch, by tool name
+	Extra  []stats.Extra  // model usage extensions recorded on the branch, such as subagents
 	Now    time.Time
 }
 
@@ -2039,15 +2041,26 @@ type rates struct {
 	Input, Output, CacheRead, CacheWrite float64
 }
 
-// priced reports whether the model has a per-token price.
-func (r report) priced() bool { return r.Rates != rates{} }
+// priced reports whether the session has a per-token price: the model has one, or an extension recorded a cost.
+func (r report) priced() bool { return r.Rates != rates{} || r.extraCost() > 0 }
 
-// cost is the spend in dollars.
+// cost is the spend in dollars, extensions' recorded usage included.
 func (r report) cost() float64 {
 	t, k := r.Totals, r.Rates
 
-	return (float64(t.Input)*k.Input + float64(t.Output)*k.Output +
-		float64(t.CacheRead)*k.CacheRead + float64(t.CacheWrite)*k.CacheWrite) / perMillion
+	return (float64(t.Input)*k.Input+float64(t.Output)*k.Output+
+		float64(t.CacheRead)*k.CacheRead+float64(t.CacheWrite)*k.CacheWrite)/perMillion + r.extraCost()
+}
+
+// extraCost is the dollars of the model usage extensions recorded.
+func (r report) extraCost() float64 {
+	var sum float64
+
+	for _, e := range r.Extra {
+		sum += e.Cost
+	}
+
+	return sum
 }
 
 // part is one category of the context window.
@@ -2196,7 +2209,7 @@ func costFileOf(r report) *costFile {
 	return &costFile{
 		Input: r.Totals.Input, Output: r.Totals.Output, CacheRead: r.Totals.CacheRead, CacheWrite: r.Totals.CacheWrite,
 		Messages: r.Totals.Messages, InputRate: r.Rates.Input, OutputRate: r.Rates.Output,
-		CacheReadRate: r.Rates.CacheRead, CacheWriteRate: r.Rates.CacheWrite,
+		CacheReadRate: r.Rates.CacheRead, CacheWriteRate: r.Rates.CacheWrite, Extra: r.Extra,
 	}
 }
 
@@ -2217,21 +2230,45 @@ func costRows(p rowtext.Paint, r report, width int) []string {
 
 	for _, k := range kinds {
 		right := rowtext.Count(k.tokens)
-		if r.priced() {
+		if r.Rates != (rates{}) {
 			right = fmt.Sprintf("%s %s $%.2f/M = $%.2f", right, rowtext.GlyphTimes, k.rate, float64(k.tokens)*k.rate/perMillion)
 		}
 
 		rows = append(rows, rowtext.Pair(p.Do(rowtext.TokenMuted, k.label), p.Do(rowtext.TokenText, right), width))
 	}
 
+	for _, e := range r.Extra {
+		rows = append(rows, rowtext.Pair(p.Do(rowtext.TokenMuted, extraLabel(e.Kind)),
+			p.Do(rowtext.TokenText, extraText(e)), width))
+	}
+
 	rows = append(rows, "", rowtext.Pair(p.Do(rowtext.TokenText, "Total"), costText(p, r), width), "",
 		p.Do(rowtext.TokenDim, fmt.Sprintf("%d assistant messages on this branch.", r.Totals.Messages)))
 
-	if !r.priced() {
+	if r.Rates == (rates{}) {
 		rows = append(rows, p.Do(rowtext.TokenDim, "The model has no per-token price (billed by plan)."))
 	}
 
 	return rows
+}
+
+// extraLabel names a usage kind on the /cost screen: "subagent" reads "Subagents".
+func extraLabel(kind string) string {
+	if kind == "" {
+		return kind
+	}
+
+	return strings.ToUpper(kind[:1]) + kind[1:] + "s"
+}
+
+// extraText is a usage kind's calls, tokens and, when priced, cost.
+func extraText(e stats.Extra) string {
+	text := rowtext.Plural(e.Calls, "call") + " " + rowtext.GlyphSeparator + " " + rowtext.Count(e.Tokens) + " tokens"
+	if e.Cost > 0 {
+		text += fmt.Sprintf(" = $%.2f", e.Cost)
+	}
+
+	return text
 }
 
 // costText is the session's cost in dollars, or "by plan" for a model without a per-token price.
@@ -2260,6 +2297,8 @@ func gather(ctx sdk.Context, live *state) report {
 	if err == nil {
 		r.Totals, r.Calls = branchTotals(branch)
 	}
+
+	r.Extra = branchExtra(ctx)
 
 	live.mu.Lock()
 	r.Quota = pickQuota(live.quotas, ctx.ModelProvider())
@@ -2299,6 +2338,16 @@ func usageOf(usage *sdk.ContextUsage) (window, used int, known bool) {
 	}
 
 	return usage.ContextWindow, *usage.Tokens, true
+}
+
+// branchExtra is the model usage extensions recorded on the branch with appendUsage; nil when PiG can't say.
+func branchExtra(ctx sdk.Context) []stats.Extra {
+	entries, err := ctx.SessionManager().GetBranch(nil)
+	if err != nil {
+		return nil
+	}
+
+	return stats.ExtraUsage(entries)
 }
 
 // branchTotals sums the assistant messages' tokens and counts the tool calls by tool.
@@ -2830,7 +2879,7 @@ func (s *state) write(ctx sdk.Context) {
 		branchSum, calls = branchTotals(branch)
 	}
 
-	r := report{Model: ctx.Model(), Prompt: prompt, Totals: branchSum, Rates: modelRates(ctx)}
+	r := report{Model: ctx.Model(), Prompt: prompt, Totals: branchSum, Rates: modelRates(ctx), Extra: branchExtra(ctx)}
 	r.Window, r.Used, r.Known = contextUsage(ctx)
 
 	contextReport := buildContext(r, branch)
