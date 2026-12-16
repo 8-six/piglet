@@ -53,9 +53,25 @@ export function goCaches() {
   return { GOCACHE, GOMODCACHE };
 }
 
-// stopSession kills the pane and keeps its files, for a restart in the same directory.
+// stopSession kills the pane and keeps its files, for a restart in the same directory. It returns once the pane's
+// process has exited: pig-crush still writes its live files while it shuts down, so removing the directory before
+// that races with those writes and fails with ENOTEMPTY.
 export function stopSession() {
+  let pid = 0;
+  try { pid = Number(tmux('display-message', '-p', '-t', session, '#{pane_pid}').trim()); } catch { /* no pane */ }
   try { tmux('kill-session', '-t', session); } catch { /* already gone */ }
+  if (pid > 0) waitForExit(pid, 10_000);
+}
+
+// waitForExit blocks until the process pid is gone or ms passed. Teardown hooks are synchronous, so it waits with
+// Atomics.wait on a private buffer rather than with a timer.
+function waitForExit(pid, ms) {
+  const tick = new Int32Array(new SharedArrayBuffer(4));
+  const deadline = Date.now() + ms;
+  while (Date.now() < deadline) {
+    try { process.kill(pid, 0); } catch { return; }
+    Atomics.wait(tick, 0, 0, 25);
+  }
 }
 
 // workDir is the working directory of the running pane.
