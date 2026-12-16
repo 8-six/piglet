@@ -60,7 +60,7 @@
           "type": "array",
           "items": { "type": "string" },
           "default": [],
-          "description": "Tools never pruned, added to the built-in protected list (agent, ask, edit, goal, write, todo, compressor)."
+          "description": "Tools never pruned, added to the built-in protected list (agent, ask, edit, goal, write, todo, compress)."
         },
         "paths": {
           "type": "array",
@@ -127,7 +127,7 @@
         "enabled": {
           "type": "boolean",
           "default": false,
-          "description": "Offer the compressor tool and compression nudges to the model."
+          "description": "Offer the compress tool and compression nudges to the model."
         }
       }
     }
