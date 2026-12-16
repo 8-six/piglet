@@ -18,6 +18,7 @@ import (
 	"time"
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
+	"gopkg.in/yaml.v3"
 )
 
 // Prefix starts the id of every theme this extension registers.
@@ -40,10 +41,10 @@ const (
 
 // scheme is one embedded Base24 scheme.
 type scheme struct {
-	Name    string            `json:"name"`
-	Author  string            `json:"author"`
-	Variant string            `json:"variant"`
-	Palette map[string]string `json:"palette"`
+	Name    string            `yaml:"name"`
+	Author  string            `yaml:"author"`
+	Variant string            `yaml:"variant"`
+	Palette map[string]string `yaml:"palette"`
 }
 
 // colours holds the colours the roles are built from.
@@ -366,7 +367,7 @@ type file struct {
 // Write puts one JSON file per theme and the index into dir, touching only files whose content changed, and returns the
 // theme file paths in picker order.
 func Write(dir string, themes []Theme) ([]string, error) {
-	err := os.MkdirAll(dir, dirMode) //nolint:gosec // the extension's own directory
+	err := os.MkdirAll(dir, dirMode)
 	if err != nil {
 		return nil, fmt.Errorf("create %s: %w", dir, err)
 	}
@@ -428,7 +429,7 @@ func writeIfChanged(target string, data []byte) error {
 
 	tmp := target + ".tmp"
 
-	err = os.WriteFile(tmp, data, fileMode) //nolint:gosec // the extension's own file
+	err = os.WriteFile(tmp, data, fileMode)
 	if err != nil {
 		return fmt.Errorf("write %s: %w", tmp, err)
 	}
@@ -488,7 +489,7 @@ func Themes() ([]Theme, []error) {
 
 		var raw scheme
 
-		err = json.Unmarshal(data, &raw)
+		err = yaml.Unmarshal(data, &raw)
 		if err != nil {
 			errs = append(errs, fmt.Errorf("parse scheme %s: %w", stem, err))
 
