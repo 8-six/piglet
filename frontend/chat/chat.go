@@ -16,13 +16,13 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/dialog"
-	"github.com/8-six/pig-crush/frontend/editor"
-	"github.com/8-six/pig-crush/frontend/format"
-	"github.com/8-six/pig-crush/frontend/skills"
-	"github.com/8-six/pig-crush/frontend/states"
-	"github.com/8-six/pig-crush/frontend/style"
-	"github.com/8-six/pig-crush/frontend/truncate"
+	"github.com/8-six/truffle/frontend/dialog"
+	"github.com/8-six/truffle/frontend/editor"
+	"github.com/8-six/truffle/frontend/format"
+	"github.com/8-six/truffle/frontend/skills"
+	"github.com/8-six/truffle/frontend/states"
+	"github.com/8-six/truffle/frontend/style"
+	"github.com/8-six/truffle/frontend/truncate"
 )
 
 // entry is one node of the transcript with its rendering at the width it was last drawn at.
@@ -1190,7 +1190,7 @@ const (
 	toolEdit  = "edit"
 	toolWrite = "write"
 
-	// toolCompress is the crush-cache-aware-prune tool that replaces earlier tool outputs with a summary.
+	// toolCompress is the pig-prune tool that replaces earlier tool outputs with a summary.
 	toolCompress = "compressor"
 )
 
@@ -1642,7 +1642,7 @@ func (c *Chat) toolIcon(card fe.ToolCard) string {
 	return c.palette.Fg(spec.Token, spec.Glyph)
 }
 
-// toolBody is the rows as plain text: the result a tool's renderer drew (the crush extension's bodies) when there is
+// toolBody is the rows as plain text: the result a tool's renderer drew (truffle-core's bodies) when there is
 // one, else PiG's output. Tabs and carriage returns are resolved and no trailing blank row is kept.
 func toolBody(card fe.ToolCard) []string {
 	result := card.Result

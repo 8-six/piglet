@@ -1,0 +1,33 @@
+{
+  "name": "@8-six/pig-base24",
+  "version": "0.1.0",
+  "description": "Every Base24 scheme of tinted-theming/schemes as a PiG theme, with contrast kept readable.",
+  "keywords": [
+    "pig-package",
+    "truffle",
+    "themes",
+    "base24"
+  ],
+  "license": "GPL-3.0-only",
+  "author": "Mauricio Braz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8-six/piglet.git",
+    "directory": "components/pig-base24"
+  },
+  "homepage": "https://github.com/8-six/piglet/tree/main/components/pig-base24#readme",
+  "files": [
+    "extensions",
+    "README.md",
+    "LICENSE",
+    "provenance.json"
+  ],
+  "pi": {
+    "extensions": [
+      "extensions/pig-base24"
+    ]
+  },
+  "dependencies": {
+    "@8-six/pig-kit": "0.1.0"
+  }
+}

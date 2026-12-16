@@ -1,4 +1,4 @@
-name: pig-crush
+name: truffle
 description: >
   PiG in the layout of Charm's Crush: chat and sidebar,
   Crush tool cards, questions, to-do list and context screens.
@@ -10,56 +10,56 @@ build:
   targets: [linux/amd64]
 
 packages:
-  crush: local:components/crush
-  crush-question: local:components/crush-question
-  crush-base24: local:components/crush-base24
-  crush-quota: local:components/crush-quota
-  crush-todo: local:components/crush-todo
-  crush-agents: local:components/crush-agents
-  crush-bg-tasks: local:components/crush-bg-tasks
-  crush-claude-agent: local:components/crush-claude-agent
-  crush-cache-aware-prune: local:components/crush-cache-aware-prune
-  crush-goal: local:components/crush-goal
+  truffle-core: local:components/truffle-core
+  pig-question: local:components/pig-question
+  pig-base24: local:components/pig-base24
+  truffle-quota: local:components/truffle-quota
+  pig-todo: local:components/pig-todo
+  pig-agents: local:components/pig-agents
+  pig-background: local:components/pig-background
+  pig-claude-agent: local:components/pig-claude-agent
+  pig-prune: local:components/pig-prune
+  pig-goal: local:components/pig-goal
 
 extensions:
-  - name: crush
-    origins: [package:crush]
+  - name: truffle-core
+    origins: [package:truffle-core]
     tools: []
 
-  - name: crush-question
-    origins: [package:crush-question]
+  - name: pig-question
+    origins: [package:pig-question]
     tools: [ask]
 
-  - name: crush-base24
-    origins: [package:crush-base24]
+  - name: pig-base24
+    origins: [package:pig-base24]
     tools: []
 
-  - name: crush-quota
-    origins: [package:crush-quota]
+  - name: truffle-quota
+    origins: [package:truffle-quota]
     tools: []
 
-  - name: crush-todo
-    origins: [package:crush-todo]
+  - name: pig-todo
+    origins: [package:pig-todo]
     tools: [todo]
 
-  - name: crush-agents
-    origins: [package:crush-agents]
+  - name: pig-agents
+    origins: [package:pig-agents]
     tools: [agent]
 
-  - name: crush-bg-tasks
-    origins: [package:crush-bg-tasks]
+  - name: pig-background
+    origins: [package:pig-background]
     tools: [bash]
 
-  - name: crush-claude-agent
-    origins: [package:crush-claude-agent]
+  - name: pig-claude-agent
+    origins: [package:pig-claude-agent]
     tools: []
 
-  - name: crush-cache-aware-prune
-    origins: [package:crush-cache-aware-prune]
+  - name: pig-prune
+    origins: [package:pig-prune]
     tools: [compressor]
 
-  - name: crush-goal
-    origins: [package:crush-goal]
+  - name: pig-goal
+    origins: [package:pig-goal]
     tools: [goal]
 
   # Keeps MCP tools in the tool registry: a Piglet with an extensions list removes them without this entry.

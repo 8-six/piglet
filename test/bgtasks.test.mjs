@@ -10,10 +10,10 @@ import { binary, use, tmux, type, enter, key, screen, rows, sleep, has, rowOf, u
 let session = '';
 let dir = '';
 
-// start opens pig-crush in a fresh temporary home.
+// start opens truffle in a fresh temporary home.
 function start(width, height) {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   const env = {

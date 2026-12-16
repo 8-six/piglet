@@ -12,8 +12,8 @@ let session = '';
 let dir = '';
 
 function start(width, height, makeLive) {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   const env = {
@@ -23,7 +23,7 @@ function start(width, height, makeLive) {
     ...goCaches(),
   };
   writeFileSync(join(dir, 'live.json'), JSON.stringify(makeLive(dir)));
-  env.PIG_CRUSH_LIVE_FILE = join(dir, 'live.json');
+  env.TRUFFLE_LIVE_FILE = join(dir, 'live.json');
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
   tmux('new-session', '-d', '-s', session, '-x', String(width), '-y', String(height), '-c', join(dir, 'work'),
@@ -56,7 +56,7 @@ const live = (at) => ({
     ],
   },
   settingsTabs: [{
-    id: 'crush-cache-aware-prune', title: 'Pruning', order: 10, file: join(at, 'prune.json'), note: 'Saved to the file.',
+    id: 'pig-prune', title: 'Pruning', order: 10, file: join(at, 'prune.json'), note: 'Saved to the file.',
     groups: [
       {
         title: 'Pruning',
@@ -132,7 +132,7 @@ describe('pruning (live file fixture)', () => {
     await until('the composer takes text', has('still typing'));
   });
 
-  it('draws the Pruning page after Crush and writes its fields to the file', async () => {
+  it('draws the Pruning page after Truffle and writes its fields to the file', async () => {
     start(140, 50, live);
     await until('the prune line', () => screen().includes('Prune saved'), 60_000);
     type('/settings');

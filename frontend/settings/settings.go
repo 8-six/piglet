@@ -1,4 +1,4 @@
-// Package settings reads pig-crush's own settings file, <agentDir>/pig-crush/settings.json.
+// Package settings reads truffle's own settings file, <agentDir>/truffle/settings.json.
 package settings
 
 import (
@@ -13,8 +13,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/8-six/pig-crush/frontend/format"
-	"github.com/8-six/pig-crush/frontend/working"
+	"github.com/8-six/truffle/frontend/format"
+	"github.com/8-six/truffle/frontend/working"
 )
 
 // Defaults of the rows and times a setting leaves unset.
@@ -51,7 +51,7 @@ type Settings struct {
 	HelpStatus *bool `json:"helpStatus,omitempty"`
 	// ToastSeconds is how long a notice stays over the help row.
 	ToastSeconds int `json:"toastSeconds,omitempty"`
-	// GitSeconds is how often the crush extension looks at the working tree; only the extension reads it.
+	// GitSeconds is how often truffle-core looks at the working tree; only the extension reads it.
 	GitSeconds int `json:"gitSeconds,omitempty"`
 	// WorkingAnimation is the preset of the indicator shown while PiG works; "" is shimmer.
 	WorkingAnimation string `json:"workingAnimation,omitempty"`
@@ -69,7 +69,7 @@ type Settings struct {
 	ToolBlocks string `json:"toolBlocks,omitempty"`
 	// ContextGrid is "blocks" (also ""), "compact" or "off".
 	ContextGrid string `json:"contextGrid,omitempty"`
-	// QuotaFetch lets the crush extension's quota package ask a provider for its quota; off unless the file turns it
+	// QuotaFetch lets truffle-core's quota package ask a provider for its quota; off unless the file turns it
 	// on.
 	QuotaFetch *bool `json:"quotaFetch,omitempty"`
 	// QuotaOpenRouter enables OpenRouter quota requests.
@@ -130,7 +130,7 @@ func Path(agentDir string) string {
 		return ""
 	}
 
-	return filepath.Join(agentDir, "pig-crush", "settings.json")
+	return filepath.Join(agentDir, "truffle", "settings.json")
 }
 
 // Reader parses the file again only when its time or size changed. The zero value is ready.
@@ -159,7 +159,7 @@ func (r *Reader) Read(path string) (Settings, bool) {
 
 	var next Settings
 
-	data, err := os.ReadFile(path) //nolint:gosec // pig-crush's own settings file
+	data, err := os.ReadFile(path) //nolint:gosec // truffle's own settings file
 	if err == nil {
 		_ = json.Unmarshal(data, &next) // malformed input keeps the zero value
 	}
@@ -200,7 +200,7 @@ func Write(path string, s Settings) error {
 func Load(path string) Settings {
 	var s Settings
 
-	data, err := os.ReadFile(path) //nolint:gosec // pig-crush's own settings file
+	data, err := os.ReadFile(path) //nolint:gosec // truffle's own settings file
 	if err == nil {
 		_ = json.Unmarshal(data, &s) // malformed input keeps the zero value
 	}
@@ -1103,7 +1103,7 @@ func numberSpec(
 	}
 }
 
-// DefaultGitSeconds is how often the crush extension looks at the working tree unless told otherwise.
+// DefaultGitSeconds is how often truffle-core looks at the working tree unless told otherwise.
 const DefaultGitSeconds = 3
 
 func boolSpec(id, label string, get func(Settings) bool, set func(*Settings, *bool)) Spec {
@@ -1133,12 +1133,12 @@ func number(value string, fallback int) int {
 	return n
 }
 
-// Tab names of the settings dialog; PiG's own settings fall into the first three, pig-crush's own go in the last.
+// Tab names of the settings dialog; PiG's own settings fall into the first three, truffle's own go in the last.
 const (
 	TabGeneral = "General"
 	TabDisplay = "Display"
 	TabImages  = "Images"
-	TabCrush   = "Crush"
+	TabTruffle = "Truffle"
 )
 
 //nolint:gochecknoglobals // PiG 0.9.5's setting ids by tab; an id that is not listed is General

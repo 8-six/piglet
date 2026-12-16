@@ -1,4 +1,4 @@
-// ask e2e: drives the built pig-crush binary in tmux; the faux provider calls the tool with `Run: ext tool`.
+// ask e2e: drives the built truffle binary in tmux; the faux provider calls the tool with `Run: ext tool`.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { execFileSync } from 'node:child_process';
@@ -19,8 +19,8 @@ const dialogText = () => {
 const colored = () => tmux('capture-pane', '-p', '-e', '-t', session);
 
 function start(width, height) {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   const env = {

@@ -1,4 +1,4 @@
-// Lists and scrollbars e2e: drives the built pig-crush binary in tmux with PiG's faux provider.
+// Lists and scrollbars e2e: drives the built truffle binary in tmux with PiG's faux provider.
 
 import assert from 'node:assert/strict';
 import { after, afterEach, describe, it } from 'node:test';
@@ -12,13 +12,13 @@ let session = '';
 let dir = '';
 
 function start(width, height, { settings, live } = {}) {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   if (settings) {
-    mkdirSync(join(dir, 'agent', 'pig-crush'));
-    writeFileSync(join(dir, 'agent', 'pig-crush', 'settings.json'), JSON.stringify(settings));
+    mkdirSync(join(dir, 'agent', 'truffle'));
+    writeFileSync(join(dir, 'agent', 'truffle', 'settings.json'), JSON.stringify(settings));
   }
   const env = {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
@@ -28,7 +28,7 @@ function start(width, height, { settings, live } = {}) {
   };
   if (live) {
     writeFileSync(join(dir, 'live.json'), JSON.stringify(live));
-    env.PIG_CRUSH_LIVE_FILE = join(dir, 'live.json');
+    env.TRUFFLE_LIVE_FILE = join(dir, 'live.json');
   }
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);

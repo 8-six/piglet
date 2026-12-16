@@ -1,4 +1,4 @@
-// Package format is the one place Crush formats numbers, sizes, durations, percentages and speeds. Every screen
+// Package format is the one place the frontend formats numbers, sizes, durations, percentages and speeds. Every screen
 // calls these functions so one value reads the same everywhere.
 package format
 

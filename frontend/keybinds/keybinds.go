@@ -6,10 +6,10 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/dialog"
-	"github.com/8-six/pig-crush/frontend/editor"
-	"github.com/8-six/pig-crush/frontend/keys"
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/dialog"
+	"github.com/8-six/truffle/frontend/editor"
+	"github.com/8-six/truffle/frontend/keys"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 const (
@@ -227,7 +227,7 @@ const (
 var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	{Category: CategoryOverlays, Keys: "ctrl+p", Desc: "commands", ID: BindCommands},
 	{Category: CategoryOverlays, Keys: "ctrl+l", Desc: "model", ID: BindModel},
-	{Category: CategoryOverlays, Keys: "ctrl+,", Desc: "Crush settings (tabbed, Crush tab first)", ID: BindSettings},
+	{Category: CategoryOverlays, Keys: "ctrl+,", Desc: "Truffle settings (tabbed, Truffle tab first)", ID: BindSettings},
 	{Category: CategoryOverlays, Keys: "alt+a", Desc: "cycle the agent mode"},
 	{
 		Category: CategoryOverlays, Keys: "ctrl+shift+j",

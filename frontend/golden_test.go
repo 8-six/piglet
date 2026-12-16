@@ -11,12 +11,12 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/chat"
-	"github.com/8-six/pig-crush/frontend/ctxwindow"
-	"github.com/8-six/pig-crush/frontend/dialog"
-	"github.com/8-six/pig-crush/frontend/quota"
-	"github.com/8-six/pig-crush/frontend/sidebar"
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/chat"
+	"github.com/8-six/truffle/frontend/ctxwindow"
+	"github.com/8-six/truffle/frontend/dialog"
+	"github.com/8-six/truffle/frontend/quota"
+	"github.com/8-six/truffle/frontend/sidebar"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 var updateGolden = flag.Bool("update", false, "rewrite golden files") //nolint:gochecknoglobals // test flag

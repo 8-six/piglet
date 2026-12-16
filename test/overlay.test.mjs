@@ -1,5 +1,5 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
-// Overlay e2e: drives the built pig-crush binary in tmux with PiG's faux provider.
+// Overlay e2e: drives the built truffle binary in tmux with PiG's faux provider.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,8 +11,8 @@ let session = '';
 let dir = '';
 
 function start(width, height) {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   const env = {
@@ -30,7 +30,7 @@ function start(width, height) {
 const styled = () => tmux('capture-pane', '-e', '-p', '-t', session).split('\n');
 // The row painted with a background inside a dialog is the picked one.
 const pickedRow = () => styled().findIndex((row) => /│\x1b\[38;2;[0-9;]+m\x1b\[48;2;/.test(row));
-const settingsFile = () => join(dir, 'agent', 'pig-crush', 'settings.json');
+const settingsFile = () => join(dir, 'agent', 'truffle', 'settings.json');
 
 async function open(width = 140, height = 40) {
   start(width, height);
@@ -85,15 +85,15 @@ describe('settings dialog', () => {
   afterEach(stop);
 
   it('shows tabs and switches them with tab', async () => {
-    await until('tab labels', () => ['General', 'Crush'].every((label) => screen().includes(label)));
+    await until('tab labels', () => ['General', 'Truffle'].every((label) => screen().includes(label)));
     for (let i = 0; i < 3; i += 1) key('Tab');
-    await until('the Crush tab', () => screen().includes('Tool card lines'), 5_000);
+    await until('the Truffle tab', () => screen().includes('Tool card lines'), 5_000);
   });
 
   it('cycles a bool, marks a modified value and resets it', async () => {
-    for (let i = 0; i < 3; i += 1) key('Tab'); // General, Display, Images, then Crush; Pruning comes after it
+    for (let i = 0; i < 3; i += 1) key('Tab'); // General, Display, Images, then Truffle; Pruning comes after it
     await sleep(300);
-    await until('pig-crush rows', has('Git status marks'));
+    await until('truffle rows', has('Git status marks'));
     assert.ok(rows().some((row) => row.includes('Git status marks') && !row.includes(' *')), screen());
     for (let i = 0; i < 4; i += 1) csi('\x1b[1;1:1B');
     await sleep(200);
@@ -106,9 +106,9 @@ describe('settings dialog', () => {
   });
 
   it('types a number and rejects a bad one', async () => {
-    for (let i = 0; i < 3; i += 1) key('Tab'); // General, Display, Images, then Crush; Pruning comes after it
+    for (let i = 0; i < 3; i += 1) key('Tab'); // General, Display, Images, then Truffle; Pruning comes after it
     await sleep(300);
-    await until('pig-crush rows', has('Tool card lines'));
+    await until('truffle rows', has('Tool card lines'));
     enter();
     type('25');
     await until('the input', () => rows().some((row) => row.includes('Tool card lines') && row.includes('25')));
@@ -123,9 +123,9 @@ describe('settings dialog', () => {
   });
 
   it('steps a fixed number list on one Right press', async () => {
-    for (let i = 0; i < 3; i += 1) key('Tab'); // General, Display, Images, then Crush
+    for (let i = 0; i < 3; i += 1) key('Tab'); // General, Display, Images, then Truffle
     await sleep(300);
-    await until('pig-crush rows', has('Tool card lines'));
+    await until('truffle rows', has('Tool card lines'));
     assert.ok(rows().some((row) => row.includes('Tool card lines') && row.includes('10 lines')), screen());
     csi('\x1b[1;1:1C');
     await until('the next step', () => rows().some((row) => row.includes('Tool card lines') && row.includes('15 lines')));
@@ -139,7 +139,7 @@ describe('settings dialog', () => {
 
     const tabs = [
       ['General', 'Auto-compact'], ['Display', 'Show hardware cursor'], ['Images', 'Auto-resize images'],
-      ['Crush', 'Tool card lines'], ['Pruning', 'Repeated calls'], ['Permissions', 'Permission rules'],
+      ['Truffle', 'Tool card lines'], ['Pruning', 'Repeated calls'], ['Permissions', 'Permission rules'],
       ['Agents', 'Start in mode'], ['Goal', 'Objective length'],
       ['Background tasks', 'Foreground timeout'], ['Claude Code', 'Metered 1M context'],
     ];
@@ -172,7 +172,7 @@ describe('settings dialog', () => {
 
       if (name === 'Permissions') {
         const wanted = `Check each tool call against the rules. Saved to ` +
-          `${join(dir, 'agent', 'pig-crush', 'permissions.json')}. Rules go in its "permission" map, in pigpen's ` +
+          `${join(dir, 'agent', 'pig-agents', 'permissions.json')}. Rules go in its "permission" map, in pigpen's ` +
           `format: a tool, or a tool with`;
         const compact = (s) => s.replaceAll(/\s+/g, '');
         assert.ok(compact(dialogText()).includes(compact(wanted)),

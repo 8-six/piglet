@@ -5,7 +5,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 func TestHelpers(t *testing.T) {
@@ -21,7 +21,7 @@ func TestHelpers(t *testing.T) {
 		t.Fatalf("Path = %q", got)
 	}
 
-	if got := Path("~/Projects/github/8-six/pig-crush", 25); got != "~/Projects/…/pig-crush" {
+	if got := Path("~/Projects/github/8-six/truffle", 25); got != "~/Projects/…/truffle" {
 		t.Fatalf("home Path = %q", got)
 	}
 

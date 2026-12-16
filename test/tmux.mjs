@@ -1,4 +1,4 @@
-// Shared e2e helpers: drive one pig-crush pane in tmux and read it back. Each test file starts its own pane and hands
+// Shared e2e helpers: drive one truffle pane in tmux and read it back. Each test file starts its own pane and hands
 // its session name and work directory to use() before the first helper call.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -7,8 +7,8 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { startMockProvider } from './mock_provider.mjs';
 
-export const binary = process.env.PIG_CRUSH_BINARY;
-if (!binary) throw new Error('PIG_CRUSH_BINARY must name the built pig-crush binary (just test-e2e sets it)');
+export const binary = process.env.TRUFFLE_BINARY;
+if (!binary) throw new Error('TRUFFLE_BINARY must name the built truffle binary (just test-e2e sets it)');
 
 let session = '';
 let dir = '';
@@ -34,8 +34,8 @@ export const rowOf = (text) => rows().findIndex((row) => row.includes(text)) + 1
 // primary is the dark theme's primary colour as an SGR truecolor argument.
 export const primary = [0xa7, 0x98, 0xd7].join(';');
 
-// The crush extension's live files under the pane's agent directory.
-export const liveDir = () => join(dir, 'agent', 'pig-crush', 'live');
+// The truffle-core extension's live files under the pane's agent directory.
+export const liveDir = () => join(dir, 'agent', 'truffle', 'live');
 export const liveFiles = () => (existsSync(liveDir()) ? readdirSync(liveDir()).filter((name) => name.endsWith('.json')) : []);
 export const liveState = () => JSON.parse(readFileSync(join(liveDir(), liveFiles()[0]), 'utf8'));
 
@@ -54,7 +54,7 @@ export function goCaches() {
 }
 
 // stopSession kills the pane and keeps its files, for a restart in the same directory. It returns once the pane's
-// process has exited: pig-crush still writes its live files while it shuts down, so removing the directory before
+// process has exited: truffle still writes its live files while it shuts down, so removing the directory before
 // that races with those writes and fails with ENOTEMPTY.
 export function stopSession() {
   let pid = 0;
@@ -92,16 +92,16 @@ export function stop() {
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
 
-// startMock launches pig-crush in a fresh temp HOME against an OpenAI-compatible mock provider (see
+// startMock launches truffle in a fresh temp HOME against an OpenAI-compatible mock provider (see
 // ./mock_provider.mjs) configured in the agent's models.json. It returns the mock handle, whose close() the test
-// calls after stop(). Settings, when given, are written to pig-crush's settings file; theme defaults to dark.
+// calls after stop(). Settings, when given, are written to truffle's settings file; theme defaults to dark.
 export async function startMock({
   width = 140, height = 40, settings, theme = 'dark', mock, provider = 'mock', model = 'mock-1',
 } = {}) {
   const server = mock ?? (await startMockProvider());
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-mock-'));
-  for (const sub of ['agent', 'agent/pig-crush', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-mock-'));
+  for (const sub of ['agent', 'agent/truffle', 'agent/pig-agents', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme, defaultProjectTrust: 'always' }));
   writeFileSync(join(dir, 'agent', 'models.json'), JSON.stringify({ providers: {
     [provider]: {
@@ -112,7 +112,7 @@ export async function startMock({
       }],
     },
   } }));
-  if (settings) writeFileSync(join(dir, 'agent', 'pig-crush', 'settings.json'), JSON.stringify(settings));
+  if (settings) writeFileSync(join(dir, 'agent', 'truffle', 'settings.json'), JSON.stringify(settings));
   const env = {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), TERM: 'xterm-256color', COLORTERM: 'truecolor',

@@ -12,9 +12,9 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/dialog"
-	"github.com/8-six/pig-crush/frontend/keys"
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/dialog"
+	"github.com/8-six/truffle/frontend/keys"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 const viewPad = 1 // cells between the border and the text
@@ -167,7 +167,7 @@ func Read(path string) (string, error) {
 		return "", errNoPath
 	}
 
-	file, err := os.Open(path) //nolint:gosec // the path PiG gave the crush extension
+	file, err := os.Open(path) //nolint:gosec // the path PiG gave the truffle-core extension
 	if err != nil {
 		return "", fmt.Errorf("read skill: %w", err)
 	}

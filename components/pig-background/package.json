@@ -1,0 +1,33 @@
+{
+  "name": "@8-six/pig-background",
+  "version": "0.1.0",
+  "description": "A bash tool that can run commands in the background, with /bg to send a running command there or stop a job.",
+  "keywords": [
+    "pig-package",
+    "truffle",
+    "bash",
+    "background"
+  ],
+  "license": "GPL-3.0-only",
+  "author": "Mauricio Braz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8-six/piglet.git",
+    "directory": "components/pig-background"
+  },
+  "homepage": "https://github.com/8-six/piglet/tree/main/components/pig-background#readme",
+  "files": [
+    "extensions",
+    "README.md",
+    "LICENSE",
+    "provenance.json"
+  ],
+  "pi": {
+    "extensions": [
+      "extensions/pig-background"
+    ]
+  },
+  "dependencies": {
+    "@8-six/pig-kit": "0.1.0"
+  }
+}

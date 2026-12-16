@@ -8,7 +8,7 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 func TestHeaderDetailsKeepsRestWithLongPath(t *testing.T) {

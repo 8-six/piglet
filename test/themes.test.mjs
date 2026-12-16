@@ -1,4 +1,4 @@
-// Themes e2e: drives the built pig-crush binary in tmux with PiG's faux provider.
+// Themes e2e: drives the built truffle binary in tmux with PiG's faux provider.
 import assert from 'node:assert/strict';
 import { after, afterEach, describe, it } from 'node:test';
 import { execFileSync } from 'node:child_process';
@@ -10,14 +10,14 @@ import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, 
 let session = '';
 let dir = '';
 
-function start(width, height, { theme, crush } = {}) {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+function start(width, height, { theme, settings } = {}) {
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme, defaultProjectTrust: 'always' }));
-  if (crush) {
-    mkdirSync(join(dir, 'agent', 'pig-crush'));
-    writeFileSync(join(dir, 'agent', 'pig-crush', 'settings.json'), JSON.stringify(crush));
+  if (settings) {
+    mkdirSync(join(dir, 'agent', 'truffle'));
+    writeFileSync(join(dir, 'agent', 'truffle', 'settings.json'), JSON.stringify(settings));
   }
   const env = {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
@@ -88,7 +88,7 @@ describe('base24 themes', () => {
   });
 
   it('hides the swatch when themeSwatches is off', async () => {
-    start(140, 40, { theme: 'base24-catppuccin-mocha', crush: { themeSwatches: false } });
+    start(140, 40, { theme: 'base24-catppuccin-mocha', settings: { themeSwatches: false } });
     await openThemePicker();
     const row = rows().find((line) => line.includes('Catppuccin Mocha'));
     assert.ok(row && row.includes('catppuccin'), `no author on the row\n${screen()}`);

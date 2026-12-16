@@ -1,4 +1,4 @@
-module github.com/8-six/pig-crush/frontend
+module github.com/8-six/truffle/frontend
 
 go 1.26.0
 
@@ -38,10 +38,10 @@ require (
 	golang.org/x/text v0.44.0 // indirect
 )
 
-replace github.com/8-six/pig-crush/extensions/crush => ../components/crush/extensions/crush
+replace github.com/8-six/truffle/extensions/truffle-core => ../components/truffle-core/extensions/truffle-core
 
-replace github.com/8-six/pig-crush/extensions/crush-agents => ../components/crush-agents/extensions/crush-agents
+replace github.com/8-six/truffle/extensions/pig-agents => ../components/pig-agents/extensions/pig-agents
 
-replace github.com/8-six/pig-crush/extensions/crush-bg-tasks => ../components/crush-bg-tasks/extensions/crush-bg-tasks
+replace github.com/8-six/truffle/extensions/pig-background => ../components/pig-background/extensions/pig-background
 
-replace github.com/8-six/pig-crush/extensions/crush-kit => ../components/crush-kit
+replace github.com/8-six/truffle/extensions/pig-kit => ../components/pig-kit

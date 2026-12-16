@@ -13,11 +13,11 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/hints"
-	"github.com/8-six/pig-crush/frontend/keys"
-	"github.com/8-six/pig-crush/frontend/states"
-	"github.com/8-six/pig-crush/frontend/style"
-	"github.com/8-six/pig-crush/frontend/truncate"
+	"github.com/8-six/truffle/frontend/hints"
+	"github.com/8-six/truffle/frontend/keys"
+	"github.com/8-six/truffle/frontend/states"
+	"github.com/8-six/truffle/frontend/style"
+	"github.com/8-six/truffle/frontend/truncate"
 )
 
 // Choice is a dialog of one filterable list the frontend owns, such as the model overlay.
@@ -863,10 +863,10 @@ func ItemID(item int) string {
 	return strconv.Itoa(item)
 }
 
-// permissionTitle is the selector title crush's permission gate asks with, "Allow bash? git push (rule bash git *)".
+// permissionTitle is the selector title the pig-agents gate asks with, "Allow bash? git push (rule bash git *)".
 var permissionTitle = regexp.MustCompile(`(?s)^Allow (\S+)\? (.*) \(rule (.*)\)$`)
 
-// permission redraws an approval selector of crush's permission gate as Crush's permission dialog: a "Permission
+// permission redraws an approval selector of pig-agents' permission gate as Crush's permission dialog: a "Permission
 // Required" title and the tool, subject and rule as labelled rows above the choices.
 func permission(palette style.Palette, p picker) picker {
 	m := permissionTitle.FindStringSubmatch(p.title)

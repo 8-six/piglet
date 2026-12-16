@@ -1,4 +1,4 @@
-// Prune e2e: drives the built pig-crush binary in tmux; the faux provider calls compressor with `Run: ext tool`.
+// Prune e2e: drives the built truffle binary in tmux; the faux provider calls compressor with `Run: ext tool`.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { execFileSync } from 'node:child_process';
@@ -12,13 +12,13 @@ let dir = '';
 const colored = () => tmux('capture-pane', '-p', '-e', '-t', session);
 
 function start(width, height, flags = '') {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
   if (!dir) {
-    dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+    dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
     for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
     writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
-    mkdirSync(join(dir, 'agent', 'pig-crush'));
-    writeFileSync(join(dir, 'agent', 'pig-crush', 'prune.json'), JSON.stringify({ compress: { enabled: true } }));
+    mkdirSync(join(dir, 'agent', 'pig-prune'), { recursive: true });
+    writeFileSync(join(dir, 'agent', 'pig-prune', 'prune.json'), JSON.stringify({ compress: { enabled: true } }));
     writeFileSync(join(dir, 'work', 'big-one.txt'), bigText('ONE'));
     writeFileSync(join(dir, 'work', 'big-two.txt'), bigText('TWO'));
   }
@@ -36,7 +36,7 @@ function start(width, height, flags = '') {
 
 const compress = (ids, summary) => `Run: ext tool compressor ${JSON.stringify({ tool_call_ids: ids, summary })}`;
 const readFile = (path) => `Run: ext tool read ${JSON.stringify({ path })}`;
-const projectFile = () => join(dir, 'work', '.pi', 'crush-cache-aware-prune.json');
+const projectFile = () => join(dir, 'work', '.pi', 'pig-prune.json');
 
 function bigText(name) {
   return Array.from({ length: 100 }, (_, i) => `${name}-${String(i).padStart(3, '0')} `.padEnd(90, 'x')).join('\n') + `\nEND-${name}\n`;
@@ -97,7 +97,7 @@ describe('prune', () => {
     assert.equal(live.prune.cap.window, 128000);
     assert.equal(live.prune.cap.active, true);
     assert.equal(live.prune.compress.enabled, true);
-    const page = live.settingsTabs.find((tab) => tab.id === 'crush-cache-aware-prune');
+    const page = live.settingsTabs.find((tab) => tab.id === 'pig-prune');
     assert.ok(page, 'the Pruning page is relayed');
     const keys = page.groups.flatMap((group) => group.fields.map((field) => field.key));
     assert.equal(keys.length, 16);

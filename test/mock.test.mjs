@@ -1,4 +1,4 @@
-// Mock provider e2e: drives the built pig-crush binary in tmux against the reusable OpenAI-compatible mock provider
+// Mock provider e2e: drives the built truffle binary in tmux against the reusable OpenAI-compatible mock provider
 // from ./mock_provider.mjs, configured through the agent's models.json. No request leaves the machine.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
@@ -76,7 +76,7 @@ describe('mock provider', () => {
     await until('the finished job card', () => rows().some((row) =>
       row.includes('Bash job') && row.includes('finished (exit 0)')), 30_000);
     await until('the job output in the card', () => screen().includes('bg-done'), 10_000);
-    assert.ok(!screen().includes('[crush-bg-tasks]'), `raw message tag shows\n${screen()}`);
+    assert.ok(!screen().includes('[pig-background]'), `raw message tag shows\n${screen()}`);
   });
 });
 

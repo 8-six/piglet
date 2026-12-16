@@ -1,4 +1,4 @@
-# pig-crush
+# truffle
 
 [PiG](https://github.com/Pi-in-Go/PiG) in the layout of [Charm's Crush](https://github.com/charmbracelet/crush): chat
 with Crush's message and tool cards on the left, a sidebar on the right (logo, path, context, speed and cache, cost,
@@ -14,21 +14,27 @@ Go module in `extensions/<name>/`), so each one also installs on its own with `p
 Piglets under `piglets/` and stages them before a build, because PiG refuses a `local:` path that leaves the Piglet's
 folder; this repository has one Piglet, so `piglet.yaml` stays at the root and needs no staging.
 
-| Package                                                                   | Tools        | What it adds                                                                                         |
-| ------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------- |
-| [`crush`](components/crush/README.md)                                     | none         | Crush tool cards, the live file the frontend reads, the context and cost reports, the settings relay |
-| [`crush-agents`](components/crush-agents/README.md)                       | `agent`      | agent modes, subagents, worktrees and the single permission gate                                     |
-| [`crush-question`](components/crush-question/README.md)                   | `ask`        | structured questions in a docked panel                                                               |
-| [`crush-base24`](components/crush-base24/README.md)                       | none         | the Base24 themes                                                                                    |
-| [`crush-bg-tasks`](components/crush-bg-tasks/README.md)                   | `bash`       | background bash jobs and `/bg`                                                                       |
-| [`crush-cache-aware-prune`](components/crush-cache-aware-prune/README.md) | `compressor` | cache-aware pruning of stale tool output                                                             |
-| [`crush-goal`](components/crush-goal/README.md)                           | `goal`       | `/goal` with turn and token budgets                                                                  |
-| [`crush-claude-agent`](components/crush-claude-agent/README.md)           | none         | the `claude` provider through Claude Code                                                            |
-| [`crush-quota`](components/crush-quota/README.md)                         | none         | plan usage from the providers' usage endpoints                                                       |
-| [`crush-todo`](components/crush-todo/README.md)                           | `todo`       | the to-do list                                                                                       |
+| Package                                                     | Tools        | What it adds                                                                                         |
+| ----------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------- |
+| [`truffle-core`](components/truffle-core/README.md)         | none         | Crush tool cards, the live file the frontend reads, the context and cost reports, the settings relay |
+| [`pig-agents`](components/pig-agents/README.md)             | `agent`      | agent modes, subagents, worktrees and the single permission gate                                     |
+| [`pig-question`](components/pig-question/README.md)         | `ask`        | structured questions in a docked panel                                                               |
+| [`pig-base24`](components/pig-base24/README.md)             | none         | the Base24 themes                                                                                    |
+| [`pig-background`](components/pig-background/README.md)     | `bash`       | background bash jobs and `/bg`                                                                       |
+| [`pig-prune`](components/pig-prune/README.md)               | `compressor` | cache-aware pruning of stale tool output                                                             |
+| [`pig-goal`](components/pig-goal/README.md)                 | `goal`       | `/goal` with turn and token budgets                                                                  |
+| [`pig-claude-agent`](components/pig-claude-agent/README.md) | none         | the `claude` provider through Claude Code                                                            |
+| [`truffle-quota`](components/truffle-quota/README.md)       | none         | plan usage from the providers' usage endpoints                                                       |
+| [`pig-todo`](components/pig-todo/README.md)                 | `todo`       | the to-do list                                                                                       |
 
-[`crush-kit`](components/crush-kit/README.md) is a Go library, not an extension: the helpers the extensions share (row
-text, Crush cards, the settings page and its announcer, typed reads of loose JSON values, and the test host).
+Names say where a Package runs. A `pig-` Package works in plain PiG too (`pig -e components/<name>/extensions/<name>`):
+its tools, cards, dialogs and widgets use only PiG's public extension API, and its state lives in
+`<agent dir>/<package name>/`. A `truffle-` Package only makes sense inside Truffle: `truffle-core` feeds the frontend's
+sidebar and settings dialog, and `truffle-quota` publishes plan usage that only the frontend shows. `pig-background` is
+not called `pig-bg-tasks` because the PiG catalog already has a Package of that name.
+
+[`pig-kit`](components/pig-kit/README.md) is a Go library, not an extension: the helpers the extensions share (row text,
+Crush cards, the settings page and its announcer, typed reads of loose JSON values, and the test host).
 
 Linux amd64 only. Built on PiG 0.9.5 (pinned in `.github/actions/setup/action.yml`). Crush is a visual and behavioural
 reference only; no Crush code is used.
@@ -36,7 +42,7 @@ reference only; no Crush code is used.
 ## Build and run
 
 - The recipes use the `pig` on your `$PATH`; install the PiG release from its GitHub releases page.
-- `just build` builds the Binary into `dist/pig-crush`.
+- `just build` builds the Binary into `dist/truffle`.
 - `just run` builds and starts it.
 
 Needs Go, `just`, `uv` (for the Markdown formatter) and, for the checks, `golangci-lint` and `node` with `tmux`.
@@ -70,7 +76,7 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
 - The slash autocomplete list opens above the editor, over the bottom of the chat, at most eight rows tall.
 - A click on a tool card header expands its output; `space` does it for the clicked card while the editor is empty.
 - Extra shortcuts, which need the kitty keyboard protocol (a terminal without it has the slash commands): `ctrl+,` opens
-  the tabbed settings dialog on its Crush tab and `ctrl+shift+j` the frontend's session list (not `/resume`).
+  the tabbed settings dialog on its Truffle tab and `ctrl+shift+j` the frontend's session list (not `/resume`).
   `ctrl+shift+s` focuses the sidebar, keeping its scrollbar visible and scrolling it with the arrow keys, `j`/`k`,
   `pgup`/`pgdn` and `home`/`end` (`esc` leaves). They are not listed in the help row. PiG's own overlays (its settings,
   tree, thinking and model selectors) cannot be opened by an extension, and `Env.Send` leaves such an overlay without
@@ -96,11 +102,11 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
 - Overlays (PiG's selectors and settings, the skill viewer) share one key decoder and keymap: `up`/`down`,
   `pgup`/`pgdn`, `home`/`end`, `enter`, `esc`, `tab`/`shift+tab`, `left`/`right`; the wheel scrolls them wherever the
   pointer is. Text inputs take word moves, `ctrl+u`, `ctrl+w`, `shift` selection, `ctrl+c` and `ctrl+x`.
-- `/settings` shows ten tabs: General, Display, Images, Crush, Pruning, Permissions, Agents, Goal, Background tasks and
-  Claude Code. `tab`/`shift+tab` switches tabs and typing filters the rows. While the filter is empty, on pig-crush's
+- `/settings` shows ten tabs: General, Display, Images, Truffle, Pruning, Permissions, Agents, Goal, Background tasks
+  and Claude Code. `tab`/`shift+tab` switches tabs and typing filters the rows. While the filter is empty, on truffle's
   and the extensions' pages `left`/`right` step a value, `space` toggles a boolean, `enter` toggles a boolean or opens
   the input of a number or text, and `ctrl+r` resets a row; changed rows show `*` and each change is written to that
-  tab's file at once (`settings.json` for the Crush tab). On PiG's rows `enter` opens a submenu or changes the value.
+  tab's file at once (`settings.json` for the Truffle tab). On PiG's rows `enter` opens a submenu or changes the value.
 - In the composer `shift+arrows`, `shift+home`/`end` and `ctrl+shift+arrows` select; typing replaces the selection,
   `ctrl+c` copies and `ctrl+x` cuts it.
 - The question dialog (`ask`) takes `up` and `down` to move, `enter` to choose, `tab` for the next question, `esc` to
@@ -121,15 +127,15 @@ while the composer takes input.
 ## Settings and live file
 
 Colours follow the PiG theme. PiG's own settings live in PiG's agent directory (`PIG_CODING_AGENT_DIR` overrides it);
-PiG 0.9.5 lets an extension add no rows or tabs to its `/settings`, so the frontend draws pig-crush's own settings as
-the `Crush` tab of `/settings`, opened directly with `ctrl+,` (kitty protocol), and each extension's page after it. They
-are stored in `<agent dir>/pig-crush/settings.json` (each extension page in its own file), which can also be edited by
+PiG 0.9.5 lets an extension add no rows or tabs to its `/settings`, so the frontend draws truffle's own settings as the
+`Truffle` tab of `/settings`, opened directly with `ctrl+,` (kitty protocol), and each extension's page after it. They
+are stored in `<agent dir>/truffle/settings.json` (each extension page in its own file), which can also be edited by
 hand; the frontend rereads them every half second, so a change shows at once. A missing file, a missing key or a zero
-value is the default, which is how pig-crush looked before the file existed.
+value is the default, which is how truffle looked before the file existed.
 
 - `toolLines`: rows of a tool card shown before it collapses. Default 10; the picker steps 5, 10, 15, 20, 30.
 - `thinkingLines`: rows of a thinking box shown before it collapses. Default 10; same steps.
-- `sidebarWidth`: the sidebar's width in cells, 24 to 60. Default 40; steps of 2 in the Crush tab, applied live. The
+- `sidebarWidth`: the sidebar's width in cells, 24 to 60. Default 40; steps of 2 in the Truffle tab, applied live. The
   sidebar gives way to the compact header when it would leave the chat under 60 columns.
 - `sidebar`: `auto` shows the sidebar when the terminal is at least 120x30; `never` always uses the compact header.
   Default `auto`.
@@ -137,7 +143,7 @@ value is the default, which is how pig-crush looked before the file existed.
 - `helpStatus`: extension statuses (plan usage) in the help row. Default `true`.
 - `toastSeconds`: how long a notice such as `✓ Copied to clipboard` stays over the help row. Default 3; steps 2, 3, 5,
   10, 30.
-- `gitSeconds`: how often the `crush` extension looks at the working tree. Default 3; steps 1, 3, 5, 10, 30.
+- `gitSeconds`: how often the `truffle-core` extension looks at the working tree. Default 3; steps 1, 3, 5, 10, 30.
 - `workingAnimation`: the indicator under the last chat message while PiG works. One of `shimmer` (default), `waves`,
   `dna`, `cylon`, `snake`, `dots`, `pulse` or `none`; the picker steps through them. It runs only while PiG works.
 - `sidebarContrast`: `dim` (default) paints the sidebar close to the background, `normal` at full contrast. Hovered and
@@ -156,20 +162,20 @@ value is the default, which is how pig-crush looked before the file existed.
   the theme picker. Default `true`; off keeps the author only.
 - `contextGrid`: `blocks` (default) draws the Context overlay's grid three rows tall across the available width,
   `compact` one row, `off` no grid and no map, only the table; `z` zooms the grid to six rows and hides the map.
-- `workingLabel`: the indicator's text. Default `Working`; in the Crush tab press `enter` to open its text input, type
+- `workingLabel`: the indicator's text. Default `Working`; in the Truffle tab press `enter` to open its text input, type
   the label and press `enter` (empty restores the default).
 
 Left out on purpose: the compact breakpoints (a smaller terminal needs the compact layout), mouse capture (the
 selection, copy and hover features all rest on it), the native clipboard fallback (it only runs when `wl-copy` or
 `xclip` exists) and the scrollbar auto-hide.
 
-The sidebar's LSP, MCP, skill, Goal and Agents sections, and the help row's quota chip, read a live file the `crush`
-extension writes and refreshes: `<agent dir>/pig-crush/live/<hash of the session file>.json`, removed when the session
-ends. Its `stats` object (output speed samples, cache read, write and new tokens, end of the last message) feeds the
-SPEED and CACHE columns of the sidebar's usage block. Its `context` object (model, window, used, buffer, categories with
-children and a capped preview of five items of 400 characters each) feeds the Context overlay; the extension rewrites it
-on turn end, message end, compaction and model change. `PIG_CRUSH_LIVE_FILE` points the sidebar at another file; the
-end-to-end tests use it for fixtures. Sections without data read `None`.
+The sidebar's LSP, MCP, skill, Goal and Agents sections, and the help row's quota chip, read a live file the
+`truffle-core` extension writes and refreshes: `<agent dir>/truffle/live/<hash of the session file>.json`, removed when
+the session ends. Its `stats` object (output speed samples, cache read, write and new tokens, end of the last message)
+feeds the SPEED and CACHE columns of the sidebar's usage block. Its `context` object (model, window, used, buffer,
+categories with children and a capped preview of five items of 400 characters each) feeds the Context overlay; the
+extension rewrites it on turn end, message end, compaction and model change. `TRUFFLE_LIVE_FILE` points the sidebar at
+another file; the end-to-end tests use it for fixtures. Sections without data read `None`.
 
 ## List navigation
 

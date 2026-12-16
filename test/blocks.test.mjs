@@ -1,5 +1,5 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
-// Composer image blocks, tool blocks and the model overlay e2e: drives the built pig-crush binary in tmux with PiG's faux provider.
+// Composer image blocks, tool blocks and the model overlay e2e: drives the built truffle binary in tmux with PiG's faux provider.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,8 +11,8 @@ let session = '';
 let dir = '';
 
 function start(width, height, { settings, live, thinking, history } = {}) {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   if (thinking) {
@@ -24,8 +24,8 @@ function start(width, height, { settings, live, thinking, history } = {}) {
     } } }));
   }
   if (settings) {
-    mkdirSync(join(dir, 'agent', 'pig-crush'));
-    writeFileSync(join(dir, 'agent', 'pig-crush', 'settings.json'), JSON.stringify(settings));
+    mkdirSync(join(dir, 'agent', 'truffle'));
+    writeFileSync(join(dir, 'agent', 'truffle', 'settings.json'), JSON.stringify(settings));
   }
   const env = {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
@@ -43,7 +43,7 @@ function start(width, height, { settings, live, thinking, history } = {}) {
   }
   if (live) {
     writeFileSync(join(dir, 'live.json'), JSON.stringify(live));
-    env.PIG_CRUSH_LIVE_FILE = join(dir, 'live.json');
+    env.TRUFFLE_LIVE_FILE = join(dir, 'live.json');
   }
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -64,7 +64,7 @@ const click = (text) => {
   type(`\x1b[<0;${column};${row}M`);
   type(`\x1b[<0;${column};${row}m`);
 };
-const storedSettings = () => join(dir, 'agent', 'pig-crush', 'settings.json');
+const storedSettings = () => join(dir, 'agent', 'truffle', 'settings.json');
 
 describe('image blocks in the composer', () => {
   afterEach(stop);
@@ -144,9 +144,9 @@ describe('tool blocks', () => {
     await sleep(400);
     enter();
     await until('the settings', has('Settings'));
-    for (let i = 0; i < 3; i += 1) key('Tab'); // General, Display, Images, then Crush; Pruning comes after it
+    for (let i = 0; i < 3; i += 1) key('Tab'); // General, Display, Images, then Truffle; Pruning comes after it
     await sleep(300);
-    await until('pig-crush rows', has('Tool card lines'));
+    await until('truffle rows', has('Tool card lines'));
     type('Tool blocks'); // the filter narrows the list to the row, wherever it sits
     await until('the row', () => !screen().includes('Tool card lines'));
     csi('\x1b[1;1:1B');

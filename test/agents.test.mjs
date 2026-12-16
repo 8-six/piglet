@@ -13,11 +13,11 @@ let dir = '';
 const colored = () => tmux('capture-pane', '-p', '-e', '-t', session).split('\n');
 const sgr = (button, column, row, suffix = 'M') => type(`\x1b[<${button};${column};${row}${suffix}`);
 
-// start opens pig-crush in a fresh temporary home. A live-file fixture replaces the extension's file when makeLive is
+// start opens truffle in a fresh temporary home. A live-file fixture replaces the extension's file when makeLive is
 // given; files are written into the working directory first.
 function start(width, height, { makeLive, files = {} } = {}) {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   for (const [name, text] of Object.entries(files)) writeFileSync(join(dir, 'work', name), text);
@@ -29,7 +29,7 @@ function start(width, height, { makeLive, files = {} } = {}) {
   };
   if (makeLive) {
     writeFileSync(join(dir, 'live.json'), JSON.stringify(makeLive(dir)));
-    env.PIG_CRUSH_LIVE_FILE = join(dir, 'live.json');
+    env.TRUFFLE_LIVE_FILE = join(dir, 'live.json');
   }
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -80,7 +80,7 @@ const live = (at, extra = 0) => ({
     ],
   },
   settingsTabs: [{
-    id: 'crush-agents', title: 'Agents', order: 60, file: join(at, 'agents.json'), note: 'Saved to the file.',
+    id: 'pig-agents', title: 'Agents', order: 60, file: join(at, 'agents.json'), note: 'Saved to the file.',
     groups: [{
       title: 'Subagents',
       fields: [
@@ -200,8 +200,8 @@ describe('agents (the extension)', () => {
     assert.deepEqual(report.modes.map((mode) => mode.name).sort(), ['explore', 'general', 'investigate', 'orchestrate', 'plan', 'research', 'review']);
     assert.equal(report.maxConcurrent, 4);
     const tabs = liveState().settingsTabs ?? [];
-    const permissions = tabs.find((tab) => tab.id === 'crush-permissions');
-    const agents = tabs.find((tab) => tab.id === 'crush-agents');
+    const permissions = tabs.find((tab) => tab.id === 'pig-agents-permissions');
+    const agents = tabs.find((tab) => tab.id === 'pig-agents');
     assert.equal(permissions?.title, 'Permissions');
     assert.equal(permissions?.order, 45);
     assert.equal(agents?.title, 'Agents');

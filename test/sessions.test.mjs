@@ -1,4 +1,4 @@
-// Own session list e2e: drives the built pig-crush binary in tmux against the mock provider.
+// Own session list e2e: drives the built truffle binary in tmux against the mock provider.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';

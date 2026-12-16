@@ -20,7 +20,7 @@ A task is done when every item holds:
   area.
 - `components/<name>/`: one PiG package per extension, in the pigpen layout (`package.json`, `README.md`,
   `provenance.json`, `LICENSE`) with the Go module in `components/<name>/extensions/<name>/`. Everything that is not
-  frontend lives here; when the home of a feature is unclear, it is an extension. `components/crush-kit/` is the library
+  frontend lives here; when the home of a feature is unclear, it is an extension. `components/pig-kit/` is the library
   package the others import.
 - `test/`: end-to-end `node --test` files that drive the built binary in tmux, using the helpers in `test/tmux.mjs`.
 - `docs/`: working docs, git-ignored (see "Working docs").
