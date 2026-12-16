@@ -1,0 +1,33 @@
+{
+  "name": "@8-six/pig-question",
+  "version": "0.1.0",
+  "description": "The ask tool: structured questions with single and multiple choice, answered in a docked question panel.",
+  "keywords": [
+    "pig-package",
+    "truffle",
+    "ask",
+    "questions"
+  ],
+  "license": "GPL-3.0-only",
+  "author": "Mauricio Braz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8-six/piglet.git",
+    "directory": "components/pig-question"
+  },
+  "homepage": "https://github.com/8-six/piglet/tree/main/components/pig-question#readme",
+  "files": [
+    "extensions",
+    "README.md",
+    "LICENSE",
+    "provenance.json"
+  ],
+  "pi": {
+    "extensions": [
+      "extensions/pig-question"
+    ]
+  },
+  "dependencies": {
+    "@8-six/pig-kit": "0.1.0"
+  }
+}

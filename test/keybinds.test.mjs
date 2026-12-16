@@ -1,5 +1,5 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
-// Keybinds overlay e2e: drives the built pig-crush binary in tmux with PiG's faux provider.
+// Keybinds overlay e2e: drives the built truffle binary in tmux with PiG's faux provider.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,8 +11,8 @@ let session = '';
 let dir = '';
 
 function start(width, height, live) {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   const env = {
@@ -23,7 +23,7 @@ function start(width, height, live) {
   };
   if (live) {
     writeFileSync(join(dir, 'live.json'), JSON.stringify(live));
-    env.PIG_CRUSH_LIVE_FILE = join(dir, 'live.json');
+    env.TRUFFLE_LIVE_FILE = join(dir, 'live.json');
   }
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -119,11 +119,11 @@ describe('commands overlay', () => {
     await until('the overlay to close', () => !screen().includes('Commands'));
   });
 
-  it('has no /crush commands in the slash list', async () => {
+  it('has no /truffle commands in the slash list', async () => {
     await open();
-    type('/crush');
+    type('/truffle');
     await sleep(600);
-    assert.ok(!screen().includes('crush-model') && !screen().includes('crush-thinking'), screen());
+    assert.ok(!screen().includes('truffle-model') && !screen().includes('truffle-thinking'), screen());
   });
   it('lists what ctrl+c and ctrl+d really do in the help row', async () => {
     await open(200, 40);
@@ -146,7 +146,7 @@ describe('commands overlay', () => {
     assert.ok(!screen().includes('ctrl+c clear'), `ctrl+c clear shows with an empty composer\n${screen()}`);
   });
 
-  it('opens the tabbed settings on the Crush tab from ctrl+, and from the commands overlay, and closes on esc', async () => {
+  it('opens the tabbed settings on the Truffle tab from ctrl+, and from the commands overlay, and closes on esc', async () => {
     await open();
     csi('\x1b[44;5u');
     await until('the tabbed settings', has('Tool card lines'));
@@ -183,7 +183,7 @@ describe('commands overlay', () => {
     await open(160, 60);
     type('?');
     await until('the overlay', has('Keybinds'));
-    for (const text of ['Crush settings', 'session list', 'scrolls the chat when the com']) {
+    for (const text of ['Truffle settings', 'session list', 'scrolls the chat when the com']) {
       assert.ok(screen().includes(text), `${text} missing\n${screen()}`);
     }
     type('G');

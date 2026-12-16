@@ -48,11 +48,11 @@ jobs:
           umask 077
           printf '%s\n' "$PIGLET_SIGNING_KEY" > "$key"
           pig piglet build piglet.yaml --format binary --builder native --targets linux/amd64 \
-            --sign-key "$key" --out "$RUNNER_TEMP/artifacts/pig-crush-linux-amd64" --no-input
+            --sign-key "$key" --out "$RUNNER_TEMP/artifacts/truffle-linux-amd64" --no-input
 
       - uses: actions/attest-build-provenance@v4
         with:
-          subject-path: ${{ runner.temp }}/artifacts/pig-crush-*
+          subject-path: ${{ runner.temp }}/artifacts/truffle-*
 
       - name: Publish the GitHub Release
         env:

@@ -18,7 +18,7 @@ import (
 	chromastyles "github.com/alecthomas/chroma/v2/styles"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/format"
+	"github.com/8-six/truffle/frontend/format"
 )
 
 // Percent thresholds at which a limit turns to the warning and the error colour; Crush flags context use above 80.
@@ -163,7 +163,7 @@ func registerStyle(entries chroma.StyleEntries) string {
 		_, _ = fmt.Fprintf(hash, "%d=%s;", token, entries[token]) // hash writes never fail
 	}
 
-	name := fmt.Sprintf("pig-crush-%x", hash.Sum64())
+	name := fmt.Sprintf("truffle-%x", hash.Sum64())
 
 	chromaMu.Lock()
 	defer chromaMu.Unlock()

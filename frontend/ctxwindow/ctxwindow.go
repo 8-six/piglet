@@ -10,11 +10,11 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/dialog"
-	"github.com/8-six/pig-crush/frontend/keys"
-	"github.com/8-six/pig-crush/frontend/prune"
-	"github.com/8-six/pig-crush/frontend/states"
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/dialog"
+	"github.com/8-six/truffle/frontend/keys"
+	"github.com/8-six/truffle/frontend/prune"
+	"github.com/8-six/truffle/frontend/states"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 // Action is what the frontend does after a key in the Context overlay.
@@ -40,7 +40,7 @@ type View struct {
 	Zoom   bool
 	Grid   string      // "blocks", "compact" or "off"
 	Cursor int         // index into the visible items of the list
-	Prune  *prune.Data // the crush-cache-aware-prune report; the Pruning section shows when it has something
+	Prune  *prune.Data // the pig-prune report; the Pruning section shows when it has something
 	Now    time.Time   // the clock the cache's age is counted against
 
 	depth   dialog.Depth // the preview page is one level down, an item's reading page two
@@ -563,7 +563,7 @@ func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 
 	if v.Data.Empty() {
 		layout.lines = states.Empty(palette, "No context data yet",
-			"The crush extension writes it after the first turn.", text)
+			"The truffle-core extension writes it after the first turn.", text)
 
 		v.addPruning(palette, text, &layout)
 

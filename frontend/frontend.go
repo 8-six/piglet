@@ -1,4 +1,4 @@
-// Package frontend is pig-crush's frontend member: the Crush layout PiG fuses into the Piglet Binary.
+// Package frontend is Truffle's frontend member: the Crush layout PiG fuses into the Piglet Binary.
 package frontend
 
 import (
@@ -26,37 +26,37 @@ import (
 	"github.com/charmbracelet/x/ansi"
 	"github.com/charmbracelet/x/term"
 
-	"github.com/8-six/pig-crush/frontend/agents"
-	"github.com/8-six/pig-crush/frontend/chat"
-	"github.com/8-six/pig-crush/frontend/ctxwindow"
-	"github.com/8-six/pig-crush/frontend/dialog"
-	"github.com/8-six/pig-crush/frontend/editor"
-	"github.com/8-six/pig-crush/frontend/keybinds"
-	"github.com/8-six/pig-crush/frontend/keys"
-	"github.com/8-six/pig-crush/frontend/layout"
-	"github.com/8-six/pig-crush/frontend/modelpicker"
-	"github.com/8-six/pig-crush/frontend/prune"
-	"github.com/8-six/pig-crush/frontend/quota"
-	"github.com/8-six/pig-crush/frontend/report"
-	"github.com/8-six/pig-crush/frontend/sessions"
-	"github.com/8-six/pig-crush/frontend/settings"
-	"github.com/8-six/pig-crush/frontend/sidebar"
-	"github.com/8-six/pig-crush/frontend/skills"
-	"github.com/8-six/pig-crush/frontend/states"
-	"github.com/8-six/pig-crush/frontend/style"
-	"github.com/8-six/pig-crush/frontend/truncate"
-	"github.com/8-six/pig-crush/frontend/working"
+	"github.com/8-six/truffle/frontend/agents"
+	"github.com/8-six/truffle/frontend/chat"
+	"github.com/8-six/truffle/frontend/ctxwindow"
+	"github.com/8-six/truffle/frontend/dialog"
+	"github.com/8-six/truffle/frontend/editor"
+	"github.com/8-six/truffle/frontend/keybinds"
+	"github.com/8-six/truffle/frontend/keys"
+	"github.com/8-six/truffle/frontend/layout"
+	"github.com/8-six/truffle/frontend/modelpicker"
+	"github.com/8-six/truffle/frontend/prune"
+	"github.com/8-six/truffle/frontend/quota"
+	"github.com/8-six/truffle/frontend/report"
+	"github.com/8-six/truffle/frontend/sessions"
+	"github.com/8-six/truffle/frontend/settings"
+	"github.com/8-six/truffle/frontend/sidebar"
+	"github.com/8-six/truffle/frontend/skills"
+	"github.com/8-six/truffle/frontend/states"
+	"github.com/8-six/truffle/frontend/style"
+	"github.com/8-six/truffle/frontend/truncate"
+	"github.com/8-six/truffle/frontend/working"
 )
 
-type crush struct{}
+type truffle struct{}
 
 // Frontend is the factory PiG calls.
 func Frontend() fe.Frontend {
-	return crush{}
+	return truffle{}
 }
 
-// Open starts the Crush session on the alternate screen.
-func (crush) Open(env fe.Env) (fe.Session, error) {
+// Open starts the Truffle session on the alternate screen.
+func (truffle) Open(env fe.Env) (fe.Session, error) {
 	return newSession(env), nil
 }
 
@@ -459,7 +459,7 @@ func (s *session) clickBlock(p pane, at mousePoint) bool {
 const (
 	modelCommand    = "/model "
 	thinkingCommand = "/thinking "
-	chooserID       = "pig-crush/choose"
+	chooserID       = "truffle/choose"
 
 	keyEnter  = "enter"
 	keyEsc    = "esc"
@@ -2082,7 +2082,7 @@ func (s *session) openByKey(input string) bool {
 }
 
 const (
-	sessionsID        = "pig-crush/sessions"
+	sessionsID        = "truffle/sessions"
 	sessionsRenameID  = sessionsID + "/rename"
 	sessionsConfirmID = sessionsID + "/delete"
 	sessionsTitle     = "Sessions"
@@ -2511,7 +2511,7 @@ const (
 	liveSettle    = 200 * time.Millisecond
 )
 
-// liveState follows the live file the crush extension writes for the session.
+// liveState follows the live file truffle-core writes for the session.
 type liveState struct {
 	sessionFile string
 	reader      sidebar.Reader
@@ -2554,7 +2554,7 @@ func (l *liveState) settingsPath(getenv func(string) string) string {
 	return settings.Path(agentDir(getenv))
 }
 
-// themeEntries are the themes the crush extension's base24 package described, by id.
+// themeEntries are the themes truffle-core's base24 package described, by id.
 func (l *liveState) themeEntries(getenv func(string) string) map[string]themeEntry {
 	return l.themeIndex.Read(themePath(agentDir(getenv)))
 }
@@ -4648,7 +4648,7 @@ func (s *session) switchTab(id string, n fe.Selector, delta int) {
 	s.act(fe.Action{Node: id, Kind: fe.SwitchTab, Item: next.ID})
 }
 
-// themePicker arranges a theme selector as the crush extension's base24 package describes its themes, and gives the
+// themePicker arranges a theme selector as the base24 package describes its themes, and gives the
 // modal the swatches to draw; any other selector comes back as it was.
 func (s *session) themePicker(n fe.Selector) fe.Selector {
 	entries := s.live.themeEntries(s.env.Getenv)
@@ -4739,7 +4739,7 @@ func (s *session) prunedClick(at mousePoint) bool {
 	return true
 }
 
-// bringBack closes the overlay and asks crush-cache-aware-prune to restore the focused call.
+// bringBack closes the overlay and asks pig-prune to restore the focused call.
 func (s *session) bringBack() {
 	id := s.pruned.Target()
 	s.closeViewerAndOverlay()
@@ -4854,7 +4854,7 @@ func (s *session) reportInput(input string) bool {
 }
 
 const (
-	// contextReportTitle is the first row of the report screen the crush extension opens for a typed /context.
+	// contextReportTitle is the first row of the report screen truffle-core opens for a typed /context.
 	contextReportTitle  = "Context"
 	quotaReportTitle    = "Quota"
 	agentsReportTitle   = "Agents"
@@ -5286,7 +5286,7 @@ func (s *session) tabRowKey(st *settingsUI, tabs []setTab, key keys.Key, cmd dia
 }
 
 // rowKey changes the picked row: enter or space, left and right, a digit typed on a number, backspace or ctrl+r to
-// reset one of pig-crush's own. Space and backspace belong to the filter once it has text.
+// reset one of truffle's own. Space and backspace belong to the filter once it has text.
 func (s *session) rowKey(id string, st *settingsUI, row setRow, key keys.Key) bool {
 	filtering := s.picker.filter.String() != ""
 
@@ -5430,7 +5430,7 @@ func (s *session) activateItem(id string, st *settingsUI, row setRow, dir int) {
 	s.act(fe.Action{Node: id, Kind: fe.SetValue, Item: item.ID, Value: next})
 }
 
-// resetRow gives pig-crush's own setting its default.
+// resetRow gives truffle's own setting its default.
 func (s *session) resetRow(st *settingsUI, row setRow) {
 	if row.field != nil {
 		s.writeField(st, row, nil)
@@ -5445,7 +5445,7 @@ func (s *session) resetRow(st *settingsUI, row setRow) {
 	})
 }
 
-// applySpec sets one of pig-crush's settings to value.
+// applySpec sets one of truffle's settings to value.
 func (s *session) applySpec(st *settingsUI, spec settings.Spec, value string) {
 	s.change(st, func(cur *settings.Settings) error { return spec.Apply(cur, value) })
 }
@@ -5534,14 +5534,14 @@ func isMoveCommand(cmd dialog.Command) bool {
 }
 
 // localSettingsID names the settings view the frontend opens itself.
-const localSettingsID = "crush.settings"
+const localSettingsID = "truffle.settings"
 
-// openSettings shows the tabbed settings dialog on its Crush tab.
+// openSettings shows the tabbed settings dialog on its Truffle tab.
 func (s *session) openSettings() {
 	s.localSettings = true
 	s.picker.filter, s.picker.node = editor.NewField(""), ""
 	s.picker.set = settingsUI{
-		node: localSettingsID, tab: settings.TabCrush, picked: map[string]string{}, pending: map[string]pendingValue{},
+		node: localSettingsID, tab: settings.TabTruffle, picked: map[string]string{}, pending: map[string]pendingValue{},
 	}
 	s.clearHover()
 	s.mouse.clearSelection()
@@ -5658,10 +5658,10 @@ type pendingValue struct {
 	at    time.Time
 }
 
-// setRow is one row of the settings dialog: a PiG setting, one of pig-crush's own, or a field of an extension's page.
+// setRow is one row of the settings dialog: a PiG setting, one of truffle's own, or a field of an extension's page.
 type setRow struct {
 	id, label, value, source string
-	spec                     *settings.Spec  // set for pig-crush's own
+	spec                     *settings.Spec  // set for truffle's own
 	item                     *fe.Setting     // set for PiG's
 	field                    *settings.Field // set for an extension's, with its page
 	page                     *settings.Page
@@ -5669,7 +5669,7 @@ type setRow struct {
 	note                     string // a dim marker before the value, such as projectNote
 }
 
-// own reports whether pig-crush writes the row itself: its own settings and the fields of extension pages.
+// own reports whether truffle writes the row itself: its own settings and the fields of extension pages.
 func (r setRow) own() bool { return r.spec != nil || r.field != nil }
 
 // numeric reports whether the row is typed as a number.
@@ -5686,7 +5686,7 @@ type setTab struct {
 	rows []setRow
 }
 
-// settingsTabs groups the settings: PiG's items in PiG's order by tab, then pig-crush's own.
+// settingsTabs groups the settings: PiG's items in PiG's order by tab, then truffle's own.
 func (s *session) settingsTabs(n fe.Settings) []setTab {
 	query := s.picker.filter.String()
 	byName := map[string]*setTab{}
@@ -5705,7 +5705,7 @@ func (s *session) settingsTabs(n fe.Settings) []setTab {
 	}
 
 	specs := settings.Specs()
-	crush := setTab{name: settings.TabCrush}
+	core := setTab{name: settings.TabTruffle}
 
 	for i := range specs {
 		if query != "" && dialog.Matches(specs[i].Label, query) == nil {
@@ -5713,8 +5713,8 @@ func (s *session) settingsTabs(n fe.Settings) []setTab {
 		}
 
 		spec := &specs[i]
-		crush.rows = append(crush.rows, setRow{
-			id: spec.ID, label: spec.Label, value: spec.Shown(s.live.cfg), source: crush.name, spec: spec,
+		core.rows = append(core.rows, setRow{
+			id: spec.ID, label: spec.Label, value: spec.Shown(s.live.cfg), source: core.name, spec: spec,
 		})
 	}
 
@@ -5726,7 +5726,7 @@ func (s *session) settingsTabs(n fe.Settings) []setTab {
 		}
 	}
 
-	tabs = append(tabs, crush)
+	tabs = append(tabs, core)
 	tabs = append(tabs, s.pageTabs(query)...)
 
 	if query == "" {
@@ -5743,7 +5743,7 @@ func (s *session) settingsTabs(n fe.Settings) []setTab {
 	return []setTab{all}
 }
 
-// pageTabs are the pages extensions describe in the live file, one tab each after Crush; a query keeps the fields whose
+// pageTabs are the extension pages of the live file, one tab each after Truffle; a query keeps the fields whose
 // label matches.
 func (s *session) pageTabs(query string) []setTab {
 	pages := settings.Sorted(s.live.state.SettingsTabs)
@@ -6070,7 +6070,7 @@ func themePath(agentDir string) string {
 		return ""
 	}
 
-	return filepath.Join(agentDir, "pig-crush", "themes", "index.json")
+	return filepath.Join(agentDir, "pig-base24", "themes", "index.json")
 }
 
 // themeIndex reads the index file again only when its time or size changed. The zero value is ready.
@@ -6106,7 +6106,7 @@ func (i *themeIndex) Read(path string) map[string]themeEntry {
 	return entries
 }
 
-// themeArrange turns a selector of themes into the picker pig-crush shows: the extension's themes carry the scheme's
+// themeArrange turns a selector of themes into the picker truffle shows: the extension's themes carry the scheme's
 // name and author, and come after the other entries (automatic, dark, light), sorted by name.
 func themeArrange(sel fe.Selector, entries map[string]themeEntry) fe.Selector {
 	known := func(item fe.SelectorItem) bool {

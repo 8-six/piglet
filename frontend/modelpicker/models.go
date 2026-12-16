@@ -6,8 +6,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/8-six/pig-crush/frontend/dialog"
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/dialog"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 // Model is one model PiG can use. Reasoning reports a model that thinks, so the thinking levels apply to it.
@@ -26,7 +26,7 @@ func (m Model) Spec() string { return m.Provider + "/" + m.ID }
 // Title is the name shown for the model: its display name, else its id.
 func (m Model) Title() string { return cmp.Or(m.Name, m.ID) }
 
-// List is what the `crush` extension writes to the live file about models. Every field may be missing.
+// List is what the `truffle-core` extension writes to the live file about models. Every field may be missing.
 type List struct {
 	// Current is the spec of the model in use, Thinking its thinking level.
 	Current  string `json:"current,omitempty"`

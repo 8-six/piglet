@@ -16,8 +16,8 @@ import {
 const POST = 'POST';
 const CHAT = '/chat/completions';
 const agentDir = () => join(dirname(workDir()), 'agent');
-const permissionsFile = () => join(agentDir(), 'pig-crush', 'permissions.json');
-const goalSettingsFile = () => join(agentDir(), 'pig-crush', 'goal.json');
+const permissionsFile = () => join(agentDir(), 'pig-agents', 'permissions.json');
+const goalSettingsFile = () => join(agentDir(), 'pig-goal', 'goal.json');
 const goalSettings = () => JSON.parse(readFileSync(goalSettingsFile(), 'utf8'));
 const work = (name) => join(workDir(), name);
 const goal = () => {
@@ -228,8 +228,8 @@ let mock;
 let dir = '';
 
 function freshDir() {
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-goal-'));
-  for (const sub of ['agent', 'agent/pig-crush', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
+  dir = mkdtempSync(join(tmpdir(), 'pig-pig-goal-'));
+  for (const sub of ['agent', 'agent/truffle', 'agent/pig-agents', 'agent/pig-goal', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
 }
 
 function launch(flags = '') {
@@ -239,7 +239,7 @@ function launch(flags = '') {
     PATH: `${dirname(process.execPath)}:${process.env.PATH}`, ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
-  const session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
+  const session = `truffle-${process.pid}-${Date.now() % 100000}`;
   use(session, dir);
   tmux('new-session', '-d', '-s', session, '-x', '140', '-y', '40', '-c', join(dir, 'work'),
     `env ${exports} '${binary}' ${flags} --model mock/mock-1`);
@@ -513,7 +513,7 @@ describe('goal persistence', () => {
     const files = existsSync(sessions) ? readdirSync(sessions, { recursive: true }) : [];
     const sessionFiles = files.filter((file) => String(file).endsWith('.jsonl'));
     assert.ok(sessionFiles.some((file) => readFileSync(join(sessions, String(file)), 'utf8')
-      .includes('"customType":"crush-goal"')), `no crush-goal entry in ${sessionFiles}`);
+      .includes('"customType":"pig-goal"')), `no pig-goal entry in ${sessionFiles}`);
 
     const postsBefore = posts(mock).length;
     stopSession();

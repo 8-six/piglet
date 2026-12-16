@@ -1,4 +1,4 @@
-// Permissions e2e: crush-agents is the single gate. It loads permissions.json, intersects it with the active primary
+// Permissions e2e: pig-agents is the single gate. It loads permissions.json, intersects it with the active primary
 // mode (a mode cannot loosen a base deny or ask), turns a final ask into allow under yolo mode in the main session
 // only, remembers Allow for this session per tool and subject, and hands the base rules to children, where an ask
 // denies. The faux provider calls tools with `Run: ext tool`.
@@ -13,7 +13,7 @@ let dir = '';
 
 const policy = (permission, { yoloMode = false } = {}) =>
   writeFileSync(
-    join(dir, 'agent', 'pig-crush', 'permissions.json'),
+    join(dir, 'agent', 'pig-agents', 'permissions.json'),
     JSON.stringify({ enabled: true, yoloMode, permission }),
   );
 
@@ -31,9 +31,9 @@ const mode = (name, description, permission) =>
   ].join('\n'));
 
 function start() {
-  const session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
-  for (const sub of ['agent', 'agent/pig-crush', 'agent/agents', 'home', 'work', 'pighome']) {
+  const session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
+  for (const sub of ['agent', 'agent/truffle', 'agent/pig-agents', 'agent/agents', 'home', 'work', 'pighome']) {
     mkdirSync(join(dir, sub));
   }
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));

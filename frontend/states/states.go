@@ -8,7 +8,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 var errorPrefix = regexp.MustCompile(`^(?:ext-tool-error:|tool error:|error:)\s*`)

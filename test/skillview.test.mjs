@@ -1,4 +1,4 @@
-// Sidebar e2e: drives the built pig-crush binary in tmux with PiG's faux provider.
+// Sidebar e2e: drives the built truffle binary in tmux with PiG's faux provider.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,8 +10,8 @@ let session = '';
 let dir = '';
 
 function start(width, height, live, prepare) {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   if (prepare) prepare(join(dir, 'work'));
@@ -23,7 +23,7 @@ function start(width, height, live, prepare) {
   };
   if (live) {
     writeFileSync(join(dir, 'live.json'), JSON.stringify(live));
-    env.PIG_CRUSH_LIVE_FILE = join(dir, 'live.json');
+    env.TRUFFLE_LIVE_FILE = join(dir, 'live.json');
   }
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -33,7 +33,7 @@ function start(width, height, live, prepare) {
 
 import { afterEach, describe, it } from 'node:test';
 
-const skillDir = mkdtempSync(join(tmpdir(), 'pig-crush-skill-'));
+const skillDir = mkdtempSync(join(tmpdir(), 'truffle-skill-'));
 const skillPath = join(skillDir, 'SKILL.md');
 const bodyLines = Array.from({ length: 80 }, (_, n) => `Line number ${n + 1} of the demo skill.`).join('\n\n');
 writeFileSync(skillPath, `---\nname: demo-skill\ndescription: >\n  A demo skill that has a folded\n  description.\nlicense: MIT\n---\n\n# Demo heading\n\nSome **bold** text.\n\n${bodyLines}\n\nEND-MARKER\n`);

@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 // Interval is the time between frames.

@@ -9,12 +9,12 @@ set shell := ['bash', '-euo', 'pipefail', '-c']
 set script-interpreter := ['bash', '-euo', 'pipefail']
 
 pig := require('pig')
-out := justfile_directory() / 'dist/pig-crush'
+out := justfile_directory() / 'dist/truffle'
 golangci_config := justfile_directory() / '.golangci.yml'
-modules := `ls -d components/*/extensions/*/ components/crush-kit/ frontend/ | tr '\n' ' '`
+modules := `ls -d components/*/extensions/*/ components/pig-kit/ frontend/ | tr '\n' ' '`
 markdown := `git ls-files --cached --others --exclude-standard '*.md' | while read -r file; do [ -e "$file" ] && echo "$file"; done | tr '\n' ' '`
 
-# Build the Binary into dist/pig-crush
+# Build the Binary into dist/truffle
 [group('build')]
 build:
     mkdir -p dist
@@ -53,12 +53,12 @@ test *dirs=modules:
 # Run the Go performance benchmark and report allocations
 [group('verify')]
 bench:
-    (cd components/crush-base24/extensions/crush-base24 && GOWORK=off go test -run '^$' -bench . -benchmem ./...)
+    (cd components/pig-base24/extensions/pig-base24 && GOWORK=off go test -run '^$' -bench . -benchmem ./...)
 
 # Build the Binary and run the end-to-end tests in tmux
 [group('verify')]
 test-e2e: build
-    PIG_CRUSH_BINARY={{ quote(out) }} node --test --test-timeout=240000 test/*.test.mjs
+    TRUFFLE_BINARY={{ quote(out) }} node --test --test-timeout=240000 test/*.test.mjs
 
 # Scan the dependencies of the given module directories for known vulnerabilities, default all
 [group('verify')]

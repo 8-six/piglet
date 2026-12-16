@@ -16,17 +16,17 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/agents"
-	"github.com/8-six/pig-crush/frontend/ctxwindow"
-	"github.com/8-six/pig-crush/frontend/format"
-	"github.com/8-six/pig-crush/frontend/layout"
-	"github.com/8-six/pig-crush/frontend/modelpicker"
-	"github.com/8-six/pig-crush/frontend/prune"
-	"github.com/8-six/pig-crush/frontend/quota"
-	"github.com/8-six/pig-crush/frontend/report"
-	"github.com/8-six/pig-crush/frontend/settings"
-	"github.com/8-six/pig-crush/frontend/style"
-	"github.com/8-six/pig-crush/frontend/truncate"
+	"github.com/8-six/truffle/frontend/agents"
+	"github.com/8-six/truffle/frontend/ctxwindow"
+	"github.com/8-six/truffle/frontend/format"
+	"github.com/8-six/truffle/frontend/layout"
+	"github.com/8-six/truffle/frontend/modelpicker"
+	"github.com/8-six/truffle/frontend/prune"
+	"github.com/8-six/truffle/frontend/quota"
+	"github.com/8-six/truffle/frontend/report"
+	"github.com/8-six/truffle/frontend/settings"
+	"github.com/8-six/truffle/frontend/style"
+	"github.com/8-six/truffle/frontend/truncate"
 )
 
 const (
@@ -616,12 +616,12 @@ func (s *Sidebar) onPlanRows(line int) bool {
 type Live struct {
 	// UpdatedAt is when it was written, Unix nanoseconds.
 	UpdatedAt int64 `json:"updatedAt"`
-	// Quota is the current provider's quota as published on pig-crush:quota; nil when there is none.
+	// Quota is the current provider's quota as published on truffle:quota; nil when there is none.
 	Quota  *quota.Data `json:"quota,omitempty"`
 	MCPs   []MCP       `json:"mcps,omitempty"`
 	LSPs   []LSP       `json:"lsps,omitempty"`
 	Skills []Skill     `json:"skills,omitempty"`
-	// Tasks is the to-do list of the crush extension's todo tool.
+	// Tasks is the to-do list of truffle-core's todo tool.
 	Tasks []Task `json:"todos,omitempty"`
 	// Git is the working tree's state; nil outside a repository.
 	Git *Git `json:"git,omitempty"`
@@ -639,15 +639,15 @@ type Live struct {
 	Cost *report.Cost `json:"cost,omitempty"`
 	// SystemPrompt is the /prompts screen's text.
 	SystemPrompt string `json:"systemPrompt,omitempty"`
-	// Prune is the crush-cache-aware-prune report; nil until that extension published one.
+	// Prune is the pig-prune report; nil until that extension published one.
 	Prune *prune.Data `json:"prune,omitempty"`
-	// Agents is the crush-agents report; nil until that extension published one.
+	// Agents is the pig-agents report; nil until that extension published one.
 	Agents *agents.Data `json:"agents,omitempty"`
-	// Goal is the crush-goal report; nil until that extension published one.
+	// Goal is the pig-goal report; nil until that extension published one.
 	Goal *GoalData `json:"goal,omitempty"`
-	// Commands are the slash commands extensions registered; nil until the crush extension wrote them.
+	// Commands are the slash commands extensions registered; nil until truffle-core wrote them.
 	Commands []string `json:"commands,omitempty"`
-	// SettingsTabs are the pages extensions add to /settings after the Crush tab.
+	// SettingsTabs are the pages extensions add to /settings after the Truffle tab.
 	SettingsTabs []settings.Page `json:"settingsTabs,omitempty"`
 }
 
@@ -715,9 +715,9 @@ type LSP struct {
 }
 
 // OverrideEnv names a file that replaces the per-session path; it lets a fixture stand in for the extension.
-const OverrideEnv = "PIG_CRUSH_LIVE_FILE"
+const OverrideEnv = "TRUFFLE_LIVE_FILE"
 
-// Path is the live file of a session, <agentDir>/pig-crush/live/<hash of the session file>.json; "" when either is
+// Path is the live file of a session, <agentDir>/truffle/live/<hash of the session file>.json; "" when either is
 // unknown.
 func Path(agentDir, sessionFile string) string {
 	if agentDir == "" || sessionFile == "" {
@@ -726,7 +726,7 @@ func Path(agentDir, sessionFile string) string {
 
 	sum := sha256.Sum256([]byte(sessionFile))
 
-	return filepath.Join(agentDir, "pig-crush", "live", hex.EncodeToString(sum[:8])+".json")
+	return filepath.Join(agentDir, "truffle", "live", hex.EncodeToString(sum[:8])+".json")
 }
 
 // Reader parses a live file again only when its time or size changed. The zero value is ready.
@@ -912,8 +912,8 @@ func (b *built) reportSections(p style.Palette, in Input, width int, add func(st
 	}
 }
 
-// GoalData is the read-only crush-goal report the sidebar draws: the state the extension publishes on
-// pig-crush:goal.
+// GoalData is the read-only pig-goal report the sidebar draws: the state the extension publishes on
+// truffle:goal.
 type GoalData struct {
 	Text       string `json:"text"`
 	Status     string `json:"status"`

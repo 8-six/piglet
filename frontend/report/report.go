@@ -1,4 +1,4 @@
-// Package report is the /tools, /cost and /prompts report screens and the data the crush extension publishes for them
+// Package report is the /tools, /cost and /prompts report screens and the data truffle-core publishes for them
 // in the live file.
 package report
 
@@ -11,9 +11,9 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/dialog"
-	"github.com/8-six/pig-crush/frontend/keys"
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/dialog"
+	"github.com/8-six/truffle/frontend/keys"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 // Titles of the report screens, as the extension's overlay names them.

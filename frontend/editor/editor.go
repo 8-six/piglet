@@ -15,9 +15,9 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/hints"
-	"github.com/8-six/pig-crush/frontend/keys"
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/hints"
+	"github.com/8-six/truffle/frontend/keys"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 // Action is an editing key that PiG's editor does not take but the frontend carries out with Env.Edit and Env.Undo.

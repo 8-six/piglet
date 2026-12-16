@@ -1,4 +1,4 @@
-// Package agents is the Agents overlay and the crush-agents report behind it.
+// Package agents is the Agents overlay and the pig-agents report behind it.
 package agents
 
 import (
@@ -9,11 +9,11 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/dialog"
-	"github.com/8-six/pig-crush/frontend/format"
-	"github.com/8-six/pig-crush/frontend/keys"
-	"github.com/8-six/pig-crush/frontend/modelpicker"
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/dialog"
+	"github.com/8-six/truffle/frontend/format"
+	"github.com/8-six/truffle/frontend/keys"
+	"github.com/8-six/truffle/frontend/modelpicker"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 // View is the Agents overlay. The zero value is ready; Open resets it.
@@ -580,7 +580,7 @@ const (
 
 const (
 	noRuns   = "No subagents yet. The agent tool starts one, or mention a subagent mode with @ in the prompt."
-	noModes  = "crush-agents did not report. It lists the modes it reads from ~/.pig/agent/agents and .pi/agents."
+	noModes  = "pig-agents did not report. It lists the modes it reads from ~/.pig/agent/agents and .pi/agents."
 	emptyDim = style.FgMostSubtle
 )
 

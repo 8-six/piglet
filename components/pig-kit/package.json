@@ -1,0 +1,30 @@
+{
+  "name": "@8-six/pig-kit",
+  "version": "0.1.0",
+  "description": "Go toolkit of the truffle extensions: row text, Crush cards, the settings page and typed reads of loose JSON. No extension of its own.",
+  "keywords": [
+    "pig-package",
+    "truffle",
+    "library"
+  ],
+  "license": "GPL-3.0-only",
+  "author": "Mauricio Braz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8-six/piglet.git",
+    "directory": "components/pig-kit"
+  },
+  "homepage": "https://github.com/8-six/piglet/tree/main/components/pig-kit#readme",
+  "files": [
+    "cards",
+    "go.mod",
+    "go.sum",
+    "rowtext",
+    "settingspage",
+    "value",
+    "README.md",
+    "LICENSE",
+    "provenance.json"
+  ],
+  "pi": {}
+}

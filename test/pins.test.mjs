@@ -10,8 +10,8 @@ let session = '';
 let dir = '';
 
 function start(width, height, live, prepare) {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   if (prepare) prepare(join(dir, 'work'));
@@ -23,7 +23,7 @@ function start(width, height, live, prepare) {
   };
   if (live) {
     writeFileSync(join(dir, 'live.json'), JSON.stringify(live));
-    env.PIG_CRUSH_LIVE_FILE = join(dir, 'live.json');
+    env.TRUFFLE_LIVE_FILE = join(dir, 'live.json');
   }
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -50,7 +50,7 @@ const models = {
     ],
   },
 };
-const settingsFile = () => join(dir, 'agent', 'pig-crush', 'settings.json');
+const settingsFile = () => join(dir, 'agent', 'truffle', 'settings.json');
 const press = (name) => tmux('send-keys', '-t', session, name);
 const rowText = (text) => rows().find((row) => row.includes(text)) ?? '';
 

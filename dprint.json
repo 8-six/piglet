@@ -10,7 +10,7 @@
     "**/go.sum",
     "**/catalog.json",
     "**/pending.json",
-    "components/crush-base24/extensions/crush-base24/schemes/**"
+    "components/pig-base24/extensions/pig-base24/schemes/**"
   ],
   "plugins": [
     "https://plugins.dprint.dev/json-0.21.0.wasm",

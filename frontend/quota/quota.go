@@ -11,10 +11,10 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/dialog"
-	"github.com/8-six/pig-crush/frontend/keys"
-	"github.com/8-six/pig-crush/frontend/states"
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/dialog"
+	"github.com/8-six/truffle/frontend/keys"
+	"github.com/8-six/truffle/frontend/states"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 // Action is what the frontend does after a key in the Quota overlay.
@@ -411,7 +411,7 @@ func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 
 	if !v.Data.Usable() {
 		layout.lines = states.Empty(palette, "No quota data yet",
-			"Turn on a provider's fetch in the Crush settings, or install an extension that publishes it.", text)
+			"Turn on a provider's fetch in the Truffle settings, or install an extension that publishes it.", text)
 
 		return layout
 	}

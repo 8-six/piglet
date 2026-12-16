@@ -1,0 +1,33 @@
+{
+  "name": "@8-six/pig-claude-agent",
+  "version": "0.1.0",
+  "description": "The claude provider: Claude models through the local claude command under your own Claude Code login.",
+  "keywords": [
+    "pig-package",
+    "truffle",
+    "provider",
+    "claude"
+  ],
+  "license": "GPL-3.0-only",
+  "author": "Mauricio Braz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8-six/piglet.git",
+    "directory": "components/pig-claude-agent"
+  },
+  "homepage": "https://github.com/8-six/piglet/tree/main/components/pig-claude-agent#readme",
+  "files": [
+    "extensions",
+    "README.md",
+    "LICENSE",
+    "provenance.json"
+  ],
+  "pi": {
+    "extensions": [
+      "extensions/pig-claude-agent"
+    ]
+  },
+  "dependencies": {
+    "@8-six/pig-kit": "0.1.0"
+  }
+}

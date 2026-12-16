@@ -1,5 +1,5 @@
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
-// Editor e2e: drives the built pig-crush binary in tmux with PiG's faux provider.
+// Editor e2e: drives the built truffle binary in tmux with PiG's faux provider.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -11,8 +11,8 @@ let session = '';
 let dir = '';
 
 function start(width, height) {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   const env = {
@@ -119,7 +119,7 @@ describe('overlay shortcuts', () => {
   const csi = (sequence) => tmux('send-keys', '-t', session, '-l', sequence);
 
   for (const [name, sequence, title] of [
-    ['ctrl+comma opens the tabbed settings on the Crush tab', '\x1b[44;5u', 'Tool card lines'],
+    ['ctrl+comma opens the tabbed settings on the Truffle tab', '\x1b[44;5u', 'Tool card lines'],
     ['ctrl+shift+j opens the session list', '\x1b[106;6u', 'Sessions'],
   ]) {
     it(name, async () => {

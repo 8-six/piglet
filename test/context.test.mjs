@@ -1,4 +1,4 @@
-// Sidebar e2e: drives the built pig-crush binary in tmux with PiG's faux provider.
+// Sidebar e2e: drives the built truffle binary in tmux with PiG's faux provider.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,8 +10,8 @@ let session = '';
 let dir = '';
 
 function start(width, height, live, prepare) {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   if (prepare) prepare(join(dir, 'work'));
@@ -23,7 +23,7 @@ function start(width, height, live, prepare) {
   };
   if (live) {
     writeFileSync(join(dir, 'live.json'), JSON.stringify(live));
-    env.PIG_CRUSH_LIVE_FILE = join(dir, 'live.json');
+    env.TRUFFLE_LIVE_FILE = join(dir, 'live.json');
   }
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -108,8 +108,8 @@ describe('context overlay (live file fixture)', () => {
     start(140, 50, { updatedAt: 1, context: { window: 1000, used: 100, categories: [{ id: 'user', label: 'User messages', tokens: 100 }] } },
       (work) => {
         const agent = join(work, '..', 'agent');
-        mkdirSync(join(agent, 'pig-crush'), { recursive: true });
-        writeFileSync(join(agent, 'pig-crush', 'settings.json'), '{"contextGrid":"off"}');
+        mkdirSync(join(agent, 'truffle'), { recursive: true });
+        writeFileSync(join(agent, 'truffle', 'settings.json'), '{"contextGrid":"off"}');
       });
     await until('the usage block', () => screen().includes('CONTEXT'), 60_000);
     const row = rowOf('CONTEXT');
@@ -178,15 +178,15 @@ describe('context overlay (live file fixture)', () => {
     await sleep(1500);
     type('\x1b[99;6u');
     await until('the empty context overlay', () => screen().includes('No context data yet'), 20_000);
-    const sentence = 'The crush extension writes it after the first turn.';
+    const sentence = 'The truffle-core extension writes it after the first turn.';
     assert.ok(dialogText().includes(sentence), `wrapped sentence missing\n${screen()}`);
   });
 
   it('draws no grid when contextGrid is off', async () => {
     start(140, 50, fixture, (work) => {
       const agent = join(work, '..', 'agent');
-      mkdirSync(join(agent, 'pig-crush'), { recursive: true });
-      writeFileSync(join(agent, 'pig-crush', 'settings.json'), '{"contextGrid":"off"}');
+      mkdirSync(join(agent, 'truffle'), { recursive: true });
+      writeFileSync(join(agent, 'truffle', 'settings.json'), '{"contextGrid":"off"}');
     });
     await until('the usage block', () => screen().includes('CONTEXT'), 60_000);
     click('CONTEXT');
@@ -200,7 +200,7 @@ describe('context overlay (real extension data)', () => {
 
   it('lists System Prompt and built-in tools from the extension', async () => {
     start(140, 50);
-    const live = () => join(dir, 'agent', 'pig-crush', 'live');
+    const live = () => join(dir, 'agent', 'truffle', 'live');
     await until('the live context', () => {
       if (!existsSync(live())) return false;
       const names = readdirSync(live()).filter((name) => name.endsWith('.json'));
@@ -212,7 +212,7 @@ describe('context overlay (real extension data)', () => {
     assert.ok(screen().includes('Free space'), `Free space missing from the 0% map legend\n${screen()}`);
     await sleep(1000);
     assert.ok(screen().includes('Built-in tools'), screen());
-    assert.ok(!screen().includes('crush-context-refresh'), 'the refresh command stays out of the chat');
+    assert.ok(!screen().includes('truffle-context-refresh'), 'the refresh command stays out of the chat');
   });
 
   it('shows the path and context figures once while /context and /prompts are open', async () => {

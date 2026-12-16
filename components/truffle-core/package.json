@@ -1,0 +1,34 @@
+{
+  "name": "@8-six/truffle-core",
+  "version": "0.1.0",
+  "description": "Crush tool cards, the live file the truffle frontend reads, the /context, /tools, /cost and /prompts reports, and the settings relay.",
+  "keywords": [
+    "pig-package",
+    "truffle",
+    "tui",
+    "truffle",
+    "context"
+  ],
+  "license": "GPL-3.0-only",
+  "author": "Mauricio Braz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8-six/piglet.git",
+    "directory": "components/truffle-core"
+  },
+  "homepage": "https://github.com/8-six/piglet/tree/main/components/truffle-core#readme",
+  "files": [
+    "extensions",
+    "README.md",
+    "LICENSE",
+    "provenance.json"
+  ],
+  "pi": {
+    "extensions": [
+      "extensions/truffle-core"
+    ]
+  },
+  "dependencies": {
+    "@8-six/pig-kit": "0.1.0"
+  }
+}

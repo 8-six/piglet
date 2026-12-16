@@ -9,7 +9,7 @@ import (
 	"charm.land/bubbles/v2/key"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 const keyEsc = "esc"

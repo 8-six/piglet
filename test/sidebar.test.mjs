@@ -1,4 +1,4 @@
-// Sidebar e2e: drives the built pig-crush binary in tmux with PiG's faux provider.
+// Sidebar e2e: drives the built truffle binary in tmux with PiG's faux provider.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -10,8 +10,8 @@ let session = '';
 let dir = '';
 
 function start(width, height, live, prepare) {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   if (prepare) prepare(join(dir, 'work'));
@@ -23,7 +23,7 @@ function start(width, height, live, prepare) {
   };
   if (live) {
     writeFileSync(join(dir, 'live.json'), JSON.stringify(live));
-    env.PIG_CRUSH_LIVE_FILE = join(dir, 'live.json');
+    env.TRUFFLE_LIVE_FILE = join(dir, 'live.json');
   }
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -91,8 +91,8 @@ describe('sidebar', () => {
   it('draws the card usage layout, always open, when usageStyle is card', async () => {
     start(140, 50, fixture, (work) => {
       const agent = join(work, '..', 'agent');
-      mkdirSync(join(agent, 'pig-crush'), { recursive: true });
-      writeFileSync(join(agent, 'pig-crush', 'settings.json'), '{"usageStyle":"card"}');
+      mkdirSync(join(agent, 'truffle'), { recursive: true });
+      writeFileSync(join(agent, 'truffle', 'settings.json'), '{"usageStyle":"card"}');
     });
     await until('the card', () => screen().includes('read 23.9M'), 60_000);
     const side = sidebarRows(140).join('\n');
@@ -196,8 +196,8 @@ describe('sidebar', () => {
   it('follows the sidebar setting live and goes back when the file goes', async () => {
     start(140, 40, fixture);
     await until('the sidebar', () => screen().includes('LSPs'), 60_000);
-    mkdirSync(join(dir, 'agent', 'pig-crush'), { recursive: true });
-    const file = join(dir, 'agent', 'pig-crush', 'settings.json');
+    mkdirSync(join(dir, 'agent', 'truffle'), { recursive: true });
+    const file = join(dir, 'agent', 'truffle', 'settings.json');
     writeFileSync(file, '{"sidebar":"never"}');
     await until('the compact header', () => !screen().includes('LSPs') && rows().slice(0, 3).some((row) => row.includes('PIG')));
     rmSync(file);

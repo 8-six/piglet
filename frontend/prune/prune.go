@@ -1,4 +1,4 @@
-// Package prune is the crush-cache-aware-prune report as the crush extension writes it in the live file's "prune"
+// Package prune is the pig-prune report as truffle-core writes it in the live file's "prune"
 // object (see docs/ref/prune.md), and what the Context overlay and the sidebar draw from it: tokens saved by kind, the
 // cache's age and what is left of its lifetime, the gate's verdict, the sidebar's one line and the Pruning section of
 // the Context overlay.
@@ -13,11 +13,11 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/dialog"
-	"github.com/8-six/pig-crush/frontend/format"
-	"github.com/8-six/pig-crush/frontend/keys"
-	"github.com/8-six/pig-crush/frontend/states"
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/dialog"
+	"github.com/8-six/truffle/frontend/format"
+	"github.com/8-six/truffle/frontend/keys"
+	"github.com/8-six/truffle/frontend/states"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 // Data is the report. Tokens are PiG's estimate, characters over four. The zero value is no report.
@@ -205,7 +205,7 @@ func (d Data) CacheLine(now time.Time) string {
 }
 
 // Restore is the Pruned overlay: the tool calls whose results pruning replaced, newest first. Enter or a click on one
-// asks crush-cache-aware-prune to bring its full result back from the next request on.
+// asks pig-prune to bring its full result back from the next request on.
 type Restore struct {
 	Calls  []Call // as the report lists them, oldest first
 	Cursor int    // index into the rows, newest first

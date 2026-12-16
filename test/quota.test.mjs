@@ -10,8 +10,8 @@ let session = '';
 let dir = '';
 
 function start(width, height, live, prepare) {
-  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
-  dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
+  session = `truffle-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
   if (prepare) prepare(join(dir, 'work'));
@@ -23,7 +23,7 @@ function start(width, height, live, prepare) {
   };
   if (live) {
     writeFileSync(join(dir, 'live.json'), JSON.stringify(live));
-    env.PIG_CRUSH_LIVE_FILE = join(dir, 'live.json');
+    env.TRUFFLE_LIVE_FILE = join(dir, 'live.json');
   }
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -146,8 +146,8 @@ describe('quota (live file fixture)', () => {
   it('hides a section the settings turn off', async () => {
     start(140, 50, fixture, (work) => {
       const agent = join(work, '..', 'agent');
-      mkdirSync(join(agent, 'pig-crush'), { recursive: true });
-      writeFileSync(join(agent, 'pig-crush', 'settings.json'), '{"quotaModels":false}');
+      mkdirSync(join(agent, 'truffle'), { recursive: true });
+      writeFileSync(join(agent, 'truffle', 'settings.json'), '{"quotaModels":false}');
     });
     await until('the quota chip', () => screen().includes('5h 23%'), 60_000);
     click('5h 23%');
@@ -173,7 +173,7 @@ describe('quota (live file fixture)', () => {
     type('quota');
     enter();
     await until('the empty overlay', () => screen().includes('No quota data yet'));
-    const sentence = "Turn on a provider's fetch in the Crush settings, or install an extension that publishes it.";
+    const sentence = "Turn on a provider's fetch in the Truffle settings, or install an extension that publishes it.";
     assert.ok(dialogText().includes(sentence), `wrapped sentence missing\n${screen()}`);
     assert.ok(!screen().includes('plugin'), screen());
   });

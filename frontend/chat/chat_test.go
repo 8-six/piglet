@@ -7,7 +7,7 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/pig-crush/frontend/style"
+	"github.com/8-six/truffle/frontend/style"
 )
 
 const (
@@ -34,7 +34,7 @@ func TestExtensionErrorNoticeUsesBlockWithShortPath(t *testing.T) {
 	c := Chat{palette: testPalette()}
 	lines := []string{
 		" Extension \"command:prune\" error:",
-		" /tmp/opencode/shots/run-abc/work/.pi/crush-cache-aware-prune.json: enabled must be true or",
+		" /tmp/opencode/shots/run-abc/work/.pi/pig-prune.json: enabled must be true or",
 		" false",
 	}
 
@@ -49,7 +49,7 @@ func TestExtensionErrorNoticeUsesBlockWithShortPath(t *testing.T) {
 		t.Fatalf("raw extension prefix kept: %q", plain)
 	}
 
-	if !strings.Contains(plain, `/tmp/…/crush-cache-aware-prune.json: enabled must be true or false`) {
+	if !strings.Contains(plain, `/tmp/…/pig-prune.json: enabled must be true or false`) {
 		t.Fatalf("path was not middle-truncated: %q", plain)
 	}
 
