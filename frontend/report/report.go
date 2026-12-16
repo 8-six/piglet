@@ -157,23 +157,52 @@ type Cost struct {
 	OutputRate     float64 `json:"outputRate,omitempty"`
 	CacheReadRate  float64 `json:"cacheReadRate,omitempty"`
 	CacheWriteRate float64 `json:"cacheWriteRate,omitempty"`
+	Extra          []Extra `json:"extra,omitempty"`
+}
+
+// Extra is the model usage that extensions recorded with appendUsage, for one kind such as "subagent".
+type Extra struct {
+	Kind   string  `json:"kind"`
+	Calls  int     `json:"calls"`
+	Tokens int     `json:"tokens,omitempty"`
+	Cost   float64 `json:"cost,omitempty"`
 }
 
 const perMillion = 1e6 // prices are per million tokens
 
-// priced reports whether the model has a per-token price.
-func (c *Cost) priced() bool {
+// rated reports whether the model has a per-token price.
+func (c *Cost) rated() bool {
 	return c != nil && (c.InputRate != 0 || c.OutputRate != 0 || c.CacheReadRate != 0 || c.CacheWriteRate != 0)
 }
 
-// cost is the spend in dollars.
+// priced reports whether the session has a price: the model has one, or an extension recorded a cost.
+func (c *Cost) priced() bool {
+	return c.rated() || c.extraCost() > 0
+}
+
+// extraCost is the dollars of the model usage extensions recorded.
+func (c *Cost) extraCost() float64 {
+	if c == nil {
+		return 0
+	}
+
+	var sum float64
+
+	for _, e := range c.Extra {
+		sum += e.Cost
+	}
+
+	return sum
+}
+
+// cost is the spend in dollars, extensions' recorded usage included.
 func (c *Cost) cost() float64 {
 	if c == nil {
 		return 0
 	}
 
-	return (float64(c.Input)*c.InputRate + float64(c.Output)*c.OutputRate +
-		float64(c.CacheRead)*c.CacheReadRate + float64(c.CacheWrite)*c.CacheWriteRate) / perMillion
+	return (float64(c.Input)*c.InputRate+float64(c.Output)*c.OutputRate+
+		float64(c.CacheRead)*c.CacheReadRate+float64(c.CacheWrite)*c.CacheWriteRate)/perMillion + c.extraCost()
 }
 
 // costLines is the Cost page: tokens, price and cost by kind.
@@ -197,21 +226,50 @@ func costLines(palette style.Palette, c *Cost, width int) []string {
 
 	for _, k := range kinds {
 		right := style.Short(k.tokens)
-		if c.priced() {
+		if c.rated() {
 			right = fmt.Sprintf("%s %s $%.2f/M = $%.2f", right, style.Times, k.rate, float64(k.tokens)*k.rate/perMillion)
 		}
 
 		rows = append(rows, pair(palette.Fg(style.FgSubtle, k.label), palette.Fg(style.FgBase, right), width))
 	}
 
+	for _, e := range c.Extra {
+		label := palette.Fg(style.FgSubtle, extraLabel(e.Kind))
+		rows = append(rows, pair(label, palette.Fg(style.FgBase, extraText(e)), width))
+	}
+
 	rows = append(rows, "", pair(palette.Fg(style.FgBase, "Total"), costText(palette, c), width), "",
 		palette.Fg(style.FgMoreSubtle, fmt.Sprintf("%d assistant messages on this branch.", c.Messages)))
 
-	if !c.priced() {
+	if !c.rated() {
 		rows = append(rows, palette.Fg(style.TextMuted, "The model has no per-token price (billed by plan)."))
 	}
 
 	return rows
+}
+
+// extraLabel names a usage kind on the Cost page: "subagent" reads "Subagents".
+func extraLabel(kind string) string {
+	if kind == "" {
+		return kind
+	}
+
+	return strings.ToUpper(kind[:1]) + kind[1:] + "s"
+}
+
+// extraText is a usage kind's calls, tokens and, when priced, cost.
+func extraText(e Extra) string {
+	calls := "calls"
+	if e.Calls == 1 {
+		calls = "call"
+	}
+
+	text := fmt.Sprintf("%d %s %s %s tokens", e.Calls, calls, style.DetailSeparator, style.Short(e.Tokens))
+	if e.Cost > 0 {
+		text += fmt.Sprintf(" = $%.2f", e.Cost)
+	}
+
+	return text
 }
 
 // costText is the session's cost in dollars, or an em dash for a model without a per-token price.

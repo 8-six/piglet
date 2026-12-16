@@ -1,7 +1,8 @@
 # crush
 
 Crush tool cards, the live file the pig-crush frontend reads, the /context, /tools, /cost and /prompts reports, and the
-settings relay.
+settings relay. The /cost report adds the model usage that extensions record with `appendUsage`, such as subagent runs,
+as one row per kind.
 
 It is one Package of the [pig-crush Piglet](../../README.md) and installs on its own too:
 
