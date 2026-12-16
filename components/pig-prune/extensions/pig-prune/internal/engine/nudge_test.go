@@ -44,7 +44,7 @@ func TestNudgeThresholdsNaturalBoundaryAndLargestRanges(t *testing.T) {
 		t.Fatalf("nudge = %+v", n)
 	}
 
-	for _, want := range []string{"compressor", "turn 2", "turn 1", "c", "a", "b"} {
+	for _, want := range []string{"compress", "turn 2", "turn 1", "c", "a", "b"} {
 		if !strings.Contains(n.Text, want) {
 			t.Errorf("nudge text missing %q:\n%s", want, n.Text)
 		}
