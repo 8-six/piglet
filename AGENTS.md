@@ -18,8 +18,10 @@ A task is done when every item holds:
 
 - `frontend/`: only what an extension cannot do (layout, painting, mouse input, editor keys), one package per screen
   area.
-- `extensions/<name>/`: everything else, one Go module per extension. When the home of a feature is unclear, it is an
-  extension.
+- `components/<name>/`: one PiG package per extension, in the pigpen layout (`package.json`, `README.md`,
+  `provenance.json`, `LICENSE`) with the Go module in `components/<name>/extensions/<name>/`. Everything that is not
+  frontend lives here; when the home of a feature is unclear, it is an extension. `components/crush-shared/` is the
+  library package the others import.
 - `test/`: end-to-end `node --test` files that drive the built binary in tmux, using the helpers in `test/tmux.mjs`.
 - `docs/`: working docs, git-ignored (see "Working docs").
 - One package per concept, named for it: never `view`, `data`, `types`, `models`, `util` or `common`, and an

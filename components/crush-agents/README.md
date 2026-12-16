@@ -1,0 +1,35 @@
+# crush-agents
+
+Agent modes, subagents behind one agent tool (run, status, steer, stop), worktrees and the single permission gate.
+
+It is one Package of the [pig-crush Piglet](../../README.md) and installs on its own too:
+
+```sh
+pig install ./components/crush-agents
+```
+
+The Package builds against [`crush-shared`](../crush-shared/README.md), which sits beside it in a checkout.
+
+## Agents and modes
+
+`crush-agents` descends from pigpen's `pig-agents` (same author, copied and restructured; pigpen keeps its own copy). It
+keeps agent modes (Markdown files with frontmatter; the built-in `plan`, `general` and `explore` are embedded as `.mode`
+files), subagent runs as child sessions behind the `agent` tool, with `run`, `status`, `steer` and `stop` actions,
+permission rules with the shared glob matcher, optional copy-on-write worktrees, `@` mentions and the mode cycle key.
+The silent commands are `/agent [name]`, `/agent-stop <id>`, `/agent-clean` and `/agent-reload`; the lists are the
+Agents overlay (`ctrl+shift+a`, the sidebar's Agents rows, or `ctrl+p`). Its options are the "Agents" page of
+`/settings`, stored in `<agent dir>/pig-crush/agents.json`. Legacy agent tool names map to their corresponding actions
+in permission rules. Child reports are framed as untrusted data, and run IDs include a session-specific prefix to avoid
+collisions after restart. `crush-agents` also owns the single permission gate.
+
+## Permissions
+
+`crush-agents` gates tool calls in the main session and in child sessions. The base policy is
+`<agent dir>/pig-crush/permissions.json`, in pigpen's format; a missing or disabled file allows the base layer (active
+modes still apply), and a broken one warns once and allows it. Mode files add `permission` rules and tool lists as
+tightening overlays: the main decision is the most restrictive of base and active primary mode, so a mode cannot loosen
+a base deny or ask. `yoloMode` turns a final ask into an allow in the main session only; denies still deny. A child
+session enforces only its handoff snapshot (base, parent mode and child mode), ignores yolo and turns an ask into a
+deny. One Crush Permission Required dialog offers Allow, Allow for this session, Deny and Deny with a reason, with one
+grant store per tool and subject. The "Permissions" page of `/settings`, announced by `crush-agents`, edits
+`permissions.json`.
