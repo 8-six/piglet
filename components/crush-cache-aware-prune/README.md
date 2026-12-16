@@ -8,7 +8,7 @@ It is one Package of the [pig-crush Piglet](../../README.md) and installs on its
 pig install ./components/crush-cache-aware-prune
 ```
 
-The Package builds against [`crush-shared`](../crush-shared/README.md), which sits beside it in a checkout.
+The Package builds against [`crush-kit`](../crush-kit/README.md), which sits beside it in a checkout.
 
 ## Context pruning
 

@@ -11,14 +11,14 @@ build:
 
 packages:
   crush: local:components/crush
-  crush-ask: local:components/crush-ask
+  crush-question: local:components/crush-question
   crush-base24: local:components/crush-base24
   crush-checkpoints: local:components/crush-checkpoints
   crush-quota: local:components/crush-quota
   crush-todo: local:components/crush-todo
   crush-agents: local:components/crush-agents
   crush-bg-tasks: local:components/crush-bg-tasks
-  crush-provider-claude: local:components/crush-provider-claude
+  crush-claude-agent: local:components/crush-claude-agent
   crush-cache-aware-prune: local:components/crush-cache-aware-prune
   crush-goal: local:components/crush-goal
 
@@ -27,8 +27,8 @@ extensions:
     origins: [package:crush]
     tools: []
 
-  - name: crush-ask
-    origins: [package:crush-ask]
+  - name: crush-question
+    origins: [package:crush-question]
     tools: [ask]
 
   - name: crush-base24
@@ -55,8 +55,8 @@ extensions:
     origins: [package:crush-bg-tasks]
     tools: [bash]
 
-  - name: crush-provider-claude
-    origins: [package:crush-provider-claude]
+  - name: crush-claude-agent
+    origins: [package:crush-claude-agent]
     tools: []
 
   - name: crush-cache-aware-prune

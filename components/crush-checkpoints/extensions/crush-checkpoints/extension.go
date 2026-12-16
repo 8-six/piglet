@@ -16,8 +16,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
-	"github.com/8-six/pig-crush/extensions/crush-shared/settingspage"
+	"github.com/8-six/pig-crush/extensions/crush-kit/rowtext"
+	"github.com/8-six/pig-crush/extensions/crush-kit/settingspage"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-checkpoints/internal/store"

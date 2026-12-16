@@ -18,18 +18,18 @@ folder; this repository has one Piglet, so `piglet.yaml` stays at the root and n
 | ------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------- |
 | [`crush`](components/crush/README.md)                                     | none         | Crush tool cards, the live file the frontend reads, the context and cost reports, the settings relay |
 | [`crush-agents`](components/crush-agents/README.md)                       | `agent`      | agent modes, subagents, worktrees and the single permission gate                                     |
-| [`crush-ask`](components/crush-ask/README.md)                             | `ask`        | structured questions in a docked panel                                                               |
+| [`crush-question`](components/crush-question/README.md)                   | `ask`        | structured questions in a docked panel                                                               |
 | [`crush-base24`](components/crush-base24/README.md)                       | none         | the Base24 themes                                                                                    |
 | [`crush-bg-tasks`](components/crush-bg-tasks/README.md)                   | `bash`       | background bash jobs and `/bg`                                                                       |
 | [`crush-cache-aware-prune`](components/crush-cache-aware-prune/README.md) | `compressor` | cache-aware pruning of stale tool output                                                             |
 | [`crush-checkpoints`](components/crush-checkpoints/README.md)             | none         | undo, redo and restore of edited files                                                               |
 | [`crush-goal`](components/crush-goal/README.md)                           | `goal`       | `/goal` with turn and token budgets                                                                  |
-| [`crush-provider-claude`](components/crush-provider-claude/README.md)     | none         | the `claude` provider through Claude Code                                                            |
+| [`crush-claude-agent`](components/crush-claude-agent/README.md)           | none         | the `claude` provider through Claude Code                                                            |
 | [`crush-quota`](components/crush-quota/README.md)                         | none         | plan usage from the providers' usage endpoints                                                       |
 | [`crush-todo`](components/crush-todo/README.md)                           | `todo`       | the to-do list                                                                                       |
 
-[`crush-shared`](components/crush-shared/README.md) is a Go library, not an extension: the helpers the extensions share
-(row text, Crush cards, the settings page and its announcer, typed reads of loose JSON values, and the test host).
+[`crush-kit`](components/crush-kit/README.md) is a Go library, not an extension: the helpers the extensions share (row
+text, Crush cards, the settings page and its announcer, typed reads of loose JSON values, and the test host).
 
 Linux amd64 only. Built on PiG 0.9.5 (pinned in `.github/actions/setup/action.yml`). Crush is a visual and behavioural
 reference only; no Crush code is used.

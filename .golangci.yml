@@ -26,7 +26,7 @@ linters:
     mnd:
       ignored-functions: [^os\.(MkdirAll|WriteFile|OpenFile|Chmod|Mkdir)$] # file modes are octal literals
     gomoddirectives:
-      # crush-shared is a sibling module of this repo, reached through a local replace.
+      # crush-kit is a sibling module of this repo, reached through a local replace.
       replace-local: true
 
     cyclop:

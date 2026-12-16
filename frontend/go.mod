@@ -45,4 +45,4 @@ replace github.com/8-six/pig-crush/extensions/crush-agents => ../components/crus
 
 replace github.com/8-six/pig-crush/extensions/crush-bg-tasks => ../components/crush-bg-tasks/extensions/crush-bg-tasks
 
-replace github.com/8-six/pig-crush/extensions/crush-shared => ../components/crush-shared
+replace github.com/8-six/pig-crush/extensions/crush-kit => ../components/crush-kit

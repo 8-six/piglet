@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/8-six/pig-crush/extensions/crush-shared/value"
+	"github.com/8-six/pig-crush/extensions/crush-kit/value"
 )
 
 // plan is the outcome of one request.

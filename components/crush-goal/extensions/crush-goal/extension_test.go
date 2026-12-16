@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/8-six/pig-crush/extensions/crush-shared/cards"
+	"github.com/8-six/pig-crush/extensions/crush-kit/cards"
 )
 
 func TestGoalPromptAndSummary(t *testing.T) {
