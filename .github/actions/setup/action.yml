@@ -13,6 +13,7 @@ runs:
     - uses: actions/setup-go@v6
       with:
         go-version: "1.27"
+        check-latest: true
         cache-dependency-path: "**/go.sum"
 
     - uses: extractions/setup-just@v3
