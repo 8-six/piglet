@@ -138,8 +138,8 @@ describe('mouse', () => {
   });
 
   it('shifts the colour of the model in the help row on hover', async () => {
-    await until('the help row, after the copy notice', () => rowOf('ctrl+c clear') > 0, 30_000);
-    const row = rowOf('ctrl+c clear');
+    await until('the help row, after the copy notice', () => rowOf('ctrl+d quit') > 0, 30_000);
+    const row = rowOf('ctrl+d quit');
     assert.ok(row > 0, screen());
     const column = rows()[row - 1].lastIndexOf('Test Faux');
     const before = colored()[row - 1];

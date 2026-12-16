@@ -10,7 +10,7 @@ import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, 
 let session = '';
 let dir = '';
 
-function start(width, height) {
+function start(width, height, live) {
   session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
   dir = mkdtempSync(join(tmpdir(), 'pig-crush-pane-'));
   for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
@@ -21,6 +21,10 @@ function start(width, height) {
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
     ...goCaches(),
   };
+  if (live) {
+    writeFileSync(join(dir, 'live.json'), JSON.stringify(live));
+    env.PIG_CRUSH_LIVE_FILE = join(dir, 'live.json');
+  }
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
   tmux('new-session', '-d', '-s', session, '-x', String(width), '-y', String(height), '-c', join(dir, 'work'),
@@ -29,8 +33,8 @@ function start(width, height) {
 
 const styled = () => tmux('capture-pane', '-e', '-p', '-t', session).split('\n');
 
-async function open(width = 140, height = 40) {
-  start(width, height);
+async function open(width = 140, height = 40, live) {
+  start(width, height, live);
   await until('the editor', () => screen().trim().length > 0, 60_000);
   await sleep(1500);
 }
@@ -44,7 +48,7 @@ describe('keybinds overlay', () => {
     type('?');
     await until('the overlay', has('Keybinds'));
     const body = screen();
-    for (const word of ['Overlays', 'Editing', 'ctrl+j', 'ctrl+shift+j']) {
+    for (const word of ['Overlays', 'Editing', 'ctrl+j', 'ctrl+shift+j', 'alt+a', 'ctrl+shift+b']) {
       assert.ok(body.includes(word), `${word} missing\n${body}`);
     }
     assert.ok(rows().some((row) => /ctrl\+p\s+commands/.test(row)), `key and description are not a table\n${body}`);
@@ -121,12 +125,23 @@ describe('commands overlay', () => {
   });
   it('lists what ctrl+c and ctrl+d really do in the help row', async () => {
     await open(200, 40);
-    assert.ok(screen().includes('ctrl+c clear'), `ctrl+c clear missing\n${screen()}`);
+    assert.ok(!screen().includes('ctrl+c clear'), `ctrl+c clear shows with an empty composer\n${screen()}`);
     assert.ok(screen().includes('ctrl+d quit'), `ctrl+d quit missing with an empty composer\n${screen()}`);
     assert.ok(!screen().includes('ctrl+c quit'), screen());
     type('draft');
     await until('ctrl+d quit to leave while text is typed', () => !screen().includes('ctrl+d quit'));
     assert.ok(screen().includes('ctrl+c clear'), screen());
+  });
+
+  it('keeps ctrl+p commands at 100 columns with a long model label', async () => {
+    const name = 'very-long-model-name-for-test';
+    await open(100, 28, { updatedAt: 1, models: {
+      current: 'test-faux/faux-1', thinking: '', levels: [],
+      available: [{ provider: 'test-faux', id: 'faux-1', name }],
+    } });
+    await until('the long model label', () => screen().includes(name), 30_000);
+    assert.ok(rows().some((row) => row.includes('ctrl+p commands')), `ctrl+p commands missing\n${screen()}`);
+    assert.ok(!screen().includes('ctrl+c clear'), `ctrl+c clear shows with an empty composer\n${screen()}`);
   });
 
   it('opens the tabbed settings on the Crush tab from ctrl+, and from the commands overlay, and closes on esc', async () => {

@@ -38,6 +38,7 @@ describe('prune', () => {
   before(async () => {
     start(140, 50);
     await until('the editor', () => rows().some((row) => / > Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+    await sleep(1500);
   });
   after(stop);
 
@@ -46,6 +47,18 @@ describe('prune', () => {
     await until('the prune choices', () => ['now', 'on', 'off'].every((choice) => rows().some((row) => new RegExp(`\\b${choice}\\b`).test(row))));
     key('C-u');
     await until('the composer to clear', () => !screen().includes('/prune'));
+  });
+
+  it('runs /prune off with one Enter', async () => {
+    type('/prune off');
+    await sleep(300);
+    enter();
+    await until('the paused prune line', () => screen().includes('Prune paused'), 30_000);
+    assert.equal(liveState().prune?.paused, true);
+    type('/prune on');
+    await sleep(300);
+    enter();
+    await until('pruning on again', () => liveState().prune?.paused === false, 30_000);
   });
 
   it('relays its figures and its settings page into the live file', async () => {

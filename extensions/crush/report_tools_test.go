@@ -18,7 +18,7 @@ func TestToolRowsGroupBySourceAndShowCalls(t *testing.T) {
 	rows := toolRows(nil, r, 50)
 	text := strings.Join(rows, "\n")
 
-	for _, want := range []string{"builtin ─", "mcp ─", "● read", "2 calls  5", "○ grep", "1.2K"} {
+	for _, want := range []string{"● active  ○ inactive", "builtin ─", "mcp ─", "● read", "2 calls  5", "○ grep", "1.2K"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("tools screen lacks %q:\n%s", want, text)
 		}
@@ -36,5 +36,20 @@ func TestToolRowsGroupBySourceAndShowCalls(t *testing.T) {
 func TestToolRowsWithoutToolsSaySo(t *testing.T) {
 	if got := toolRows(nil, report{}, 50); len(got) != 1 || got[0] != "No tools." {
 		t.Errorf("rows = %q", got)
+	}
+}
+
+func TestToolRowsHaveOneLegendRowForTheMarks(t *testing.T) {
+	r := report{Prompt: prompt{tools: []tool{{Name: "read", Active: true}, {Name: "grep"}}}}
+
+	rows := toolRows(nil, r, 50)
+	if len(rows) == 0 || rows[0] != "● active  ○ inactive" {
+		t.Fatalf("first row = %q, want one legend row with both marks", rows)
+	}
+
+	for _, row := range rows[1:] {
+		if strings.Contains(row, "● active") || strings.Contains(row, "○ inactive") {
+			t.Errorf("legend repeated on row %q", row)
+		}
 	}
 }

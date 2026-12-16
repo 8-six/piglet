@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, sleep, has, rowOf, liveDir, liveFiles, liveState, until, goCaches, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, sleep, has, rowOf, dialogText, liveDir, liveFiles, liveState, until, goCaches, stop } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -105,6 +105,17 @@ describe('checkpoints (live file fixture)', () => {
     for (const want of ['2 checkpoints · 5.2 KiB · 1 undone', '#3 fix the parser', '2 files · 3m', '#1 first prompt']) {
       assert.ok(screen().includes(want), `${want}\n${screen()}`);
     }
+  });
+
+  it('wraps the empty-state sentence at word boundaries', async () => {
+    start(140, 50, {
+      makeLive: () => ({ updatedAt: 1, checkpoints: { enabled: true, tools: ['edit', 'write'], checkpoints: [], undone: [] } }),
+    });
+    await until('the editor', () => screen().trim().length > 0, 60_000);
+    await sleep(1000);
+    await openCheckpoints();
+    const sentence = 'No checkpoints yet. Each file the agent edits or writes is kept here, per prompt, before it changes.';
+    assert.ok(dialogText().includes(sentence), `wrapped sentence missing\n${screen()}`);
   });
 
   it('folds the section on a click on its header', async () => {
@@ -232,7 +243,8 @@ describe('checkpoints (the extension)', () => {
     await until('the editor', () => screen().trim().length > 0, 60_000);
     await sleep(1500);
     await submit(write('note.txt', 'same line\nnew line\n'));
-    await until('the checkpoint', () => liveFiles().length === 1 && liveState().checkpoints?.checkpoints?.length === 1, 40_000);
+    await until('the checkpoint', () => liveFiles().length === 1 &&
+      liveState().checkpoints?.checkpoints?.[0]?.files?.[0]?.change === 'modified', 40_000);
     const file = liveState().checkpoints.checkpoints[0].files[0];
     assert.ok(file.before && file.after, `blob paths ${JSON.stringify(file)}`);
 
@@ -253,7 +265,8 @@ describe('checkpoints (the extension)', () => {
     await sleep(1500);
 
     await submit(write('note.txt', 'v1\n'));
-    await until('the first checkpoint', () => liveFiles().length === 1 && liveState().checkpoints?.checkpoints?.length === 1, 40_000);
+    await until('the first checkpoint', () => liveFiles().length === 1 &&
+      liveState().checkpoints?.checkpoints?.[0]?.files?.[0]?.change === 'modified', 40_000);
     const first = liveState().checkpoints;
     assert.equal(first.enabled, true);
     assert.deepEqual(first.tools, ['edit', 'write']);
@@ -264,7 +277,10 @@ describe('checkpoints (the extension)', () => {
 
     await submit(write('note.txt', 'v2\n'));
     await submit(write('made.txt', 'new\n'));
-    await until('three checkpoints', () => liveState().checkpoints?.checkpoints?.length === 3, 60_000);
+    await until('three checkpoints', () => {
+      const list = liveState().checkpoints?.checkpoints;
+      return list?.length === 3 && list[0]?.files?.[0]?.change === 'created';
+    }, 60_000);
     assert.deepEqual(liveState().checkpoints.checkpoints[0].files.map((file) => file.change), ['created']);
 
     type('/undo');

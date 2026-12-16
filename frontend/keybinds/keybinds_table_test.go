@@ -78,6 +78,9 @@ func TestBindingsDescribeWhatKeysDo(t *testing.T) {
 		"ctrl+z":       "suspend",
 		"ctrl+,":       "Crush settings",
 		"ctrl+shift+j": "session list",
+		"ctrl+shift+s": "focus the sidebar",
+		"alt+a":        "cycle the agent mode",
+		"ctrl+shift+b": "background",
 		"ctrl+end":     "scrolls the chat",
 	}
 

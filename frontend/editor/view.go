@@ -40,6 +40,9 @@ func ViewSelected(palette style.Palette, ed fe.Editor, width, pick int, state St
 	return ViewWith(palette, ed, width, pick, state, Options{From: from, To: to, Hover: -1})
 }
 
+// startingPlaceholder replaces the ready placeholder while PiG's input loop is not yet taking input.
+const startingPlaceholder = "Starting..."
+
 // Options are the parts of the editor's look that the session decides.
 type Options struct {
 	// From and To are the selected UTF-16 range; empty for no selection.
@@ -48,6 +51,8 @@ type Options struct {
 	Blocks bool
 	// Hover is the UTF-16 start of the hovered image block, or -1.
 	Hover int
+	// Starting shows the starting placeholder while PiG's input loop is not yet taking input.
+	Starting bool
 }
 
 // ViewWith is View with a selection, image blocks and a hovered block.
@@ -62,7 +67,16 @@ func ViewWith(palette style.Palette, ed fe.Editor, width, pick int, state State,
 	first := len(lines)
 
 	if ed.Text == "" {
-		lines = append(lines, emptyRow(palette, ed, pick, state))
+		placeholder := Placeholder(state, pick)
+		if ed.Placeholder != "" {
+			placeholder = ed.Placeholder
+		}
+
+		if opt.Starting {
+			placeholder = startingPlaceholder
+		}
+
+		lines = append(lines, emptyRow(palette, placeholder))
 	} else {
 		lines = append(lines, textRows(palette, ed, width, opt)...)
 	}
@@ -164,13 +178,8 @@ func paintSpan(palette style.Palette, row string, start, from, to int) string {
 }
 
 // emptyRow is the first row of an empty editor: the prompt, the cursor and the placeholder.
-func emptyRow(palette style.Palette, ed fe.Editor, pick int, state State) string {
-	placeholder := palette.Fg(style.FgMoreSubtle, Placeholder(state, pick))
-	if ed.Placeholder != "" {
-		placeholder = palette.Fg(style.FgMoreSubtle, ed.Placeholder)
-	}
-
-	return promptFirst(palette) + withCursor(placeholder, 0)
+func emptyRow(palette style.Palette, placeholder string) string {
+	return promptFirst(palette) + withCursor(palette.Fg(style.FgMoreSubtle, placeholder), 0)
 }
 
 // textRows are the rows of the text that show: the window around the cursor, each with its prompt.

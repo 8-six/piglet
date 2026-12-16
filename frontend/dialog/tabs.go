@@ -28,23 +28,26 @@ type Tabs struct {
 	Hints  []Hint
 }
 
-// Tabs draws t as Crush's picker dialog with a tab strip under the title. Its list is local: ListHit.Node is "" and
-// each row's item id is its index.
-func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, columns, rows int) Block {
+// Tabs draws t as Crush's picker dialog with a tab strip under the title, centred in area. Its list is local:
+// ListHit.Node is "" and each row's item id is its index.
+func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, area Area) Block {
 	ids := make([]string, len(t.Rows))
 	for i := range ids {
 		ids[i] = strconv.Itoa(i)
 	}
 
-	width := max(0, min(MaxWidth, columns)-BorderCells)
+	width := max(0, min(MaxWidth, area.W)-BorderCells)
 	strip, spans := tabStripWindow(palette, t.Names, t.Current, t.OnTabs, width, m.TabHover)
 	heading := []string{strip}
 
-	below := ""
-	if t.Status != "" {
-		below = palette.Fg(style.Warning, " "+t.Status)
-	} else if t.Note != "" {
-		below = palette.Fg(style.FgMostSubtle, " "+t.Note)
+	var below []string
+
+	switch {
+	case t.Status != "":
+		below = noteLines(palette, style.Warning, t.Status, width)
+	case t.Note != "":
+		below = noteLines(palette, style.FgMostSubtle, t.Note, width)
+	default:
 	}
 
 	query := ""
@@ -66,7 +69,7 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, columns, rows int
 		dim:        t.OnTabs,
 		settings:   true,
 		below:      below,
-	}, columns, rows)
+	}, area)
 
 	// The strip follows the top border, the title and a blank row, then the filter row and a blank row when there is
 	// one.
@@ -211,4 +214,15 @@ func (b Block) TabAt(row, column int) int {
 	}
 
 	return slices.IndexFunc(b.Tabs, func(span [2]int) bool { return column >= span[0] && column < span[1] })
+}
+
+// noteLines wraps a status or help line to width cells, one cell in from the border on every row.
+func noteLines(palette style.Palette, token style.Token, text string, width int) []string {
+	rows := Wrap(palette, token, text, max(width-1, 1))
+
+	for i := range rows {
+		rows[i] = " " + rows[i]
+	}
+
+	return rows
 }

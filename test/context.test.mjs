@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, dialogText, until, goCaches, stop } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -63,10 +63,10 @@ describe('context overlay (live file fixture)', () => {
     await until('the overlay', () => screen().includes('127.1k/272k (47%)'));
     const shown = screen();
     for (const want of ['System Prompt', 'Instruction files', 'Tool output', 'read', 'bash', 'User messages',
-      'Auto-compact buffer', 'Map', '█', 'One cell is about', 'faux-1']) {
+      'Auto-compact buffer', 'Map', '█', 'One cell is about', 'Free space', 'faux-1']) {
       assert.ok(shown.includes(want), `${want} missing\n${shown}`);
     }
-    for (const old of ['Free space', 'Token counts are approximate', 'space fold']) {
+    for (const old of ['Token counts are approximate', 'space fold']) {
       assert.ok(!shown.includes(old), `${old} unexpectedly present\n${shown}`);
     }
     assert.match(shown, /System Prompt ·+\s+12k\s+4%/);
@@ -171,6 +171,16 @@ describe('context overlay (live file fixture)', () => {
     await until('the overlay closes', () => !screen().includes('System Prompt'));
   });
 
+  it('wraps the empty-state sentence at word boundaries with no context data', async () => {
+    start(140, 40, { updatedAt: 1 });
+    await until('the editor', () => screen().trim().length > 0, 60_000);
+    await sleep(1500);
+    type('\x1b[99;6u');
+    await until('the empty context overlay', () => screen().includes('No context data yet.'), 20_000);
+    const sentence = 'No context data yet. The crush extension writes it after the first turn.';
+    assert.ok(dialogText().includes(sentence), `wrapped sentence missing\n${screen()}`);
+  });
+
   it('draws no grid when contextGrid is off', async () => {
     start(140, 50, fixture, (work) => {
       const agent = join(work, '..', 'agent');
@@ -198,10 +208,81 @@ describe('context overlay (real extension data)', () => {
     await until('the usage block', () => screen().includes('CONTEXT'), 60_000);
     click('CONTEXT');
     await until('the overlay', () => screen().includes('System Prompt'));
-    assert.ok(!screen().includes('Free space'), screen());
+    assert.ok(screen().includes('Free space'), `Free space missing from the 0% map legend\n${screen()}`);
     await sleep(1000);
     assert.ok(screen().includes('Built-in tools'), screen());
     assert.ok(!screen().includes('crush-context-refresh'), 'the refresh command stays out of the chat');
+  });
+
+  it('shows the path and context figures once while /context and /prompts are open', async () => {
+    start(140, 40);
+    await until('the usage block', () => screen().includes('CONTEXT'), 60_000);
+    await sleep(1500);
+    const workDir = join(dir, 'work');
+    const once = (label) => {
+      const lines = rows();
+      assert.equal(lines.filter((row) => row.includes(workDir)).length, 1, `${label}: path line:\n${screen()}`);
+      const figures = lines.filter((row) => row.includes('CONTEXT') && row.includes('/128k'));
+      assert.equal(figures.length, 1, `${label}: context figures:\n${screen()}`);
+      assert.ok(!screen().includes('(auto)'), `${label}: PiG footer status line still drawn:\n${screen()}`);
+    };
+
+    for (const [command, title] of [['/context', 'Context'], ['/prompts', 'Prompts']]) {
+      type(command);
+      await sleep(500);
+      enter();
+      await until(`the ${command} overlay`, () => screen().includes('╭') && screen().includes(title), 30_000);
+      await sleep(500);
+      once(command);
+      key('Escape');
+      await until('the overlay closes', () => !screen().includes('╭'), 10_000);
+      await sleep(300);
+    }
+  });
+
+  it('draws /tools, /cost and /prompts in the shared frame with padding and hints', async () => {
+    start(140, 40);
+    await until('the usage block', () => screen().includes('CONTEXT'), 60_000);
+    await sleep(1500);
+    for (const [command, title] of [['/tools', 'Tools'], ['/cost', 'Cost'], ['/prompts', 'Prompts']]) {
+      type(command);
+      await sleep(500);
+      enter();
+      await until(`the ${title} overlay`, () => screen().includes('╭') && screen().includes(`${title} ╱`), 30_000);
+      await sleep(200);
+      const lines = rows();
+      const titleRow = lines.find((row) => row.includes(`${title} ╱`));
+      assert.ok(titleRow && /╱{4,}/.test(titleRow), `${title} title bar lacks the diagonal fill\n${screen()}`);
+      const body = lines.find((row) => {
+        const line = row.trimStart();
+        if (!line.startsWith('│') || line.includes(`${title} ╱`) || line.includes('↑/↓')) return false;
+        return line.slice(1, line.lastIndexOf('│')).trim().length > 0;
+      });
+      assert.ok(body, `${title} has no body row\n${screen()}`);
+      const inner = body.trimStart().slice(1, body.trimStart().lastIndexOf('│'));
+      assert.ok(inner.startsWith(' ') && !inner.startsWith('  '),
+        `${title} body touches the border: ${JSON.stringify(inner)}\n${screen()}`);
+      assert.ok(screen().includes('↑/↓ scroll • pgup/pgdn page • esc close'), `${title} shared hints missing\n${screen()}`);
+      const hint = tmux('capture-pane', '-p', '-e', '-t', session).split('\n')
+        .find((row) => row.replaceAll(/\x1b\[[0-9;]*m/g, '').includes('↑/↓ scroll • pgup/pgdn page • esc close'));
+      assert.ok(hint && /\x1b\[1m/.test(hint), `${title} hints are not bold keys\n${JSON.stringify(hint)}`);
+      key('Escape');
+      await until('the overlay closes', () => !screen().includes('╭'), 10_000);
+      await sleep(300);
+    }
+  });
+
+  it('closes the report underneath when the Context overlay is closed with the mouse', async () => {
+    start(140, 50);
+    await until('the usage block', () => screen().includes('CONTEXT'), 60_000);
+    await sleep(1500);
+    type('/context');
+    await sleep(500);
+    enter();
+    await until('the overlay', () => screen().includes('Built-in tools') && screen().includes('Usage'), 30_000);
+    type('\x1b[<0;2;2M');
+    type('\x1b[<0;2;2m');
+    await until('the overlay and its report to close', () => !screen().includes('Built-in tools') && !screen().includes('esc close'), 10_000);
   });
 
   it('shows the Context overlay for a typed /context, and esc closes it and gives the editor back', async () => {

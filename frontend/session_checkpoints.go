@@ -38,7 +38,7 @@ func (s *session) openCheckpoints() {
 // cannot, and an extension can be asked only through a command.
 func (s *session) checkpointsInput(input string) bool {
 	if keybinds.OpensCheckpoints(input) {
-		s.closeViewer()
+		s.closeViewerAndOverlay()
 		_ = s.paint() // a failed repaint is retried by the next one
 
 		return true
@@ -53,7 +53,7 @@ func (s *session) checkpointsInput(input string) bool {
 
 	switch act { //nolint:exhaustive // None does nothing
 	case checkpoints.Close:
-		s.closeViewer()
+		s.closeViewerAndOverlay()
 	case checkpoints.Undo:
 		command = "/undo"
 	case checkpoints.Redo:
@@ -66,7 +66,7 @@ func (s *session) checkpointsInput(input string) bool {
 	}
 
 	if command != "" {
-		s.closeViewer()
+		s.closeViewerAndOverlay()
 		s.sendCommand(command)
 	}
 

@@ -12,7 +12,7 @@ import (
 )
 
 func TestListShowsRunsThenModes(t *testing.T) {
-	text := plain(opened().Render(style.Palette{}, 120, 40, -1))
+	text := plain(opened().Render(style.Palette{}, area(120, 40), -1))
 
 	wants := []string{
 		"Agents", "mode plan · 1 running", "explore-2", "find the parser", "running", "12.3k", "1m15s", "general-1", "done",
@@ -34,7 +34,7 @@ func TestShortListIsShortDialog(t *testing.T) {
 	v := &View{Data: Data{Mode: "default"}, Now: now()}
 	v.Open()
 
-	b := v.Render(style.Palette{}, 120, 40, -1)
+	b := v.Render(style.Palette{}, area(120, 40), -1)
 	// Title, two section texts wrapped to two lines each, their headers and blanks, and the footer.
 	if len(b.Lines) > 11 {
 		t.Errorf("an empty report is a short dialog, got %d rows", len(b.Lines))
@@ -46,7 +46,7 @@ func TestFrameRowsMatchMouseTargets(t *testing.T) {
 	labels := []string{"explore-2", "general-1", "plan", "explore"}
 	v := opened()
 
-	block := v.Render(palette, 120, 40, -1)
+	block := v.Render(palette, area(120, 40), -1)
 	if block.List == nil {
 		t.Fatal("missing mouse targets")
 	}
@@ -62,7 +62,7 @@ func TestFrameRowsMatchMouseTargets(t *testing.T) {
 			t.Errorf("target %d points to %q, want %q", index, ansi.Strip(block.Lines[screenRow]), label)
 		}
 
-		hovered := v.Render(palette, 120, 40, index)
+		hovered := v.Render(palette, area(120, 40), index)
 		if index != 0 && hovered.Lines[screenRow] == block.Lines[screenRow] {
 			t.Errorf("hover did not highlight %q", label)
 		}
@@ -97,7 +97,7 @@ func TestEmptyReportExplainsItself(t *testing.T) {
 	v := &View{}
 	v.Open()
 
-	text := plain(v.Render(style.Palette{}, 120, 40, -1))
+	text := plain(v.Render(style.Palette{}, area(120, 40), -1))
 
 	for _, want := range []string{"No subagents yet", "crush-agents did not report"} {
 		if !strings.Contains(text, want) {
@@ -110,7 +110,7 @@ func TestNarrowEmptyReportWrapsItsSentencesWhole(t *testing.T) {
 	v := &View{}
 	v.Open()
 
-	text := plain(v.Render(style.Palette{}, 60, 40, -1))
+	text := plain(v.Render(style.Palette{}, area(60, 40), -1))
 	flat := strings.Join(strings.Fields(strings.ReplaceAll(text, "│", "")), " ")
 
 	for _, want := range []string{"with @ in the prompt.", "~/.pig/agent/agents and .pi/agents."} {
@@ -124,13 +124,13 @@ func TestNarrowListKeepsTheIDAndCutsTheTask(t *testing.T) {
 	v := opened()
 	v.Data.Runs[0].Description = "a very long task description that cannot fit in a narrow overlay"
 
-	for line := range strings.SplitSeq(plain(v.Render(style.Palette{}, 60, 40, -1)), "\n") {
+	for line := range strings.SplitSeq(plain(v.Render(style.Palette{}, area(60, 40), -1)), "\n") {
 		if ansi.StringWidth(line) > 60 {
 			t.Errorf("row wider than the window: %q", line)
 		}
 	}
 
-	if text := plain(v.Render(style.Palette{}, 60, 40, -1)); !strings.Contains(text, "explore-2") {
+	if text := plain(v.Render(style.Palette{}, area(60, 40), -1)); !strings.Contains(text, "explore-2") {
 		t.Errorf("the id stays\n%s", text)
 	}
 }

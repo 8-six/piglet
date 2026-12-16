@@ -22,6 +22,15 @@ func TestSummarize(t *testing.T) {
 			want: summary{target: "main.go:1-80", detail: "3 lines"},
 		},
 		{
+			name: "read counts blank lines",
+			card: fe.ToolCard{
+				Name: "read", Status: fe.ToolDone,
+				Output:    "package main\n\nimport \"fmt\"\n\nfunc main() {}\n",
+				Arguments: map[string]any{"path": "main.go"},
+			},
+			want: summary{target: "main.go", detail: "5 lines"},
+		},
+		{
 			name: "read from an offset",
 			card: fe.ToolCard{Name: "read", Output: "x", Arguments: map[string]any{"path": "a.go", "offset": 20.0}},
 			want: summary{target: "a.go:20-", detail: "1 line"},
@@ -62,7 +71,7 @@ func TestSummarize(t *testing.T) {
 		},
 		{
 			name: "write counts the content",
-			card: fe.ToolCard{Name: "write", Arguments: map[string]any{"path": "n.txt", "content": "a\nb\nc\n"}},
+			card: fe.ToolCard{Name: "write", Arguments: map[string]any{"path": "n.txt", "content": "a\n\nb\n"}},
 			want: summary{target: "n.txt", added: 3},
 		},
 		{

@@ -76,7 +76,7 @@ func scanGlyphs(t *testing.T, path string) error {
 func TestMarkerGlyphsAreOneCell(t *testing.T) {
 	markers := map[string]string{
 		"FocusMarker": FocusMarker, "PreviousMarker": PreviousMarker, "StatusDot": StatusDot,
-		"ToolSuccess": ToolSuccess, "ToolError": ToolError, "ModelIcon": ModelIcon, "StarOn": StarOn,
+		"ToolSuccess": ToolSuccess, "ToolError": ToolError, "ModelIcon": ModelIcon, "Times": Times, "StarOn": StarOn,
 		"StarOff": StarOff, "Arrow": Arrow, "ResetIcon": ResetIcon, "Ellipsis": Ellipsis, "ImageIcon": ImageIcon,
 		"TextIcon": TextIcon, "Minus": Minus, "EmDash": EmDash, "SwatchCell": SwatchCell, "ArrowUp": ArrowUp,
 		"ArrowDown": ArrowDown, "ArrowLeft": ArrowLeft, "Cell": Cell, "BarTrack": BarTrack, "BarFill": BarFill,

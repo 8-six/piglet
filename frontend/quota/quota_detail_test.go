@@ -11,14 +11,14 @@ func detailOf(t *testing.T, kind string) string {
 	t.Helper()
 
 	v := viewOf(sample())
-	v.Render(style.Palette{}, 120, 50, -1)
+	v.Render(style.Palette{}, area(50), -1)
 
 	for i, it := range v.items() {
 		if it.kind == kind {
 			v.Cursor = i
 			v.activate()
 
-			return plain(v.Render(style.Palette{}, 120, 50, -1))
+			return plain(v.Render(style.Palette{}, area(50), -1))
 		}
 	}
 

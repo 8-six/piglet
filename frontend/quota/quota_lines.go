@@ -23,6 +23,10 @@ type pageRow struct {
 	focusable bool
 }
 
+// noQuota is the page when the provider published no figures, in words.
+const noQuota = "No quota data yet. Turn on a provider's fetch in the Crush settings, " +
+	"or install an extension that publishes it."
+
 func sectionTitle(section string) string {
 	switch section {
 	case SectionWindows:
@@ -43,8 +47,7 @@ func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 	var layout pageLayout
 
 	if !v.Data.Usable() {
-		layout.lines = []string{palette.Fg(style.FgMostSubtle,
-			"No quota data yet. Turn on a provider's fetch in the Crush settings, or install a plugin that publishes it.")}
+		layout.lines = dialog.Wrap(palette, style.FgMostSubtle, noQuota, text)
 
 		return layout
 	}

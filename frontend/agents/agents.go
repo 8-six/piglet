@@ -71,9 +71,9 @@ func (v *View) Target() string {
 	return it.mode.Name
 }
 
-// Render draws the overlay centred in the screen; hover is the index of the row under the pointer, -1 for none.
-func (v *View) Render(palette style.Palette, columns, rows, hover int) dialog.Block {
-	width, height := dialog.Size(columns, rows)
+// Render draws the overlay centred in area; hover is the index of the row under the pointer, -1 for none.
+func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog.Block {
+	width, height := dialog.Size(area)
 	text := max(1, width-dialog.BorderCells-pad*2-barCells)
 
 	var page layout
@@ -92,7 +92,7 @@ func (v *View) Render(palette style.Palette, columns, rows, hover int) dialog.Bl
 		Parts:     v.Visible(palette, page.lines, text, pad),
 		Help:      dialog.HelpLine(palette, v.hints(), width-dialog.BorderCells),
 	})
-	x, y := dialog.Place("", columns, rows, width, len(lines))
+	x, y := dialog.Place("", area, width, len(lines))
 
 	return dialog.Block{Lines: lines, X: x, Y: y, List: v.hits(page)}
 }

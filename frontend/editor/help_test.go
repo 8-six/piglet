@@ -40,10 +40,18 @@ func TestHelpRowKeepsHintsByRank(t *testing.T) {
 		want  string
 		state State
 	}{
-		{"wide", 90, "enter send • ctrl+j newline • ctrl+p commands • ? keys • ctrl+c clear • ctrl+d quit", Ready},
-		{"drafting has no quit", 90, "enter send • ctrl+j newline • ctrl+p commands • ? keys • ctrl+c clear", Drafting},
-		{"drops quit first", 70, "enter send • ctrl+j newline • ctrl+p commands • ? keys • ctrl+c clear", Ready},
-		{"drops clear then newline", 22, "enter send • ? keys", Ready},
+		{"wide empty", 90, "enter send • ctrl+j newline • ctrl+p commands • ? keys • ctrl+d quit", Ready},
+		{"wide filled", 90, "enter send • ctrl+j newline • ctrl+p commands • ? keys • ctrl+c clear", Drafting},
+		{"wide working", 90, "esc cancel • enter send • ctrl+j newline • ctrl+p commands • ? keys", Working},
+		{
+			"wide working filled", 90,
+			"esc cancel • enter send • ctrl+j newline • ctrl+p commands • ? keys • ctrl+c clear", WorkingDrafting,
+		},
+		{"empty drops quit", 64, "enter send • ctrl+j newline • ctrl+p commands • ? keys", Ready},
+		{"filled drops clear", 65, "enter send • ctrl+j newline • ctrl+p commands • ? keys", Drafting},
+		{"commands before newline", 52, "enter send • ctrl+p commands • ? keys", Ready},
+		{"filled keeps commands", 49, "enter send • ctrl+p commands • ? keys", Drafting},
+		{"drops clear when commands fail", 35, "enter send • ? keys", Drafting},
 		{"only send", 10, "enter send", Ready},
 	}
 
@@ -72,9 +80,10 @@ func TestHintsByState(t *testing.T) {
 		state State
 		want  string
 	}{
-		{Ready, "enter ctrl+j ctrl+p ? ctrl+c ctrl+d"},
+		{Ready, "enter ctrl+j ctrl+p ? ctrl+d"},
 		{Drafting, "enter ctrl+j ctrl+p ? ctrl+c"},
-		{Working, "esc enter ctrl+j ctrl+p ? ctrl+c"},
+		{Working, "esc enter ctrl+j ctrl+p ?"},
+		{WorkingDrafting, "esc enter ctrl+j ctrl+p ? ctrl+c"},
 	}
 
 	for _, tt := range tests {
@@ -134,5 +143,16 @@ func TestFitHintsKeepsLowerRanksFirst(t *testing.T) {
 
 			break
 		}
+	}
+}
+
+func TestFitHintsDropsLowerRanksWhenAHigherOneFails(t *testing.T) {
+	hints := []Hint{{"a", "x", 2}, {"b", "wide", 1}}
+
+	// "b wide" needs 6 cells and does not fit 5; "a x" would fit but has a lower rank.
+	got := fitHints(hints, 5, 0, 3)
+
+	if got[0] || got[1] {
+		t.Errorf("keep = %v, want nothing kept", got)
 	}
 }

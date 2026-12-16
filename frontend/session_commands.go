@@ -19,6 +19,7 @@ func commandActions() map[string]func(*session) {
 		paletteQuota:         (*session).openQuota,
 		palettePruned:        (*session).openPruned,
 		paletteTodo:          (*session).openTodo,
+		paletteSessions:      (*session).openSessions,
 		paletteCheckpoints:   (*session).openCheckpoints,
 		paletteAgents:        (*session).openAgents,
 		paletteSettings:      (*session).openSettings,

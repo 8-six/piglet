@@ -4,8 +4,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/charmbracelet/x/ansi"
-
 	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/style"
 )
@@ -91,13 +89,7 @@ func modePage(palette style.Palette, m Mode, text int) []string {
 
 // wrapped is s wrapped to width cells at word ends, one row per line, in the colour of token.
 func wrapped(palette style.Palette, token style.Token, s string, width int) []string {
-	rows := strings.Split(ansi.Wrap(strings.TrimSpace(s), max(width, 1), ""), "\n")
-
-	for i, row := range rows {
-		rows[i] = palette.Fg(token, row)
-	}
-
-	return rows
+	return dialog.Wrap(palette, token, s, width)
 }
 
 func firstText(values ...string) string {

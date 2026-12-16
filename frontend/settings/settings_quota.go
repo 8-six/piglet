@@ -57,7 +57,7 @@ func (s Settings) HiddenQuotaSections() map[string]bool {
 
 // quotaSpecs are the settings of the Quota overlay, the quota fetch and the live sidebar figures.
 func quotaSpecs() []Spec {
-	minutes := numberSpec("quotaMinutes", "Quota refresh", " min", DefaultQuotaMinutes, MaxQuotaMinutes,
+	minutes := numberSpec("quotaMinutes", "Quota refresh", " min", DefaultQuotaMinutes, MaxQuotaMinutes, nil,
 		Settings.QuotaEvery, func(s *Settings, n int) { s.QuotaMinutes = number(strconv.Itoa(n), DefaultQuotaMinutes) })
 	minutes.Min = MinQuotaMinutes
 
@@ -66,10 +66,10 @@ func quotaSpecs() []Spec {
 			func(s *Settings, v *bool) { s.QuotaChipColour = v }),
 		boolSpec("quotaChipResets", "Quota chip reset times", Settings.ChipResets,
 			func(s *Settings, v *bool) { s.QuotaChipResets = v }),
-		numberSpec("quotaWarnAt", "Quota warning threshold", "%", defaultWarnAt, maxPercent, Settings.WarnAt,
+		numberSpec("quotaWarnAt", "Quota warning threshold", "%", defaultWarnAt, maxPercent, nil, Settings.WarnAt,
 			func(s *Settings, n int) { s.QuotaWarnAt = n }),
-		numberSpec("quotaCriticalAt", "Quota critical threshold", "%", defaultCriticalAt, maxPercent, Settings.CriticalAt,
-			func(s *Settings, n int) { s.QuotaCriticalAt = n }),
+		numberSpec("quotaCriticalAt", "Quota critical threshold", "%", defaultCriticalAt, maxPercent, nil,
+			Settings.CriticalAt, func(s *Settings, n int) { s.QuotaCriticalAt = n }),
 		{
 			ID: "quotaFetch", Label: "Fetch quota from Codex", Kind: Bool, Default: valueFalse,
 			get: func(s Settings) string { return strconv.FormatBool(s.FetchQuota()) },

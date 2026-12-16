@@ -11,15 +11,22 @@ import (
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
-// State is what the agent is doing, which changes the placeholder and the hints.
+// State is what the agent is doing and whether the composer holds text, which changes the placeholder and the hints.
 type State int
 
-// The states of the editor: Drafting is an idle editor that holds text, where ctrl+d does not quit.
+// The states of the editor: Drafting adds text to the idle or working state, where ctrl+d does not quit.
 const (
 	Ready State = iota
 	Working
 	Drafting
+	WorkingDrafting
 )
+
+// hasText reports whether the composer holds text.
+func (s State) hasText() bool { return s == Drafting || s == WorkingDrafting }
+
+// working reports whether the agent is working.
+func (s State) working() bool { return s == Working || s == WorkingDrafting }
 
 // Hint is one key and what it does. Rank orders what is kept when the row is narrow: lower ranks stay longest.
 type Hint struct {
@@ -27,23 +34,29 @@ type Hint struct {
 	Rank      int
 }
 
-// Hints are the keys the help row lists, in the order it shows them; a narrow row keeps them by Rank.
+// Hints are the keys the help row lists, in the order it shows them; a narrow row keeps them by Rank. ctrl+c clear
+// shows only while the composer has text, and ctrl+d quit only while it is empty and idle.
 func Hints(state State) []Hint {
 	hints := []Hint{
-		{"enter", "send", 0}, {"ctrl+j", "newline", 2}, {"ctrl+p", "commands", 2}, {"?", "keys", 1}, {"ctrl+c", "clear", 3},
+		{"enter", "send", 0}, {"ctrl+j", "newline", 3}, {"ctrl+p", "commands", 2}, {"?", "keys", 1},
 	}
-	if state == Ready {
-		hints = append(hints, Hint{"ctrl+d", "quit", 4})
+	if state.hasText() {
+		hints = append(hints, Hint{"ctrl+c", "clear", 4})
 	}
 
-	if state == Working {
+	if state == Ready {
+		hints = append(hints, Hint{"ctrl+d", "quit", 5})
+	}
+
+	if state.working() {
 		hints = append([]Hint{{"esc", "cancel", 0}}, hints...)
 	}
 
 	return hints
 }
 
-// fitHints marks which hints fit in room cells next to the parts already shown, keeping lower ranks first.
+// fitHints marks which hints fit in room cells next to the parts already shown, keeping lower ranks first and
+// dropping every lower-ranked hint once one does not fit.
 func fitHints(hints []Hint, room int, shown int, sepWidth int) []bool {
 	order := make([]int, len(hints))
 	for i := range order {
@@ -62,7 +75,7 @@ func fitHints(hints []Hint, room int, shown int, sepWidth int) []bool {
 		}
 
 		if used+need > room {
-			continue
+			break
 		}
 
 		keep[i] = true

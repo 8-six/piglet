@@ -45,16 +45,16 @@ func TestContextRender(t *testing.T) {
 	}{
 		{"blocks", "blocks", []string{
 			"Context", "127.1k/272k (47%)", "System Prompt", "Tool output", "read", "Auto-compact buffer",
-			"Map", "█", "One cell is about", "Model gpt",
-		}, []string{"Free space", "Token counts are approximate", "Percentages are relative"}},
-		{"compact", "compact", []string{"System Prompt", "█"}, nil},
-		{"off", "off", []string{"System Prompt", "Auto-compact buffer"}, []string{"Map", "One cell"}},
+			"Map", "█", "One cell is about", "Free space", "Model gpt",
+		}, []string{"Token counts are approximate", "Percentages are relative"}},
+		{"compact", "compact", []string{"System Prompt", "█", "Free space"}, nil},
+		{"off", "off", []string{"System Prompt", "Auto-compact buffer"}, []string{"Map", "One cell", "Free space"}},
 	}
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
 			v := viewOf(tt.grid)
-			out := plain(v.Render(style.Palette{}, 140, 60, -1))
+			out := plain(v.Render(style.Palette{}, area(140, 60), -1))
 
 			for _, want := range tt.want {
 				if !strings.Contains(out, want) {
@@ -77,11 +77,11 @@ func TestContextHeightFollowsContent(t *testing.T) {
 		Window: 1000, Used: 100, Categories: []Category{{ID: "user", Label: "User messages", Tokens: 100}},
 	}
 
-	if got := len(short.Render(style.Palette{}, 120, 60, -1).Lines); got >= 30 {
+	if got := len(short.Render(style.Palette{}, area(120, 60), -1).Lines); got >= 30 {
 		t.Errorf("a short body drew %d lines", got)
 	}
 
-	if got := len(viewOf("blocks").Render(style.Palette{}, 120, 20, -1).Lines); got > 20 {
+	if got := len(viewOf("blocks").Render(style.Palette{}, area(120, 20), -1).Lines); got > 20 {
 		t.Errorf("drew %d lines in a 20-row screen", got)
 	}
 }
@@ -90,14 +90,17 @@ func TestContextEmptyAndSmall(t *testing.T) {
 	v := &View{}
 	v.Open()
 
-	if out := plain(v.Render(style.Palette{}, 100, 28, -1)); !strings.Contains(out, "No context data yet") {
+	if out := plain(v.Render(style.Palette{}, area(100, 28), -1)); !strings.Contains(out, "No context data yet") {
 		t.Errorf("empty overlay: %s", out)
 	}
 
 	small := viewOf("blocks")
-	for _, line := range small.Render(style.Palette{}, 60, 20, -1).Lines {
+	for _, line := range small.Render(style.Palette{}, area(60, 20), -1).Lines {
 		if ansi.StringWidth(line) > 60 {
 			t.Errorf("line wider than the screen: %q", ansi.Strip(line))
 		}
 	}
 }
+
+// area is a test pane width cells wide and rows tall, set at the left edge.
+func area(w, h int) dialog.Area { return dialog.Area{W: w, Rows: h} }

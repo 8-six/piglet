@@ -34,7 +34,7 @@ func TestContextGridHeight(t *testing.T) {
 }
 
 func TestContextUsesOneGlyph(t *testing.T) {
-	out := plain(viewOf("blocks").Render(style.Palette{}, 120, 60, -1))
+	out := plain(viewOf("blocks").Render(style.Palette{}, area(120, 60), -1))
 
 	for _, old := range []string{"▌", "▲", "◆", "●", "▪", "░", "▓", "▒", "▞", "■", "◉"} {
 		if strings.Contains(out, old) {
@@ -45,7 +45,7 @@ func TestContextUsesOneGlyph(t *testing.T) {
 
 func TestContextMapFillsTheWidth(t *testing.T) {
 	for _, columns := range []int{80, 100, 140} {
-		block := viewOf("blocks").Render(style.Palette{}, columns, 60, -1)
+		block := viewOf("blocks").Render(style.Palette{}, area(columns, 60), -1)
 		most := 0
 
 		for _, line := range block.Lines {
@@ -54,7 +54,7 @@ func TestContextMapFillsTheWidth(t *testing.T) {
 			}
 		}
 
-		width, _ := dialog.Size(columns, 60)
+		width, _ := dialog.Size(area(columns, 60))
 		if want := (width - dialog.BorderCells - pad*2 - barCells + 1) / cellWidth; most < want-1 {
 			t.Errorf("columns %d: widest map row has %d cells, want about %d", columns, most, want)
 		}
@@ -92,4 +92,24 @@ func TestContextShadesAreDistinct(t *testing.T) {
 			seen[paint] = id
 		}
 	}
+}
+
+func TestLegendHasFreeSpaceWithItsColour(t *testing.T) {
+	palette := style.Palette{style.FgMostSubtle: "#44475a", style.FgSubtle: "#a0a4b8"}
+	v := viewOf("blocks")
+	block := v.Render(palette, area(140, 60), -1)
+
+	chip := palette.Fg(style.FgMostSubtle, style.Cell)
+
+	for _, line := range block.Lines {
+		if strings.Contains(ansi.Strip(line), "Free space") {
+			if !strings.Contains(line, chip) {
+				t.Errorf("Free space legend row lacks its glyph in the free-space colour: %q", line)
+			}
+
+			return
+		}
+	}
+
+	t.Error("the map legend has no Free space row")
 }

@@ -53,7 +53,7 @@ func TestDetailPageScrollsWithKeysAndLeftGoesBack(t *testing.T) {
 	v := opened()
 	v.Data.Runs[0].Report = strings.Repeat("line of the report\n", 40)
 	v.Key("\r")
-	v.Render(style.Palette{}, 120, 14, -1)
+	v.Render(style.Palette{}, area(120, 14), -1)
 
 	v.Key("\x1b[B")
 
@@ -71,7 +71,7 @@ func TestDetailPageScrollsWithKeysAndLeftGoesBack(t *testing.T) {
 func TestFooterHintsFollowTheFocusedItem(t *testing.T) {
 	v := opened()
 
-	text := plain(v.Render(style.Palette{}, 120, 40, -1))
+	text := plain(v.Render(style.Palette{}, area(120, 40), -1))
 
 	if !strings.Contains(text, "x stop") || strings.Contains(text, "m switch") {
 		t.Errorf("a live run offers stop only\n%s", text)
@@ -79,7 +79,7 @@ func TestFooterHintsFollowTheFocusedItem(t *testing.T) {
 
 	v.Key("\x1b[B")
 
-	text = plain(v.Render(style.Palette{}, 120, 40, -1))
+	text = plain(v.Render(style.Palette{}, area(120, 40), -1))
 
 	if strings.Contains(text, "x stop") || strings.Contains(text, "m switch") {
 		t.Errorf("a finished run offers neither\n%s", text)
@@ -87,7 +87,7 @@ func TestFooterHintsFollowTheFocusedItem(t *testing.T) {
 
 	v.Key("\x1b[B")
 
-	if text := plain(v.Render(style.Palette{}, 120, 40, -1)); !strings.Contains(text, "m switch mode") {
+	if text := plain(v.Render(style.Palette{}, area(120, 40), -1)); !strings.Contains(text, "m switch mode") {
 		t.Errorf("a primary mode offers switch\n%s", text)
 	}
 }
@@ -96,7 +96,7 @@ func TestEnterOpensTheRunAndEscGoesBackOneLevel(t *testing.T) {
 	v := opened()
 	v.Key("\r")
 
-	text := plain(v.Render(style.Palette{}, 120, 40, -1))
+	text := plain(v.Render(style.Palette{}, area(120, 40), -1))
 	wants := []string{"explore-2 (explore)", "3 turns", "12.3k context", "Task", "Report", "No report yet.", "esc back"}
 
 	for _, want := range wants {

@@ -13,7 +13,7 @@ import (
 )
 
 func TestListShowsTimeFilesAndSizeNewestFirst(t *testing.T) {
-	text := plain(opened(sample()).Render(style.Palette{}, 120, 40, -1))
+	text := plain(opened(sample()).Render(style.Palette{}, area(120, 40), -1))
 
 	for _, want := range []string{
 		"Checkpoints", "2 checkpoints · 2.2 KiB · 1 undone", "#3", "3m ago", "fix the parser", "2 files", "1.5 KiB",
@@ -35,7 +35,7 @@ func TestFrameRowsMatchMouseTargets(t *testing.T) {
 	labels := []string{"#3", "#1", "#2"}
 	v := opened(sample())
 
-	block := v.Render(palette, 120, 40, -1)
+	block := v.Render(palette, area(120, 40), -1)
 	if block.List == nil {
 		t.Fatal("missing mouse targets")
 	}
@@ -51,7 +51,7 @@ func TestFrameRowsMatchMouseTargets(t *testing.T) {
 			t.Errorf("target %d points to %q, want %q", index, ansi.Strip(block.Lines[screenRow]), label)
 		}
 
-		hovered := v.Render(palette, 120, 40, index)
+		hovered := v.Render(palette, area(120, 40), index)
 		if index != 0 && hovered.Lines[screenRow] == block.Lines[screenRow] {
 			t.Errorf("hover did not highlight %q", label)
 		}
@@ -67,7 +67,7 @@ func TestFrameRowsMatchMouseTargets(t *testing.T) {
 
 func TestHeightFollowsTheContent(t *testing.T) {
 	short := opened(Data{Enabled: true, Checkpoints: sample().Checkpoints[:1]}).
-		Render(style.Palette{}, 120, 40, -1)
+		Render(style.Palette{}, area(120, 40), -1)
 
 	if len(short.Lines) > 8 {
 		t.Errorf("one checkpoint makes a short dialog, got %d rows", len(short.Lines))
@@ -80,7 +80,7 @@ func TestHeightFollowsTheContent(t *testing.T) {
 		many.Checkpoints = append(many.Checkpoints, cp)
 	}
 
-	tall := opened(many).Render(style.Palette{}, 120, 24, -1)
+	tall := opened(many).Render(style.Palette{}, area(120, 24), -1)
 	if len(tall.Lines) > 24 {
 		t.Errorf("never taller than the window, got %d", len(tall.Lines))
 	}
@@ -98,7 +98,7 @@ func TestEmptyStates(t *testing.T) {
 
 	for _, tt := range tests {
 		t.Run(tt.name, func(t *testing.T) {
-			if text := plain(opened(tt.data).Render(style.Palette{}, 120, 40, -1)); !strings.Contains(text, tt.want) {
+			if text := plain(opened(tt.data).Render(style.Palette{}, area(120, 40), -1)); !strings.Contains(text, tt.want) {
 				t.Errorf("want %q\n%s", tt.want, text)
 			}
 		})
@@ -106,7 +106,7 @@ func TestEmptyStates(t *testing.T) {
 }
 
 func TestNarrowOverlayDropsColumnsBeforeTheLabel(t *testing.T) {
-	text := plain(opened(sample()).Render(style.Palette{}, 50, 40, -1))
+	text := plain(opened(sample()).Render(style.Palette{}, area(50, 40), -1))
 
 	if !strings.Contains(text, "fix the par") || !strings.Contains(text, "2 files") || strings.Contains(text, "1.5 KiB") {
 		t.Errorf("the label stays, the size goes first\n%s", text)
@@ -117,7 +117,7 @@ func TestOlderCheckpointsAreCountedNotListed(t *testing.T) {
 	d := sample()
 	d.Older = 4
 
-	text := plain(opened(d).Render(style.Palette{}, 120, 40, -1))
+	text := plain(opened(d).Render(style.Palette{}, area(120, 40), -1))
 	if !strings.Contains(text, "And 4 older checkpoints not listed") {
 		t.Errorf("missing the older line\n%s", text)
 	}
@@ -141,7 +141,7 @@ func TestAgeTextSaysJustNowAndAgo(t *testing.T) {
 }
 
 func TestSectionHeadersAppearOnlyWithBothKinds(t *testing.T) {
-	both := plain(opened(sample()).Render(style.Palette{}, 120, 40, -1))
+	both := plain(opened(sample()).Render(style.Palette{}, area(120, 40), -1))
 	if !strings.Contains(both, "Checkpoints ─") || !strings.Contains(both, "Undone ─") {
 		t.Errorf("both headers\n%s", both)
 	}
@@ -149,7 +149,7 @@ func TestSectionHeadersAppearOnlyWithBothKinds(t *testing.T) {
 	only := sample()
 	only.Undone = nil
 
-	if text := plain(opened(only).Render(style.Palette{}, 120, 40, -1)); strings.Contains(text, "Undone") {
+	if text := plain(opened(only).Render(style.Palette{}, area(120, 40), -1)); strings.Contains(text, "Undone") {
 		t.Errorf("no undone, no header\n%s", text)
 	}
 }

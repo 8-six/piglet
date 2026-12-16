@@ -29,7 +29,7 @@ func TestContextShowsPruning(t *testing.T) {
 	v.Prune, v.Now = pruneSample(now), now
 	v.Open()
 
-	out := plain(v.Render(style.Palette{}, 140, 70, -1))
+	out := plain(v.Render(style.Palette{}, area(140, 70), -1))
 
 	for _, want := range []string{
 		"Pruning", "18.4k tokens over 12 requests", "Repeated calls", "12k tokens", "Failed calls",
@@ -46,7 +46,7 @@ func TestContextShowsPruning(t *testing.T) {
 }
 
 func TestContextOmitsPruningWithoutReport(t *testing.T) {
-	out := plain(viewOf("off").Render(style.Palette{}, 140, 60, -1))
+	out := plain(viewOf("off").Render(style.Palette{}, area(140, 60), -1))
 
 	if strings.Contains(out, "Pruning") {
 		t.Errorf("a session without crush-cache-aware-prune shows the section\n%s", out)
@@ -60,7 +60,7 @@ func TestContextPruningScrollsIntoView(t *testing.T) {
 	v.Open()
 	v.ShowPruning()
 
-	out := plain(v.Render(style.Palette{}, 100, 18, -1))
+	out := plain(v.Render(style.Palette{}, area(100, 18), -1))
 	body := strings.SplitN(out, "\n", 3)[2]
 
 	if !strings.Contains(strings.Join(strings.Split(body, "\n")[:2], "\n"), "Pruning") {

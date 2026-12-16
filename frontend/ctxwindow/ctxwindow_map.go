@@ -103,7 +103,7 @@ func (v *View) legendLines(palette style.Palette, text, cells int) []string {
 
 	line := ""
 
-	for _, row := range v.Data.Rows() {
+	for _, row := range v.Data.ChartRows() {
 		chip := categoryCell(palette, row.ID) + " " + palette.Fg(style.FgSubtle, row.Label)
 		if line != "" && ansi.StringWidth(line)+2+ansi.StringWidth(chip) > text {
 			out = append(out, line)

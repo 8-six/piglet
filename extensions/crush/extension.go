@@ -7,19 +7,26 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
-// Extension is the factory PiG calls. It registers the screens (/sessions, /context, /tools, /cost, /prompts), the tool
-// card renderer and the listeners that keep the live file the frontend reads.
+// Extension is the factory PiG calls. It registers the screens (/sessions, /context, /tools, /cost, /prompts), the
+// overlay commands (/quota, /checkpoints, /agents, /todo, /pruned), the tool card renderer and the listeners that keep
+// the live file the frontend reads.
 func Extension() *sdk.Extension {
 	e := sdk.New("crush")
 	live := &state{}
 
 	e.ToolRenderer(cards.Renderer(bodies))
 
-	e.Command("sessions", "Switch to another session of this workspace", sessionsCommand)
+	e.Command("sessions", "List and switch to another session of this workspace", sessionsCommand)
 	e.Command("context", "What fills the context window: breakdown, plan usage, session tokens and cost",
 		screenCommand(live, "Context", contextRows))
 	e.Command("tools", "Every tool by source, with declaration size and calls", screenCommand(live, "Tools", toolRows))
 	e.Command("cost", "Session tokens and cost by kind", screenCommand(live, "Cost", costRows))
+	e.Command("quota", "The provider's plan usage and quota", overlayCommand(live, "Quota"))
+	e.Command("checkpoints", "Files the agent changed, with undo, redo and restore",
+		overlayCommand(live, "Checkpoints"))
+	e.Command("agents", "Primary modes and subagent runs", overlayCommand(live, "Agents"))
+	e.Command("todo", "The to-do list", overlayCommand(live, "To-Do"))
+	e.Command("pruned", "Pruned tool output available to restore", overlayCommand(live, "Pruned Results"))
 
 	for key, shortcut := range overlayShortcuts {
 		e.ShortcutWithOptions(key, sdk.ShortcutOptions{Description: shortcut.description, Global: true},

@@ -86,6 +86,19 @@ func TestViewShowsTheEditorsOwnPlaceholder(t *testing.T) {
 	}
 }
 
+func TestViewShowsTheStartingPlaceholderUntilPiGTakesInput(t *testing.T) {
+	rows := ViewWith(style.Palette{}, fe.Editor{}, 40, 0, Ready, Options{Starting: true, Hover: -1})
+
+	if got := strings.TrimSpace(ansi.Strip(rows[0])); !strings.HasPrefix(got, "> Starting...") {
+		t.Errorf("first row = %q, want the starting placeholder", got)
+	}
+
+	rows = ViewWith(style.Palette{}, fe.Editor{}, 40, 0, Ready, Options{Hover: -1})
+	if got := strings.TrimSpace(ansi.Strip(rows[0])); !strings.HasPrefix(got, "> Ready!") {
+		t.Errorf("first row = %q, want the ready placeholder after input is taken", got)
+	}
+}
+
 func TestViewSelectedPaintsTheRangeAsSelected(t *testing.T) {
 	palette := style.Palette{style.Primary: "#010203", style.OnPrimary: "#040506"}
 	rows := ViewSelected(palette, fe.Editor{Text: "hello", Cursor: 5}, 40, 0, Ready, 1, 3)

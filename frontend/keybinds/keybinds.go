@@ -30,9 +30,9 @@ func (v *View) Open() { *v = View{} }
 //nolint:gochecknoglobals // fixed hints
 var viewHints = []dialog.Hint{dialog.HintScroll, dialog.HintPages, dialog.HintClose}
 
-// Render draws the overlay centred in the screen.
-func (v *View) Render(palette style.Palette, columns, rows int) dialog.Block {
-	width, height := dialog.Size(columns, rows)
+// Render draws the overlay centred in area.
+func (v *View) Render(palette style.Palette, area dialog.Area) dialog.Block {
+	width, height := dialog.Size(area)
 	text := max(1, width-dialog.BorderCells-viewPad*2-viewBarCell)
 	content := Lines(palette, Bindings, text)
 
@@ -47,7 +47,7 @@ func (v *View) Render(palette style.Palette, columns, rows int) dialog.Block {
 		Parts:     parts,
 		Help:      dialog.HelpLine(palette, viewHints, width-dialog.BorderCells),
 	})
-	x, y := dialog.Place("", columns, rows, width, len(lines))
+	x, y := dialog.Place("", area, width, len(lines))
 
 	return dialog.Block{Lines: lines, X: x, Y: y}
 }

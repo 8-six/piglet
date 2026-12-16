@@ -1,9 +1,5 @@
 package ctxwindow
 
-import (
-	"slices"
-)
-
 // Basis is what a percentage is relative to.
 type Basis int
 
@@ -49,16 +45,7 @@ func (d Data) Percent(tokens int, b Basis) float64 {
 // tokens, and the rest follow the tokens (largest remainder). The grid stands for the window, or for the content when
 // the window is unknown.
 func (d Data) Cells(n int) []string {
-	rows := d.Rows()
-	if d.Window > 0 {
-		at := len(rows)
-		if at > 0 && rows[at-1].ID == IDBuffer {
-			at--
-		}
-
-		rows = slices.Insert(rows, at, Row{ID: IDFree, Tokens: d.Free(), Index: -1})
-	}
-
+	rows := d.ChartRows()
 	if n <= 0 || len(rows) == 0 {
 		return nil
 	}

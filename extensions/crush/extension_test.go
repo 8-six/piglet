@@ -33,19 +33,26 @@ func agentDir(t *testing.T) string {
 func session(t *testing.T, opts hosttest.Options) (h *hosttest.Host, live string) {
 	t.Helper()
 
+	return sessionAt(t, opts, sessionFile)
+}
+
+// sessionAt is session for a current session whose file is file.
+func sessionAt(t *testing.T, opts hosttest.Options, file string) (h *hosttest.Host, live string) {
+	t.Helper()
+
 	dir := agentDir(t)
 
 	if opts.State == nil {
 		opts.State = map[string]any{}
 	}
 
-	opts.State["session"] = map[string]any{"sessionId": "s1", "sessionFile": sessionFile}
+	opts.State["session"] = map[string]any{"sessionId": "s1", "sessionFile": file}
 	opts.State["model"] = map[string]any{
 		"id": "opus", "name": "Opus", "provider": "anthropic", "contextWindow": 4000,
 		"cost": map[string]any{"input": 3, "output": 15, "cacheRead": 0.3, "cacheWrite": 3.75},
 	}
 
-	return hosttest.ServeWith(t, Extension(), opts), livePath(dir, sessionFile)
+	return hosttest.ServeWith(t, Extension(), opts), livePath(dir, file)
 }
 
 // readLive is the live file as the frontend reads it.
@@ -103,12 +110,14 @@ func TestExtensionRegistersItsSurface(t *testing.T) {
 	}
 	slices.Sort(wantEvents)
 
-	want := []string{"context", "cost", "prompts", "sessions", "tools"}
+	want := []string{
+		"agents", "checkpoints", "context", "cost", "prompts", "pruned", "quota", "sessions", "todo", "tools",
+	}
 	if !slices.Equal(commands, want) {
 		t.Errorf("commands = %v, want %v", commands, want)
 	}
 
-	if want := []string{"ctrl+,", "ctrl+shift+j"}; !slices.Equal(shortcuts, want) {
+	if want := []string{"ctrl+,"}; !slices.Equal(shortcuts, want) {
 		t.Errorf("shortcuts = %v, want %v", shortcuts, want)
 	}
 

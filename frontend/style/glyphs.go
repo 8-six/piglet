@@ -12,6 +12,7 @@ const (
 	ToolError      = "×"
 
 	ModelIcon = "◇"
+	Times     = "×" // the multiplication sign in the cost report
 	Check     = "✓"
 	StarOn    = "★"
 	StarOff   = "☆"

@@ -22,7 +22,7 @@ func (s *session) todoInput(input string) bool {
 	}
 
 	if closes {
-		s.closeViewer()
+		s.closeViewerAndOverlay()
 	}
 
 	s.mouse.clearSelection()

@@ -32,9 +32,9 @@ func (r *Restore) Target() string {
 	return rows[min(max(r.Cursor, 0), len(rows)-1)].ID
 }
 
-// Render draws the overlay centred in the screen; hover is the index of the row under the pointer, -1 for none.
-func (r *Restore) Render(palette style.Palette, columns, rows, hover int) dialog.Block {
-	width, height := dialog.Size(columns, rows)
+// Render draws the overlay centred in area; hover is the index of the row under the pointer, -1 for none.
+func (r *Restore) Render(palette style.Palette, area dialog.Area, hover int) dialog.Block {
+	width, height := dialog.Size(area)
 	inner := width - dialog.BorderCells - 2 //nolint:mnd // one cell of padding on each side
 
 	calls := r.rows()
@@ -68,7 +68,7 @@ func (r *Restore) Render(palette style.Palette, columns, rows, hover int) dialog
 		Parts: parts,
 		Help:  dialog.HelpLine(palette, restoreHints, width-dialog.BorderCells),
 	})
-	x, y := dialog.Place("", columns, rows, width, len(lines))
+	x, y := dialog.Place("", area, width, len(lines))
 
 	return dialog.Block{Lines: lines, X: x, Y: y, List: hit}
 }

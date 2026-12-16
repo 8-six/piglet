@@ -2,82 +2,44 @@ package crush
 
 import (
 	"encoding/json"
-	"fmt"
 	"strings"
 	"testing"
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/hosttest"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
-func numberedRows(n int) func(int) []string {
-	return func(int) []string {
-		rows := make([]string, n)
-		for i := range rows {
-			rows[i] = fmt.Sprintf("row%d", i)
-		}
-
-		return rows
-	}
-}
-
-func TestPagerShowsOnlyTheRowsThatFit(t *testing.T) {
-	g := &pager{title: "T", height: 3, body: numberedRows(10)}
-
-	got := strings.Join(g.Render(40), "|")
-	if want := "T||row0|row1|row2||↑↓ scroll • pgup/pgdn page • esc close"; got != want {
-		t.Errorf("render = %q, want %q", got, want)
-	}
-
-	short := &pager{title: "T", height: 20, body: numberedRows(2)}
-	if got := strings.Join(short.Render(40), "|"); got != "T||row0|row1||esc close" {
-		t.Errorf("short render = %q", got)
-	}
-}
-
-func TestPagerScrollsAndClamps(t *testing.T) {
-	g := &pager{title: "T", height: 3, body: numberedRows(10)}
-
-	keys := []struct {
-		key  string
-		want string
-	}{
-		{"j", "row1"},
-		{"j", "row2"},
-		{"k", "row1"},
-		{"k", "row0"},
-		{"k", "row0"},
-		{" ", "row3"},
-		{"G", "row7"},
-		{"j", "row7"},
-		{"g", "row0"},
-	}
-
-	for _, k := range keys {
-		res, err := g.HandleInput(k.key)
-		if err != nil || res.Done {
-			t.Fatalf("%q: %v, done %v", k.key, err, res.Done)
-		}
-
-		if rows := g.Render(40); rows[2] != k.want {
-			t.Errorf("after %q the first row is %q, want %q", k.key, rows[2], k.want)
-		}
-	}
-}
-
-func TestPagerClosesOnEscapeEnterAndQ(t *testing.T) {
+func TestReportScreenClosesOnEscapeEnterQAndLeftClick(t *testing.T) {
 	for _, key := range []string{"q", "\x1b", "\r"} {
-		g := &pager{height: 3, body: numberedRows(1)}
+		screen := &reportScreen{title: "Tools"}
 
-		res, err := g.HandleInput(key)
+		res, err := screen.HandleInput(key)
 		if err != nil || !res.Done {
 			t.Errorf("%q: done %v, err %v; want it to close", key, res.Done, err)
 		}
 	}
 
-	g := &pager{height: 3, body: numberedRows(1)}
+	screen := &reportScreen{title: "Tools"}
 
-	if res, _ := g.HandleInput("\x1b[<0;5;5M"); res.Done {
+	if res, _ := screen.HandleInput("\x1b[<0;5;5M"); res.Done {
 		t.Error("a mouse report closed the screen")
+	}
+
+	res, err := screen.HandleMouse(sdk.MouseEvent{Type: sdk.MouseClick, Button: sdk.MouseButtonLeft})
+	if err != nil || !res.Done {
+		t.Errorf("left click: done %v, err %v; want it to close", res.Done, err)
+	}
+
+	res, err = screen.HandleMouse(sdk.MouseEvent{Type: sdk.MouseMove, Button: sdk.MouseButtonNone})
+	if err != nil || res.Done {
+		t.Errorf("move: done %v, err %v; want it to stay open", res.Done, err)
+	}
+}
+
+func TestReportScreenMarksItsTitleAndClose(t *testing.T) {
+	rows := (&reportScreen{title: "Tools"}).Render(68)
+	if len(rows) != 3 || rows[0] != "Tools" || rows[1] != "" || rows[2] != "esc close" {
+		t.Errorf("screen rows = %q", rows)
 	}
 }
 
@@ -103,8 +65,8 @@ func reportHost(t *testing.T, opts hosttest.Options) *hosttest.Host {
 	return h
 }
 
-// notice is the text of the one notice the extension showed.
-func notice(t *testing.T, h *hosttest.Host) string {
+// noticeText is the text of the one notice the extension showed.
+func noticeText(t *testing.T, h *hosttest.Host) string {
 	t.Helper()
 
 	notes := h.Called("ui.notify")
@@ -143,7 +105,7 @@ func TestReportCommandsPrintTheirScreenWithoutAUI(t *testing.T) {
 				t.Fatalf("/%s failed: %s", tt.command, res.Error.Message)
 			}
 
-			text := notice(t, h)
+			text := noticeText(t, h)
 			for _, want := range tt.want {
 				if !strings.Contains(text, want) {
 					t.Errorf("/%s printed %q, want it to contain %q", tt.command, text, want)
@@ -157,7 +119,7 @@ func TestReportCommandsPrintTheirScreenWithoutAUI(t *testing.T) {
 	}
 }
 
-func TestReportCommandsOpenADialogWithAUI(t *testing.T) {
+func TestReportCommandsOpenTheReportOverlayWithAUI(t *testing.T) {
 	for _, command := range []string{"context", "tools", "cost", "prompts"} {
 		t.Run(command, func(t *testing.T) {
 			h := reportHost(t, hosttest.Options{})
@@ -176,6 +138,53 @@ func TestReportCommandsOpenADialogWithAUI(t *testing.T) {
 				t.Errorf("notify calls = %+v, want the dialog alone", got)
 			}
 		})
+	}
+}
+
+func liveReportHost(t *testing.T) (*hosttest.Host, string) {
+	t.Helper()
+
+	h, path := session(t, hosttest.Options{})
+	h.Answers["getSystemPrompt"] = `{"result":{"prompt":"You are PiG."}}`
+	h.Answers["getActiveTools"] = `{"result":{"tools":["read"]}}`
+	h.Answers["getAllTools"] = `{"result":{"tools":[` +
+		`{"name":"read","description":"Read files","parameters":{},"sourceInfo":{"source":"builtin"}}]}}`
+	h.Queued["watchSessionLog"] = []string{
+		`{"result":{"entries":[{"id":"a","type":"message","message":{"role":"assistant",` +
+			`"usage":{"input":1000000,"output":500000},"content":[{"type":"toolCall","name":"read"}]}}],` +
+			`"entryCount":1,"hasMore":false,"leafId":"a"}}`,
+		`{"result":{"entries":[],"entryCount":1,"hasMore":false,"leafId":"a"}}`,
+	}
+
+	return h, path
+}
+
+func TestReportCommandsPublishTheScreensToTheLiveFile(t *testing.T) {
+	h, path := liveReportHost(t)
+
+	for _, command := range []string{"tools", "cost", "prompts"} {
+		if res := h.Command(command, ""); res.Error != nil {
+			t.Fatalf("/%s failed: %s", command, res.Error.Message)
+		}
+	}
+
+	checkLiveReports(t, readLive(t, path))
+}
+
+func checkLiveReports(t *testing.T, live liveFile) {
+	t.Helper()
+
+	if len(live.Tools) != 1 || live.Tools[0].Name != "read" || !live.Tools[0].Active || live.Tools[0].Calls != 1 {
+		t.Errorf("live tools = %+v", live.Tools)
+	}
+
+	if live.Cost == nil || live.Cost.Input != 1000000 || live.Cost.Output != 500000 || live.Cost.Messages != 1 ||
+		live.Cost.InputRate != 3 || live.Cost.OutputRate != 15 {
+		t.Errorf("live cost = %+v", live.Cost)
+	}
+
+	if live.SystemPrompt != "You are PiG." {
+		t.Errorf("live system prompt = %q", live.SystemPrompt)
 	}
 }
 

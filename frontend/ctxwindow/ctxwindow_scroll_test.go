@@ -9,7 +9,7 @@ import (
 
 func TestScrollStaysInRange(t *testing.T) {
 	v := viewOf("off")
-	v.Render(style.Palette{}, 140, 14, -1)
+	v.Render(style.Palette{}, area(140, 14), -1)
 
 	v.Scroll(-5)
 
@@ -38,7 +38,7 @@ func TestScrollStaysInRange(t *testing.T) {
 
 func TestPageMovesOneViewLessARow(t *testing.T) {
 	v := viewOf("off")
-	v.Render(style.Palette{}, 140, 14, -1)
+	v.Render(style.Palette{}, area(140, 14), -1)
 
 	v.Page(1)
 
@@ -49,13 +49,13 @@ func TestPageMovesOneViewLessARow(t *testing.T) {
 
 func TestFocusedRowScrollsIntoView(t *testing.T) {
 	v := viewOf("off")
-	v.Render(style.Palette{}, 140, 12, -1)
+	v.Render(style.Palette{}, area(140, 12), -1)
 
 	for range 3 {
 		v.Key("\x1b[B")
 	}
 
-	out := plain(v.Render(style.Palette{}, 140, 12, -1))
+	out := plain(v.Render(style.Palette{}, area(140, 12), -1))
 
 	if !strings.Contains(out, "Auto-compact buffer") || v.Offset() == 0 {
 		t.Errorf("the focused row is out of view (offset %d)\n%s", v.Offset(), out)

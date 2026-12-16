@@ -34,7 +34,7 @@ func (s *session) openQuota() {
 // quotaInput handles a key while the Quota overlay is open and reports whether it took it.
 func (s *session) quotaInput(input string) bool {
 	if keybinds.OpensQuota(input) {
-		s.closeViewer()
+		s.closeViewerAndOverlay()
 		_ = s.paint() // a failed repaint is retried by the next one
 
 		return true
@@ -47,7 +47,7 @@ func (s *session) quotaInput(input string) bool {
 
 	switch act { //nolint:exhaustive // QuotaNone does nothing
 	case quota.Close:
-		s.closeViewer()
+		s.closeViewerAndOverlay()
 	case quota.Copy:
 		copyText(s.env.Out, s.quota.Text())
 		s.showToast("Copied quota to clipboard")

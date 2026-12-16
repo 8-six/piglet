@@ -13,7 +13,7 @@ func TestScrollClampsToTheContent(t *testing.T) {
 		v.Data.Checkpoints = append(v.Data.Checkpoints, Checkpoint{ID: 10 + i, Label: "entry"})
 	}
 
-	v.Render(style.Palette{}, 120, 12, -1)
+	v.Render(style.Palette{}, area(120, 12), -1)
 
 	v.Scroll(-5)
 
@@ -47,9 +47,9 @@ func TestMovingTheFocusScrollsItIntoView(t *testing.T) {
 		v.Data.Checkpoints = append(v.Data.Checkpoints, Checkpoint{ID: 10 + i, Label: "entry"})
 	}
 
-	v.Render(style.Palette{}, 120, 12, -1)
+	v.Render(style.Palette{}, area(120, 12), -1)
 	v.Key("\x1b[F")
-	v.Render(style.Palette{}, 120, 12, -1)
+	v.Render(style.Palette{}, area(120, 12), -1)
 
 	if v.Offset() == 0 || v.Cursor != len(v.items())-1 {
 		t.Errorf("end focuses the last item and scrolls to it: cursor %d, offset %d", v.Cursor, v.Offset())
@@ -60,7 +60,7 @@ func TestOnlyFileRowsTakeClicksOnTheDetailPage(t *testing.T) {
 	v := opened(sample())
 	v.Key("\r")
 
-	block := v.Render(style.Palette{}, 120, 40, -1)
+	block := v.Render(style.Palette{}, area(120, 40), -1)
 	if block.List == nil {
 		t.Fatal("the file rows take no clicks")
 	}
@@ -79,7 +79,7 @@ func TestOnlyFileRowsTakeClicksOnTheDetailPage(t *testing.T) {
 
 	v.ShowDiff("parser.go", []string{"+x"})
 
-	if block := v.Render(style.Palette{}, 120, 40, -1); block.List != nil {
+	if block := v.Render(style.Palette{}, area(120, 40), -1); block.List != nil {
 		t.Errorf("the diff page is not a list: %+v", block.List)
 	}
 }
@@ -91,15 +91,15 @@ func TestFrameFitsWindowAndScrolls(t *testing.T) {
 			v.Data.Checkpoints = append(v.Data.Checkpoints, Checkpoint{ID: 10 + i, Label: "entry"})
 		}
 
-		_, want := dialog.Size(120, height)
-		block := v.Render(style.Palette{}, 120, height, -1)
+		_, want := dialog.Size(area(120, height))
+		block := v.Render(style.Palette{}, area(120, height), -1)
 
 		if len(block.Lines) != want {
 			t.Errorf("height %d: got %d rows", height, len(block.Lines))
 		}
 
 		v.Bottom()
-		bottom := v.Render(style.Palette{}, 120, height, -1)
+		bottom := v.Render(style.Palette{}, area(120, height), -1)
 
 		if len(bottom.Lines) != want || v.Offset() != v.Total()-v.Rows() {
 			t.Errorf("height %d: bottom has %d rows, offset %d of %d (view %d)",

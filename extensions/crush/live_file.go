@@ -28,6 +28,12 @@ type liveFile struct {
 	Models    *modelFile           `json:"models,omitempty"`
 	// Context is the window's split by category for the Context overlay.
 	Context *contextFile `json:"context,omitempty"`
+	// Tools is the /tools screen: every tool by source with its declaration size and calls.
+	Tools []toolEntry `json:"tools,omitempty"`
+	// Cost is the /cost screen: branch token totals and the model's prices.
+	Cost *costFile `json:"cost,omitempty"`
+	// SystemPrompt is the /prompts screen's text.
+	SystemPrompt string `json:"systemPrompt,omitempty"`
 	// Prune is crush-cache-aware-prune's report, relayed as it came (see its report type for the keys).
 	Prune json.RawMessage `json:"prune,omitempty"`
 	// SettingsTabs are the /settings pages other extensions announced, relayed as they came, sorted by order.
@@ -67,6 +73,29 @@ type lspState struct {
 	Error    string `json:"error,omitempty"`
 	Errors   int    `json:"errors"`
 	Warnings int    `json:"warnings"`
+}
+
+// toolEntry is one tool as the /tools screen lists it: its name, source, whether it is active, its declaration's
+// token estimate and the calls on the branch.
+type toolEntry struct {
+	Name   string `json:"name"`
+	Source string `json:"source,omitempty"`
+	Active bool   `json:"active,omitempty"`
+	Tokens int    `json:"tokens,omitempty"`
+	Calls  int    `json:"calls,omitempty"`
+}
+
+// costFile is the /cost screen: the branch's token totals and the model's prices per million tokens.
+type costFile struct {
+	Input          int     `json:"input,omitempty"`
+	Output         int     `json:"output,omitempty"`
+	CacheRead      int     `json:"cacheRead,omitempty"`
+	CacheWrite     int     `json:"cacheWrite,omitempty"`
+	Messages       int     `json:"messages,omitempty"`
+	InputRate      float64 `json:"inputRate,omitempty"`
+	OutputRate     float64 `json:"outputRate,omitempty"`
+	CacheReadRate  float64 `json:"cacheReadRate,omitempty"`
+	CacheWriteRate float64 `json:"cacheWriteRate,omitempty"`
 }
 
 // liveDirMode is the mode of the live directory.

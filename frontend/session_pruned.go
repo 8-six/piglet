@@ -29,7 +29,7 @@ func (s *session) openPruned() {
 // carry.
 func (s *session) prunedInput(input string) bool {
 	if keybinds.OpensPruned(input) {
-		s.closeViewer()
+		s.closeViewerAndOverlay()
 		_ = s.paint() // a failed repaint is retried by the next one
 
 		return true
@@ -42,7 +42,7 @@ func (s *session) prunedInput(input string) bool {
 
 	switch act { //nolint:exhaustive // None does nothing
 	case prune.Close:
-		s.closeViewer()
+		s.closeViewerAndOverlay()
 	case prune.Bring:
 		s.bringBack()
 	default: // None
@@ -69,7 +69,7 @@ func (s *session) prunedClick(at mousePoint) bool {
 // bringBack closes the overlay and asks crush-cache-aware-prune to restore the focused call.
 func (s *session) bringBack() {
 	id := s.pruned.Target()
-	s.closeViewer()
+	s.closeViewerAndOverlay()
 
 	if id != "" {
 		s.sendCommand("/prune restore " + id)

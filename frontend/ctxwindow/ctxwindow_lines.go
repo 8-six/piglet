@@ -5,13 +5,15 @@ import (
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
+// noContext is the page when the extension has written no figures, in words.
+const noContext = "No context data yet. The crush extension writes it after the first turn."
+
 // listLines is the list page: the grid, the map, the category table and the footer.
 func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 	var layout pageLayout
 
 	if v.Data.Empty() {
-		layout.lines = []string{palette.Fg(style.FgMostSubtle,
-			"No context data yet. The crush extension writes it after the first turn.")}
+		layout.lines = dialog.Wrap(palette, style.FgMostSubtle, noContext, text)
 
 		v.addPruning(palette, text, &layout)
 

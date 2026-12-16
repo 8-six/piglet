@@ -47,15 +47,11 @@ func plural(n int, one, many string) string {
 	return strconv.Itoa(n) + " " + many
 }
 
-// countLines counts the non-empty lines of text.
+// countLines counts the lines of text, blank ones included; a final line break does not start another line.
 func countLines(text string) int {
-	count := 0
-
-	for line := range strings.SplitSeq(text, "\n") {
-		if strings.TrimSpace(line) != "" {
-			count++
-		}
+	if text == "" {
+		return 0
 	}
 
-	return count
+	return strings.Count(strings.TrimSuffix(text, "\n"), "\n") + 1
 }

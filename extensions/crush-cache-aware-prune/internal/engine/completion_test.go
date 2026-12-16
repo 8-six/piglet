@@ -12,6 +12,10 @@ func TestCompletions(t *testing.T) {
 	}{
 		{"", []string{"now", "on", "off"}},
 		{"O", []string{"on", "off"}},
+		{"now", nil},
+		{"on", nil},
+		{"off", nil},
+		{"OFF", nil},
 		{"now ", nil},
 		{"unknown", nil},
 	}

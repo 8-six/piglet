@@ -27,17 +27,21 @@ func TestSummary(t *testing.T) {
 	}
 }
 
-func TestShownNeedsAModeOrARun(t *testing.T) {
+func TestShownWithAModeOrARun(t *testing.T) {
 	var none *Data
 
-	for data, want := range map[string]bool{"nil": none.Shown(), "default": (&Data{Mode: DefaultMode}).Shown()} {
-		if want {
-			t.Errorf("%s shows a section", data)
-		}
+	if none.Shown() || (&Data{}).Shown() {
+		t.Error("no report shows a section")
 	}
 
-	if !(&Data{Mode: "plan"}).Shown() || !(&Data{Mode: "default", Runs: []Run{{}}}).Shown() {
-		t.Error("a mode or a run shows the section")
+	for name, data := range map[string]*Data{
+		"default": {Mode: DefaultMode},
+		"plan":    {Mode: "plan"},
+		"runs":    {Mode: DefaultMode, Runs: []Run{{}}},
+	} {
+		if !data.Shown() {
+			t.Errorf("%s shows no section", name)
+		}
 	}
 }
 

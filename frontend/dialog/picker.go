@@ -41,8 +41,8 @@ type Modal struct {
 	Swatches map[string]string
 }
 
-// Selector draws a PiG selector as Crush's picker dialog, centred in a columns x rows screen.
-func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, columns, rows int) Block {
+// Selector draws a PiG selector as Crush's picker dialog, centred in area.
+func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area Area) Block {
 	list := make([]Row, 0, len(sel.Items))
 	ids := make([]string, 0, len(sel.Items))
 
@@ -78,11 +78,11 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, colu
 		selected:   selected,
 		loading:    sel.Loading,
 		hints:      hints,
-	}), columns, rows)
+	}), area)
 }
 
-// Settings draws PiG's settings list the same way, each value in the info column.
-func (m *Modal) Settings(palette style.Palette, id string, set fe.Settings, columns, rows int) Block {
+// Settings draws PiG's settings list the same way, each value in the info column, centred in area.
+func (m *Modal) Settings(palette style.Palette, id string, set fe.Settings, area Area) Block {
 	list := make([]Row, 0, len(set.Items))
 	ids := make([]string, 0, len(set.Items))
 
@@ -102,7 +102,7 @@ func (m *Modal) Settings(palette style.Palette, id string, set fe.Settings, colu
 		rows:       list,
 		selected:   selected,
 		hints:      []Hint{HintChoose, {KeyEnter, "change"}, HintClose},
-	}, columns, rows)
+	}, area)
 }
 
 // picker is everything a list dialog shows.
@@ -119,16 +119,16 @@ type picker struct {
 	hints       []Hint
 	dim         bool // the rows recede: the keys are elsewhere
 	settings    bool
-	below       string
+	below       []string
 }
 
-//nolint:cyclop,funlen // the shared picker assembles optional chrome and list states in one place
-func (m *Modal) picker(palette style.Palette, id string, p picker, columns, rows int) Block {
+//nolint:cyclop,funlen,gocognit // the shared picker assembles optional chrome and list states in one place
+func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Block {
 	if m.id != id {
 		m.id, m.scroll = id, Scroll{}
 	}
 
-	width := max(0, min(MaxWidth, columns))
+	width := max(0, min(MaxWidth, area.W))
 	inner := max(0, width-BorderCells)
 
 	space := chromeNoInput
@@ -136,22 +136,37 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, columns, rows
 		space = chrome
 	}
 
-	compact := p.settings && rows <= chrome+len(p.heading)+2
+	compact := p.settings && area.Rows <= chrome+len(p.heading)+2
 	if compact {
 		space--
 	}
 
 	space += len(p.heading)
-	if p.below != "" {
-		space++
+
+	limit := min(MaxHeight, area.Rows)
+	if p.settings {
+		limit = max(1, area.Rows-BorderCells)
 	}
 
-	limit := min(MaxHeight, rows)
+	below := p.below
 	if p.settings {
-		limit = max(1, rows-BorderCells)
+		if len(below) == 0 {
+			below = []string{""}
+		}
+
+		room := max(1, limit-space-1)
+		if len(below) > room {
+			below = below[:room]
+		}
 	}
+
+	space += len(below)
 
 	height := min(len(p.rows), max(1, limit-space))
+	if p.settings {
+		height = max(1, limit-space)
+	}
+
 	offset := m.scroll.Follow(len(p.rows), p.selected, height)
 
 	for i := range p.rows {
@@ -175,16 +190,24 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, columns, rows
 	switch {
 	case p.loading && len(p.rows) == 0:
 		parts = append(parts, palette.Fg(style.FgMostSubtle, " "+style.Spinner+" Loading"))
+		parts = append(parts, blankRows(height-1)...)
 	case len(p.rows) == 0:
 		parts = append(parts, palette.Fg(style.FgMostSubtle, " No matches."))
+		if p.settings {
+			parts = append(parts, blankRows(height-1)...)
+		}
 	default:
 		listTop = len(parts)
-		parts = append(parts, List(p.rowPalette(palette), p.rows, p.selected, offset, height, inner)...)
+
+		list := List(p.rowPalette(palette), p.rows, p.selected, offset, height, inner)
+		if p.settings && len(list) < height {
+			list = append(list, blankRows(height-len(list))...)
+		}
+
+		parts = append(parts, list...)
 	}
 
-	if p.below != "" {
-		parts = append(parts, ansi.Truncate(p.below, inner, style.Ellipsis))
-	}
+	parts = append(parts, below...)
 
 	if !compact {
 		parts = append(parts, "")
@@ -197,9 +220,20 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, columns, rows
 		Help:      HelpLine(palette, p.hints, inner),
 	})
 
-	x, y := Place("", columns, rows, width, len(lines))
+	x, y := Place("", area, width, len(lines))
 
 	return Block{Lines: lines, X: x, Y: y, List: p.hit(listTop, offset, height)}
+}
+
+// blankRows are n empty rows, padding a settings list to its steady height.
+func blankRows(n int) []string {
+	if n <= 0 {
+		return nil
+	}
+
+	rows := make([]string, n)
+
+	return rows
 }
 
 // rowPalette is the palette the rows are painted in: receded while the keys are elsewhere.

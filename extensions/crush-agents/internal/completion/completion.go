@@ -15,7 +15,8 @@ func Filter(prefix string, items []Item) []Item {
 	var result []Item
 
 	for _, item := range items {
-		if strings.HasPrefix(strings.ToLower(item.Value), prefix) {
+		value := strings.ToLower(item.Value)
+		if value != prefix && strings.HasPrefix(value, prefix) {
 			result = append(result, item)
 		}
 	}

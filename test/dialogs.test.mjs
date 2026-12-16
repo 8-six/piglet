@@ -85,6 +85,51 @@ describe('dialogs', () => {
     assert.ok(screen().includes(' > '), screen());
   });
 
+  it('keeps Commands, Model and Settings inside the chat pane with the sidebar untouched', async () => {
+    start(140, 40);
+    await until('the editor', () => screen().includes(' > '), 60_000);
+    await sleep(1000);
+    const baseline = rows();
+    const sidebarStart = baseline.find((row) => row.includes('CONTEXT')).indexOf('CONTEXT');
+    const dialogs = [
+      ['Commands', async () => { key('C-p'); }],
+      ['Select model', async () => { key('C-l'); }],
+      ['Settings', async () => {
+        key('C-p');
+        await until('the commands overlay', has('Commands'));
+        type('Settings');
+        await sleep(300);
+        enter();
+      }],
+    ];
+
+    for (const [title, open] of dialogs) {
+      await open();
+      await until(`the ${title} dialog`, () => screen().includes('╭') && screen().includes(title));
+      await sleep(200);
+      const lines = rows();
+      const top = lines.findIndex((row) => row.includes('╭'));
+      const bottom = lines.findIndex((row) => row.includes('╰'));
+      assert.ok(top >= 0 && bottom > top, `no dialog box for ${title}\n${screen()}`);
+      const left = lines[top].indexOf('╭');
+      const right = lines[top].indexOf('╮');
+      assert.ok(left >= 0 && right > left, `no box borders for ${title}\n${screen()}`);
+      assert.ok(right < sidebarStart, `${title} box ends at ${right}, sidebar starts at ${sidebarStart}\n${screen()}`);
+
+      for (let r = top; r <= bottom; r += 1) {
+        const gap = lines[r].slice(right + 1, sidebarStart).trim();
+        assert.equal(gap, '', `${title}: sidebar text in the chat row ${r + 1}\n${screen()}`);
+        const side = lines[r].slice(sidebarStart).trimEnd();
+        const expected = baseline[r].slice(sidebarStart).trimEnd();
+        assert.equal(side, expected, `${title}: sidebar changed on dialog row ${r + 1}\n${screen()}`);
+      }
+
+      key('Escape');
+      await until(`the ${title} dialog closes`, () => !screen().includes('╭'));
+      await sleep(200);
+    }
+  });
+
   it('keeps the dialog inside a small terminal', async () => {
     start(60, 16);
     await until('the editor', () => screen().includes(' > '), 60_000);

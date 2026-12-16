@@ -9,11 +9,11 @@ import (
 
 func TestQuotaExpandedAndDepth(t *testing.T) {
 	v := viewOf(sample())
-	v.Render(style.Palette{}, 120, 50, -1)
+	v.Render(style.Palette{}, area(50), -1)
 	v.Key(" ")
 	v.Key("\x1b[C")
 
-	text := plain(v.Render(style.Palette{}, 120, 50, -1))
+	text := plain(v.Render(style.Palette{}, area(50), -1))
 	if !strings.Contains(text, "Weekly") || strings.Contains(text, "space fold") {
 		t.Errorf("sections should stay expanded: %s", text)
 	}
@@ -24,7 +24,7 @@ func TestQuotaExpandedAndDepth(t *testing.T) {
 		t.Fatal("enter on a window should open its detail page")
 	}
 
-	if detail := plain(v.Render(style.Palette{}, 120, 50, -1)); !strings.Contains(detail, "Resets at") ||
+	if detail := plain(v.Render(style.Palette{}, area(50), -1)); !strings.Contains(detail, "Resets at") ||
 		!strings.Contains(detail, "esc back") {
 		t.Errorf("detail page\n%s", detail)
 	}
@@ -40,7 +40,7 @@ func TestQuotaExpandedAndDepth(t *testing.T) {
 
 func TestQuotaClickAndCopy(t *testing.T) {
 	v := viewOf(sample())
-	block := v.Render(style.Palette{}, 120, 50, -1)
+	block := v.Render(style.Palette{}, area(50), -1)
 
 	if block.List == nil || len(block.List.Rows) == 0 {
 		t.Fatal("the list has no clickable rows")
@@ -58,7 +58,7 @@ func TestQuotaClickAndCopy(t *testing.T) {
 		t.Error("c should copy")
 	}
 
-	v.Render(style.Palette{}, 120, 50, -1)
+	v.Render(style.Palette{}, area(50), -1)
 
 	if !strings.Contains(v.Text(), "Plan usage") {
 		t.Errorf("copied text = %q", v.Text())

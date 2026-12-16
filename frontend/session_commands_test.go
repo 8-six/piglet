@@ -49,6 +49,15 @@ func TestRunCommandOpensTheModelChooser(t *testing.T) {
 	}
 }
 
+func TestRunCommandOpensTheSessionList(t *testing.T) {
+	s := &session{columns: 100, rows: 30}
+	s.runCommand(paletteSessions)
+
+	if s.viewer != viewerSessions {
+		t.Errorf("Sessions command opened viewer %v", s.viewer)
+	}
+}
+
 func TestSlashCommandWithoutEditorWarns(t *testing.T) {
 	s := &session{columns: 100, rows: 30}
 	s.runCommand("undo")

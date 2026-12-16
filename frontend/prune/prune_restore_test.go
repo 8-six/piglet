@@ -6,6 +6,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
@@ -20,7 +21,7 @@ func TestRestoreListsTheNewestFirstAndTargetsTheFocus(t *testing.T) {
 	r := restoreFixture()
 	r.Open()
 
-	block := r.Render(style.Palette{}, 120, 40, -1)
+	block := r.Render(style.Palette{}, area(120, 40), -1)
 	text := ansi.Strip(strings.Join(block.Lines, "\n"))
 
 	newest, oldest := strings.Index(text, "turn 3 bash"), strings.Index(text, "turn 1 read a.go")
@@ -46,7 +47,7 @@ func TestRestoreListsTheNewestFirstAndTargetsTheFocus(t *testing.T) {
 func TestRestoreWithNothingPrunedSaysSo(t *testing.T) {
 	var r Restore
 
-	block := r.Render(style.Palette{}, 120, 40, -1)
+	block := r.Render(style.Palette{}, area(120, 40), -1)
 	if text := ansi.Strip(strings.Join(block.Lines, "\n")); !strings.Contains(text, emptyRestore) || block.List != nil {
 		t.Errorf("empty overlay:\n%s", text)
 	}
@@ -55,3 +56,6 @@ func TestRestoreWithNothingPrunedSaysSo(t *testing.T) {
 		t.Errorf("target = %q, want none", r.Target())
 	}
 }
+
+// area is a test pane width cells wide and rows tall, set at the left edge.
+func area(w, h int) dialog.Area { return dialog.Area{W: w, Rows: h} }

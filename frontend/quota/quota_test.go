@@ -41,7 +41,7 @@ func viewOf(data Data) *View {
 func plain(b dialog.Block) string { return ansi.Strip(strings.Join(b.Lines, "\n")) }
 
 func TestQuotaWithoutDataSaysSo(t *testing.T) {
-	text := plain(viewOf(Data{}).Render(style.Palette{}, 120, 50, -1))
+	text := plain(viewOf(Data{}).Render(style.Palette{}, area(50), -1))
 	if !strings.Contains(text, "No quota data yet") {
 		t.Error(text)
 	}
@@ -50,14 +50,17 @@ func TestQuotaWithoutDataSaysSo(t *testing.T) {
 func TestQuotaHeightFollowsContent(t *testing.T) {
 	short := viewOf(Data{Provider: "p", Windows: []Window{{Label: "5h", Used: 1}}})
 
-	if got := len(short.Render(style.Palette{}, 120, 50, -1).Lines); got >= 12 {
+	if got := len(short.Render(style.Palette{}, area(50), -1).Lines); got >= 12 {
 		t.Errorf("one window made a %d-line overlay", got)
 	}
 
-	tall := len(viewOf(sample()).Render(style.Palette{}, 120, 50, -1).Lines)
-	capped := len(viewOf(sample()).Render(style.Palette{}, 120, 12, -1).Lines)
+	tall := len(viewOf(sample()).Render(style.Palette{}, area(50), -1).Lines)
+	capped := len(viewOf(sample()).Render(style.Palette{}, area(12), -1).Lines)
 
-	if tall <= len(short.Render(style.Palette{}, 120, 50, -1).Lines) || capped > 12 {
+	if tall <= len(short.Render(style.Palette{}, area(50), -1).Lines) || capped > 12 {
 		t.Errorf("tall = %d, capped = %d in 12 rows", tall, capped)
 	}
 }
+
+// area is a test pane 120 cells wide and rows tall, set at the left edge.
+func area(rows int) dialog.Area { return dialog.Area{W: 120, Rows: rows} }

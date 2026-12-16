@@ -36,7 +36,7 @@ func (s *session) openAgents() {
 // extension can be asked only through a command.
 func (s *session) agentsInput(input string) bool {
 	if keybinds.OpensAgents(input) {
-		s.closeViewer()
+		s.closeViewerAndOverlay()
 		_ = s.paint() // a failed repaint is retried by the next one
 
 		return true
@@ -51,7 +51,7 @@ func (s *session) agentsInput(input string) bool {
 
 	switch act { //nolint:exhaustive // None does nothing
 	case agents.Close:
-		s.closeViewer()
+		s.closeViewerAndOverlay()
 	case agents.SwitchMode:
 		command = "/agent " + s.agents.Target()
 	case agents.StopRun:
@@ -60,7 +60,7 @@ func (s *session) agentsInput(input string) bool {
 	}
 
 	if command != "" {
-		s.closeViewer()
+		s.closeViewerAndOverlay()
 		s.sendCommand(command)
 	}
 

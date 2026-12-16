@@ -11,7 +11,7 @@ func TestDetailShowsPromptTimeAndFileCounts(t *testing.T) {
 	v := opened(sample())
 	v.Click(1)
 
-	text := plain(v.Render(style.Palette{}, 120, 40, -1))
+	text := plain(v.Render(style.Palette{}, area(120, 40), -1))
 
 	for _, want := range []string{"Prompt", "first prompt", "Time", "(2h ago)", "1 file · 800 B", "main.go", "deleted"} {
 		if !strings.Contains(text, want) {
@@ -24,7 +24,7 @@ func TestUndonePageSaysSo(t *testing.T) {
 	v := opened(sample())
 	v.Click(2)
 
-	text := plain(v.Render(style.Palette{}, 120, 40, -1))
+	text := plain(v.Render(style.Palette{}, area(120, 40), -1))
 
 	if !strings.Contains(text, "undone, r redoes the first undone one") {
 		t.Errorf("undone page\n%s", text)
@@ -38,7 +38,7 @@ func TestSkippedFilesAreListedWithTheirReason(t *testing.T) {
 	v := opened(d)
 	v.Click(0)
 
-	if text := plain(v.Render(style.Palette{}, 120, 40, -1)); !strings.Contains(text, "big.bin — too large") {
+	if text := plain(v.Render(style.Palette{}, area(120, 40), -1)); !strings.Contains(text, "big.bin — too large") {
 		t.Errorf("skipped file\n%s", text)
 	}
 }
@@ -48,7 +48,7 @@ func TestPageLeavesWhenItsCheckpointDisappears(t *testing.T) {
 	v.Click(0)
 	v.Data.Checkpoints = v.Data.Checkpoints[1:]
 
-	text := plain(v.Render(style.Palette{}, 120, 40, -1))
+	text := plain(v.Render(style.Palette{}, area(120, 40), -1))
 
 	if v.Detailed() || !strings.Contains(text, "#1") {
 		t.Errorf("the overlay falls back to the list: detailed %v\n%s", v.Detailed(), text)

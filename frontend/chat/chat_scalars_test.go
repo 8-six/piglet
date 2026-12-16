@@ -66,8 +66,24 @@ func TestPlural(t *testing.T) {
 	}
 }
 
-func TestCountLinesSkipsBlankOnes(t *testing.T) {
-	if got := countLines("a\n\n  \nb\n"); got != 2 {
-		t.Errorf("countLines = %d, want 2", got)
+func TestCountLinesCountsBlankOnesAndIgnoresOneTrailingBreak(t *testing.T) {
+	tests := []struct {
+		name, text string
+		want       int
+	}{
+		{"empty", "", 0},
+		{"one line", "a", 1},
+		{"trailing break", "a\n", 1},
+		{"blank inside", "a\n\n  \nb\n", 4},
+		{"blank last line", "a\n\n", 2},
+		{"blank only", "\n", 1},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if got := countLines(tt.text); got != tt.want {
+				t.Errorf("countLines(%q) = %d, want %d", tt.text, got, tt.want)
+			}
+		})
 	}
 }

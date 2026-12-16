@@ -103,6 +103,22 @@ func (d Data) Rows() []Row {
 	return rows
 }
 
+// ChartRows are the rows the map stands for: the categories in display order, then free space when the window is
+// known and the auto-compact buffer after it.
+func (d Data) ChartRows() []Row {
+	rows := d.Rows()
+	if d.Window <= 0 {
+		return rows
+	}
+
+	at := len(rows)
+	if at > 0 && rows[at-1].ID == IDBuffer {
+		at--
+	}
+
+	return slices.Insert(rows, at, Row{ID: IDFree, Label: "Free space", Tokens: d.Free(), Index: -1})
+}
+
 // Summary is "127.1k/272k (47%)" for the title, or the tokens alone when the window is unknown.
 func (d Data) Summary() string {
 	prefix := ""

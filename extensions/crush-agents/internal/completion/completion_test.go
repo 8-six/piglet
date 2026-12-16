@@ -11,7 +11,7 @@ func TestFilter(t *testing.T) {
 		prefix string
 		want   []Item
 	}{
-		{"", items}, {"P", items[:1]}, {"missing", nil},
+		{"", items}, {"P", items[:1]}, {"plan", nil}, {"PLAN", nil}, {"plan ", nil}, {"missing", nil},
 	} {
 		t.Run(tt.prefix, func(t *testing.T) {
 			if got := Filter(tt.prefix, items); !reflect.DeepEqual(got, tt.want) {

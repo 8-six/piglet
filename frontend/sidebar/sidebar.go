@@ -73,6 +73,17 @@ func (s *Sidebar) Scroll(delta int, now time.Time) {
 	s.shownUntil = now.Add(scrollbarHold)
 }
 
+// Page moves the content by whole pages and shows the scrollbar for a moment.
+func (s *Sidebar) Page(pages int, now time.Time) {
+	s.Scroll(pages*max(1, s.view-1), now)
+}
+
+// Top moves the content to its first row and shows the scrollbar for a moment.
+func (s *Sidebar) Top(now time.Time) { s.Scroll(-s.total, now) }
+
+// Bottom moves the content to its last row and shows the scrollbar for a moment.
+func (s *Sidebar) Bottom(now time.Time) { s.Scroll(s.total, now) }
+
 // Animating reports whether a repaint at now may change the scrollbar: it lasts until a second after the bar hides, so
 // a poll never misses the repaint that removes it.
 func (s *Sidebar) Animating(now time.Time) bool { return now.Before(s.shownUntil.Add(time.Second)) }
@@ -126,7 +137,8 @@ func (s *Sidebar) Render(p style.Palette, in Input, width, height int) []string 
 	start, end := s.offset, min(s.offset+view, len(body))
 	visible := body[min(start, end):end]
 
-	bar := style.Scrollbar{Total: len(body), View: view, Offset: s.offset}.Cells(p, in.Now.Before(s.shownUntil))
+	bar := style.Scrollbar{Total: len(body), View: view, Offset: s.offset}.Cells(p,
+		in.Focused || in.Now.Before(s.shownUntil))
 
 	for i, line := range visible {
 		line = ansi.Truncate(line, inner, "")

@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop } from './tmux.mjs';
+import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -119,5 +119,31 @@ describe('sidebar scrollbar', () => {
     assert.ok(thumbs()[0].i >= rowOf('CONTEXT') - 3, 'the thumb starts above the content');
     assert.ok(!rows().some((row) => row.includes('│') && row.slice(120).includes('│') && !row.includes('╭')),
       'a track is drawn at rest');
+  });
+
+  it('keeps the sidebar scrollbar visible while it has focus and leaves focus on esc', async () => {
+    await open({ live });
+    const thumbColumn = () => rows().map((row) => [...row].indexOf('┃')).find((at) => at >= 130);
+    await until('the sidebar thumb', () => thumbColumn() >= 0, 60_000);
+    const column = thumbColumn();
+    const track = () => rows().filter((row) => [...row][column] === '│').length;
+    assert.equal(track(), 0, `a track shows at rest\n${screen()}`);
+
+    csi('\x1b[115;6u');
+    await until('the focused sidebar scrollbar', () => track() > 0, 5_000);
+    key('End');
+    await until('the last skill', has('skill24'));
+    await sleep(3000);
+    assert.ok(track() > 0, `the focused sidebar hid its scrollbar\n${screen()}`);
+
+    key('Escape');
+    await until('the scrollbar to hide after leaving focus', () => track() === 0);
+    type('?');
+    await until('the keybinds overlay', has('Keybinds'));
+    type('G');
+    await until('the focus key in the table', () => screen().includes('ctrl+shift+s'));
+    assert.ok(screen().includes('focus the sidebar'), screen());
+    key('Escape');
+    await until('the overlay to close', () => !screen().includes('Keybinds'));
   });
 });

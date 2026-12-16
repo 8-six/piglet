@@ -60,7 +60,7 @@ func (s *session) settingsBlock(id string, n fe.Settings) dialog.Block {
 	return s.modal.Tabs(s.palette, id, dialog.Tabs{
 		Title: tabsTitle, Names: names, Current: slices.Index(names, tab.name), Rows: rows, Selected: selected,
 		Filter: filter, Status: st.status, Note: s.fieldHelp(tab, at), Hints: s.settingsHints(st, tab, at), OnTabs: st.onTabs,
-	}, s.columns, s.rows)
+	}, s.dialogArea())
 }
 
 func (s *session) fieldHelp(tab setTab, at int) string {
@@ -93,21 +93,21 @@ func (s *session) fieldHelp(tab setTab, at int) string {
 
 func (s *session) settingsHints(st *settingsUI, tab setTab, at int) []dialog.Hint {
 	if st.edit != nil {
-		return []dialog.Hint{{Key: keyEnter, Desc: "apply"}, {Key: "esc", Desc: "cancel"}}
+		return []dialog.Hint{{Key: keyEnter, Desc: "apply"}, {Key: keyEsc, Desc: keyCancel}}
 	}
 
 	filtering := s.picker.filter.String() != ""
 
 	hints := []dialog.Hint{dialog.HintChoose}
 	if filtering {
-		hints = append([]dialog.Hint{{Key: "esc", Desc: "clear filter"}}, hints...)
+		hints = append([]dialog.Hint{{Key: keyEsc, Desc: "clear filter"}}, hints...)
 	}
 
+	hints = append(hints, dialog.Hint{Key: "tab/shift+tab", Desc: "tabs"})
 	if !st.onTabs && at < len(tab.rows) {
 		hints = append(hints, settingRowHints(tab.rows[at], filtering)...)
 	}
 
-	hints = append(hints, dialog.Hint{Key: "tab/shift+tab", Desc: "tabs"})
 	if !filtering {
 		hints = append(hints, dialog.HintClose)
 	}

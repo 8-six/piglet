@@ -33,6 +33,7 @@ type Spec struct {
 	Choices         []string // Enum
 	Min, Max        int      // Number
 	Step            int      // Number, at least 1
+	Steps           []int    // Number, fixed values Next steps through and wraps around; empty means Step
 	Unit            string   // Number, shown after the value
 	Default         string   // the value the setting has when the file leaves it out
 	get             func(Settings) string
@@ -104,8 +105,8 @@ func (sp Spec) Apply(cur *Settings, value string) error {
 // Reset gives the setting its default.
 func (sp Spec) Reset(cur *Settings) { sp.set(cur, sp.Default) }
 
-// Next is the value dir steps (-1 or 1) from cur: a bool flips, an enum wraps around and a number moves by Step within
-// its bounds. A text has no steps and returns its value.
+// Next is the value dir steps (-1 or 1) from cur: a bool flips, an enum wraps around and a number moves to the next
+// of Steps, wrapping at its ends, or by Step within its bounds. A text has no steps and returns its value.
 func (sp Spec) Next(cur Settings, dir int) string {
 	value := sp.get(cur)
 
@@ -123,10 +124,35 @@ func (sp Spec) Next(cur Settings, dir int) string {
 	case Number:
 		n, _ := strconv.Atoi(value) // a malformed count stays 0
 
+		if len(sp.Steps) > 0 {
+			return strconv.Itoa(stepList(sp.Steps, n, dir))
+		}
+
 		return strconv.Itoa(min(max(n+dir*max(sp.Step, 1), sp.Min), sp.Max))
 	default:
 		return value
 	}
+}
+
+// stepList is the first step past cur in dir, wrapping around at the ends of steps.
+func stepList(steps []int, cur, dir int) int {
+	if dir < 0 {
+		for _, step := range slices.Backward(steps) {
+			if step < cur {
+				return step
+			}
+		}
+
+		return steps[len(steps)-1]
+	}
+
+	for _, step := range steps {
+		if step > cur {
+			return step
+		}
+	}
+
+	return steps[0]
 }
 
 func (sp Spec) validateNumber(value string) (string, error) {

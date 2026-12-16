@@ -2,12 +2,20 @@ package crushbash
 
 import (
 	"fmt"
+	"strconv"
 	"strings"
 
+	"github.com/8-six/pig-crush/extensions/crush-shared/cards"
+	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-bg-tasks/internal/jobs"
 	"github.com/8-six/pig-crush/extensions/crush-bg-tasks/internal/settings"
+)
+
+const (
+	cardPad    = "  "   // the chat's card column, where tool card headers start
+	cardIndent = "    " // a card body's column, two cells in from its header
 )
 
 // completionReport is the message the model gets when a background job ends. The output is quoted as untrusted data,
@@ -45,8 +53,65 @@ func watchCompletion(ctx sdk.Context, job *jobs.Job) {
 			notifyTurn = settings.Load(dir, ctx.Cwd()).NotifyTurn
 		}
 		// a closed session cannot take the message
-		_ = ctx.SendMessage("crush-bg-tasks", completionReport(s, output), true, sdk.SendMessageOptions{
+		_ = ctx.SendMessage(MessageType, completionReport(s, output), true, sdk.SendMessageOptions{
 			DeliverAs: "followUp", TriggerTurn: sdk.Bool(notifyTurn),
+			Details: map[string]any{
+				"id": s.ID, "exit": s.ExitCode, "log": s.LogPath, "output": output,
+			},
 		})
 	}()
+}
+
+// messageRenderer draws the completion message as a compact card: the job ID and exit status in the header, then its
+// log path and output, both dim. Without details it falls back to the message content.
+func messageRenderer(ctx sdk.Context, message map[string]any, _ sdk.MessageRenderOptions, _ int) ([]string, error) {
+	details, _ := message["details"].(map[string]any)
+	if details == nil {
+		content, _ := message["content"].(string)
+
+		return strings.Split(content, "\n"), nil
+	}
+
+	return completionRows(cards.Painter(ctx), details), nil
+}
+
+// completionRows is the card: a check for a clean exit or a cross for a failure, "Bash job", what happened, then the
+// log path and at most five rows of output.
+func completionRows(p rowtext.Paint, details map[string]any) []string {
+	id, _ := details["id"].(string)
+	logPath, _ := details["log"].(string)
+	output, _ := details["output"].(string)
+	exit := exitCode(details["exit"])
+
+	icon, token := rowtext.GlyphDone, rowtext.TokenSuccess
+	if exit != 0 {
+		icon, token = rowtext.GlyphError, rowtext.TokenError
+	}
+
+	what := id + " finished (exit " + strconv.Itoa(exit) + ")"
+	rows := []string{"", cardPad + p.Do(token, icon) + " " + p.Do(rowtext.TokenAccent, "Bash job") + " " + what}
+
+	if logPath != "" {
+		rows = append(rows, cardIndent+p.Do(rowtext.TokenDim, logPath))
+	}
+
+	if strings.TrimSpace(output) != "" {
+		for _, line := range cardRows(output) {
+			rows = append(rows, cardIndent+p.Do(rowtext.TokenMuted, strings.TrimRight(line, " ")))
+		}
+	}
+
+	return rows
+}
+
+// exitCode reads the exit status from details, which arrive as a float64 after the host JSON round trip.
+func exitCode(v any) int {
+	switch n := v.(type) {
+	case float64:
+		return int(n)
+	case int:
+		return n
+	default:
+		return 0
+	}
 }

@@ -6,6 +6,16 @@ import (
 	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
 )
 
+// costFileOf is the /cost screen's data from the report's totals and rates.
+func costFileOf(r report) *costFile {
+	return &costFile{
+		Input: r.Totals.Input, Output: r.Totals.Output, CacheRead: r.Totals.CacheRead,
+		CacheWrite: r.Totals.CacheWrite, Messages: r.Totals.Messages,
+		InputRate: r.Rates.Input, OutputRate: r.Rates.Output,
+		CacheReadRate: r.Rates.CacheRead, CacheWriteRate: r.Rates.CacheWrite,
+	}
+}
+
 // costRows is the /cost screen: tokens, price and cost by kind.
 func costRows(p rowtext.Paint, r report, width int) []string {
 	rows := []string{rowtext.Heading(p, "Tokens and cost", width)}

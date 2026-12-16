@@ -150,6 +150,8 @@ func (s *session) hotClick(at mousePoint) bool {
 	id := s.hot.At(at.Row, at.Col)
 
 	if open := s.opener(id); open != nil && !s.viewerOpen() && !s.choose.open {
+		s.sidebarFocused = false
+
 		open()
 
 		return true
@@ -174,8 +176,14 @@ func (s *session) press(at mousePoint) bool {
 
 	p, ok := s.paneAt(at)
 	if !ok {
-		return s.closeViewer() || s.closeChooser() || changed
+		if s.closeViewerAndOverlay() {
+			return true
+		}
+
+		return s.closeChooser() || changed
 	}
+
+	s.blurSidebarOutside(p)
 
 	// A header only toggles its section: no drag, and no word or line selection on a double or triple click.
 	if s.onHeader(p, at) {
@@ -266,6 +274,7 @@ func (s *session) sidebarClick(at mousePoint, count int) bool {
 		}
 
 		if name == sidebar.TitleContext {
+			s.sidebarFocused = false
 			s.openContext()
 
 			return true
@@ -280,6 +289,7 @@ func (s *session) sidebarClick(at mousePoint, count int) bool {
 			return false
 		}
 
+		s.sidebarFocused = false
 		s.openSkill(skill)
 
 		return true

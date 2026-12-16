@@ -24,6 +24,8 @@ const (
 	viewerAgents
 	viewerPruned
 	viewerTodo
+	viewerSessions
+	viewerReport
 )
 
 // viewer is what the session needs of a full-screen viewer: its keys, how it scrolls, how it draws, and its clicks.
@@ -50,23 +52,23 @@ func (s *session) viewerOf(kind viewerKind) (viewer, bool) {
 	switch kind { //nolint:exhaustive // viewerNone, the default, has no viewer
 	case viewerSkill:
 		return viewer{Scroll: &s.skill, Render: func() dialog.Block {
-			return s.skill.Render(s.palette, &s.md, s.theme, s.columns, s.rows)
+			return s.skill.Render(s.palette, &s.md, s.theme, s.dialogArea())
 		}}, true
 	case viewerKeys:
 		return viewer{Scroll: &s.keysView, Render: func() dialog.Block {
-			return s.keysView.Render(s.palette, s.columns, s.rows)
+			return s.keysView.Render(s.palette, s.dialogArea())
 		}}, true
 	case viewerContext:
 		return viewer{Keys: s.contextInput, Scroll: &s.ctx, Click: s.contextClick, Render: func() dialog.Block {
 			s.syncContext()
 
-			return s.ctx.Render(s.palette, s.columns, s.rows, hot())
+			return s.ctx.Render(s.palette, s.dialogArea(), hot())
 		}}, true
 	case viewerQuota:
 		return viewer{Keys: s.quotaInput, Scroll: &s.quota, Click: s.quotaClick, Render: func() dialog.Block {
 			s.syncQuota()
 
-			return s.quota.Render(s.palette, s.columns, s.rows, hot())
+			return s.quota.Render(s.palette, s.dialogArea(), hot())
 		}}, true
 	case viewerCheckpoints:
 		return viewer{
@@ -74,26 +76,34 @@ func (s *session) viewerOf(kind viewerKind) (viewer, bool) {
 			Render: func() dialog.Block {
 				s.syncCheckpoints()
 
-				return s.checkpoints.Render(s.palette, s.columns, s.rows, hot())
+				return s.checkpoints.Render(s.palette, s.dialogArea(), hot())
 			},
 		}, true
 	case viewerAgents:
 		return viewer{Keys: s.agentsInput, Scroll: &s.agents, Click: s.agentsClick, Render: func() dialog.Block {
 			s.syncAgents()
 
-			return s.agents.Render(s.palette, s.columns, s.rows, hot())
+			return s.agents.Render(s.palette, s.dialogArea(), hot())
 		}}, true
 	case viewerPruned:
 		return viewer{Keys: s.prunedInput, Scroll: &s.pruned, Click: s.prunedClick, Render: func() dialog.Block {
 			s.syncPruned()
 
-			return s.pruned.Render(s.palette, s.columns, s.rows, hot())
+			return s.pruned.Render(s.palette, s.dialogArea(), hot())
 		}}, true
 	case viewerTodo:
 		return viewer{Keys: s.todoInput, Scroll: &s.todos, Render: func() dialog.Block {
 			s.todos.Tasks = s.live.state.Tasks
 
-			return s.todos.Render(s.palette, s.columns, s.rows)
+			return s.todos.Render(s.palette, s.dialogArea())
+		}}, true
+	case viewerSessions:
+		return s.sessionsViewer(), true
+	case viewerReport:
+		return viewer{Keys: s.reportInput, Scroll: &s.reportView, Render: func() dialog.Block {
+			s.syncReport()
+
+			return s.reportView.Render(s.palette, s.dialogArea())
 		}}, true
 	default:
 		return viewer{}, false
@@ -208,7 +218,7 @@ func (s *session) putViewer(grid [][]segment) bool {
 // viewerClick closes the open viewer on a click outside it, and passes a click inside to it.
 func (s *session) viewerClick(p pane, at mousePoint) bool {
 	if p.id.kind != paneModal {
-		return s.closeViewer()
+		return s.closeViewerAndOverlay()
 	}
 
 	if v, ok := s.viewerOf(s.viewer); ok && v.Click != nil {

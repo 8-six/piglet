@@ -70,7 +70,7 @@ func TestContextEscLeavesThePreviewFirst(t *testing.T) {
 }
 
 func TestContextRowsAreClickable(t *testing.T) {
-	block := viewOf("blocks").Render(style.Palette{}, 120, 40, -1)
+	block := viewOf("blocks").Render(style.Palette{}, area(120, 40), -1)
 	if block.List == nil {
 		t.Fatal("no list hit")
 	}
@@ -92,7 +92,7 @@ func TestContextRowsAreClickable(t *testing.T) {
 func TestContextChildrenStayVisibleAndRowsOpenPreview(t *testing.T) {
 	v := viewOf("off")
 
-	out := plain(v.Render(style.Palette{}, 120, 60, -1))
+	out := plain(v.Render(style.Palette{}, area(120, 60), -1))
 	if !strings.Contains(out, "bash") || strings.Contains(out, "▾") || strings.Contains(out, "›") {
 		t.Errorf("unexpected list: %s", out)
 	}

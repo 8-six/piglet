@@ -1,6 +1,9 @@
 package settings
 
-import "testing"
+import (
+	"strconv"
+	"testing"
+)
 
 func spec(t *testing.T, id string) Spec {
 	t.Helper()
@@ -89,9 +92,13 @@ func TestNext(t *testing.T) {
 		{"context grid steps", "contextGrid", Settings{}, 1, "compact"},
 		{"enum wraps forward", "sidebar", Settings{Sidebar: "never"}, 1, "auto"},
 		{"enum wraps back", "sidebar", Settings{}, -1, "never"},
-		{"number up", "toolLines", Settings{ToolLines: 12}, 1, "13"},
-		{"number clamps low", "toolLines", Settings{ToolLines: 1}, -1, "1"},
-		{"number clamps high", "toolLines", Settings{ToolLines: 200}, 1, "200"},
+		{"list steps up to the next value", "toolLines", Settings{ToolLines: 12}, 1, "15"},
+		{"list steps down to the previous value", "toolLines", Settings{ToolLines: 12}, -1, "10"},
+		{"list wraps forward", "toolLines", Settings{ToolLines: 30}, 1, "5"},
+		{"list wraps back", "toolLines", Settings{ToolLines: 5}, -1, "30"},
+		{"sidebar width steps by two", "sidebarWidth", Settings{SidebarWidth: 40}, 1, "42"},
+		{"sidebar width clamps low", "sidebarWidth", Settings{SidebarWidth: 24}, -1, "24"},
+		{"sidebar width clamps high", "sidebarWidth", Settings{SidebarWidth: 60}, 1, "60"},
 		{"text stays", "workingLabel", Settings{WorkingLabel: "x"}, 1, "x"},
 	}
 
@@ -101,5 +108,37 @@ func TestNext(t *testing.T) {
 				t.Errorf("Next = %q, want %q", got, tt.want)
 			}
 		})
+	}
+}
+
+func TestNextWalksEachFixedListAndWraps(t *testing.T) {
+	tests := []struct {
+		id    string
+		steps []int
+	}{
+		{"toolLines", []int{5, 10, 15, 20, 30}},
+		{"thinkingLines", []int{5, 10, 15, 20, 30}},
+		{"toastSeconds", []int{2, 5, 10, 30}},
+		{"gitSeconds", []int{1, 3, 5, 10, 30}},
+	}
+
+	for _, tt := range tests {
+		tp := spec(t, tt.id)
+
+		for i, value := range tt.steps {
+			for _, dir := range []int{1, -1} {
+				var cur Settings
+
+				err := tp.Apply(&cur, strconv.Itoa(value))
+				if err != nil {
+					t.Fatalf("%s: Apply(%d) error: %v", tt.id, value, err)
+				}
+
+				want := strconv.Itoa(tt.steps[(i+dir+len(tt.steps))%len(tt.steps)])
+				if got := tp.Next(cur, dir); got != want {
+					t.Errorf("%s: Next(%d, %d) = %q, want %q", tt.id, value, dir, got, want)
+				}
+			}
+		}
 	}
 }

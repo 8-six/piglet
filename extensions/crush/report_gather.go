@@ -19,10 +19,7 @@ func gather(ctx sdk.Context, live *state) report {
 
 	r.Window, r.Used, r.Known = contextUsage(ctx)
 
-	info, err := ctx.GetModelInfo()
-	if err == nil && info != nil {
-		r.Rates = rates{info.InputCostPer1M, info.OutputCostPer1M, info.CacheReadCostPer1M, info.CacheWriteCostPer1M}
-	}
+	r.Rates = modelRates(ctx)
 
 	branch, err := ctx.GetBranch()
 	if err == nil {
@@ -34,6 +31,16 @@ func gather(ctx sdk.Context, live *state) report {
 	live.mu.Unlock()
 
 	return r
+}
+
+// modelRates reads the current model's prices per million tokens; all zero when PiG has none.
+func modelRates(ctx sdk.Context) rates {
+	info, err := ctx.GetModelInfo()
+	if err != nil || info == nil {
+		return rates{}
+	}
+
+	return rates{info.InputCostPer1M, info.OutputCostPer1M, info.CacheReadCostPer1M, info.CacheWriteCostPer1M}
 }
 
 // contextUsage is the model's window and PiG's token count in it; known is false while PiG lacks the count.

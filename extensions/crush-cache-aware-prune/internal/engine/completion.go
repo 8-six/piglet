@@ -18,10 +18,12 @@ func Completions(prefix string) []Completion {
 
 	options := []Completion{{"now", "Prune on the next request"}, {"on", "Enable pruning"}, {pruneOff, "Pause pruning"}}
 
+	prefix = strings.ToLower(prefix)
+
 	var out []Completion
 
 	for _, option := range options {
-		if strings.HasPrefix(option.Value, strings.ToLower(prefix)) {
+		if option.Value != prefix && strings.HasPrefix(option.Value, prefix) {
 			out = append(out, option)
 		}
 	}

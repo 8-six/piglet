@@ -39,9 +39,9 @@ func (v *View) Reset() { v.cache, v.cacheWidth = nil, 0 }
 //nolint:gochecknoglobals // fixed hints
 var viewHints = []dialog.Hint{dialog.HintScroll, dialog.HintPages, dialog.HintClose}
 
-// Render draws the viewer centred in the screen.
-func (v *View) Render(palette style.Palette, md *style.Markdown, theme *fe.Theme, columns, rows int) dialog.Block {
-	width, height := dialog.Size(columns, rows)
+// Render draws the viewer centred in area.
+func (v *View) Render(palette style.Palette, md *style.Markdown, theme *fe.Theme, area dialog.Area) dialog.Block {
+	width, height := dialog.Size(area)
 	text := max(1, width-dialog.BorderCells-viewPad*2)
 
 	if v.cache == nil || v.cacheWidth != text {
@@ -64,7 +64,7 @@ func (v *View) Render(palette style.Palette, md *style.Markdown, theme *fe.Theme
 		Parts:     parts,
 		Help:      dialog.HelpLine(palette, viewHints, width-dialog.BorderCells),
 	})
-	x, y := dialog.Place("", columns, rows, width, len(lines))
+	x, y := dialog.Place("", area, width, len(lines))
 
 	return dialog.Block{Lines: lines, X: x, Y: y}
 }

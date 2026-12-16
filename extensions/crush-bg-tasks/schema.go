@@ -4,6 +4,9 @@ import (
 	"github.com/8-six/pig-crush/extensions/crush-shared/settingspage"
 )
 
+// MessageType identifies the completion messages the extension sends to the session.
+const MessageType = "crush-bg-tasks"
+
 // Tab is the settings page's schema, [settingspage.Tab].
 type Tab = settingspage.Tab
 

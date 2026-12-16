@@ -84,13 +84,14 @@ func TestTargetIsTheFocusedCheckpointOrTheOneOnShow(t *testing.T) {
 }
 
 func TestTitleShowsTheSummaryOnlyWithCheckpoints(t *testing.T) {
-	text := plain(opened(sample()).Render(style.Palette{}, 120, 40, -1))
+	text := plain(opened(sample()).Render(style.Palette{}, area(120, 40), -1))
 
 	if !strings.Contains(text, "2 checkpoints · 2.2 KiB") {
 		t.Errorf("title info\n%s", text)
 	}
 
-	if text := plain(opened(Data{Enabled: true}).Render(style.Palette{}, 120, 40, -1)); strings.Contains(text, " KiB") {
+	text = plain(opened(Data{Enabled: true}).Render(style.Palette{}, area(120, 40), -1))
+	if strings.Contains(text, " KiB") {
 		t.Errorf("an empty report has no summary\n%s", text)
 	}
 }
@@ -104,3 +105,6 @@ func TestCutTruncatesWithAnEllipsis(t *testing.T) {
 		t.Error("short text stays, a negative width is empty")
 	}
 }
+
+// area is a test pane width cells wide and rows tall, set at the left edge.
+func area(w, h int) dialog.Area { return dialog.Area{W: w, Rows: h} }

@@ -36,6 +36,7 @@ const contextTarget = "chip"
 
 // openContext shows the Context overlay.
 func (s *session) openContext() {
+	s.refreshLive()
 	s.syncContext()
 	s.ctx.Open()
 	s.viewer = viewerContext
@@ -65,7 +66,7 @@ func (s *session) contextInput(input string) bool {
 
 	switch act { //nolint:exhaustive // ContextNone does nothing
 	case ctxwindow.Close:
-		report := s.hidesReport(s.ctxReport)
+		report := s.hidesReport(s.reportOverlay)
 		s.closeViewer()
 
 		if report {

@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop } from './tmux.mjs';
+import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, dialogText, liveFiles, liveState } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -120,6 +120,71 @@ describe('settings dialog', () => {
     enter();
     await until('the error', has('must be a number'));
     key('Escape');
+  });
+
+  it('steps a fixed number list on one Right press', async () => {
+    for (let i = 0; i < 3; i += 1) key('Tab'); // General, Display, Images, then Crush
+    await sleep(300);
+    await until('pig-crush rows', has('Tool card lines'));
+    assert.ok(rows().some((row) => row.includes('Tool card lines') && row.includes('10 lines')), screen());
+    csi('\x1b[1;1:1C');
+    await until('the next step', () => rows().some((row) => row.includes('Tool card lines') && row.includes('15 lines')));
+    assert.match(readFileSync(settingsFile(), 'utf8'), /"toolLines": 15/);
+  });
+
+  it('keeps one height and the tab hint on all eleven tabs, and wraps the Permissions help', async () => {
+    await until('the settings title', () => screen().includes('Settings ╱'), 20_000);
+    await until('the extension settings pages', () => liveFiles().length > 0 &&
+      (liveState().settingsTabs?.length ?? 0) >= 7, 30_000);
+
+    const tabs = [
+      ['General', 'Auto-compact'], ['Display', 'Show hardware cursor'], ['Images', 'Auto-resize images'],
+      ['Crush', 'Tool card lines'], ['Pruning', 'Repeated calls'], ['Permissions', 'Permission rules'],
+      ['Checkpoints', 'Tracked tools'], ['Web Tools', 'Search backend'], ['Agents', 'Start in mode'],
+      ['Background tasks', 'Foreground timeout'], ['Claude Code', 'Metered 1M context'],
+    ];
+
+    let height = 0;
+    let topRow = 0;
+
+    for (const [i, [name, marker]] of tabs.entries()) {
+      await until(`the ${name} tab`, () => screen().includes(marker), 10_000);
+      await sleep(150);
+
+      const lines = rows();
+      const top = lines.findIndex((row) => row.includes('╭'));
+      const bottom = lines.findLastIndex((row) => row.includes('╰'));
+      assert.ok(top >= 0 && bottom > top, `${name}: no dialog box\n${screen()}`);
+      const boxHeight = bottom - top + 1;
+
+      if (i === 0) {
+        height = boxHeight;
+        topRow = top;
+        assert.ok(lines[top + 1].includes('Settings ╱'), `title row moved\n${screen()}`);
+      } else {
+        assert.equal(boxHeight, height, `${name}: box height\n${screen()}`);
+        assert.equal(top, topRow, `${name}: top row\n${screen()}`);
+      }
+
+      const help = lines[bottom - 1];
+      assert.ok(help.includes('tab/shift+tab tabs'), `${name}: footer lacks the tab hint\n${screen()}`);
+
+      if (name === 'Permissions') {
+        const wanted = `Check each tool call against the rules. Saved to ` +
+          `${join(dir, 'agent', 'pig-crush', 'permissions.json')}. Rules go in its "permission" map, in pigpen's ` +
+          `format: a tool, or a tool with wildcard patterns over its command or path, set to allow, ask or deny; ` +
+          `the last matching rule wins. A convenience, not a sandbox: docs/ref/permissions.md lists what a rule ` +
+          `cannot catch.`;
+        const compact = (s) => s.replaceAll(/\s+/g, '');
+        assert.ok(compact(dialogText()).includes(compact(wanted)),
+          `Permissions help is not shown in full\n${screen()}`);
+        assert.ok(!dialogText().includes('…'), `Permissions help ends in an ellipsis\n${screen()}`);
+      }
+
+      if (i < tabs.length - 1) {
+        key('Tab');
+      }
+    }
   });
 });
 

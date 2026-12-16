@@ -8,7 +8,7 @@ import (
 )
 
 func TestQuotaRendersEachSectionThatHasData(t *testing.T) {
-	full := plain(viewOf(sample()).Render(style.Palette{}, 120, 50, -1))
+	full := plain(viewOf(sample()).Render(style.Palette{}, area(50), -1))
 
 	for _, want := range []string{
 		"Quota", "Openai Codex", "Plus", "Plan usage", "5h", "23%", "resets in 4h 17m", "Weekly", "91%",
@@ -22,7 +22,7 @@ func TestQuotaRendersEachSectionThatHasData(t *testing.T) {
 
 	bare := sample()
 	bare.Credits, bare.Spend, bare.Models, bare.History, bare.Cache, bare.Analytics = nil, nil, nil, nil, nil, nil
-	text := plain(viewOf(bare).Render(style.Palette{}, 120, 50, -1))
+	text := plain(viewOf(bare).Render(style.Palette{}, area(50), -1))
 
 	for _, not := range []string{"Credits", "Models", "History", "Analytics"} {
 		if strings.Contains(text, not) {
@@ -35,7 +35,7 @@ func TestQuotaHidesSectionsTheSettingsTurnOff(t *testing.T) {
 	v := viewOf(sample())
 	v.Hide = map[string]bool{SectionModels: true, SectionWindows: true}
 
-	text := plain(v.Render(style.Palette{}, 120, 50, -1))
+	text := plain(v.Render(style.Palette{}, area(50), -1))
 
 	if strings.Contains(text, "gpt-6-astra") || !strings.Contains(text, "Plan usage") {
 		t.Errorf("hide not applied; windows must always show\n%s", text)

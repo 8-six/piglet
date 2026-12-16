@@ -2,8 +2,10 @@
 // its session name and work directory to use() before the first helper call.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, readdirSync, readFileSync, rmSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { dirname, join } from 'node:path';
+import { startMockProvider } from './mock_provider.mjs';
 
 export const binary = process.env.PIG_CRUSH_BINARY;
 if (!binary) throw new Error('PIG_CRUSH_BINARY must name the built pig-crush binary (just test-e2e sets it)');
@@ -56,8 +58,53 @@ export function stopSession() {
   try { tmux('kill-session', '-t', session); } catch { /* already gone */ }
 }
 
+// workDir is the working directory of the running pane.
+export const workDir = () => join(dir, 'work');
+
+// dialogText is the text between the vertical borders of the open dialog, rows joined by spaces with runs of spaces
+// collapsed, so a sentence wrapped across rows reads as one string.
+export const dialogText = () => rows()
+  .filter((row) => row.includes('│'))
+  .map((row) => row.slice(row.indexOf('│') + 1, row.lastIndexOf('│')))
+  .join(' ')
+  .replaceAll(/\s+/g, ' ')
+  .trim();
+
 // stop kills the pane and removes its files.
 export function stop() {
   stopSession();
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
+}
+
+// startMock launches pig-crush in a fresh temp HOME against an OpenAI-compatible mock provider (see
+// ./mock_provider.mjs) configured in the agent's models.json. It returns the mock handle, whose close() the test
+// calls after stop(). Settings, when given, are written to pig-crush's settings file; theme defaults to dark.
+export async function startMock({
+  width = 140, height = 40, settings, theme = 'dark', mock, provider = 'mock', model = 'mock-1',
+} = {}) {
+  const server = mock ?? (await startMockProvider());
+  session = `pig-crush-${process.pid}-${Date.now() % 100000}`;
+  dir = mkdtempSync(join(tmpdir(), 'pig-crush-mock-'));
+  for (const sub of ['agent', 'agent/pig-crush', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
+  writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme }));
+  writeFileSync(join(dir, 'agent', 'models.json'), JSON.stringify({ providers: {
+    [provider]: {
+      baseUrl: server.url, api: 'openai-completions', apiKey: 'mock',
+      models: [{
+        id: model, name: 'Mock Model', reasoning: true, input: ['text'],
+        cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 128000, maxTokens: 4096,
+      }],
+    },
+  } }));
+  if (settings) writeFileSync(join(dir, 'agent', 'pig-crush', 'settings.json'), JSON.stringify(settings));
+  const env = {
+    HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
+    PI_CODING_AGENT_DIR: join(dir, 'agent'), TERM: 'xterm-256color', COLORTERM: 'truecolor',
+    PATH: `${dirname(process.execPath)}:${process.env.PATH}`, ...goCaches(),
+  };
+  const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
+  use(session, dir);
+  tmux('new-session', '-d', '-s', session, '-x', String(width), '-y', String(height), '-c', join(dir, 'work'),
+    `env ${exports} '${binary}' --model ${provider}/${model}`);
+  return { mock: server, provider, model };
 }

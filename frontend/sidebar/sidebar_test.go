@@ -54,6 +54,54 @@ func TestScrollbarQuietAtRest(t *testing.T) {
 	}
 }
 
+func TestFocusedSidebarKeepsTheScrollbarVisible(t *testing.T) {
+	var bar Sidebar
+
+	now := time.Unix(100, 0)
+	in := Input{Now: now, Live: Live{Skills: slices.Repeat([]Skill{{Name: "s"}}, 60)}}
+	bar.Render(palette(), in, 31, 30)
+	bar.Scroll(5, now)
+
+	in.Focused = true
+	in.Now = now.Add(scrollbarHold + time.Hour)
+
+	if !strings.Contains(strings.Join(bar.Render(palette(), in, 31, 30), ""), style.ScrollbarTrack) {
+		t.Error("focused sidebar hides the scrollbar after the hold")
+	}
+
+	in.Focused = false
+
+	if strings.Contains(strings.Join(bar.Render(palette(), in, 31, 30), ""), style.ScrollbarTrack) {
+		t.Error("unfocused sidebar keeps the scrollbar past the hold")
+	}
+}
+
+func TestPageTopAndBottom(t *testing.T) {
+	var bar Sidebar
+
+	now := time.Unix(100, 0)
+	in := Input{Now: now, Live: Live{Skills: slices.Repeat([]Skill{{Name: "s"}}, 60)}}
+	bar.Render(palette(), in, 31, 30)
+
+	bar.Page(1, now)
+
+	if bar.offset != bar.view-1 {
+		t.Errorf("page down offset = %d, want %d", bar.offset, bar.view-1)
+	}
+
+	bar.Bottom(now)
+
+	if bar.offset != bar.total-bar.view {
+		t.Errorf("bottom offset = %d, want %d", bar.offset, bar.total-bar.view)
+	}
+
+	bar.Top(now)
+
+	if bar.offset != 0 {
+		t.Errorf("top offset = %d, want 0", bar.offset)
+	}
+}
+
 func TestScrollClampsAndKeepsLogo(t *testing.T) {
 	var bar Sidebar
 

@@ -39,6 +39,10 @@ func OpensModel(input string) bool {
 	return ok && !k.Release && k.Char("l") && !k.Shift
 }
 
+// OpensSessions reports whether input is ctrl+shift+j, which toggles the session list where the terminal sends it
+// (kitty keyboard protocol).
+func OpensSessions(input string) bool { return chord(input, "j") }
+
 // OpensContext reports whether input is ctrl+shift+c, which toggles the Context overlay where the terminal sends it
 // (kitty keyboard protocol); a legacy ctrl+c is PiG's and never opens it.
 func OpensContext(input string) bool {

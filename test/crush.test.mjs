@@ -108,6 +108,8 @@ describe('crush extension', () => {
   it('shows /tools and /cost', async () => {
     await command('/tools');
     await until('the tools screen', () => screen().includes('builtin') && screen().includes('bash'), 30_000);
+    assert.ok(rows().some((row) => row.includes('● active') && row.includes('○ inactive')),
+      `tools legend missing\n${screen()}`);
     key('Escape');
     await until('the screen closed', () => !has('builtin ─')());
     await command('/cost');

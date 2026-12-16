@@ -22,7 +22,7 @@ func (s *session) frame() (geo layout.Geometry, lines, popup []string) {
 	lines, popup = s.dockView(width)
 
 	if o, ok := s.dockedOverlay(); ok {
-		lines = make([]string, len(dialog.Overlay(s.palette, o, s.columns, s.rows).Lines))
+		lines = make([]string, len(dialog.Overlay(s.palette, o, s.dialogArea()).Lines))
 	}
 
 	geo = layout.ComputeFor(s.columns, s.rows, max(len(lines), layout.EditorRows), s.sidebarWidth())

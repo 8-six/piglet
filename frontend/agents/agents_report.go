@@ -67,9 +67,9 @@ const (
 	Stopped = "stopped"
 )
 
-// Shown reports whether the sidebar has a section: a mode is active or there is a run to list.
+// Shown reports whether the sidebar has a section: any reported mode, default included, or a run to list.
 func (d *Data) Shown() bool {
-	return d != nil && ((d.Mode != "" && d.Mode != DefaultMode) || len(d.Runs) > 0)
+	return d != nil && (d.Mode != "" || len(d.Runs) > 0)
 }
 
 // Active is how many runs are queued or running.

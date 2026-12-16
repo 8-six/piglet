@@ -13,7 +13,15 @@ import (
 	"github.com/8-six/pig-crush/frontend/sidebar"
 )
 
-const livePoll = 500 * time.Millisecond
+const (
+	livePoll = 500 * time.Millisecond
+
+	// liveBurstPoll, liveBurstFor and liveSettle cover the gap between the frame that changes the session file and the
+	// extension finishing its live file, so a switch and /new show their sidebar before the next regular poll.
+	liveBurstPoll = 10 * time.Millisecond
+	liveBurstFor  = time.Second
+	liveSettle    = 200 * time.Millisecond
+)
 
 // liveState follows the live file the crush extension writes for the session.
 type liveState struct {
@@ -71,6 +79,13 @@ func (l *liveState) refreshSettings(getenv func(string) string) bool {
 	return changed
 }
 
+// refreshLive rereads the live file now so a viewer opened from a typed command sees the figures it just published.
+func (s *session) refreshLive() {
+	if s.env.Getenv != nil {
+		s.live.refresh(s.env.Getenv)
+	}
+}
+
 // applySettings pushes the chat's limits from the settings; it reports whether the screen may differ.
 func (s *session) applySettings() bool {
 	changed := s.live.refreshSettings(s.env.Getenv)
@@ -100,34 +115,85 @@ func (l *liveState) refresh(getenv func(string) string) bool {
 	return changed
 }
 
+// wakeLive tells the watcher to poll fast until the new session's live file arrives.
+func (s *session) wakeLive() {
+	select {
+	case s.liveWake <- struct{}{}:
+	default:
+	}
+}
+
 // watchLive polls the live file and repaints when it changed or the sidebar's scrollbar needs to hide.
 func (s *session) watchLive() func() {
 	done := make(chan struct{})
 
-	go func() {
-		ticker := time.NewTicker(livePoll)
-		defer ticker.Stop()
-
-		for {
-			select {
-			case <-done:
-				return
-			case now := <-ticker.C:
-				s.mu.Lock()
-				refreshed := s.live.refresh(s.env.Getenv)
-
-				changed := s.applySettings()
-				s.syncAnimation()
-
-				if changed || refreshed || s.bar.Animating(now) || s.pruneAging() {
-					_ = s.paint() // a failed repaint is retried by the next one
-				}
-				s.mu.Unlock()
-			}
-		}
-	}()
+	go s.serveLive(done)
 
 	return func() { close(done) }
+}
+
+// serveLive runs the live file timer until done, polling fast around a session change and on the regular beat
+// otherwise.
+func (s *session) serveLive(done <-chan struct{}) {
+	timer := time.NewTimer(livePoll)
+	defer timer.Stop()
+
+	var fastUntil time.Time
+
+	for {
+		select {
+		case <-done:
+			return
+		case <-s.liveWake:
+			fastUntil = time.Now().Add(liveBurstFor)
+
+			resetTimer(timer, liveBurstPoll)
+		case now := <-timer.C:
+			if s.pollLive(now) && now.Before(fastUntil) {
+				fastUntil = now.Add(liveSettle)
+			}
+
+			resetTimer(timer, liveWait(fastUntil, now))
+		}
+	}
+}
+
+// pollLive refreshes the live file, settings and animation and repaints when they changed; it reports whether the live
+// file changed.
+func (s *session) pollLive(now time.Time) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	refreshed := s.live.refresh(s.env.Getenv)
+	changed := s.applySettings()
+	s.syncAnimation()
+
+	if changed || refreshed || s.bar.Animating(now) || s.pruneAging() {
+		_ = s.paint() // a failed repaint is retried by the next one
+	}
+
+	return refreshed
+}
+
+// liveWait is how long the watcher waits after now: the fast interval during a burst, the regular poll otherwise.
+func liveWait(fastUntil, now time.Time) time.Duration {
+	if now.Before(fastUntil) {
+		return liveBurstPoll
+	}
+
+	return livePoll
+}
+
+// resetTimer re-arms timer for d, draining a pending tick first.
+func resetTimer(timer *time.Timer, d time.Duration) {
+	if !timer.Stop() {
+		select {
+		case <-timer.C:
+		default:
+		}
+	}
+
+	timer.Reset(d)
 }
 
 // pruneAging reports whether the open Context overlay shows a cache age that moves with the clock.
@@ -149,5 +215,6 @@ func (s *session) sidebarRows(area layout.Rect, foot fe.Footer) []string {
 		HoverQuota: s.hot.HoverOf(kindQuota) != "", HoverCheckpoints: s.hot.HoverOf(kindCheckpoints) != "",
 		HoverAgents: s.hot.HoverOf(kindAgents) != "",
 		Dim:         s.live.cfg.Contrast() == settings.ContrastDim, Card: s.live.cfg.Usage() == settings.UsageCard,
+		Focused: s.sidebarFocused,
 	}, area.W, area.H)
 }

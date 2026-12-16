@@ -14,6 +14,7 @@ func Extension() *sdk.Extension {
 	e := sdk.New("crush-bg-tasks")
 	e.RegisterTool(bashTool(r))
 	e.ToolRenderer(cardResolver(r))
+	e.MessageRenderer(MessageType, messageRenderer)
 	e.RegisterCommand("bg", sdk.CommandOptions{
 		Description: "Promote a command or stop a background job", Handler: bgCommand(r),
 		GetArgumentCompletions: bgCompletions(r),

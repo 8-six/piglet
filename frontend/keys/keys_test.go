@@ -56,3 +56,18 @@ func TestParse(t *testing.T) {
 		})
 	}
 }
+
+func TestIsTerminalReplySeparatesDeviceAnswersFromKeys(t *testing.T) {
+	replies := []string{"\x1b[?1;2;4c", "\x1b]11;rgb:0000/0000/0000\x1b\\", "\x1bP1$r0m\x1b\\"}
+	for _, input := range replies {
+		if !IsTerminalReply(input) {
+			t.Errorf("IsTerminalReply(%q) = false, want true", input)
+		}
+	}
+
+	for _, input := range []string{"/", "\r", "\x1b[A", "\x1b[97;2;65u", "\x1b[<0;5;5M"} {
+		if IsTerminalReply(input) {
+			t.Errorf("IsTerminalReply(%q) = true, want false", input)
+		}
+	}
+}

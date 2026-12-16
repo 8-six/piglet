@@ -16,15 +16,21 @@ const (
 	labelMin = 12
 )
 
-const focusMarkWidth = 2 // the focus glyph and a space, or two spaces
+const (
+	focusMarkWidth = 2 // the focus glyph and a space, or two spaces
+
+	checkpointsOff = "Checkpoints are off, or crush-checkpoints did not report. " +
+		"Turn them on in the Checkpoints page of /settings."
+	noCheckpoints = "No checkpoints yet. Each file the agent edits or writes is kept here, per prompt, before it changes."
+)
 
 // message is the page when there is nothing to list, in words.
 func (v *View) message() string {
 	switch {
 	case !v.Data.Enabled && len(v.Data.Tools) == 0 && v.Data.Count() == 0:
-		return "Checkpoints are off, or crush-checkpoints did not report. Turn them on in the Checkpoints page of /settings."
+		return checkpointsOff
 	case v.Data.Count() == 0:
-		return "No checkpoints yet. Each file the agent edits or writes is kept here, per prompt, before it changes."
+		return noCheckpoints
 	default:
 		return ""
 	}
@@ -35,7 +41,7 @@ func (v *View) listLines(palette style.Palette, text, hover int) layout {
 	var l layout
 
 	if msg := v.message(); msg != "" && len(v.items()) == 0 {
-		l.lines = []string{palette.Fg(style.FgMostSubtle, msg)}
+		l.lines = dialog.Wrap(palette, style.FgMostSubtle, msg, text)
 
 		return l
 	}

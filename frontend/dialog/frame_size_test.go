@@ -45,7 +45,7 @@ func TestSize(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		if w, h := Size(tt.columns, tt.rows); w != tt.wantW || h != tt.wantH {
+		if w, h := Size(area(tt.columns, tt.rows)); w != tt.wantW || h != tt.wantH {
 			t.Errorf("Size(%d, %d) = %dx%d, want %dx%d", tt.columns, tt.rows, w, h, tt.wantW, tt.wantH)
 		}
 	}
@@ -62,3 +62,6 @@ func TestScrollInfo(t *testing.T) {
 		t.Errorf("ScrollInfo = %q, want 50%%", got)
 	}
 }
+
+// area is a test pane w cells wide and h rows tall, set at the left edge.
+func area(w, h int) Area { return Area{W: w, Rows: h} }

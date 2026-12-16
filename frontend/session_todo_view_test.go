@@ -6,12 +6,13 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/pig-crush/frontend/dialog"
 	"github.com/8-six/pig-crush/frontend/sidebar"
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
 func todoRender(v *todoView, rows int) string {
-	return ansi.Strip(strings.Join(v.Render(style.Palette{}, 100, rows).Lines, "\n"))
+	return ansi.Strip(strings.Join(v.Render(style.Palette{}, dialog.Area{W: 100, Rows: rows}).Lines, "\n"))
 }
 
 func TestRenderShowsTheListWithItsProgressAndTheSharedFooter(t *testing.T) {

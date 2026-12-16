@@ -10,7 +10,7 @@ import (
 )
 
 func TestContextRowsAreAligned(t *testing.T) {
-	out := plain(viewOf("off").Render(style.Palette{}, 120, 40, -1))
+	out := plain(viewOf("off").Render(style.Palette{}, area(120, 40), -1))
 
 	var ends []int
 

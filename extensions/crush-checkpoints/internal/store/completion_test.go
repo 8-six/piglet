@@ -12,9 +12,12 @@ func TestRestoreCompletions(t *testing.T) {
 		prefix string
 		want   []Completion
 	}{
-		{"1", []Completion{{"1", "First prompt"}, {"12", "Second prompt"}}},
-		{"#3", []Completion{{"#3", "Third prompt"}}},
+		{"1", []Completion{{"12", "Second prompt"}}},
+		{"#3", nil},
 		{"1 F", []Completion{{"1 force", "Skip the changed-since check"}}},
+		{"3", nil},
+		{"#3", nil},
+		{"1 force", nil},
 		{"9 ", nil},
 		{"1 force ", nil},
 		{"1 x", nil},
@@ -32,7 +35,7 @@ func TestForceCompletions(t *testing.T) {
 	tests := []struct {
 		prefix string
 		want   bool
-	}{{"", true}, {"FOR", true}, {"force ", false}, {"other", false}}
+	}{{"", true}, {"FOR", true}, {"force", false}, {"FORCE", false}, {"force ", false}, {"other", false}}
 	for _, tt := range tests {
 		t.Run(tt.prefix, func(t *testing.T) {
 			got := ForceCompletions(tt.prefix)

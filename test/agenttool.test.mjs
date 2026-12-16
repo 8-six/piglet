@@ -67,12 +67,10 @@ describe('agent tool and /agent', () => {
     assert.ok(rows().some((row) => /\bplan\s+Plans without changing files/.test(row)), screen());
   });
 
-  it('switches the mode with /agent plan', async () => {
+  it('switches the mode with /agent plan on the first Enter', async () => {
     await open();
     type('/agent plan');
     await sleep(300);
-    key('Escape'); // dismiss the argument completion before submitting the command
-    await sleep(500);
     enter();
     await until('the sidebar mode', has('mode plan'), 30_000);
   });

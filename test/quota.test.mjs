@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, dialogText, until, goCaches, stop } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -173,6 +173,9 @@ describe('quota (live file fixture)', () => {
     type('quota');
     enter();
     await until('the empty overlay', () => screen().includes('No quota data yet'));
+    const sentence = "No quota data yet. Turn on a provider's fetch in the Crush settings, or install an extension that publishes it.";
+    assert.ok(dialogText().includes(sentence), `wrapped sentence missing\n${screen()}`);
+    assert.ok(!screen().includes('plugin'), screen());
   });
 
   it('marks a predicted figure with ~ and drops the mark once the provider counted', async () => {

@@ -4,6 +4,7 @@ import (
 	"cmp"
 	"slices"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/8-six/pig-crush/extensions/crush-shared/value"
@@ -12,6 +13,34 @@ import (
 
 // modelsLife is how long the list of available models is reused before the registry is asked again.
 const modelsLife = time.Minute
+
+// modelsCache keeps the registry's available models for one agent directory. PiG builds a new extension instance for
+// each session and the registry state costs one host call per provider, so without the cache a new session's first
+// live file would wait for the list again.
+type modelsCache struct {
+	mu     sync.Mutex
+	dir    string
+	models []modelEntry
+	at     time.Time
+}
+
+// modelsListCache is this process's models cache; one process serves one agent directory.
+//
+//nolint:gochecknoglobals // shared across the extension instances of one process
+var modelsListCache modelsCache
+
+// list returns the available models for dir, asking the registry again when there is no list for it yet or it is
+// older than modelsLife. It returns nil when the registry cannot be read. The caller must not modify the slice.
+func (c *modelsCache) list(ctx sdk.Context, dir string) []modelEntry {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.dir != dir || c.models == nil || time.Since(c.at) > modelsLife {
+		c.dir, c.models, c.at = dir, modelList(ctx), time.Now()
+	}
+
+	return c.models
+}
 
 // thinkingLevels are PiG's levels from the lowest; the frontend sends the pick to PiG's own /thinking.
 //
@@ -92,21 +121,8 @@ func modelList(ctx sdk.Context) []modelEntry {
 // modelFile is the current model and thinking level with the available models, which are asked for again after
 // modelsLife. The caller does not hold s.mu.
 func (s *state) modelFile(ctx sdk.Context) *modelFile {
-	s.mu.Lock()
-	stale := s.models == nil || time.Since(s.modelsAt) > modelsLife
-	s.mu.Unlock()
-
-	if stale {
-		list := modelList(ctx)
-
-		s.mu.Lock()
-		s.models, s.modelsAt = list, time.Now()
-		s.mu.Unlock()
-	}
-
-	s.mu.Lock()
-	available := s.models
-	s.mu.Unlock()
+	dir, _ := sdk.AgentDir()
+	available := modelsListCache.list(ctx, dir)
 
 	file := &modelFile{Current: ctx.ModelQualified(), Available: available}
 

@@ -17,6 +17,7 @@ import (
 	"github.com/8-six/pig-crush/frontend/layout"
 	"github.com/8-six/pig-crush/frontend/prune"
 	"github.com/8-six/pig-crush/frontend/quota"
+	"github.com/8-six/pig-crush/frontend/report"
 	"github.com/8-six/pig-crush/frontend/sidebar"
 	"github.com/8-six/pig-crush/frontend/skills"
 	"github.com/8-six/pig-crush/frontend/style"
@@ -58,19 +59,23 @@ type session struct {
 	todos             todoView
 	checkpoints       checkpoints.View
 	agents            agents.View
+	sessions          sessionList
+	reportView        report.View
 	viewer            viewerKind // the full-screen viewer showing, one at a time
 	compact           bool       // the last frame had no sidebar
+	sidebarFocused    bool       // the sidebar's focus mode keeps its scrollbar visible
 	typedAt           time.Time  // when a key last went to PiG's editor, before any frame could show it
 	redo              redoState
 	sel               composerSel
 	picker            pickerState
-	fedUntil          time.Time // until when plain keys are the ones PiG fed for an action
-	choose            chooser   // the model or thinking overlay
-	localSettings     bool      // the frontend's own settings dialog shows (no PiG node behind it)
-	ctxReport         string    // overlay id of the extension's /context report, taken over by the Context overlay
-	skipNative        string    // PiG selector our overlay does not take over (nothing to list) or has just closed
-	hideNative        string    // PiG selector closed by our overlay, undrawn until its frame goes
-	editorRow         int       // the dock row where the editor starts, as of the last frame
+	fedUntil          time.Time  // until when plain keys are the ones PiG fed for an action
+	choose            chooser    // the model or thinking overlay
+	localSettings     bool       // the frontend's own settings dialog shows (no PiG node behind it)
+	reportOverlay     string     // overlay id of the extension report screen taken over by a frontend viewer
+	reportViewer      viewerKind // viewer that stands in for reportOverlay
+	skipNative        string     // PiG selector our overlay does not take over (nothing to list) or has just closed
+	hideNative        string     // PiG selector closed by our overlay, undrawn until its frame goes
+	editorRow         int        // the dock row where the editor starts, as of the last frame
 	md                style.Markdown
 	theme             *fe.Theme
 	pick              int // selects Crush's placeholder text; fixed for the run
@@ -80,13 +85,17 @@ type session struct {
 	suspended, closed bool
 	stopResize        func()
 	stopLive          func()
+	liveWake          chan struct{} // wakes the live watcher after a session change
 	tick              int           // frame counter of the working indicator
 	animating         bool          // the frame ticker runs
 	animDone          chan struct{} // closed on Close to end the ticker
 }
 
 func newSession(env fe.Env) *session {
-	s := &session{env: env, columns: env.Columns, rows: defaultRows, animDone: make(chan struct{})}
+	s := &session{
+		env: env, columns: env.Columns, rows: defaultRows,
+		animDone: make(chan struct{}), liveWake: make(chan struct{}, 1),
+	}
 	s.pick = rand.Int() //nolint:gosec // picks a placeholder text
 	s.refreshSize()
 
@@ -127,8 +136,13 @@ func (s *session) Apply(frame fe.Frame) error {
 	defer s.mu.Unlock()
 
 	if frame.SessionFile != nil {
+		switched := s.live.sessionFile != *frame.SessionFile
 		s.live.sessionFile = *frame.SessionFile
 		s.live.refresh(s.env.Getenv)
+
+		if switched && s.live.state.UpdatedAt == 0 {
+			s.wakeLive()
+		}
 	}
 
 	s.applySettings()
@@ -154,7 +168,7 @@ func (s *session) Apply(frame fe.Frame) error {
 	}
 
 	s.adoptNative()
-	s.adoptContext()
+	s.adoptReport()
 	s.noteUndo()
 	s.typedAt = time.Time{}
 

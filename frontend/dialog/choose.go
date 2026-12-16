@@ -18,7 +18,7 @@ type Choice struct {
 
 // Choose draws c as Crush's picker dialog. Its list is local like a tab dialog's: ListHit.Node is "" and each row's
 // item id is its index.
-func (m *Modal) Choose(palette style.Palette, id string, c Choice, columns, rows int) Block {
+func (m *Modal) Choose(palette style.Palette, id string, c Choice, area Area) Block {
 	ids := make([]string, len(c.Rows))
 	for i := range ids {
 		ids[i] = strconv.Itoa(i)
@@ -29,5 +29,5 @@ func (m *Modal) Choose(palette style.Palette, id string, c Choice, columns, rows
 	return m.picker(palette, id, picker{
 		ids: ids, title: c.Title, searchable: true, query: c.Filter.Text, rows: c.Rows, selected: c.Selected,
 		hints: c.Hints,
-	}, columns, rows)
+	}, area)
 }

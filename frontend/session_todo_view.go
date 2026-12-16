@@ -22,9 +22,9 @@ type todoView struct {
 // Open starts at the top of the list.
 func (v *todoView) Open() { v.Rewind() }
 
-// Render draws the overlay centred in the screen, as tall as the list needs.
-func (v *todoView) Render(palette style.Palette, columns, rows int) dialog.Block {
-	width, height := dialog.Size(columns, rows)
+// Render draws the overlay centred in area, as tall as the list needs.
+func (v *todoView) Render(palette style.Palette, area dialog.Area) dialog.Block {
+	width, height := dialog.Size(area)
 	text := max(1, width-dialog.BorderCells-todoGutter*2-todoBarCells)
 
 	lines := sidebar.TodoRows(palette, v.Tasks, text)
@@ -41,7 +41,7 @@ func (v *todoView) Render(palette style.Palette, columns, rows int) dialog.Block
 		Parts:     v.Visible(palette, lines, text, todoGutter),
 		Help:      dialog.HelpLine(palette, todoHints, width-dialog.BorderCells),
 	})
-	x, y := dialog.Place("", columns, rows, width, len(block))
+	x, y := dialog.Place("", area, width, len(block))
 
 	return dialog.Block{Lines: block, X: x, Y: y}
 }

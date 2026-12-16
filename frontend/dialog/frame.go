@@ -25,6 +25,11 @@ const (
 	padCells = 2 // one cell of padding on each side of a title, row or help line
 )
 
+// Area is the column dialogs draw in: its left cell X, its width W, and the terminal rows Rows they centre against.
+type Area struct {
+	X, W, Rows int
+}
+
 // Frame is the content of one dialog; every part is already painted and no wider than the inner width.
 type Frame struct {
 	Title string
@@ -110,21 +115,21 @@ func PadTo(row string, width int) string {
 	return row
 }
 
-// Place is the top-left cell of a w x h block set in a columns x rows screen at anchor, one of Pi's overlay anchors;
-// anything else centres it.
-func Place(anchor string, columns, rows, w, h int) (x, y int) {
-	x, y = max(0, (columns-w)/halves), max(0, (rows-h)/halves)
+// Place is the top-left cell of a w x h block set in area at anchor, one of Pi's overlay anchors; anything else
+// centres it. Across, the block stays inside the area's column; down, it centres against the terminal rows.
+func Place(anchor string, area Area, w, h int) (x, y int) {
+	x, y = area.X+max(0, (area.W-w)/halves), max(0, (area.Rows-h)/halves)
 
 	if strings.HasPrefix(anchor, "top") {
 		y = 0
 	} else if strings.HasPrefix(anchor, "bottom") {
-		y = max(0, rows-h)
+		y = max(0, area.Rows-h)
 	}
 
 	if strings.HasSuffix(anchor, "left") {
-		x = 0
+		x = area.X
 	} else if strings.HasSuffix(anchor, "right") {
-		x = max(0, columns-w)
+		x = area.X + max(0, area.W-w)
 	}
 
 	return x, y

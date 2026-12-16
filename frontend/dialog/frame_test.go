@@ -66,7 +66,7 @@ func TestPlace(t *testing.T) {
 	}
 
 	for _, tt := range tests {
-		if x, y := Place(tt.anchor, 100, 30, 20, 10); x != tt.x || y != tt.y {
+		if x, y := Place(tt.anchor, area(100, 30), 20, 10); x != tt.x || y != tt.y {
 			t.Errorf("Place(%q) = %d,%d, want %d,%d", tt.anchor, x, y, tt.x, tt.y)
 		}
 	}

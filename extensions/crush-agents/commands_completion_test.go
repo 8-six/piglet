@@ -11,6 +11,12 @@ func TestCommandCompletionFiltersModes(t *testing.T) {
 		t.Fatalf("completion = %v, %v", items, err)
 	}
 
+	items, err = commandCompletion(a, SwitchCommand)("default")
+
+	if err != nil || len(items) != 0 {
+		t.Fatalf("exact completion = %v, %v", items, err)
+	}
+
 	items, err = commandCompletion(a, "unknown")("")
 
 	if err != nil || len(items) != 0 {

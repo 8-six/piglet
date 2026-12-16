@@ -13,6 +13,7 @@ func TestOpenByKeyRoutesEachOverlayKey(t *testing.T) {
 		{"quota", "\x1b[117;6u", viewerQuota},
 		{"checkpoints", "\x1b[107;6u", viewerCheckpoints},
 		{"agents", "\x1b[97;6u", viewerAgents},
+		{"sessions", "\x1b[106;6u", viewerSessions},
 	}
 
 	for _, tt := range tests {

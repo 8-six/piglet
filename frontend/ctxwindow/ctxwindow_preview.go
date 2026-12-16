@@ -88,19 +88,11 @@ func (v *View) previewTitle(palette style.Palette, item Item, text, index, hover
 	}
 }
 
-// wrapRunes cuts s into pieces of at most width cells.
+// wrapRunes wraps s to width cells at word ends, breaking a word only when it is wider than width.
 func wrapRunes(s string, width int) []string {
 	if s == "" {
 		return []string{""}
 	}
 
-	var pieces []string
-
-	for ansi.StringWidth(s) > width {
-		piece := ansi.Truncate(s, width, "")
-		pieces = append(pieces, piece)
-		s = strings.TrimPrefix(s, piece)
-	}
-
-	return append(pieces, s)
+	return strings.Split(ansi.Wrap(s, max(width, 1), ""), "\n")
 }

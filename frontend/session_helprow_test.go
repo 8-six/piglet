@@ -5,6 +5,11 @@ import (
 	"testing"
 	"time"
 
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/pig-crush/frontend/layout"
+	"github.com/8-six/pig-crush/frontend/modelpicker"
 	"github.com/8-six/pig-crush/frontend/quota"
 	"github.com/8-six/pig-crush/frontend/style"
 )
@@ -53,5 +58,25 @@ func TestQuotaChipShowsResetTimesByDefault(t *testing.T) {
 
 	if got := s.paintQuotaChip(q, "quota", now); !strings.Contains(got, "5h 5% "+style.ResetIcon+"1h") {
 		t.Fatalf("chip = %q, want the reset time", got)
+	}
+}
+
+func TestHelpRowAtOneHundredColumnsKeepsCommandsWithALongModelLabel(t *testing.T) {
+	s := session{compact: true, dock: nodes{{id: "editor", node: fe.Editor{}}}}
+	s.live.state.Models = &modelpicker.List{
+		Current: "test-faux/faux-1",
+		Available: []modelpicker.Model{
+			{Provider: "test-faux", ID: "faux-1", Name: "very-long-model-name-for-test"},
+		},
+	}
+	foot := fe.Footer{Model: "test-faux/faux-1", ContextUsage: fe.ContextUsage{ContextWindow: 128000}}
+
+	row := ansi.Strip(s.helpRow(foot, layout.Rect{W: 99}))
+	if !strings.Contains(row, "ctrl+p commands") {
+		t.Errorf("row = %q, want ctrl+p commands kept", row)
+	}
+
+	if strings.Contains(row, "ctrl+c clear") || strings.Contains(row, "ctrl+d quit") {
+		t.Errorf("row = %q, want no ctrl+c clear or ctrl+d quit", row)
 	}
 }

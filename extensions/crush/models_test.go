@@ -3,6 +3,9 @@ package crush
 import (
 	"encoding/json"
 	"testing"
+
+	"github.com/8-six/pig-crush/extensions/crush-shared/hosttest"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 func TestEntryOf(t *testing.T) {
@@ -48,6 +51,41 @@ func TestModelFileJSONFormat(t *testing.T) {
 	})
 	if err != nil || string(data) != want {
 		t.Errorf("json = %s, %v; want %s", data, err, want)
+	}
+}
+
+// PiG builds a new extension instance for each session; the next session reuses the model list of the process cache
+// instead of asking the registry again.
+func TestSessionReusesTheModelListFromTheLastSession(t *testing.T) {
+	dir := t.TempDir()
+
+	info, err := json.Marshal(map[string]string{"agentDir": dir})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	t.Setenv("PIG_EXT_HOST_INFO", string(info))
+
+	serve := func() *hosttest.Host {
+		opts := hosttest.Options{State: map[string]any{
+			"session": map[string]any{"sessionId": "s1", "sessionFile": sessionFile},
+			"model":   map[string]any{"id": "opus", "name": "Opus", "provider": "anthropic", "contextWindow": 4000},
+		}}
+		h := hosttest.ServeWith(t, Extension(), opts)
+
+		if res := h.Event(sdk.EventSessionStart, map[string]any{"reason": "startup"}); res.Error != nil {
+			t.Fatalf("session start: %s", res.Error.Message)
+		}
+
+		return h
+	}
+
+	if first := serve(); len(first.Called("getModelRegistryState")) == 0 {
+		t.Fatal("the first session did not ask the registry")
+	}
+
+	if second := serve(); len(second.Called("getModelRegistryState")) != 0 {
+		t.Errorf("the second session asked the registry again: %v", second.Called("getModelRegistryState"))
 	}
 }
 

@@ -10,6 +10,7 @@ import (
 	"github.com/8-six/pig-crush/frontend/modelpicker"
 	"github.com/8-six/pig-crush/frontend/prune"
 	"github.com/8-six/pig-crush/frontend/quota"
+	"github.com/8-six/pig-crush/frontend/report"
 	"github.com/8-six/pig-crush/frontend/settings"
 )
 
@@ -35,6 +36,12 @@ type Live struct {
 	Models *modelpicker.List `json:"models,omitempty"`
 	// Context is the context window split by category, for the Context overlay; nil until the extension wrote it.
 	Context *ctxwindow.Data `json:"context,omitempty"`
+	// Tools is the /tools screen's data; nil until the extension wrote it.
+	Tools []report.Tool `json:"tools,omitempty"`
+	// Cost is the /cost screen's data; nil until the extension wrote it.
+	Cost *report.Cost `json:"cost,omitempty"`
+	// SystemPrompt is the /prompts screen's text.
+	SystemPrompt string `json:"systemPrompt,omitempty"`
 	// Prune is the crush-cache-aware-prune report; nil until that extension published one.
 	Prune *prune.Data `json:"prune,omitempty"`
 	// Checkpoints is the crush-checkpoints report; nil until that extension published one.

@@ -59,10 +59,12 @@ var specHelp = map[string]string{
 }
 
 func baseSpecs() []Spec {
+	lineSteps := []int{5, 10, 15, 20, 30}
+
 	return []Spec{
-		numberSpec("toolLines", "Tool card lines", " lines", DefaultToolLines, maxLines,
+		numberSpec("toolLines", "Tool card lines", " lines", DefaultToolLines, maxLines, lineSteps,
 			func(s Settings) int { return s.ToolRows() }, func(s *Settings, n int) { s.ToolLines = n }),
-		numberSpec("thinkingLines", "Thinking box lines", " lines", DefaultThinkingLines, maxLines,
+		numberSpec("thinkingLines", "Thinking box lines", " lines", DefaultThinkingLines, maxLines, lineSteps,
 			func(s Settings) int { return s.ThinkingRows() }, func(s *Settings, n int) { s.ThinkingLines = n }),
 		{
 			ID: "sidebar", Label: "Sidebar", Kind: Enum, Choices: []string{sidebarAuto, SidebarNever}, Default: sidebarAuto,
@@ -84,9 +86,9 @@ func baseSpecs() []Spec {
 		boolSpec("gitMarks", "Git status marks", Settings.ShowGit, func(s *Settings, v *bool) { s.GitMarks = v }),
 		boolSpec("helpStatus", "Statuses in the help row", Settings.ShowStatuses,
 			func(s *Settings, v *bool) { s.HelpStatus = v }),
-		numberSpec("toastSeconds", "Notice seconds", "s", DefaultToastSeconds, maxSeconds,
+		numberSpec("toastSeconds", "Notice seconds", "s", DefaultToastSeconds, maxSeconds, []int{2, 5, 10, 30},
 			func(s Settings) int { return int(s.ToastLife().Seconds()) }, func(s *Settings, n int) { s.ToastSeconds = n }),
-		numberSpec("gitSeconds", "Git refresh seconds", "s", DefaultGitSeconds, maxGitSeconds,
+		numberSpec("gitSeconds", "Git refresh seconds", "s", DefaultGitSeconds, maxGitSeconds, []int{1, 3, 5, 10, 30},
 			func(s Settings) int { return cmp.Or(s.GitSeconds, DefaultGitSeconds) },
 			func(s *Settings, n int) { s.GitSeconds = n }),
 		{
@@ -167,18 +169,21 @@ func appearanceSpecs() []Spec {
 }
 
 func sidebarWidthSpec() Spec {
-	spec := numberSpec("sidebarWidth", "Sidebar width", " cells", DefaultSidebarWidth, MaxSidebarWidth,
+	spec := numberSpec("sidebarWidth", "Sidebar width", " cells", DefaultSidebarWidth, MaxSidebarWidth, nil,
 		Settings.SidebarCells, func(s *Settings, n int) { s.SidebarWidth = n })
 	spec.Min, spec.Step = MinSidebarWidth, 2
 
 	return spec
 }
 
-func numberSpec(id, label, unit string, fallback, ceiling int, get func(Settings) int, set func(*Settings, int)) Spec {
+func numberSpec(
+	id, label, unit string, fallback, ceiling int, steps []int, get func(Settings) int, set func(*Settings, int),
+) Spec {
 	return Spec{
-		ID: id, Label: label, Kind: Number, Min: 1, Max: ceiling, Step: 1, Unit: unit, Default: strconv.Itoa(fallback),
-		get: func(s Settings) string { return strconv.Itoa(get(s)) },
-		set: func(s *Settings, v string) { set(s, number(v, fallback)) },
+		ID: id, Label: label, Kind: Number, Min: 1, Max: ceiling, Step: 1, Steps: steps, Unit: unit,
+		Default: strconv.Itoa(fallback),
+		get:     func(s Settings) string { return strconv.Itoa(get(s)) },
+		set:     func(s *Settings, v string) { set(s, number(v, fallback)) },
 	}
 }
 

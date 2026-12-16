@@ -17,7 +17,7 @@ func TestRunPageShowsFactsTaskAndReport(t *testing.T) {
 	v.Data.Runs[1].Tool = "agent"
 	v.Key("\r")
 
-	text := plain(v.Render(style.Palette{}, 120, 40, -1))
+	text := plain(v.Render(style.Palette{}, area(120, 40), -1))
 
 	for _, want := range []string{
 		"general-1 (general)", "done", "Time", "1m00s", "Model", "default", "none yet", "agent", "fix/tests", "boom",
@@ -40,7 +40,7 @@ func TestModePageShowsToolsTurnsAndDescription(t *testing.T) {
 
 	v.Key("\r")
 
-	text := plain(v.Render(style.Palette{}, 120, 40, -1))
+	text := plain(v.Render(style.Palette{}, area(120, 40), -1))
 
 	for _, want := range []string{"explore", "subagent", "read, grep", "none", "8 turns", "About", "Searches the code."} {
 		if !strings.Contains(text, want) {

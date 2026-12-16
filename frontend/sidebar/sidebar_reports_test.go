@@ -107,12 +107,19 @@ func TestAgentsSectionShowsTheModeAndTheRuns(t *testing.T) {
 	}
 }
 
-func TestAgentsSectionIsAbsentWithoutAModeOrRuns(t *testing.T) {
+func TestAgentsSectionShowsTheDefaultModeWithNoRuns(t *testing.T) {
 	in := agentsInput(time.Now())
 	in.Live.Agents = &agents.Data{Mode: agents.DefaultMode}
 
-	if text := strings.Join(plain(content(palette(), in, 44)), "\n"); strings.Contains(text, "Agents") {
-		t.Errorf("no section expected:\n%s", text)
+	text := strings.Join(plain(content(palette(), in, 44)), "\n")
+	for _, want := range []string{"Agents ─", "mode default"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("missing %q in:\n%s", want, text)
+		}
+	}
+
+	if strings.Contains(text, "mode default ·") {
+		t.Errorf("default mode with no runs shows a run count:\n%s", text)
 	}
 }
 

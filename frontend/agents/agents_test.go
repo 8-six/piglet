@@ -92,7 +92,7 @@ func TestTargetOfAnOpenPageFollowsTheReportNotTheCursor(t *testing.T) {
 }
 
 func TestTitleShowsTheModeSummary(t *testing.T) {
-	text := plain(opened().Render(style.Palette{}, 120, 40, -1))
+	text := plain(opened().Render(style.Palette{}, area(120, 40), -1))
 	if !strings.Contains(text, "mode plan · 1 running") {
 		t.Errorf("title info\n%s", text)
 	}
@@ -100,9 +100,12 @@ func TestTitleShowsTheModeSummary(t *testing.T) {
 	bare := &View{}
 	bare.Open()
 
-	text = plain(bare.Render(style.Palette{}, 120, 40, -1))
+	text = plain(bare.Render(style.Palette{}, area(120, 40), -1))
 
 	if strings.Contains(text, "running") || strings.Contains(text, "mode default") {
 		t.Errorf("no mode, no title info\n%s", text)
 	}
 }
+
+// area is a test pane width cells wide and rows tall, set at the left edge.
+func area(w, h int) dialog.Area { return dialog.Area{W: w, Rows: h} }

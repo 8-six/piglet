@@ -18,7 +18,7 @@ func TestChooseDrawsAFilterableLocalList(t *testing.T) {
 		Selected: 1,
 		Filter:   Input{Text: "be", Cursor: 2, Anchor: 2},
 		Hints:    []Hint{HintChoose, HintClose},
-	}, 80, 24)
+	}, area(80, 24))
 
 	text := ansi.Strip(strings.Join(block.Lines, "\n"))
 	for _, want := range []string{"Switch Model", "alpha", "beta", "be", "esc close"} {

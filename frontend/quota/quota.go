@@ -87,9 +87,9 @@ func (v *View) Detailed() bool { return v.depth.Deep() }
 // Text is the page as plain text, for the clipboard.
 func (v *View) Text() string { return strings.Join(v.text, "\n") }
 
-// Render draws the overlay centred in the screen; hover is the index of the item under the pointer, -1 for none.
-func (v *View) Render(palette style.Palette, columns, rows, hover int) dialog.Block {
-	width, height := dialog.Size(columns, rows)
+// Render draws the overlay centred in area; hover is the index of the item under the pointer, -1 for none.
+func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog.Block {
+	width, height := dialog.Size(area)
 	text := max(1, width-dialog.BorderCells-gutter*2-barCells)
 
 	var layout pageLayout
@@ -118,7 +118,7 @@ func (v *View) Render(palette style.Palette, columns, rows, hover int) dialog.Bl
 		Parts:     v.Visible(palette, layout.lines, text, gutter),
 		Help:      dialog.HelpLine(palette, hints, width-dialog.BorderCells),
 	})
-	x, y := dialog.Place("", columns, rows, width, len(lines))
+	x, y := dialog.Place("", area, width, len(lines))
 
 	return dialog.Block{Lines: lines, X: x, Y: y, List: v.hits(layout)}
 }

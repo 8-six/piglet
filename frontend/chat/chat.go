@@ -4,8 +4,10 @@ package chat
 import (
 	"maps"
 	"slices"
+	"strings"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/pig-crush/frontend/style"
 )
@@ -25,6 +27,8 @@ type entry struct {
 type Chat struct {
 	entries                []entry
 	expanded               map[string]bool
+	startupOver            bool            // FinishStartup ran; notices mounted from now on draw
+	banners                map[string]bool // ids of the notices mounted during startup, which stay hidden
 	palette                style.Palette
 	theme                  *fe.Theme
 	md                     style.Markdown
@@ -40,6 +44,27 @@ type Chat struct {
 	total, height int      // size of the last render, which scrolling needs
 	top           int      // first row drawn by the last render
 	targets       []string // per row of the whole list: the entry a click there toggles, or ""
+}
+
+// FinishStartup closes the startup banner: the notices mounted so far stay hidden, while notices mounted later, such
+// as PiG's command output, warnings and errors, draw even before the first message. Only the first call records the
+// startup notices.
+func (c *Chat) FinishStartup() {
+	if c.startupOver {
+		return
+	}
+
+	if c.banners == nil {
+		c.banners = map[string]bool{}
+	}
+
+	for _, e := range c.entries {
+		if isNotice(e.node) {
+			c.banners[e.id] = true
+		}
+	}
+
+	c.startupOver = true
 }
 
 // Apply applies one transcript op.
@@ -154,7 +179,41 @@ func (c *Chat) SetSpinner(glyph string) {
 	}
 }
 
-// Started reports whether the transcript holds anything but startup notices.
+// Started reports whether the transcript holds anything that draws: a message, a card, or a line PiG added after
+// startup. A blank line does not start the chat; PiG mounts one as a spacer before the first message.
 func (c *Chat) Started() bool {
-	return slices.ContainsFunc(c.entries, func(e entry) bool { return !isNotice(e.node) })
+	return slices.ContainsFunc(c.entries, func(e entry) bool {
+		switch n := e.node.(type) {
+		case fe.Lines:
+			return c.startupOver && !c.banners[e.id] && !blankLines(n)
+		case fe.Toast:
+			return false
+		default:
+			return true
+		}
+	})
+}
+
+// hidden reports whether e stays out of the list: PiG's startup lines (before FinishStartup and the ones recorded
+// then), blank lines before anything has drawn, and toasts until the transcript has something else drawing.
+func (c *Chat) hidden(e entry, drawing bool) bool {
+	switch n := e.node.(type) {
+	case fe.Lines:
+		return !c.startupOver || c.banners[e.id] || (blankLines(n) && !drawing)
+	case fe.Toast:
+		return !c.Started() || c.banners[e.id]
+	default:
+		return false
+	}
+}
+
+// blankLines reports whether a notice draws nothing but blank rows; PiG mounts one as a spacer before a message.
+func blankLines(n fe.Lines) bool {
+	for _, line := range n.Lines {
+		if strings.TrimSpace(ansi.Strip(line)) != "" {
+			return false
+		}
+	}
+
+	return true
 }

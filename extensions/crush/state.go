@@ -28,10 +28,8 @@ type state struct {
 	git         *git.Status
 	speed       stats.SpeedLog
 	stream      stats.StreamLog
-	liveChecked time.Time    // when the liveUsage setting was last read
-	liveOff     bool         // the liveUsage setting was off at liveChecked
-	models      []modelEntry // the registry's models, asked for again after modelsLife
-	modelsAt    time.Time
+	liveChecked time.Time     // when the liveUsage setting was last read
+	liveOff     bool          // the liveUsage setting was off at liveChecked
 	last        liveFile      // the last file built from PiG's data, which a git change republishes
 	kick        chan struct{} // asks the git watcher for a run now
 	stopGit     func()
@@ -63,12 +61,14 @@ func (s *state) write(ctx sdk.Context) {
 
 	var branchSum stats.Totals
 
+	calls := map[string]int{}
+
 	branch, err := ctx.GetBranch()
 	if err == nil {
-		branchSum, _ = branchTotals(branch)
+		branchSum, calls = branchTotals(branch)
 	}
 
-	r := report{Model: ctx.Model(), Prompt: prompt}
+	r := report{Model: ctx.Model(), Prompt: prompt, Totals: branchSum, Rates: modelRates(ctx)}
 	r.Window, r.Used, r.Known = contextUsage(ctx)
 
 	contextReport := buildContext(r, branch)
@@ -84,7 +84,8 @@ func (s *state) write(ctx sdk.Context) {
 	live := liveFile{
 		Prune: s.prune, Checkpoints: s.checkpoints, Agents: s.agents, SettingsTabs: s.settingsTabs(),
 		Quota: s.quotaRaw(provider), LSPs: s.lsps, MCPs: prompt.mcps(), Skills: prompt.skills, Todos: s.todos, Git: s.git,
-		Stats: s.speed.File(branchSum), Models: models, Context: contextReport, Commands: extensionCommands(ctx),
+		Stats: s.speed.File(branchSum), Models: models, Context: contextReport, Tools: toolEntries(prompt, calls),
+		Cost: costFileOf(r), SystemPrompt: prompt.text, Commands: extensionCommands(ctx),
 	}
 	live.Streaming = s.stream.File(time.Now())
 	s.last = live

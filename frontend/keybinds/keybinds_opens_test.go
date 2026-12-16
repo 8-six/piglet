@@ -41,6 +41,10 @@ func TestOpensClassifiers(t *testing.T) {
 
 		{"quota ctrl+shift+u", OpensQuota, "\x1b[117;6u", true},
 		{"quota ctrl+u", OpensQuota, "\x1b[117;5u", false},
+
+		{"sessions ctrl+shift+j", OpensSessions, "\x1b[106;6u", true},
+		{"sessions ctrl+j", OpensSessions, "\x1b[106;5u", false},
+		{"sessions plain j", OpensSessions, "j", false},
 	}
 
 	for _, tt := range tests {

@@ -225,6 +225,15 @@ describe('editing keys', () => {
     csi('\x1b[122;6u');
     await until('redone', () => text() === '' || text().startsWith('Ready'));
   });
+
+  it('ctrl+u right after Escape on a completion popup clears the composer', async () => {
+    type('/pr');
+    await until('the completion popup', () => rows().some((row) => row.includes('prune')), 5_000);
+    tmux('send-keys', '-t', session, 'Escape');
+    tmux('send-keys', '-t', session, 'C-u');
+    await until('the composer empty', () => text() === '' || text().startsWith('Ready'), 5_000);
+    await until('the popup closed', () => !rows().some((row) => row.includes('prune')), 5_000);
+  });
 });
 
 describe('editing keys in an overlay input', () => {

@@ -53,9 +53,10 @@ var Bindings = []Binding{
 	{Category: CategoryOverlays, Keys: "ctrl+p", Desc: "commands", ID: BindCommands},
 	{Category: CategoryOverlays, Keys: "ctrl+l", Desc: "model", ID: BindModel},
 	{Category: CategoryOverlays, Keys: "ctrl+,", Desc: "Crush settings (tabbed, Crush tab first)", ID: BindSettings},
+	{Category: CategoryOverlays, Keys: "alt+a", Desc: "cycle the agent mode"},
 	{
 		Category: CategoryOverlays, Keys: "ctrl+shift+j",
-		Desc: "session list (the extension's picker, not /resume)", ID: BindSessions,
+		Desc: "session list (the frontend's own list, not /resume)", ID: BindSessions,
 	},
 	{Category: CategoryOverlays, Keys: "ctrl+shift+c", Desc: "context", ID: BindContext},
 	{Category: CategoryOverlays, Keys: "ctrl+shift+u", Desc: "quota", ID: BindQuota},
@@ -63,6 +64,7 @@ var Bindings = []Binding{
 	{Category: CategoryOverlays, Keys: "ctrl+shift+a", Desc: "agents", ID: BindAgents},
 	{Category: CategoryOverlays, Keys: "ctrl+shift+r", Desc: "pruned results", ID: BindPruned},
 	{Category: CategoryOverlays, Keys: "ctrl+shift+t", Desc: "to-do list", ID: BindTodo},
+	{Category: CategoryOverlays, Keys: "ctrl+shift+b", Desc: "move the running bash command to the background"},
 	{Category: CategoryOverlays, Keys: "? or ctrl+/", Desc: "keybinds", ID: BindKeybinds},
 
 	{Category: CategoryEditing, Keys: "ctrl+j or shift+enter", Desc: "newline"},
@@ -131,6 +133,10 @@ var Bindings = []Binding{
 	{Category: CategorySession, Keys: "ctrl+c", Desc: "clear the editor"},
 	{Category: CategorySession, Keys: "ctrl+d", Desc: "quit (empty editor)"},
 	{Category: CategorySession, Keys: "ctrl+z", Desc: "suspend (legacy terminal; undo in kitty)"},
+	{
+		Category: CategorySession, Keys: "ctrl+shift+s",
+		Desc: "focus the sidebar (arrows, j/k, pgup/pgdn, home/end scroll it; esc leaves)",
+	},
 }
 
 // KeysOf is the keys of the binding with the ID, "" for none.

@@ -40,44 +40,58 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
 - `pgup` and `pgdn` scroll the chat, in the forms the kitty keyboard protocol sends them as well; `ctrl+home` and
   `ctrl+end` jump to its top and bottom while the editor is empty.
 - `enter` sends; `ctrl+j` or `shift+enter` inserts a newline.
-- `ctrl+l` opens the model selector; `ctrl+c` quits. `esc` closes a dialog.
+- `ctrl+l` opens the model selector; `ctrl+c` clears the editor and `ctrl+d` quits while it is empty and idle. `esc`
+  closes a dialog.
 - `ctrl+p` opens the commands overlay (like opencode's command palette), which the frontend takes before PiG sees the
-  key: a filterable list of Switch Model, Reasoning Effort, Next Model, Previous Model, Context, Sessions, Settings,
+  key: a filterable list of Switch Model, Reasoning Effort, Next Model, Previous Model, Context, Pruning, Prune Now,
+  Prune On, Prune Off, Pruned Results, Quota, Checkpoints, Agents, Switch Mode, Undo, Redo, Sessions, Settings,
   Keybinds, To-Do List, Tools, Cost and System Prompt, each with its key, run with `enter` or a double click. It works
   like the model overlay. Next and Previous Model replace PiG's `ctrl+p` model cycling.
 - `?` on an empty composer, or `ctrl+/` in a terminal with the kitty keyboard protocol, opens the keybinds overlay:
   every key and mouse gesture from one table, as an accent-coloured key column and a description column under category
   headers (Overlays, Editing, Chat, Dialogs, Mouse, Session), scrolled with the same keys and wheel as the other
   overlays. A `?` typed after other text types a question mark. A legacy `ctrl+/` is byte `0x1f`, which PiG reads as
-  undo (`ctrl+-`), so only the kitty form opens it. The help row lists `? keys` and drops its hints by priority when
-  narrow: send, keys, newline, commands, quit.
+  undo (`ctrl+-`), so only the kitty form opens it. The help row lists `? keys` and drops its hints by rank, lowest
+  first, when narrow: `ctrl+d quit`, `ctrl+c clear`, `ctrl+j newline`, `ctrl+p commands` and `? keys`, keeping
+  `enter send` (and `esc cancel` while working) longest; `ctrl+c clear` shows only while the composer has text and
+  `ctrl+d quit` only while it is empty and idle.
 - A click on a skill in the sidebar opens the skill viewer: its frontmatter as a table, then the body as Markdown.
   Wheel, arrow keys, `pgup`/`pgdn`, `home`/`end` and `j`/`k` scroll; `esc`, `q` or a click outside closes it.
 - The slash autocomplete list opens above the editor, over the bottom of the chat, at most eight rows tall.
 - A click on a tool card header expands its output; `space` does it for the clicked card while the editor is empty.
 - Extra shortcuts, which need the kitty keyboard protocol (a terminal without it has the slash commands): `ctrl+,` opens
-  the Crush settings picker and `ctrl+shift+j` the session list. They are not listed in the help row. PiG's own overlays
-  (its settings, tree, thinking and model selectors) cannot be opened by an extension, and `Env.Send` leaves such an
-  overlay without input, so they have no extra key; `ctrl+l` opens the model selector. `ctrl+h` and `ctrl+k` stay with
-  PiG (backspace, kill line).
+  the tabbed settings dialog on its Crush tab, `ctrl+shift+j` the frontend's session list (not `/resume`) and
+  `ctrl+shift+s` focuses the sidebar, keeping its scrollbar visible and scrolling it with the arrow keys, `j`/`k`,
+  `pgup`/`pgdn` and `home`/`end` (`esc` leaves). They are not listed in the help row. PiG's own overlays (its settings,
+  tree, thinking and model selectors) cannot be opened by an extension, and `Env.Send` leaves such an overlay without
+  input, so they have no extra key; `ctrl+l` opens the model selector. `ctrl+k` stays with PiG and deletes to the end of
+  the line; a legacy `ctrl+h` is PiG's backspace, and the kitty form of `ctrl+h` has no binding.
 - A click on CONTEXT in the sidebar (or `ctrl+shift+c` with the kitty keyboard protocol, which also reaches it when the
-  sidebar is hidden) opens the Context overlay: the model and `127.1k/272k (47%)` in the title, a grid of cells for the
-  window (each cell is window/cells tokens, `░` free space, `▞` the auto-compact buffer, one glyph and theme colour per
-  category), a map of the glyphs and the size of one cell, then the categories with dotted leaders, tokens and
-  percentages: System Prompt, Instruction files, Skills, Built-in tools, Custom tools, User messages, Assistant
-  messages, Tool calls, Tool output (with a sub-row per tool), Compacted data, Auto-compact buffer and Free space.
-  `up`/`down` moves `›` over the categories and lights that category's cells in the grid; `enter`, `p` or a click shows
-  a preview page (the biggest items of the category: file paths, skills, messages, tool outputs, with sizes and the
-  start of each; `esc` or `backspace` returns); `w` switches percentages between window and content; `c` copies the
-  table as text; `z` zooms the grid and drops the legend and notes; `r` asks the extension for fresh figures; the wheel
-  scrolls. Figures are estimates (4 characters per token) scaled to PiG's own total when it has one.
-- Slash commands from the extensions: `/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, plus PiG's own.
+  sidebar is hidden) opens the Context overlay, titled `Context`: a Usage line with the model and `127.1k/272k (47%)`
+  (or `~` before it when PiG gave no count), then, unless `contextGrid` is `off`, a grid of `█` cells for the window
+  (one glyph per cell, one theme colour per category, the auto-compact buffer and free space in the two greys; one cell
+  is about window/cells tokens) and a Map of coloured `█` swatches naming each category, Free space included, with the
+  size of one cell. The fixed list below has dotted leaders, tokens and percentages: System Prompt, Instruction files,
+  Skills, Built-in tools, Extension tools, Tool calls, Tool output (with a sub-row per tool), User messages, Assistant
+  messages, Compacted data and Auto-compact buffer. `up`/`down` moves the selected row; `enter`, `p` or a click opens
+  the preview page of the biggest items of a category (file paths, skills, messages, tool outputs, with sizes and the
+  start of each), and `enter` or a click on an item opens its full text in a reading page; `esc` or `backspace` goes
+  back one page. `w` switches percentages between window and content; `c` copies the table as text; `z` zooms the grid
+  to six rows and hides the map and legend; `r` asks the extension for fresh figures; the wheel scrolls. Figures are
+  estimates (4 characters per token) scaled to PiG's own total when it has one.
+- Slash commands from the extensions: `/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, `/quota`, `/checkpoints`,
+  `/agents`, `/todo`, `/pruned`, `/prune` (`now`, `on` or `off`), `/undo`, `/redo`, `/restore N`, `/agent [name]`,
+  `/agent-stop <id>`, `/agent-clean`, `/agent-reload`, `/bg` (`stop <id>`) and `/claude` (`fast`, `account`, `add` or
+  `remove`), plus PiG's own.
 - Overlays (PiG's selectors and settings, the skill viewer) share one key decoder and keymap: `up`/`down`,
   `pgup`/`pgdn`, `home`/`end`, `enter`, `esc`, `tab`/`shift+tab`, `left`/`right`; the wheel scrolls them wherever the
   pointer is. Text inputs take word moves, `ctrl+u`, `ctrl+w`, `shift` selection, `ctrl+c` and `ctrl+x`.
-- `/settings` shows tabs (General, Display, Images, `Crush`). In the `Crush` tab `left`/`right` step a value, `enter`
-  opens the input of a number or text, a digit starts typing a number, `backspace` (or `ctrl+r`) resets a row, and rows
-  at their default show `default`. Changes are written to `settings.json` at once.
+- `/settings` shows eleven tabs: General, Display, Images, Crush, Pruning, Permissions, Checkpoints, Web Tools, Agents,
+  Background tasks and Claude Code. `tab`/`shift+tab` switches tabs and typing filters the rows. While the filter is
+  empty, on pig-crush's and the extensions' pages `left`/`right` step a value, `space` toggles a boolean, `enter`
+  toggles a boolean or opens the input of a number or text, and `ctrl+r` resets a row; changed rows show `*` and each
+  change is written to that tab's file at once (`settings.json` for the Crush tab). On PiG's rows `enter` opens a
+  submenu or changes the value.
 - In the composer `shift+arrows`, `shift+home`/`end` and `ctrl+shift+arrows` select; typing replaces the selection,
   `ctrl+c` copies and `ctrl+x` cuts it.
 - The question dialog (`ask`) takes `up` and `down` to move, `enter` to choose, `tab` for the next question, `esc` to
@@ -98,11 +112,11 @@ takes input.
 ## Settings and live file
 
 Colours follow the PiG theme. PiG's own settings live in PiG's agent directory (`PIG_CODING_AGENT_DIR` overrides it);
-PiG 0.9.5 lets an extension add no rows or tabs to its `/settings`, so pig-crush's own settings have their own picker,
-opened with `ctrl+,` (kitty protocol): choose a row to step it to its next value, `esc` to leave. They are stored in
-`<agent dir>/pig-crush/settings.json`, which can also be edited by hand; the frontend rereads it every half second, so a
-change shows at once. A missing file, a missing key or a zero value is the default, which is how pig-crush looked before
-the file existed.
+PiG 0.9.5 lets an extension add no rows or tabs to its `/settings`, so the frontend draws pig-crush's own settings as
+the `Crush` tab of `/settings`, opened directly with `ctrl+,` (kitty protocol), and each extension's page after it. They
+are stored in `<agent dir>/pig-crush/settings.json` (each extension page in its own file), which can also be edited by
+hand; the frontend rereads them every half second, so a change shows at once. A missing file, a missing key or a zero
+value is the default, which is how pig-crush looked before the file existed.
 
 - `toolLines`: rows of a tool card shown before it collapses. Default 10; the picker steps 5, 10, 15, 20, 30.
 - `thinkingLines`: rows of a thinking box shown before it collapses. Default 10; same steps.
@@ -130,9 +144,10 @@ the file existed.
   in the working animation's colours; a failed call starts open. `full` keeps the card with its body.
 - `themeSwatches`: shows eight coloured blocks (the scheme's base08 to base0F) at the end of each Base24 theme's row in
   the theme picker. Default `true`; off keeps the author only.
-- `contextGrid`: `blocks` (default) draws the Context overlay's 30 x 8 grid, `compact` a 20 x 4 one, `off` no grid and
-  no map, only the table.
-- `workingLabel`: the indicator's text. Default `Working`; set in the file only, the picker has no text input.
+- `contextGrid`: `blocks` (default) draws the Context overlay's grid three rows tall across the available width,
+  `compact` one row, `off` no grid and no map, only the table; `z` zooms the grid to six rows and hides the map.
+- `workingLabel`: the indicator's text. Default `Working`; in the Crush tab press `enter` to open its text input, type
+  the label and press `enter` (empty restores the default).
 
 Left out on purpose: the compact breakpoints (a smaller terminal needs the compact layout), mouse capture (the
 selection, copy and hover features all rest on it), the native clipboard fallback (it only runs when `wl-copy` or
@@ -223,10 +238,6 @@ The Crush tab also has "Quota: credits and spend", "Quota: models", "Quota: hist
 those overlay sections, and "Live sidebar figures" (on by default): while a message streams, the sidebar's context and
 speed follow the streamed text, marked with `~` until the provider's own count arrives.
 
-## License
-
-GPL-3.0, see `LICENSE`.
-
 ## List navigation
 
 Every list overlay (the model and thinking choosers, selectors, the `/settings` rows) moves through `dialog.Step`: `up`
@@ -282,3 +293,7 @@ Its options are the "Claude Code" page of `/settings`, stored in `<agent dir>/pi
 `claude-bridge.json` is read until that file exists. The plan's usage is published as the `pig-crush:quota` event for
 the provider `claude`, so the Plan usage block and the Quota overlay show it. See
 [Claude Code bridge](docs/ref/claude.md).
+
+## License
+
+GPL-3.0, see `LICENSE`.

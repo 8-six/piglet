@@ -190,7 +190,7 @@ describe('agents (live file fixture)', () => {
 describe('agents (the extension)', () => {
   afterEach(stop);
 
-  it('reports its modes in the live file and switches the mode with a silent command', async () => {
+  it('shows default at startup in the sidebar and switches to plan on alt+a', async () => {
     start(140, 50);
     await until('the editor', () => rows().some((row) => / > Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
     await until('the report', () => liveFiles().length === 1 && liveState().agents?.modes?.length >= 3, 60_000);
@@ -199,12 +199,8 @@ describe('agents (the extension)', () => {
     assert.deepEqual(report.modes.map((mode) => mode.name).sort(), ['explore', 'general', 'plan']);
     assert.equal(report.maxConcurrent, 4);
 
-    type('/agent plan');
-    await until('the typed command', has('/agent plan'));
-    await sleep(300);
-    key('Escape'); // dismiss the argument completion before submitting the command
-    await until('the command still in the editor', has('/agent plan'));
-    enter();
+    await until('default mode at startup', () => screen().includes('Agents ─') && screen().includes('mode default'), 30_000);
+    tmux('send-keys', '-t', session, '-l', '\x1b[97;3u'); // alt+a in the kitty form
     await until('the mode is active', () => liveFiles().length === 1 && liveState().agents?.mode === 'plan', 30_000);
     await until('the sidebar section', () => screen().includes('mode plan'), 30_000);
     assert.ok(!screen().includes('╭'), `nothing opened\n${screen()}`);

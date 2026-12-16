@@ -106,18 +106,22 @@ var codeNames = map[int]Name{
 	codeTab: Tab, codeEnter: Enter, codeEscape: Escape, codeBackspace: Backspace, codeBackspace8: Backspace,
 }
 
+// IsTerminalReply reports whether input is the terminal answering a query rather than the user typing: a CSI ?
+// reply, an OSC report or a DCS sequence.
+func IsTerminalReply(input string) bool {
+	return strings.HasPrefix(input, "\x1b[?") || strings.HasPrefix(input, "\x1b]") || strings.HasPrefix(input, "\x1bP")
+}
+
 // Parse decodes input as one key press. ok is false for what is not a key: terminal replies (CSI ?, OSC, DCS), mouse
 // reports, bracketed paste and the empty string.
 func Parse(input string) (key Key, ok bool) {
 	switch {
-	case input == "":
+	case input == "" || IsTerminalReply(input):
 		return Key{}, false
 	case strings.HasPrefix(input, csiPrefix):
 		return parseCSI(input[len(csiPrefix):])
 	case strings.HasPrefix(input, ss3Prefix):
 		return parseFinal(input[len(ss3Prefix):])
-	case strings.HasPrefix(input, "\x1b]"), strings.HasPrefix(input, "\x1bP"):
-		return Key{}, false
 	case input[0] == escByte:
 		return parseAlt(input[1:])
 	default:

@@ -11,6 +11,13 @@ import (
 	"github.com/8-six/pig-crush/frontend/layout"
 )
 
+// dialogArea is the column dialogs draw in: the chat pane's left cell and width, on the terminal's rows.
+func (s *session) dialogArea() dialog.Area {
+	chat := layout.ComputeFor(s.columns, s.rows, 0, s.sidebarWidth()).Chat
+
+	return dialog.Area{X: chat.X, W: chat.W, Rows: s.rows}
+}
+
 // putModals draws the dialog of the dock's selector or settings, then the overlays, over everything else; each row
 // replaces whatever lies under it. A fullscreen overlay covers the whole screen.
 func (s *session) putModals(grid [][]segment) {
@@ -37,7 +44,7 @@ func (s *session) putModals(grid [][]segment) {
 			s.syncFilter(e.id+"/selector", n.Query)
 			s.settle(e.id, n)
 			s.modal.Query = s.filterInput()
-			blocks = append(blocks, s.modal.Selector(s.palette, e.id, s.themePicker(n), s.columns, s.rows))
+			blocks = append(blocks, s.modal.Selector(s.palette, e.id, s.themePicker(n), s.dialogArea()))
 		case fe.Settings:
 			blocks = append(blocks, s.settingsBlock(e.id, n))
 		default:
@@ -59,7 +66,7 @@ func (s *session) overlayBlocks() []dialog.Block {
 
 	for _, e := range s.overlay {
 		if o, ok := e.node.(fe.Overlay); ok && !s.hidesReport(e.id) {
-			block := dialog.Overlay(s.palette, o, s.columns, s.rows)
+			block := dialog.Overlay(s.palette, o, s.dialogArea())
 			if o.Anchor == dockedAnchor {
 				block.X, block.Y = s.dockArea.X, s.dockArea.Y
 				block.Lines = block.Lines[:min(len(block.Lines), s.dockArea.H)]

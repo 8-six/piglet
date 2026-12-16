@@ -16,7 +16,7 @@ func TestScrollClampsToTheContent(t *testing.T) {
 		v.Data.Runs = append(v.Data.Runs, Run{ID: fmt.Sprintf("run-%d", i)})
 	}
 
-	v.Render(style.Palette{}, 120, 12, -1)
+	v.Render(style.Palette{}, area(120, 12), -1)
 
 	v.Scroll(-5)
 
@@ -50,10 +50,10 @@ func TestMovingTheFocusScrollsItIntoView(t *testing.T) {
 		v.Data.Runs = append(v.Data.Runs, Run{ID: fmt.Sprintf("run-%d", i)})
 	}
 
-	v.Render(style.Palette{}, 120, 12, -1)
+	v.Render(style.Palette{}, area(120, 12), -1)
 	v.Key("\x1b[F")
 
-	block := v.Render(style.Palette{}, 120, 12, -1)
+	block := v.Render(style.Palette{}, area(120, 12), -1)
 
 	if got := plain(block); !strings.Contains(got, "explore") || v.Offset() == 0 {
 		t.Errorf("end focuses the last item and scrolls to it, offset %d\n%s", v.Offset(), got)
@@ -64,7 +64,7 @@ func TestDetailPageHasNoMouseTargets(t *testing.T) {
 	v := opened()
 	v.Key("\r")
 
-	if block := v.Render(style.Palette{}, 120, 40, -1); block.List != nil {
+	if block := v.Render(style.Palette{}, area(120, 40), -1); block.List != nil {
 		t.Errorf("a page is not a list: %+v", block.List)
 	}
 }
@@ -76,15 +76,15 @@ func TestFrameFitsWindowAndScrolls(t *testing.T) {
 			v.Data.Runs = append(v.Data.Runs, Run{ID: fmt.Sprintf("run-%d", i)})
 		}
 
-		_, want := dialog.Size(120, height)
-		block := v.Render(style.Palette{}, 120, height, -1)
+		_, want := dialog.Size(area(120, height))
+		block := v.Render(style.Palette{}, area(120, height), -1)
 
 		if len(block.Lines) != want {
 			t.Errorf("height %d: got %d rows", height, len(block.Lines))
 		}
 
 		v.Bottom()
-		bottom := v.Render(style.Palette{}, 120, height, -1)
+		bottom := v.Render(style.Palette{}, area(120, height), -1)
 
 		if len(bottom.Lines) != want || v.Offset() != v.Total()-v.Rows() {
 			t.Errorf("height %d: bottom has %d rows, offset %d of %d (view %d)",
@@ -101,10 +101,10 @@ func TestScrolledRowTargetAndHover(t *testing.T) {
 		v.Data.Runs = append(v.Data.Runs, Run{ID: fmt.Sprintf("bulk-%d", i)})
 	}
 
-	v.Render(palette, 140, 30, -1)
+	v.Render(palette, area(140, 30), -1)
 	v.Bottom()
 
-	block := v.Render(palette, 140, 30, -1)
+	block := v.Render(palette, area(140, 30), -1)
 	for i, id := range block.List.Rows {
 		if id == "" {
 			continue
@@ -116,7 +116,7 @@ func TestScrolledRowTargetAndHover(t *testing.T) {
 		}
 
 		row := block.List.Top + i
-		hovered := v.Render(palette, 140, 30, index)
+		hovered := v.Render(palette, area(140, 30), index)
 
 		if index != v.Cursor && hovered.Lines[row] == block.Lines[row] {
 			t.Errorf("target %s row %d did not change on hover", id, row)

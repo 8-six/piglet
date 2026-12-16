@@ -36,6 +36,7 @@ const (
 	paletteAgents        = "agents"
 	palettePruned        = "pruned"
 	paletteTodo          = "todos"
+	paletteSessions      = "sessions"
 	paletteSettings      = "settings"
 	paletteKeybinds      = "keybinds"
 )
@@ -59,7 +60,7 @@ func paletteList() []paletteCommand {
 		{ID: "switch-mode", Title: "Switch Mode", Send: "/agent"},
 		{ID: "undo", Title: "Undo", Send: "/undo"},
 		{ID: "redo", Title: "Redo", Send: "/redo"},
-		{ID: "sessions", Title: "Sessions", Bind: keybinds.BindSessions, Send: "/sessions"},
+		{ID: paletteSessions, Title: "Sessions", Bind: keybinds.BindSessions},
 		{ID: paletteSettings, Title: "Settings", Bind: keybinds.BindSettings},
 		{ID: paletteKeybinds, Title: "Keybinds", Bind: keybinds.BindKeybinds},
 		{ID: paletteTodo, Title: "To-Do List", Bind: keybinds.BindTodo},

@@ -15,10 +15,11 @@ const (
 	percent      = 100
 )
 
-// Size is a viewer overlay's width and height in a columns x rows screen: 80% of it, at most MaxViewerWidth wide.
-func Size(columns, rows int) (width, height int) {
-	width = min(columns, MaxViewerWidth, max(columns*viewerShare/percent, 1))
-	height = max(min(rows, viewerChrome+1), rows*viewerShare/percent)
+// Size is a viewer overlay's width and height in area: 80% of it, at most MaxViewerWidth wide and never wider than the
+// area's column.
+func Size(area Area) (width, height int) {
+	width = min(area.W, MaxViewerWidth, max(area.W*viewerShare/percent, 1))
+	height = max(min(area.Rows, viewerChrome+1), area.Rows*viewerShare/percent)
 
 	return width, height
 }

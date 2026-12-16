@@ -28,21 +28,39 @@ func isWorking(dock nodes) bool {
 }
 
 func (s *session) editorState() editor.State {
-	if isWorking(s.dock) {
+	ed, ok := editorNode(s.dock)
+	hasText, working := ok && ed.Text != "", isWorking(s.dock)
+
+	switch {
+	case working && hasText:
+		return editor.WorkingDrafting
+	case working:
 		return editor.Working
-	}
-
-	if ed, ok := editorNode(s.dock); ok && ed.Text != "" {
+	case hasText:
 		return editor.Drafting
+	default:
+		return editor.Ready
+	}
+}
+
+// capturingOverlay reports whether an extension overlay takes the keys from the dock. PiG then sends the whole dock
+// render, its footer lines included, as one Lines node in place of the editor and footer nodes.
+func (s *session) capturingOverlay() bool {
+	for _, e := range s.overlay {
+		if o, ok := e.node.(fe.Overlay); ok && !o.NonCapturing {
+			return true
+		}
 	}
 
-	return editor.Ready
+	return false
 }
 
 // dockView lays the dock's nodes out top to bottom in width cells. Lines after the editor are PiG's autocomplete list:
-// they come back apart as popup, to be drawn over the chat above the editor.
+// they come back apart as popup, to be drawn over the chat above the editor. While a capturing overlay shows, PiG's
+// Lines node is the whole dock with its footer and is not drawn as the dock.
 func (s *session) dockView(width int) (rows, popup []string) {
 	state := s.editorState()
+	capturing := s.capturingOverlay()
 	seenEditor := false
 
 	for _, e := range s.dock {
@@ -50,10 +68,17 @@ func (s *session) dockView(width int) (rows, popup []string) {
 		case fe.Editor:
 			from, to := s.sel.span(n.Text)
 			s.editorRow = len(rows)
-			opt := editor.Options{From: from, To: to, Blocks: s.live.cfg.ImageChips(), Hover: s.mouse.hoverBlock - 1}
+			opt := editor.Options{
+				From: from, To: to, Blocks: s.live.cfg.ImageChips(), Hover: s.mouse.hoverBlock - 1,
+				Starting: !n.Sendable && n.Text == "",
+			}
 			rows = append(rows, editor.ViewWith(s.palette, n, width, s.pick, state, opt)...)
 			seenEditor = true
 		case fe.Lines:
+			if capturing {
+				continue
+			}
+
 			if seenEditor {
 				popup = append(popup, n.Lines...)
 			} else {

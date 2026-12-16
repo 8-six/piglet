@@ -20,8 +20,10 @@ const (
 	thinkingCommand = "/thinking "
 	chooserID       = "pig-crush/choose"
 
-	keyEnter = "enter"
-	starFrom = 2 // cells from the overlay's left edge to the star: the border and the row's padding
+	keyEnter  = "enter"
+	keyEsc    = "esc"
+	keyCancel = "cancel"
+	starFrom  = 2 // cells from the overlay's left edge to the star: the border and the row's padding
 )
 
 // chooser is the overlay that lists the models or the thinking levels, opened from the sidebar.
@@ -155,7 +157,7 @@ func (s *session) chooserBlock() dialog.Block {
 	return s.modal.Choose(s.palette, chooserID, dialog.Choice{
 		Title: title, Rows: rows, Selected: min(s.choose.selected, len(rows)-1),
 		Filter: dialog.Input{Text: f.String(), Cursor: f.Cursor, Anchor: f.Anchor}, Hints: hints,
-	}, s.columns, s.rows)
+	}, s.dialogArea())
 }
 
 // overlayInput hands a key to the skill viewer or the model overlay, whichever is open.

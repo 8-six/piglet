@@ -24,7 +24,7 @@ func TestSelectorBlock(t *testing.T) {
 		},
 	}
 
-	block := modal.Selector(style.Palette{}, "selector.1", sel, 100, 40)
+	block := modal.Selector(style.Palette{}, "selector.1", sel, area(100, 40))
 	text := ansi.Strip(strings.Join(block.Lines, "\n"))
 
 	for _, want := range []string{"Select model ╱", "> so", "alpha", "sonnet", "✓ anthropic", "enter select"} {
@@ -47,7 +47,7 @@ func TestSelectorScrollsToSelection(t *testing.T) {
 	}
 
 	sel := fe.Selector{Title: "Pick", Items: items, Selected: items[30].ID}
-	text := ansi.Strip(strings.Join(modal.Selector(style.Palette{}, "s", sel, 100, 24).Lines, "\n"))
+	text := ansi.Strip(strings.Join(modal.Selector(style.Palette{}, "s", sel, area(100, 24)).Lines, "\n"))
 
 	if !strings.Contains(text, string(items[30].Label[len(items[30].Label)-1])) || strings.Contains(text, "A\n") {
 		t.Errorf("selected row not shown:\n%s", text)
@@ -60,7 +60,7 @@ func TestSelectorNotesAreCutToTheFrame(t *testing.T) {
 	sel := fe.Selector{
 		Title: "Pick", Description: strings.Repeat("long ", 40), Items: []fe.SelectorItem{{ID: "a", Label: "a"}},
 	}
-	block := modal.Selector(style.Palette{}, "s", sel, 100, 30)
+	block := modal.Selector(style.Palette{}, "s", sel, area(100, 30))
 
 	for _, line := range block.Lines {
 		if w := ansi.StringWidth(line); w != MaxWidth {

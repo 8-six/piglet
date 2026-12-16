@@ -85,7 +85,7 @@ func TestEnterOnAFileAsksForItsDiffAndEscGoesBackOnePage(t *testing.T) {
 
 	v.ShowDiff(f.Path, []string{"--- a/x", "+added", "-removed", " same"})
 
-	text := ansi.Strip(strings.Join(v.Render(style.Palette{}, 120, 40, -1).Lines, "\n"))
+	text := ansi.Strip(strings.Join(v.Render(style.Palette{}, area(120, 40), -1).Lines, "\n"))
 	for _, want := range []string{"+added", "parser_test.go", "esc back"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("diff page has no %q:\n%s", want, text)

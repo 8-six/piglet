@@ -50,8 +50,30 @@ func TestRedoAfterTypingDoesNothing(t *testing.T) {
 }
 
 func TestLegacyBytesStayWithPig(t *testing.T) {
-	s := &session{}
+	s := &session{dock: nodes{{id: "editor", node: fe.Editor{Text: "/pr"}}}}
+	s.env.Edit = func(fe.Edit) { t.Error("kitty ctrl+u made a frontend edit") }
+
 	if s.editAction("\x1a", fe.Editor{}) {
 		t.Error("the legacy ctrl+z byte was taken from PiG")
+	}
+
+	if s.editOrScroll("\x1b[117;5u") {
+		t.Error("kitty ctrl+u was taken from PiG")
+	}
+}
+
+func TestLegacyEscapeThenCtrlUCutsTheComposerLine(t *testing.T) {
+	var edits []fe.Edit
+
+	s := &session{dock: nodes{{id: "editor", node: fe.Editor{Text: "/pr", Cursor: 3}}}}
+	s.env.Edit = func(e fe.Edit) { edits = append(edits, e) }
+
+	if !s.editOrScroll("\x1b\x15") {
+		t.Fatal("legacy Escape then ctrl+u was left to PiG")
+	}
+
+	want := fe.Edit{From: 0, To: 3, Text: "", Cursor: 0, Len: 3}
+	if len(edits) != 1 || edits[0] != want {
+		t.Errorf("edits = %+v, want [%+v]", edits, want)
 	}
 }

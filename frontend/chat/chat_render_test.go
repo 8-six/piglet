@@ -22,6 +22,64 @@ func TestRenderStartsAtTheTopAndSkipsBanner(t *testing.T) {
 
 func user(text string) fe.Node { return fe.MarkdownText{Role: fe.RoleUser, Text: text} }
 
+func TestRenderShowsNoticesMountedAfterStartupOnAnEmptyChat(t *testing.T) {
+	var c Chat
+
+	c.Apply(fe.Op{Kind: fe.Insert, ID: "banner", Node: fe.Lines{Lines: []string{"logo"}}})
+	c.FinishStartup()
+	c.Apply(fe.Op{Kind: fe.Insert, ID: "session", Index: 1, Node: fe.Lines{Lines: []string{"Session Info"}}})
+
+	text := plain(c.Render(40, 20))
+	if !strings.Contains(text, "Session Info") || strings.Contains(text, "logo") {
+		t.Errorf("rows = %q, want the command output and not the banner", text)
+	}
+
+	if !c.Started() {
+		t.Error("a visible command output does not start the chat")
+	}
+
+	c.Apply(fe.Op{Kind: fe.Update, ID: "banner", Node: fe.Lines{Lines: []string{"new logo"}}})
+
+	if text = plain(c.Render(40, 20)); strings.Contains(text, "new logo") {
+		t.Errorf("an updated startup notice drew: %q", text)
+	}
+}
+
+func TestRenderSkipsTheBlankSpacerBeforeTheFirstMessage(t *testing.T) {
+	var c Chat
+
+	c.FinishStartup()
+	c.Apply(fe.Op{Kind: fe.Insert, ID: "spacer", Node: fe.Lines{Lines: []string{""}}})
+
+	if c.Started() {
+		t.Error("a blank line starts the chat")
+	}
+
+	c.Apply(fe.Op{Kind: fe.Insert, ID: "u", Index: 1, Node: user("hi")})
+
+	rows := c.Render(40, 20)
+	if !strings.Contains(rows[0], "User") || !strings.Contains(rows[1], "hi") {
+		t.Errorf("rows = %q, want the message at the top with no leading blank rows", plain(rows))
+	}
+}
+
+func TestRenderKeepsToastsOutUntilSomethingElseDraws(t *testing.T) {
+	var c Chat
+
+	c.FinishStartup()
+	c.Apply(fe.Op{Kind: fe.Insert, ID: "warn", Node: fe.Toast{Level: fe.ToastWarning, Text: "startup warning"}})
+
+	if text := plain(c.Render(40, 20)); strings.Contains(text, "startup warning") {
+		t.Errorf("a toast drew before any content: %q", text)
+	}
+
+	c.Apply(fe.Op{Kind: fe.Insert, ID: "u", Index: 1, Node: user("hi")})
+
+	if text := plain(c.Render(40, 20)); !strings.Contains(text, "startup warning") || !strings.Contains(text, "hi") {
+		t.Errorf("rows = %q, want the toast once the chat has content", text)
+	}
+}
+
 func TestRenderOfNoSizeIsNothing(t *testing.T) {
 	var c Chat
 

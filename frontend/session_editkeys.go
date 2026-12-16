@@ -90,10 +90,32 @@ func (s *session) noteUndo() {
 	}
 }
 
+// legacyEscapeCtrlU is what a legacy terminal sends when Escape is pressed right before ctrl+u: ESC and the control
+// byte 0x15 in one sequence, which PiG reads as alt+ctrl+u.
+const legacyEscapeCtrlU = "\x1b\x15"
+
+// escapeCtrlU carries out Escape then ctrl+u when a legacy terminal sends both keys in one sequence. Escape closes the
+// completion list and ctrl+u cuts the line to its start, so the composer is left empty.
+func (s *session) escapeCtrlU(input string, ed fe.Editor) bool {
+	if input != legacyEscapeCtrlU {
+		return false
+	}
+
+	base, field := s.composerField(ed)
+	field.Press(keys.Key{Name: keys.Text, Text: "u", Ctrl: true})
+	s.applyField(base, field)
+
+	return true
+}
+
 // editOrScroll gives a key to the frontend's editing keys, or to the chat's scroll keys: ctrl+home and ctrl+end scroll
 // the chat while the editor is empty and move the cursor otherwise.
 func (s *session) editOrScroll(input string) bool {
 	ed, hasEditor := editorNode(s.dock)
+
+	if hasEditor && s.escapeCtrlU(input, ed) {
+		return true
+	}
 
 	if key, ok := chat.DecodeKey(input); ok && (key == chat.KeyTop || key == chat.KeyBottom) &&
 		(!hasEditor || ed.Text == "") {

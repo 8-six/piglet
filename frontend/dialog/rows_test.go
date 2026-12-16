@@ -41,7 +41,7 @@ func TestHeaderHasNoClickTarget(t *testing.T) {
 
 	choice := Choice{Title: "Models", Rows: []Row{{Title: "Pinned", Header: true}, {Title: "Model"}}, Selected: 1}
 
-	block := modal.Choose(style.Palette{}, "models", choice, 80, 30)
+	block := modal.Choose(style.Palette{}, "models", choice, area(80, 30))
 	if block.List == nil || len(block.List.Rows) != 2 || block.List.Rows[0] != "" || block.List.Rows[1] != "1" {
 		t.Fatalf("hit = %+v", block.List)
 	}

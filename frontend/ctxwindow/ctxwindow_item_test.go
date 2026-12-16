@@ -47,7 +47,7 @@ func TestReadingPageShowsTheWholeTextAndEscReturns(t *testing.T) {
 		t.Fatal("ShowItem did not open the reading page")
 	}
 
-	out := plain(v.Render(style.Palette{}, 120, 40, -1))
+	out := plain(v.Render(style.Palette{}, area(120, 40), -1))
 	for _, want := range []string{"First", "line two of the full text"} {
 		if !strings.Contains(out, want) {
 			t.Errorf("reading page lacks %q:\n%s", want, out)
@@ -83,7 +83,7 @@ func TestClickItemFocusesOnlyOnThePreview(t *testing.T) {
 
 func TestPreviewItemsAreClickTargets(t *testing.T) {
 	v := previewView()
-	block := v.Render(style.Palette{}, 120, 40, -1)
+	block := v.Render(style.Palette{}, area(120, 40), -1)
 
 	if block.List == nil || !strings.Contains(strings.Join(block.List.Rows, ","), "1") {
 		t.Fatalf("preview hits = %+v, want a row per item line", block.List)

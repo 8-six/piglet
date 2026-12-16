@@ -32,6 +32,8 @@ type Input struct {
 	Card bool
 	// Dim paints the sidebar close to the background.
 	Dim bool
+	// Focused keeps the scrollbar visible while the sidebar has keyboard focus.
+	Focused bool
 }
 
 // Titles of the sections that fold.

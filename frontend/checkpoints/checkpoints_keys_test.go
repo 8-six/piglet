@@ -44,7 +44,7 @@ func TestRestoreOnAnOpenPageFollowsTheCheckpointKind(t *testing.T) {
 		t.Errorf("s on a restorable page = %v", act)
 	}
 
-	if text := plain(v.Render(style.Palette{}, 120, 40, -1)); !strings.Contains(text, "s restore") {
+	if text := plain(v.Render(style.Palette{}, area(120, 40), -1)); !strings.Contains(text, "s restore") {
 		t.Errorf("the page footer offers restore\n%s", text)
 	}
 
@@ -55,7 +55,7 @@ func TestRestoreOnAnOpenPageFollowsTheCheckpointKind(t *testing.T) {
 		t.Errorf("s on an undone page = %v", act)
 	}
 
-	text := plain(undone.Render(style.Palette{}, 120, 40, -1))
+	text := plain(undone.Render(style.Palette{}, area(120, 40), -1))
 
 	if strings.Contains(text, "s restore") || !strings.Contains(text, "u undo") {
 		t.Errorf("the undone page footer drops restore\n%s", text)
@@ -92,7 +92,7 @@ func TestEnterDrillsIntoTheFilesAndEscGoesBackOneLevel(t *testing.T) {
 		t.Fatalf("enter: %v %v detailed %v", act, taken, v.Detailed())
 	}
 
-	text := plain(v.Render(style.Palette{}, 120, 40, -1))
+	text := plain(v.Render(style.Palette{}, area(120, 40), -1))
 	wants := []string{"fix the parser", "parser.go", "modified", "parser_test.go", "created", "1.2 KiB", "esc back"}
 
 	for _, want := range wants {
@@ -112,7 +112,7 @@ func TestEnterDrillsIntoTheFilesAndEscGoesBackOneLevel(t *testing.T) {
 
 func TestKeysChooseAndAct(t *testing.T) {
 	v := opened(sample())
-	v.Render(style.Palette{}, 120, 40, -1)
+	v.Render(style.Palette{}, area(120, 40), -1)
 
 	v.Key("\x1b[B")
 
@@ -132,7 +132,7 @@ func TestKeysChooseAndAct(t *testing.T) {
 		t.Errorf("an undone checkpoint cannot be restored, got %v", act)
 	}
 
-	if text := plain(v.Render(style.Palette{}, 120, 40, -1)); strings.Contains(text, "s restore") {
+	if text := plain(v.Render(style.Palette{}, area(120, 40), -1)); strings.Contains(text, "s restore") {
 		t.Errorf("the footer drops restore on an undone row\n%s", text)
 	}
 }
