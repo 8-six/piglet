@@ -94,7 +94,7 @@ func todoBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
 				label = form
 			}
 
-			entries = append(entries, entry{1, mark(p, rowtext.TokenAccent, rowtext.GlyphCurrent, label)})
+			entries = append(entries, entry{1, mark(p, rowtext.TokenAccent, rowtext.GlyphRunning, label)})
 		default:
 			entries = append(entries, entry{2, mark(p, rowtext.TokenMuted, rowtext.GlyphPending, label)})
 		}
@@ -308,7 +308,7 @@ func glyph(status string) string {
 	case completed:
 		return rowtext.GlyphDone
 	case inProgress:
-		return rowtext.GlyphCurrent
+		return rowtext.GlyphRunning
 	default:
 		return rowtext.GlyphPending
 	}
