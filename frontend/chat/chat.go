@@ -1889,12 +1889,12 @@ func (c *Chat) turnText(text fe.MarkdownText, width int, header string) []string
 		return c.userLines(text.Text, width)
 	}
 
-	body := c.assistantBody(text.Text, width)
+	body := c.assistantBody(text.Text, width) // already behind the assistant bar
 	if header == "" {
 		return body
 	}
 
-	return block(header, body, c.assistantBar()+" ")
+	return append([]string{header}, body...)
 }
 
 // turnFooter is `◇ model via provider in <dur> · <tok/s> · in <n> · out <n> · cache <pct>`, drawn after the last

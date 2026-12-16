@@ -126,7 +126,7 @@ func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog
 func (v *View) titleInfo(palette style.Palette) string {
 	info := " " + palette.Fg(style.FgMostSubtle, Title(v.Data.Provider))
 	if v.Data.Plan != "" {
-		info += " " + palette.Fg(style.Separator, style.Bullet) + " " + palette.Fg(style.FgBase, v.Data.Plan)
+		info += " " + palette.Fg(style.Separator, style.DetailSeparator) + " " + palette.Fg(style.FgBase, v.Data.Plan)
 	}
 
 	return info
