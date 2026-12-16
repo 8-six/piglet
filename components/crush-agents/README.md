@@ -13,14 +13,31 @@ The Package builds against [`crush-shared`](../crush-shared/README.md), which si
 ## Agents and modes
 
 `crush-agents` descends from pigpen's `pig-agents` (same author, copied and restructured; pigpen keeps its own copy). It
-keeps agent modes (Markdown files with frontmatter; the built-in `plan`, `general` and `explore` are embedded as `.mode`
-files), subagent runs as child sessions behind the `agent` tool, with `run`, `status`, `steer` and `stop` actions,
-permission rules with the shared glob matcher, optional copy-on-write worktrees, `@` mentions and the mode cycle key.
-The silent commands are `/agent [name]`, `/agent-stop <id>`, `/agent-clean` and `/agent-reload`; the lists are the
-Agents overlay (`ctrl+shift+a`, the sidebar's Agents rows, or `ctrl+p`). Its options are the "Agents" page of
-`/settings`, stored in `<agent dir>/pig-crush/agents.json`. Legacy agent tool names map to their corresponding actions
-in permission rules. Child reports are framed as untrusted data, and run IDs include a session-specific prefix to avoid
-collisions after restart. `crush-agents` also owns the single permission gate.
+keeps agent modes (Markdown files with frontmatter; the built-in ones are embedded as `.mode` files, see below),
+subagent runs as child sessions behind the `agent` tool, with `run`, `status`, `steer` and `stop` actions, permission
+rules with the shared glob matcher, optional copy-on-write worktrees, `@` mentions and the mode cycle key. The silent
+commands are `/agent [name]`, `/agent-stop <id>`, `/agent-clean` and `/agent-reload`; the lists are the Agents overlay
+(`ctrl+shift+a`, the sidebar's Agents rows, or `ctrl+p`). Its options are the "Agents" page of `/settings`, stored in
+`<agent dir>/pig-crush/agents.json`. Legacy agent tool names map to their corresponding actions in permission rules.
+Child reports are framed as untrusted data, and run IDs include a session-specific prefix to avoid collisions after
+restart. `crush-agents` also owns the single permission gate.
+
+## Built-in modes
+
+Modes are only a prompt, a tool list and permission rules, so they add no tool. A file of the same name in
+`<agent dir>/agents/`, `.agents/agents/` or `.pi/agents/` replaces one, and `disable: true` hides it.
+
+| Mode          | Role     | Use                                                                                                |
+| ------------- | -------- | -------------------------------------------------------------------------------------------------- |
+| `plan`        | primary  | plan without changing files: edits are denied and commands need approval                           |
+| `investigate` | primary  | one hard problem: reproduce, narrow down, prove the cause, fix with a test                         |
+| `orchestrate` | primary  | split the work across subagents run in parallel, check their reports, decide                       |
+| `explore`     | subagent | fast read-only search that answers with paths and excerpts                                         |
+| `general`     | subagent | multi-step work with every tool; the default `subagent_type`                                       |
+| `research`    | subagent | a question across code, docs and the web, answered with sources; edits are denied                  |
+| `review`      | subagent | read-only review of a diff, branch or files; only read-only git commands (status, diff, log, show) |
+
+The mode key (`alt+a` by default) cycles default, `plan`, then the other primary modes, so one press still toggles plan.
 
 ## Permissions
 

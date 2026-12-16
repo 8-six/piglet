@@ -5,6 +5,7 @@ package primary
 import (
 	"errors"
 	"fmt"
+	"slices"
 	"sync"
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
@@ -176,13 +177,23 @@ func SelectTools(all, base, allow, deny []string) []string {
 	return out
 }
 
-// Cycle returns the name after current in the order Default, then each primary mode, wrapping around.
+// Plan is the read-only planning mode. The cycle puts it right after Default, so one key press toggles into it.
+const Plan = "plan"
+
+// Cycle returns the name after current in the order Default, Plan when it exists, then each other primary mode,
+// wrapping around.
 func Cycle(primaries []mode.Mode, current string) string {
 	order := make([]string, 1, 1+len(primaries))
 	order[0] = Default
 
+	if i := slices.IndexFunc(primaries, func(m mode.Mode) bool { return mode.Key(m.Name) == Plan }); i >= 0 {
+		order = append(order, primaries[i].Name)
+	}
+
 	for _, m := range primaries {
-		order = append(order, m.Name)
+		if mode.Key(m.Name) != Plan {
+			order = append(order, m.Name)
+		}
 	}
 
 	for i, name := range order {
