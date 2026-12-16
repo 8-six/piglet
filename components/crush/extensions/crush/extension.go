@@ -444,7 +444,9 @@ func overlayCommand(live *state, title string) sdk.CommandFunc {
 
 		live.write(ctx)
 
-		return openReport(ctx, title, cards.Painter(ctx))
+		p := cards.Painter(ctx)
+
+		return openReport(ctx, title, p, overlayRows(p, gather(ctx, live), title))
 	}
 }
 
@@ -470,7 +472,9 @@ func sessionsCommand(ctx sdk.Context, args string) error {
 			return sessionsNotice(ctx)
 		}
 
-		return openReport(ctx, sessionsTitle, cards.Painter(ctx))
+		p := cards.Painter(ctx)
+
+		return openReport(ctx, sessionsTitle, p, sessionListRows(ctx, p))
 	}
 
 	return sessionsSubcommand(ctx, trimmed)
@@ -700,10 +704,25 @@ func sessionsNotice(ctx sdk.Context) error {
 		return fmt.Errorf("list sessions: %w", err)
 	}
 
-	labels, _ := sessionChoices(infos, currentSessionPath(ctx), time.Now())
+	labels := sessionChoices(infos, currentSessionPath(ctx), time.Now())
 	ctx.Notify("Sessions:\n"+strings.Join(labels, "\n"), "info")
 
 	return nil
+}
+
+// sessionListRows lists the workspace's sessions for the report screen, with how to switch; one row with the error when
+// PiG cannot list them.
+func sessionListRows(ctx sdk.Context, p rowtext.Paint) []string {
+	infos, err := sdk.SessionManagerList(ctx, ctx.Cwd(), nil, nil)
+	if err != nil {
+		return []string{p.Do(rowtext.TokenMuted, "Cannot list sessions: "+err.Error())}
+	}
+
+	labels := sessionChoices(infos, currentSessionPath(ctx), time.Now())
+
+	hint := "/sessions switch <id> switches, /sessions rename <id> <name> renames."
+
+	return append(labels, "", p.Do(rowtext.TokenDim, hint))
 }
 
 // currentSessionPath is the current session file, "" when unknown.
@@ -716,12 +735,13 @@ func currentSessionPath(ctx sdk.Context) string {
 	return *file
 }
 
-// sessionChoices are the picker's labels, newest session first, and the session file of each label.
-func sessionChoices(infos []sdk.SessionInfo, current string, now time.Time) (labels []string, paths map[string]string) {
+// sessionChoices are the sessions' labels, newest session first: a mark on the current one, the title, the age and
+// the id /sessions switch takes.
+func sessionChoices(infos []sdk.SessionInfo, current string, now time.Time) []string {
 	sorted := slices.Clone(infos)
 	slices.SortStableFunc(sorted, func(a, b sdk.SessionInfo) int { return b.Modified.Compare(a.Modified) })
 
-	paths = map[string]string{}
+	labels := make([]string, 0, len(sorted))
 
 	for _, info := range sorted {
 		name := ""
@@ -734,16 +754,10 @@ func sessionChoices(infos []sdk.SessionInfo, current string, now time.Time) (lab
 			mark = rowtext.GlyphOn + " "
 		}
 
-		label := mark + sessionTitle(name, info.FirstMessage) + "  " + rowtext.Age(now, info.Modified)
-		for n := 2; paths[label] != ""; n++ {
-			label = fmt.Sprintf("%s (%d)", label, n)
-		}
-
-		labels = append(labels, label)
-		paths[label] = info.Path
+		labels = append(labels, mark+sessionTitle(name, info.FirstMessage)+"  "+rowtext.Age(now, info.Modified)+"  "+info.ID)
 	}
 
-	return labels, paths
+	return labels
 }
 
 // sessionTitle is the session's name, else the first line of its first message.
@@ -2384,22 +2398,55 @@ const (
 	rpcMode     = "rpc" // no frontend draws an extension overlay in this mode
 )
 
-// reportScreen is the extension's report overlay: the frontend replaces it with its own viewer and reads only its title
-// row and the "esc close" marker to know which screen opened.
+// reportScreen is the extension's report overlay. The frontend replaces it with its own viewer and reads only its
+// title row and the "esc close" marker of its last row to know which screen opened; plain PiG draws it as it is, so
+// the rows scroll here.
 type reportScreen struct {
-	title string
-	p     rowtext.Paint
+	title  string
+	p      rowtext.Paint
+	rows   []string // the report, drawn at screenWidth; a hint for the screens only the frontend has
+	offset int      // first row shown
 }
 
-// Render draws the title row, a blank row and the close marker the frontend looks for.
+// screenRows is how many report rows the overlay shows at once.
+const screenRows = 24
+
+// Render draws the title row, a page of rows and the hint row that ends with the close marker.
 func (r *reportScreen) Render(int) []string {
-	return []string{r.p.Do(rowtext.TokenAccent, r.title), "", r.p.Do(rowtext.TokenDim, "esc close")}
+	out := []string{r.p.Do(rowtext.TokenAccent, r.title), ""}
+
+	end := min(r.offset+screenRows, len(r.rows))
+	out = append(out, r.rows[r.offset:end]...)
+
+	hint := "esc close"
+	if len(r.rows) > screenRows {
+		hint = fmt.Sprintf("%d-%d of %d %s ↑/↓ scroll %s esc close", r.offset+1, end, len(r.rows),
+			rowtext.GlyphSeparator, rowtext.GlyphSeparator)
+	}
+
+	if len(r.rows) > 0 {
+		out = append(out, "")
+	}
+
+	return append(out, r.p.Do(rowtext.TokenDim, hint))
 }
 
-// HandleInput closes the overlay on escape, enter or q.
+// HandleInput scrolls the rows, and closes the overlay on escape, enter or q.
 func (r *reportScreen) HandleInput(data string) (sdk.RemoteComponentResult, error) {
-	if tui.MatchesKey(data, tui.Key.Escape) || tui.MatchesKey(data, tui.Key.Enter) || data == "q" {
+	last := max(len(r.rows)-screenRows, 0)
+
+	switch {
+	case tui.MatchesKey(data, tui.Key.Escape) || tui.MatchesKey(data, tui.Key.Enter) || data == "q":
 		return sdk.RemoteComponentResult{Done: true}, nil
+	case tui.MatchesKey(data, tui.Key.Up) || data == "k":
+		r.offset = max(r.offset-1, 0)
+	case tui.MatchesKey(data, tui.Key.Down) || data == "j":
+		r.offset = min(r.offset+1, last)
+	case tui.MatchesKey(data, tui.Key.PageUp):
+		r.offset = max(r.offset-screenRows, 0)
+	case tui.MatchesKey(data, tui.Key.PageDown) || data == " ":
+		r.offset = min(r.offset+screenRows, last)
+	default: // any other key does nothing
 	}
 
 	return sdk.RemoteComponentResult{}, nil
@@ -2414,9 +2461,23 @@ func (r *reportScreen) HandleMouse(event sdk.MouseEvent) (sdk.RemoteComponentRes
 	return sdk.RemoteComponentResult{}, nil
 }
 
-// openReport opens the report overlay for title; the frontend takes it over and draws the screen.
-func openReport(ctx sdk.Context, title string, p rowtext.Paint) error {
-	_, err := ctx.Custom(&reportScreen{title: title, p: p}, sdk.RemoteOverlayOptions{
+// overlayRows are the rows plain PiG shows for a screen the frontend draws as a list: the plan usage for Quota, else a
+// hint, since the list itself lives in the frontend.
+func overlayRows(p rowtext.Paint, r report, title string) []string {
+	if title == "Quota" {
+		if rows := quotaRows(p, r, screenWidth); len(rows) > 0 {
+			return rows[1:] // drop the blank row quotaRows puts before its heading
+		}
+
+		return []string{p.Do(rowtext.TokenMuted, "No plan usage from this provider yet.")}
+	}
+
+	return []string{p.Do(rowtext.TokenMuted, "This list opens in the pig-crush frontend.")}
+}
+
+// openReport opens the report overlay for title with its rows; the frontend takes it over and draws its own screen.
+func openReport(ctx sdk.Context, title string, p rowtext.Paint, rows []string) error {
+	_, err := ctx.Custom(&reportScreen{title: title, p: p, rows: rows}, sdk.RemoteOverlayOptions{
 		Overlay:        true,
 		OverlayOptions: &sdk.OverlayOptions{Width: sdk.OverlayCells(screenWidth + borderCells), Anchor: "center"},
 	})
@@ -2446,7 +2507,7 @@ func screenCommand(live *state, title string, rows func(rowtext.Paint, report, i
 
 		live.write(ctx)
 
-		return openReport(ctx, title, p)
+		return openReport(ctx, title, p, rows(p, gather(ctx, live), screenWidth))
 	}
 }
 
@@ -2464,7 +2525,7 @@ func promptsCommand(live *state) sdk.CommandFunc {
 
 		live.write(ctx)
 
-		return openReport(ctx, "Prompts", p)
+		return openReport(ctx, "Prompts", p, promptRows(p, gather(ctx, live).Prompt.text, screenWidth))
 	}
 }
 
