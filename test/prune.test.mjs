@@ -1,4 +1,4 @@
-// Prune e2e: drives the built pig-crush binary in tmux; the faux provider calls crush_compress with `Run: ext tool`.
+// Prune e2e: drives the built pig-crush binary in tmux; the faux provider calls compressor with `Run: ext tool`.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { execFileSync } from 'node:child_process';
@@ -34,7 +34,7 @@ function start(width, height, flags = '') {
     `env ${exports} '${binary}' ${flags} --model test-faux/faux-1`);
 }
 
-const compress = (ids, summary) => `Run: ext tool crush_compress ${JSON.stringify({ tool_call_ids: ids, summary })}`;
+const compress = (ids, summary) => `Run: ext tool compressor ${JSON.stringify({ tool_call_ids: ids, summary })}`;
 const readFile = (path) => `Run: ext tool read ${JSON.stringify({ path })}`;
 const projectFile = () => join(dir, 'work', '.pi', 'crush-cache-aware-prune.json');
 
@@ -112,9 +112,9 @@ describe('prune', () => {
   it('draws a compress call as a compact block with its summary', async () => {
     const prompt = compress(['call_test_faux_1', 'call_test_faux_2'], 'kept the paths');
     type(prompt);
-    await until('the compress prompt', () => screen().includes('Run: ext tool crush_compress') && screen().includes('kept the paths'));
+    await until('the compress prompt', () => screen().includes('Run: ext tool compressor') && screen().includes('kept the paths'));
     enter();
-    await until('the prompt to be submitted', () => !rows().some((row) => row.includes('> Run: ext tool crush_compress')));
+    await until('the prompt to be submitted', () => !rows().some((row) => row.includes('> Run: ext tool compressor')));
     await until('the summary', () => screen().includes('kept the paths'), 30_000);
     await until('the result', () => screen().includes('Compressed the output of 2 tool call(s)'), 30_000);
     assert.ok(!screen().includes('tool_call_ids=['), 'the raw argument line is gone');

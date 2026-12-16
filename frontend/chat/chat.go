@@ -1191,7 +1191,7 @@ const (
 	toolWrite = "write"
 
 	// toolCompress is the crush-cache-aware-prune tool that replaces earlier tool outputs with a summary.
-	toolCompress = "crush_compress"
+	toolCompress = "compressor"
 )
 
 // summary is the parts of a compact header after the tool's name.

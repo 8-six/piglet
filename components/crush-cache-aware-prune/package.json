@@ -1,7 +1,7 @@
 {
   "name": "@8-six/crush-cache-aware-prune",
   "version": "0.1.0",
-  "description": "Replaces stale tool output only when that costs no prompt-cache rebuild, plus the optional crush_compress tool.",
+  "description": "Replaces stale tool output only when that costs no prompt-cache rebuild, plus the optional compressor tool.",
   "keywords": [
     "pig-package",
     "pig-crush",

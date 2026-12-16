@@ -14,19 +14,19 @@ Go module in `extensions/<name>/`), so each one also installs on its own with `p
 Piglets under `piglets/` and stages them before a build, because PiG refuses a `local:` path that leaves the Piglet's
 folder; this repository has one Piglet, so `piglet.yaml` stays at the root and needs no staging.
 
-| Package                                                                   | Tools            | What it adds                                                                                         |
-| ------------------------------------------------------------------------- | ---------------- | ---------------------------------------------------------------------------------------------------- |
-| [`crush`](components/crush/README.md)                                     | none             | Crush tool cards, the live file the frontend reads, the context and cost reports, the settings relay |
-| [`crush-agents`](components/crush-agents/README.md)                       | `agent`          | agent modes, subagents, worktrees and the single permission gate                                     |
-| [`crush-ask`](components/crush-ask/README.md)                             | `ask`            | structured questions in a docked panel                                                               |
-| [`crush-base24`](components/crush-base24/README.md)                       | none             | the Base24 themes                                                                                    |
-| [`crush-bg-tasks`](components/crush-bg-tasks/README.md)                   | `bash`           | background bash jobs and `/bg`                                                                       |
-| [`crush-cache-aware-prune`](components/crush-cache-aware-prune/README.md) | `crush_compress` | cache-aware pruning of stale tool output                                                             |
-| [`crush-checkpoints`](components/crush-checkpoints/README.md)             | none             | undo, redo and restore of edited files                                                               |
-| [`crush-goal`](components/crush-goal/README.md)                           | `goal`           | `/goal` with turn and token budgets                                                                  |
-| [`crush-provider-claude`](components/crush-provider-claude/README.md)     | none             | the `claude` provider through Claude Code                                                            |
-| [`crush-quota`](components/crush-quota/README.md)                         | none             | plan usage from the providers' usage endpoints                                                       |
-| [`crush-todo`](components/crush-todo/README.md)                           | `todo`           | the to-do list                                                                                       |
+| Package                                                                   | Tools        | What it adds                                                                                         |
+| ------------------------------------------------------------------------- | ------------ | ---------------------------------------------------------------------------------------------------- |
+| [`crush`](components/crush/README.md)                                     | none         | Crush tool cards, the live file the frontend reads, the context and cost reports, the settings relay |
+| [`crush-agents`](components/crush-agents/README.md)                       | `agent`      | agent modes, subagents, worktrees and the single permission gate                                     |
+| [`crush-ask`](components/crush-ask/README.md)                             | `ask`        | structured questions in a docked panel                                                               |
+| [`crush-base24`](components/crush-base24/README.md)                       | none         | the Base24 themes                                                                                    |
+| [`crush-bg-tasks`](components/crush-bg-tasks/README.md)                   | `bash`       | background bash jobs and `/bg`                                                                       |
+| [`crush-cache-aware-prune`](components/crush-cache-aware-prune/README.md) | `compressor` | cache-aware pruning of stale tool output                                                             |
+| [`crush-checkpoints`](components/crush-checkpoints/README.md)             | none         | undo, redo and restore of edited files                                                               |
+| [`crush-goal`](components/crush-goal/README.md)                           | `goal`       | `/goal` with turn and token budgets                                                                  |
+| [`crush-provider-claude`](components/crush-provider-claude/README.md)     | none         | the `claude` provider through Claude Code                                                            |
+| [`crush-quota`](components/crush-quota/README.md)                         | none         | plan usage from the providers' usage endpoints                                                       |
+| [`crush-todo`](components/crush-todo/README.md)                           | `todo`       | the to-do list                                                                                       |
 
 [`crush-shared`](components/crush-shared/README.md) is a Go library, not an extension: the helpers the extensions share
 (row text, Crush cards, the settings page and its announcer, typed reads of loose JSON values, and the test host).

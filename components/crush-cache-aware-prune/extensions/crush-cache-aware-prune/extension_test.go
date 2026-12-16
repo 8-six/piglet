@@ -23,7 +23,7 @@ func TestCompressToolDescriptionAndSchema(t *testing.T) {
 		t.Fatalf("definition = %+v", def)
 	}
 
-	for _, want := range []string{"crush_compress", "summary", "queue", "protected", "Paths", "line numbers"} {
+	for _, want := range []string{"compressor", "summary", "queue", "protected", "Paths", "line numbers"} {
 		if !strings.Contains(strings.ToLower(def.Description), strings.ToLower(want)) {
 			t.Errorf("description missing %q", want)
 		}
