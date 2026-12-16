@@ -2508,7 +2508,7 @@ func todoRows(p rowtext.Paint, todos []todoItem) []string {
 				text = item.ActiveForm
 			}
 
-			rows = append(rows, p.Do(rowtext.TokenAccent, rowtext.GlyphCurrent)+" "+p.Do(rowtext.TokenText, text))
+			rows = append(rows, p.Do(rowtext.TokenAccent, rowtext.GlyphRunning)+" "+p.Do(rowtext.TokenText, text))
 		default:
 			rows = append(rows, p.Do(rowtext.TokenMuted, rowtext.GlyphPending)+" "+p.Do(rowtext.TokenText, item.Content))
 		}

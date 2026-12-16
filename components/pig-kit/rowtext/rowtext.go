@@ -80,8 +80,9 @@ func Plural(n int, word string) string {
 // cannot import the frontend, so it keeps its own copy of the tokens it uses.
 const (
 	GlyphDone      = "✓" // a finished to-do item or check
-	GlyphCurrent   = "→" // the to-do item in progress
-	GlyphPending   = "•" // a to-do item not started
+	GlyphCurrent   = "→" // the current item: a chosen answer, the task a to-do header names
+	GlyphRunning   = "⋯" // the to-do item in progress
+	GlyphPending   = "○" // a to-do item not started
 	GlyphOn        = "●" // a status dot that is on: an active tool, the current session, a context bucket
 	GlyphOff       = "○" // a status dot that is off
 	GlyphModel     = "◇" // the model in a report header
