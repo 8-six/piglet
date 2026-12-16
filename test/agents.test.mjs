@@ -197,7 +197,7 @@ describe('agents (the extension)', () => {
     await until('the report', () => liveFiles().length === 1 && liveState().agents?.modes?.length >= 3, 60_000);
     const report = liveState().agents;
     assert.equal(report.mode, 'default');
-    assert.deepEqual(report.modes.map((mode) => mode.name).sort(), ['explore', 'general', 'plan']);
+    assert.deepEqual(report.modes.map((mode) => mode.name).sort(), ['explore', 'general', 'investigate', 'orchestrate', 'plan', 'research', 'review']);
     assert.equal(report.maxConcurrent, 4);
     const tabs = liveState().settingsTabs ?? [];
     const permissions = tabs.find((tab) => tab.id === 'crush-permissions');
