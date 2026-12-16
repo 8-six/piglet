@@ -446,7 +446,11 @@ func overlayCommand(live *state, title string) sdk.CommandFunc {
 
 		p := cards.Painter(ctx)
 
-		return openReport(ctx, title, p, overlayRows(p, gather(ctx, live), title))
+		live.mu.Lock()
+		todos := slices.Clone(live.todos)
+		live.mu.Unlock()
+
+		return openReport(ctx, title, p, overlayRows(p, gather(ctx, live), title, todos))
 	}
 }
 
@@ -1506,7 +1510,7 @@ func Extension() *sdk.Extension {
 	e.Command("cost", "Session tokens and cost by kind", screenCommand(live, "Cost", costRows))
 	e.Command("quota", "The provider's plan usage and quota", overlayCommand(live, "Quota"))
 	e.Command("agents", "Primary modes and subagent runs", overlayCommand(live, "Agents"))
-	e.Command("todo", "The to-do list", overlayCommand(live, "To-Do"))
+	e.Command("todo", "The to-do list", overlayCommand(live, todoTitle))
 	e.Command("pruned", "Pruned tool output available to restore", overlayCommand(live, "Pruned Results"))
 
 	for key, shortcut := range overlayShortcuts {
@@ -2463,7 +2467,11 @@ func (r *reportScreen) HandleMouse(event sdk.MouseEvent) (sdk.RemoteComponentRes
 
 // overlayRows are the rows plain PiG shows for a screen the frontend draws as a list: the plan usage for Quota, else a
 // hint, since the list itself lives in the frontend.
-func overlayRows(p rowtext.Paint, r report, title string) []string {
+func overlayRows(p rowtext.Paint, r report, title string, todos []todoItem) []string {
+	if title == todoTitle {
+		return todoRows(p, todos)
+	}
+
 	if title == "Quota" {
 		if rows := quotaRows(p, r, screenWidth); len(rows) > 0 {
 			return rows[1:] // drop the blank row quotaRows puts before its heading
@@ -2472,7 +2480,41 @@ func overlayRows(p rowtext.Paint, r report, title string) []string {
 		return []string{p.Do(rowtext.TokenMuted, "No plan usage from this provider yet.")}
 	}
 
-	return []string{p.Do(rowtext.TokenMuted, "This list opens in the truffle frontend.")}
+	return []string{p.Do(rowtext.TokenMuted, "This list opens in the Truffle frontend.")}
+}
+
+const todoTitle = "To-Do"
+
+// todoRows is the to-do list as plain rows: a glyph for the status, then the item, the one in progress by its active
+// form.
+func todoRows(p rowtext.Paint, todos []todoItem) []string {
+	if len(todos) == 0 {
+		return []string{p.Do(rowtext.TokenMuted, "No to-dos yet.")}
+	}
+
+	width := screenWidth - utf8.RuneCountInString(rowtext.GlyphPending+" ")
+
+	rows := make([]string, 0, len(todos))
+	for _, item := range todos {
+		item.Content = rowtext.Cut(item.Content, width)
+		item.ActiveForm = rowtext.Cut(item.ActiveForm, width)
+
+		switch item.Status {
+		case "completed":
+			rows = append(rows, p.Do(rowtext.TokenSuccess, rowtext.GlyphDone)+" "+p.Do(rowtext.TokenMuted, item.Content))
+		case "in_progress":
+			text := item.Content
+			if item.ActiveForm != "" {
+				text = item.ActiveForm
+			}
+
+			rows = append(rows, p.Do(rowtext.TokenAccent, rowtext.GlyphCurrent)+" "+p.Do(rowtext.TokenText, text))
+		default:
+			rows = append(rows, p.Do(rowtext.TokenMuted, rowtext.GlyphPending)+" "+p.Do(rowtext.TokenText, item.Content))
+		}
+	}
+
+	return rows
 }
 
 // openReport opens the report overlay for title with its rows; the frontend takes it over and draws its own screen.
