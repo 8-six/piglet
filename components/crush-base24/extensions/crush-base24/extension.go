@@ -305,7 +305,7 @@ const (
 
 // applyConfigured selects the configured Base24 theme.
 func applyConfigured(ctx sdk.Context) {
-	name := configuredTheme()
+	name := configuredTheme(ctx)
 	if name == "" {
 		return
 	}
@@ -319,27 +319,19 @@ func applyConfigured(ctx sdk.Context) {
 	}
 }
 
-// configuredTheme is the global theme setting when it names one of this extension's themes, else "".
-func configuredTheme() string {
-	agentDir, err := sdk.AgentDir()
+// configuredTheme is the effective theme setting when it names one of this extension's themes, else "".
+func configuredTheme(ctx sdk.Context) string {
+	settings, err := ctx.GetSettings()
 	if err != nil {
 		return ""
 	}
 
-	data, err := os.ReadFile(filepath.Join(agentDir, "settings.json")) //nolint:gosec // PiG's settings file
-	if err != nil {
+	theme, _ := settings["theme"].(string)
+	if !strings.HasPrefix(theme, Prefix) {
 		return ""
 	}
 
-	var settings struct {
-		Theme string `json:"theme"`
-	}
-
-	if json.Unmarshal(data, &settings) != nil || !strings.HasPrefix(settings.Theme, Prefix) {
-		return ""
-	}
-
-	return settings.Theme
+	return theme
 }
 
 // Dir is where the theme files and the index are written: <agentDir>/pig-crush/themes, which both this extension and
