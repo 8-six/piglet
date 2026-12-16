@@ -11,7 +11,7 @@ set script-interpreter := ['bash', '-euo', 'pipefail']
 pig := require('pig')
 out := justfile_directory() / 'dist/pig-crush'
 golangci_config := justfile_directory() / '.golangci.yml'
-modules := `ls -d components/*/extensions/*/ components/crush-shared/ frontend/ | tr '\n' ' '`
+modules := `ls -d components/*/extensions/*/ components/crush-kit/ frontend/ | tr '\n' ' '`
 markdown := `git ls-files --cached --others --exclude-standard '*.md' | while read -r file; do [ -e "$file" ] && echo "$file"; done | tr '\n' ' '`
 
 # Build the Binary into dist/pig-crush

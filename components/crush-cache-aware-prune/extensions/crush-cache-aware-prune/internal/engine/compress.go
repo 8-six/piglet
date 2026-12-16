@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/8-six/pig-crush/extensions/crush-shared/value"
+	"github.com/8-six/pig-crush/extensions/crush-kit/value"
 )
 
 // CompressTool is the optional tool that replaces earlier outputs with the model's summary.

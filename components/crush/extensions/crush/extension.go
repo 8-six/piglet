@@ -27,10 +27,10 @@ import (
 	"unicode/utf16"
 	"unicode/utf8"
 
-	"github.com/8-six/pig-crush/extensions/crush-shared/cards"
-	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
-	"github.com/8-six/pig-crush/extensions/crush-shared/settingspage"
-	"github.com/8-six/pig-crush/extensions/crush-shared/value"
+	"github.com/8-six/pig-crush/extensions/crush-kit/cards"
+	"github.com/8-six/pig-crush/extensions/crush-kit/rowtext"
+	"github.com/8-six/pig-crush/extensions/crush-kit/settingspage"
+	"github.com/8-six/pig-crush/extensions/crush-kit/value"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/PiG/extensions/sdk/tui"
 

@@ -9,9 +9,9 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/8-six/pig-crush/extensions/crush-shared/cards"
-	"github.com/8-six/pig-crush/extensions/crush-shared/rowtext"
-	"github.com/8-six/pig-crush/extensions/crush-shared/value"
+	"github.com/8-six/pig-crush/extensions/crush-kit/cards"
+	"github.com/8-six/pig-crush/extensions/crush-kit/rowtext"
+	"github.com/8-six/pig-crush/extensions/crush-kit/value"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 

@@ -19,7 +19,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/8-six/pig-crush/extensions/crush-shared/value"
+	"github.com/8-six/pig-crush/extensions/crush-kit/value"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/pig-crush/extensions/crush-agents/internal/mode"

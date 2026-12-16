@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/8-six/pig-crush/extensions/crush-shared/value"
+	"github.com/8-six/pig-crush/extensions/crush-kit/value"
 )
 
 // State is one process's pruning state; a session change resets it.

@@ -30,6 +30,6 @@
     ]
   },
   "dependencies": {
-    "@8-six/crush-shared": "0.1.0"
+    "@8-six/crush-kit": "0.1.0"
   }
 }
