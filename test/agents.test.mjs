@@ -213,4 +213,16 @@ describe('agents (the extension)', () => {
     await until('the sidebar section', () => screen().includes('Mode  plan'), 30_000);
     assert.ok(!screen().includes('╭'), `nothing opened\n${screen()}`);
   });
+
+  it('switches to the next mode on shift+tab and keeps the draft', async () => {
+    start(140, 50);
+    await until('the editor', () => rows().some((row) => / > Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+    await until('default mode at startup', () => screen().includes('Mode  default'), 60_000);
+    tmux('send-keys', '-t', session, '-l', 'draft');
+    tmux('send-keys', '-t', session, 'BTab');
+    await until('plan', () => screen().includes('Mode  plan'), 30_000);
+    tmux('send-keys', '-t', session, '-l', '\x1b[9;2u'); // shift+tab in the kitty form
+    await until('investigate', () => screen().includes('Mode  investigate'), 30_000);
+    assert.ok(rows().some((row) => row.includes('> draft')), `the draft is kept\n${screen()}`);
+  });
 });

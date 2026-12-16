@@ -946,7 +946,7 @@ func (c *Chat) welcome(width int) []string {
 
 	hint := cwd + " " + style.DetailSeparator + " ctrl+p commands " + style.DetailSeparator +
 		" / commands " + style.DetailSeparator + " ? keys"
-	lines := states.Empty(c.palette, "PiG", hint, max(1, min(width-messagePad, maxText)))
+	lines := states.Empty(c.palette, "Truffle", hint, max(1, min(width-messagePad, maxText)))
 
 	return prefixed(lines, strings.Repeat(" ", messagePad))
 }

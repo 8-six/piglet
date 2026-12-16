@@ -51,12 +51,12 @@ const sidebarRows = (columns) => rows().map((row) => row.slice(columns - 40));
 describe('sidebar', () => {
   afterEach(stop);
 
-  it('draws the PIG logo, not CRUSH, and no tag', async () => {
+  it('draws the TRUFFLE logo, not CRUSH or PIG, and no tag', async () => {
     start(140, 40, fixture);
     await until('the usage block', () => /CONTEXT/.test(screen()), 60_000);
     const side = sidebarRows(140).join('\n');
-    assert.ok(side.includes('█▀▀▀▄ ▀█▀ ▄▀▀▀▀'), side);
-    assert.ok(!/CRUSH|Crush|Charm|PiG/.test(side), side);
+    assert.ok(side.includes('▀█▀ █▀▀▄ █  █ █▀▀▀ █▀▀▀ █    █▀▀▀'), side);
+    assert.ok(!/CRUSH|Crush|Charm|PiG|PIG/.test(side), side);
     assert.ok(!side.includes('╱'), side);
   });
 
@@ -189,8 +189,8 @@ describe('sidebar', () => {
     start(140, 31, fixture);
     await until('the usage block', () => /CONTEXT/.test(screen()), 60_000);
     const side = sidebarRows(140).join('\n');
-    assert.ok(side.includes('PIG') && !side.includes('╱'), side);
-    assert.ok(!side.includes('█▀▀▀▄'), side);
+    assert.ok(side.includes('TRUFFLE') && !side.includes('╱'), side);
+    assert.ok(!side.includes('█▀▀▄'), side);
   });
 
   it('follows the sidebar setting live and goes back when the file goes', async () => {
@@ -199,7 +199,7 @@ describe('sidebar', () => {
     mkdirSync(join(dir, 'agent', 'truffle'), { recursive: true });
     const file = join(dir, 'agent', 'truffle', 'settings.json');
     writeFileSync(file, '{"sidebar":"never"}');
-    await until('the compact header', () => !screen().includes('LSPs') && rows().slice(0, 3).some((row) => row.includes('PIG')));
+    await until('the compact header', () => !screen().includes('LSPs') && rows().slice(0, 3).some((row) => row.includes('TRUFFLE')));
     rmSync(file);
     await until('the sidebar back', () => screen().includes('LSPs'));
   });
@@ -223,9 +223,9 @@ describe('sidebar', () => {
 
   it('hides the sidebar in compact mode and shows the details in the header', async () => {
     start(100, 28, fixture);
-    await until('the compact header', () => rows().slice(0, 3).some((row) => row.includes('PIG')), 60_000);
+    await until('the compact header', () => rows().slice(0, 3).some((row) => row.includes('TRUFFLE')), 60_000);
     assert.ok(!screen().includes('LSPs'), screen());
-    const header = rows().slice(0, 3).find((row) => row.includes('PIG'));
+    const header = rows().slice(0, 3).find((row) => row.includes('TRUFFLE'));
     assert.ok(header.includes('× 2'), header);
     assert.ok(/\d+%/.test(header), header);
   });

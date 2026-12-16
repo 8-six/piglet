@@ -8,6 +8,7 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/truffle/frontend/layout"
 	"github.com/8-six/truffle/frontend/style"
 )
 
@@ -63,5 +64,22 @@ func TestGoalRowsStatusAndShortTokens(t *testing.T) {
 	plain := ansi.Strip(rows[1])
 	if !strings.Contains(plain, "0/20 · 1k/200k") || strings.Contains(plain, "1K") {
 		t.Fatalf("goal usage row = %q", plain)
+	}
+}
+
+func TestLetterformsCoverTheWordmark(t *testing.T) {
+	t.Parallel()
+
+	for _, r := range layout.Wordmark {
+		rows, ok := letterforms[r]
+		if !ok {
+			t.Fatalf("no letterform for %q", r)
+		}
+
+		for _, row := range rows[1:] {
+			if ansi.StringWidth(row) != ansi.StringWidth(rows[0]) {
+				t.Fatalf("letterform %q has rows of different widths: %q", r, rows)
+			}
+		}
 	}
 }
