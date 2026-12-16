@@ -1,0 +1,33 @@
+{
+  "name": "@8-six/crush-quota",
+  "version": "0.1.0",
+  "description": "Plan usage from the providers' usage endpoints, published as the pig-crush:quota event.",
+  "keywords": [
+    "pig-package",
+    "pig-crush",
+    "quota",
+    "usage"
+  ],
+  "license": "GPL-3.0-only",
+  "author": "Mauricio Braz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8-six/piglet.git",
+    "directory": "components/crush-quota"
+  },
+  "homepage": "https://github.com/8-six/piglet/tree/main/components/crush-quota#readme",
+  "files": [
+    "extensions",
+    "README.md",
+    "LICENSE",
+    "provenance.json"
+  ],
+  "pi": {
+    "extensions": [
+      "extensions/crush-quota"
+    ]
+  },
+  "dependencies": {
+    "@8-six/crush-shared": "0.1.0"
+  }
+}

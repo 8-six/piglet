@@ -9,49 +9,62 @@ release:
 build:
   targets: [linux/amd64]
 
+packages:
+  crush: local:components/crush
+  crush-ask: local:components/crush-ask
+  crush-base24: local:components/crush-base24
+  crush-checkpoints: local:components/crush-checkpoints
+  crush-quota: local:components/crush-quota
+  crush-todo: local:components/crush-todo
+  crush-agents: local:components/crush-agents
+  crush-bg-tasks: local:components/crush-bg-tasks
+  crush-provider-claude: local:components/crush-provider-claude
+  crush-cache-aware-prune: local:components/crush-cache-aware-prune
+  crush-goal: local:components/crush-goal
+
 extensions:
   - name: crush
-    origins: [local:extensions/crush]
+    origins: [package:crush]
     tools: []
 
   - name: crush-ask
-    origins: [local:extensions/crush-ask]
+    origins: [package:crush-ask]
     tools: [ask]
 
   - name: crush-base24
-    origins: [local:extensions/crush-base24]
+    origins: [package:crush-base24]
     tools: []
 
   - name: crush-checkpoints
-    origins: [local:extensions/crush-checkpoints]
+    origins: [package:crush-checkpoints]
     tools: []
 
   - name: crush-quota
-    origins: [local:extensions/crush-quota]
+    origins: [package:crush-quota]
     tools: []
 
   - name: crush-todo
-    origins: [local:extensions/crush-todo]
+    origins: [package:crush-todo]
     tools: [todo]
 
   - name: crush-agents
-    origins: [local:extensions/crush-agents]
+    origins: [package:crush-agents]
     tools: [agent]
 
   - name: crush-bg-tasks
-    origins: [local:extensions/crush-bg-tasks]
+    origins: [package:crush-bg-tasks]
     tools: [bash]
 
   - name: crush-provider-claude
-    origins: [local:extensions/crush-provider-claude]
+    origins: [package:crush-provider-claude]
     tools: []
 
   - name: crush-cache-aware-prune
-    origins: [local:extensions/crush-cache-aware-prune]
+    origins: [package:crush-cache-aware-prune]
     tools: [crush_compress]
 
   - name: crush-goal
-    origins: [local:extensions/crush-goal]
+    origins: [package:crush-goal]
     tools: [goal]
 
   # Keeps MCP tools in the tool registry: a Piglet with an extensions list removes them without this entry.

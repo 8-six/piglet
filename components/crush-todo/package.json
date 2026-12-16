@@ -1,0 +1,33 @@
+{
+  "name": "@8-six/crush-todo",
+  "version": "0.1.0",
+  "description": "The todo tool: a task list for multi-step work, its card, the pill above the editor and the sidebar list.",
+  "keywords": [
+    "pig-package",
+    "pig-crush",
+    "todo",
+    "tasks"
+  ],
+  "license": "GPL-3.0-only",
+  "author": "Mauricio Braz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8-six/piglet.git",
+    "directory": "components/crush-todo"
+  },
+  "homepage": "https://github.com/8-six/piglet/tree/main/components/crush-todo#readme",
+  "files": [
+    "extensions",
+    "README.md",
+    "LICENSE",
+    "provenance.json"
+  ],
+  "pi": {
+    "extensions": [
+      "extensions/crush-todo"
+    ]
+  },
+  "dependencies": {
+    "@8-six/crush-shared": "0.1.0"
+  }
+}

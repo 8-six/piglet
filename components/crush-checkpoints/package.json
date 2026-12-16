@@ -1,0 +1,33 @@
+{
+  "name": "@8-six/crush-checkpoints",
+  "version": "0.1.0",
+  "description": "Checkpoints of edit and write: undo, redo and restore of the files the agent changed.",
+  "keywords": [
+    "pig-package",
+    "pig-crush",
+    "checkpoints",
+    "undo"
+  ],
+  "license": "GPL-3.0-only",
+  "author": "Mauricio Braz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8-six/piglet.git",
+    "directory": "components/crush-checkpoints"
+  },
+  "homepage": "https://github.com/8-six/piglet/tree/main/components/crush-checkpoints#readme",
+  "files": [
+    "extensions",
+    "README.md",
+    "LICENSE",
+    "provenance.json"
+  ],
+  "pi": {
+    "extensions": [
+      "extensions/crush-checkpoints"
+    ]
+  },
+  "dependencies": {
+    "@8-six/crush-shared": "0.1.0"
+  }
+}

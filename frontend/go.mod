@@ -39,10 +39,10 @@ require (
 	golang.org/x/text v0.44.0 // indirect
 )
 
-replace github.com/8-six/pig-crush/extensions/crush => ../extensions/crush
+replace github.com/8-six/pig-crush/extensions/crush => ../components/crush/extensions/crush
 
-replace github.com/8-six/pig-crush/extensions/crush-agents => ../extensions/crush-agents
+replace github.com/8-six/pig-crush/extensions/crush-agents => ../components/crush-agents/extensions/crush-agents
 
-replace github.com/8-six/pig-crush/extensions/crush-bg-tasks => ../extensions/crush-bg-tasks
+replace github.com/8-six/pig-crush/extensions/crush-bg-tasks => ../components/crush-bg-tasks/extensions/crush-bg-tasks
 
-replace github.com/8-six/pig-crush/extensions/crush-shared => ../extensions/crush-shared
+replace github.com/8-six/pig-crush/extensions/crush-shared => ../components/crush-shared

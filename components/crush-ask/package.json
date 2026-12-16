@@ -1,0 +1,33 @@
+{
+  "name": "@8-six/crush-ask",
+  "version": "0.1.0",
+  "description": "The ask tool: structured questions with single and multiple choice, answered in a docked question panel.",
+  "keywords": [
+    "pig-package",
+    "pig-crush",
+    "ask",
+    "questions"
+  ],
+  "license": "GPL-3.0-only",
+  "author": "Mauricio Braz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8-six/piglet.git",
+    "directory": "components/crush-ask"
+  },
+  "homepage": "https://github.com/8-six/piglet/tree/main/components/crush-ask#readme",
+  "files": [
+    "extensions",
+    "README.md",
+    "LICENSE",
+    "provenance.json"
+  ],
+  "pi": {
+    "extensions": [
+      "extensions/crush-ask"
+    ]
+  },
+  "dependencies": {
+    "@8-six/crush-shared": "0.1.0"
+  }
+}
