@@ -354,6 +354,24 @@ func cycleShortcut(a *agents) sdk.ShortcutFunc {
 	}
 }
 
+// backgroundShortcut moves the subagents the main session waits on to the background, as ctrl+b does in Claude Code.
+func backgroundShortcut(a *agents) sdk.ShortcutFunc {
+	return func(ctx sdk.Context) error {
+		a.touch(ctx)
+
+		moved := a.manager.Promote()
+		if len(moved) == 0 {
+			ctx.Notify("No subagent is running in the foreground.", "warning")
+
+			return nil
+		}
+
+		ctx.Notify("Moved to the background: "+strings.Join(moved, ", "), "info")
+
+		return nil
+	}
+}
+
 // stopCommand stops a running subagent.
 func stopCommand(a *agents) sdk.CommandFunc {
 	return func(ctx sdk.Context, args string) error {
@@ -405,6 +423,8 @@ const (
 	cleanDescription  = "Remove the worktrees of finished subagents: /agent-clean [id|all]; branches with commits are kept"
 	reloadDescription = "Read the settings and mode files again"
 	cycleDescription  = "Switch to the next primary mode"
+
+	backgroundDescription = "Move the running subagent to the background"
 )
 
 // cleanCommand removes the worktrees of finished runs: one by ID, or all. Branches with commits are kept.
@@ -694,6 +714,10 @@ func Extension() *sdk.Extension {
 
 	if key := a.settingsNow().CycleKey; key != "" {
 		e.Shortcut(key, cycleDescription, cycleShortcut(a))
+	}
+
+	if key := a.settingsNow().BackgroundKey; key != "" {
+		e.Shortcut(key, backgroundDescription, backgroundShortcut(a))
 	}
 
 	e.OnEvent(sdk.EventSessionStart, sessionStart(a))
@@ -1146,7 +1170,7 @@ func (a *agents) report() Report {
 	current := a.primary.CurrentName()
 
 	return Report{
-		Mode: current, CycleKey: cfg.CycleKey, MaxConcurrent: cfg.Subagents.MaxConcurrent,
+		Mode: current, CycleKey: cfg.CycleKey, BackgroundKey: cfg.BackgroundKey, MaxConcurrent: cfg.Subagents.MaxConcurrent,
 		Modes: modeInfos(a.catalogNow().All(), current), Runs: runInfos(a.registry.Snapshots()),
 	}
 }
@@ -1254,6 +1278,8 @@ type Report struct {
 	Mode string `json:"mode"`
 	// CycleKey is the shortcut that switches to the next primary mode, empty when there is none.
 	CycleKey string `json:"cycleKey"`
+	// BackgroundKey is the shortcut that moves the subagents the main session waits on to the background.
+	BackgroundKey string `json:"backgroundKey,omitempty"`
 	// MaxConcurrent is how many runs go at once; more wait in the queue.
 	MaxConcurrent int `json:"maxConcurrent"`
 	// Modes are the agent definitions that are not disabled, by name.
@@ -1365,6 +1391,24 @@ func permissionSettingsPage(file string) Tab {
 
 // settingsPage is the page for the global file at file; a workspace .pi/pig-agents.json still wins for the keys it
 // sets.
+// modesGroup is the settings page's group of the start mode and the two keys.
+func modesGroup(d settings.Settings) TabGroup {
+	return TabGroup{Title: "Modes and keys", Fields: []TabField{
+		{
+			Key: "defaultMode", Label: "Start in mode", Type: typeString, Default: d.DefaultMode,
+			Help: "The primary mode a session starts in; empty leaves the session as it is.",
+		},
+		{
+			Key: "cycleKey", Label: "Cycle key", Type: typeString, Default: d.CycleKey,
+			Help: "The shortcut that switches to the next primary mode; empty turns it off.",
+		},
+		{
+			Key: "backgroundKey", Label: "Background key", Type: typeString, Default: d.BackgroundKey,
+			Help: "The shortcut that moves the subagent you wait on to the background; empty turns it off.",
+		},
+	}}
+}
+
 func settingsPage(file string) Tab {
 	d := settings.Defaults()
 
@@ -1373,16 +1417,7 @@ func settingsPage(file string) Tab {
 		Note: "Saved to " + file + ". Applies from the next session or /agent-reload. A workspace " +
 			".pi/pig-agents.json wins for the keys it sets, marked project.",
 		Groups: []TabGroup{
-			{Title: "Modes", Fields: []TabField{
-				{
-					Key: "defaultMode", Label: "Start in mode", Type: typeString, Default: d.DefaultMode,
-					Help: "The primary mode a session starts in; empty leaves the session as it is.",
-				},
-				{
-					Key: "cycleKey", Label: "Cycle key", Type: typeString, Default: d.CycleKey,
-					Help: "The shortcut that switches to the next primary mode; empty turns it off.",
-				},
-			}},
+			modesGroup(d),
 			{Title: "Subagents", Fields: []TabField{
 				{
 					Key: "subagents.maxConcurrent", Label: "Running at once", Type: typeInt, Min: 1, Max: maxConcurrentLimit,
@@ -1513,7 +1548,9 @@ func spawnTool(a *agents) sdk.ToolDefinition {
 				return startedText(run.ID, run.Mode, snap), nil
 			}
 
-			a.follow(ctx, run)
+			if a.follow(ctx, run) {
+				return movedText(run.ID, run.Mode), nil
+			}
 
 			return subagent.Report(run.Snapshot(), 0), nil
 		},
@@ -1532,20 +1569,29 @@ func startedText(id, modeName string, snap subagent.Snapshot) string {
 	return text
 }
 
-// follow waits for a foreground run, streaming its progress; a cancelled call stops the run.
-func (a *agents) follow(ctx sdk.Context, run *subagent.Run) {
+// movedText tells the model the user moved a foreground run to the background.
+func movedText(id, modeName string) string {
+	return fmt.Sprintf("The user moved subagent %s (%s) to the background. Its report arrives as a message when it "+
+		"finishes; continue with other work and do not poll.", id, modeName)
+}
+
+// follow waits for a foreground run, streaming its progress; a cancelled call stops the run. It reports whether the
+// user moved the run to the background, so the call returns before the run ends.
+func (a *agents) follow(ctx sdk.Context, run *subagent.Run) bool {
 	ticker := time.NewTicker(progressEvery)
 	defer ticker.Stop()
 
 	for {
 		select {
 		case <-run.Wait():
-			return
+			return false
+		case <-run.Moved():
+			return true
 		case <-ctx.Done():
 			_ = a.manager.Stop(run.ID) // the run may have ended already
 			<-run.Wait()
 
-			return
+			return false
 		case <-ticker.C:
 			_ = ctx.OnUpdate(subagent.Progress(run.Snapshot(), time.Now())) // progress updates are best effort
 		}

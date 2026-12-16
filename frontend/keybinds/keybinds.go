@@ -176,6 +176,14 @@ func OpensPruned(input string) bool { return chord(input, "r") }
 // keyboard protocol).
 func OpensTodo(input string) bool { return chord(input, "t") }
 
+// CyclesMode reports whether input is shift+tab, which switches the main session to the next agent mode, as in
+// Claude Code, in place of PiG's thinking-level key.
+func CyclesMode(input string) bool {
+	k, ok := keys.Parse(input)
+
+	return ok && !k.Release && k.Name == keys.Tab && k.Shift && !k.Ctrl && !k.Alt
+}
+
 // chord reports whether input is ctrl+shift and letter, pressed rather than released.
 func chord(input, letter string) bool {
 	k, ok := keys.Parse(input)
@@ -228,7 +236,8 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	{Category: CategoryOverlays, Keys: "ctrl+p", Desc: "commands", ID: BindCommands},
 	{Category: CategoryOverlays, Keys: "ctrl+l", Desc: "model", ID: BindModel},
 	{Category: CategoryOverlays, Keys: "ctrl+,", Desc: "Truffle settings (tabbed, Truffle tab first)", ID: BindSettings},
-	{Category: CategoryOverlays, Keys: "alt+a", Desc: "cycle the agent mode"},
+	{Category: CategoryOverlays, Keys: "shift+tab or alt+a", Desc: "next agent mode (default, plan, investigate…)"},
+	{Category: CategoryOverlays, Keys: "ctrl+b", Desc: "move the subagent you wait on to the background"},
 	{
 		Category: CategoryOverlays, Keys: "ctrl+shift+j",
 		Desc: "session list (the frontend's own list, not /resume)", ID: BindSessions,

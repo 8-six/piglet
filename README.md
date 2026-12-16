@@ -107,6 +107,9 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
   and the extensions' pages `left`/`right` step a value, `space` toggles a boolean, `enter` toggles a boolean or opens
   the input of a number or text, and `ctrl+r` resets a row; changed rows show `*` and each change is written to that
   tab's file at once (`settings.json` for the Truffle tab). On PiG's rows `enter` opens a submenu or changes the value.
+- `shift+tab` (or `alt+a`) switches the main session to the next agent mode: default, `plan`, `investigate`,
+  `orchestrate`, as in Claude Code; the thinking level stays on the help row and in `/thinking`. `ctrl+b` moves a
+  subagent the session waits on to the background, and `ctrl+shift+b` a running bash command.
 - In the composer `shift+arrows`, `shift+home`/`end` and `ctrl+shift+arrows` select; typing replaces the selection,
   `ctrl+c` copies and `ctrl+x` cuts it.
 - The question dialog (`ask`) takes `up` and `down` to move, `enter` to choose, `tab` for the next question, `esc` to

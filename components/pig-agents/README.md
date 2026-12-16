@@ -40,6 +40,12 @@ Modes are only a prompt, a tool list and permission rules, so they add no tool. 
 | `review`      | subagent | read-only review of a diff, branch or files; only read-only git commands (status, diff, log, show) |
 
 The mode key (`alt+a` by default) cycles default, `plan`, then the other primary modes, so one press still toggles plan.
+In Truffle `shift+tab` does the same, as in Claude Code; plain PiG keeps `shift+tab` for the thinking level, so there
+the mode key is `alt+a` (or `shift+tab` once `app.thinking.cycle` is rebound in `keybindings.json`).
+
+`ctrl+b` (`backgroundKey`) moves the subagents the main session waits on to the background, as in Claude Code: the
+`agent` call returns at once and the report arrives as a message when the run ends. In the editor `ctrl+b` no longer
+moves the cursor left; set `backgroundKey` to another key or to an empty string to keep it.
 
 ## Permissions
 

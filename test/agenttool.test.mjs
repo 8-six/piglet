@@ -67,6 +67,15 @@ describe('agent tool and /agent', () => {
     assert.ok(rows().some((row) => /\bplan\s+Plans without changing files/.test(row)), screen());
   });
 
+  it('moves a foreground run to the background on ctrl+b', async () => {
+    await open();
+    await ask('Run: ext tool agent {"action":"run","run_in_background":false,"prompt":"R\\u0075n: ext tool bash {\\"command\\":\\"sleep 30\\"}"}');
+    await until('the running card', hasRow(/\(general\) running/), 30_000);
+    tmux('send-keys', '-t', session, 'C-b');
+    await until('the moved result', has('to the background. Its report arrives as a message'), 30_000);
+    assert.ok(screen().includes('Moved to the background: general-'), screen());
+  });
+
   it('switches the mode with /agent plan on the first Enter', async () => {
     await open();
     type('/agent plan');

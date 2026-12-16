@@ -272,6 +272,9 @@ func (s *session) Close() error {
 // hostSource is the Toast source of PiG's own notices.
 const hostSource = "host"
 
+// nextModeCommand is pig-agents' command that, without a mode name, switches to the next primary mode.
+const nextModeCommand = "/agent"
+
 // agentsTarget names the hot target of the sidebar's agents rows.
 const agentsTarget = "agents"
 
@@ -2021,7 +2024,8 @@ func (s *session) focusedCardKey(input string) bool {
 }
 
 // shortcut carries out a key the frontend owns outside any overlay: the commands overlay on ctrl+p, the keybinds
-// overlay on "?" in an empty composer or ctrl+/, and a newline. It reports whether it took the key.
+// overlay on "?" in an empty composer or ctrl+/, the next agent mode on shift+tab, and a newline. It reports whether
+// it took the key.
 func (s *session) shortcut(input string) bool {
 	ed, hasEditor := editorNode(s.dock)
 
@@ -2029,6 +2033,12 @@ func (s *session) shortcut(input string) bool {
 
 	if s.openByKey(input) {
 		_ = s.paint() // a failed repaint is retried by the next one
+
+		return true
+	}
+
+	if keybinds.CyclesMode(input) && s.live.state.Agents != nil {
+		s.sendCommand(nextModeCommand)
 
 		return true
 	}

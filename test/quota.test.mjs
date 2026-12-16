@@ -158,7 +158,7 @@ describe('quota (live file fixture)', () => {
 
   it('opens from the help row in compact mode', async () => {
     start(100, 28, fixture);
-    await until('the compact header', () => rows().slice(0, 3).some((row) => row.includes('PIG')), 60_000);
+    await until('the compact header', () => rows().slice(0, 3).some((row) => row.includes('TRUFFLE')), 60_000);
     await until('the chip', () => screen().includes('5h 23%'));
     click('5h 23%');
     await until('the overlay', () => screen().includes('Credits and spend'));
