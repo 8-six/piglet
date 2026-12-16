@@ -66,7 +66,6 @@ func get() *recorder {
 		if err != nil {
 			r.failed = err
 		} else {
-			//nolint:errchkjson // plain values, so encoding cannot fail
 			manifest, _ := json.MarshalIndent(map[string]any{
 				"schema": 1, "startedAt": time.Now().UTC().Format(time.RFC3339), "pid": os.Getpid(),
 				"platform": runtime.GOOS + "-" + runtime.GOARCH, "recording": "shape",
