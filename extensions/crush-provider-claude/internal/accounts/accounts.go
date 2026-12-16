@@ -22,8 +22,7 @@ type Config struct {
 	Default string `json:"default,omitempty"`
 	// Profiles maps a profile name to its Claude config directory ("~/" is the home directory).
 	Profiles map[string]string `json:"profiles,omitempty"`
-	// Workspaces maps an absolute workspace path to a profile name; the longest path containing the cwd wins. It lives
-	// in the global file, never a repo's, so a cloned repo cannot pick the account.
+	// Workspaces maps an absolute workspace path to a profile name; the longest path containing the cwd wins.
 	Workspaces map[string]string `json:"workspaces,omitempty"`
 }
 
@@ -61,9 +60,7 @@ func (c Config) Names() []string {
 	return names
 }
 
-// Choose is the profile for a session in cwd that recorded the profile recorded ("" for a new session). A recorded
-// profile wins, since its Claude Code session file lives only in that profile's directory; one since removed falls
-// back, with a notice. "" means no profiles: Claude Code's own default directory.
+// Choose is the profile for a session in cwd that recorded the profile recorded ("" for a new session).
 func (c Config) Choose(cwd, recorded string) (name, notice string) {
 	if recorded != "" {
 		if _, ok := c.Profiles[recorded]; ok {
@@ -121,9 +118,7 @@ func Recorded(entries []map[string]any) string {
 	return ""
 }
 
-// SetWorkspace records name as cwd's profile in the file at to, keeping every other key of the file at from. The two
-// differ only while the settings still come from the reference's older file. An empty name removes the workspace's
-// choice.
+// SetWorkspace records name as cwd's profile in the file at to, keeping every other key of the file at from.
 func SetWorkspace(from, to, cwd, name string) error {
 	return update(from, to, func(c *Config) error {
 		if name != "" {

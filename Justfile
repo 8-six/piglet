@@ -46,13 +46,14 @@ lint *dirs=modules:
 # Run the Go unit tests with the race detector on the given module directories, default all
 [group('verify')]
 test *dirs=modules:
-    PIG_CRUSH_THEMES="$(mktemp -d)"
-    export PIG_CRUSH_THEMES
-    trap 'rm -rf "$PIG_CRUSH_THEMES"' EXIT
-    (cd extensions/crush-base24 && GOWORK=off go test -run TestExportThemes .)
     for dir in {{ dirs }}; do
         (cd "$dir" && GOWORK=off go test -race -shuffle=on ./...)
     done
+
+# Run the Go performance benchmark and report allocations
+[group('verify')]
+bench:
+    (cd extensions/crush-base24 && GOWORK=off go test -run '^$' -bench . -benchmem ./...)
 
 # Build the Binary and run the end-to-end tests in tmux
 [group('verify')]

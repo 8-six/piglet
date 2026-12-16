@@ -7,6 +7,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"io"
 	"os"
 	"path/filepath"
@@ -14,6 +15,30 @@ import (
 	"strings"
 	"time"
 )
+
+const (
+	day  = 24 * time.Hour
+	week = 7 * day
+)
+
+// Age is how long ago t was, in the short form the session list shows: "now" under a minute, then minutes, hours,
+// days and weeks.
+func Age(now, t time.Time) string {
+	d := now.Sub(t)
+
+	switch {
+	case d < time.Minute:
+		return "now"
+	case d < time.Hour:
+		return fmt.Sprintf("%dm", int(d/time.Minute))
+	case d < day:
+		return fmt.Sprintf("%dh", int(d/time.Hour))
+	case d < 2*week:
+		return fmt.Sprintf("%dd", int(d/day))
+	default:
+		return fmt.Sprintf("%dw", int(d/week))
+	}
+}
 
 // Row is one session in the list.
 type Row struct {
@@ -30,15 +55,12 @@ type Row struct {
 	Current bool
 }
 
-// Reader lists a workspace's sessions and caches each file's summary by path, size and mtime. The zero value is ready.
-// A Reader is not safe for concurrent use.
+// Reader lists a workspace's sessions and caches each file's summary by path, size and mtime.
 type Reader struct {
 	cache map[string]cached
 }
 
-// List returns the sessions of dir ordered newest modified first, ties by file basename descending. The current session
-// is marked, and when its file does not exist yet it is a row at the top titled from currentName or "(empty session)"
-// with Modified now.
+// List returns the sessions of dir ordered newest modified first, ties by file basename descending.
 func (r *Reader) List(dir, currentPath, currentName string, now time.Time) []Row {
 	if r.cache == nil {
 		r.cache = map[string]cached{}
@@ -87,8 +109,7 @@ type summary struct {
 
 const emptyTitle = "(empty session)"
 
-// scan reads the directory's session files, reusing cached summaries whose size and mtime did not change. seen is
-// every file path in the directory, so a vanished file's cache entry is dropped.
+// scan reads the directory's session files, reusing cached summaries whose size and mtime did not change.
 func (r *Reader) scan(dir string) (rows []Row, seen map[string]bool) {
 	seen = map[string]bool{}
 

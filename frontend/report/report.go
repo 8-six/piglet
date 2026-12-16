@@ -1,11 +1,12 @@
 // Package report is the /tools, /cost and /prompts report screens and the data the crush extension publishes for them
 // in the live file.
-//
-// Each screen is a scrolled page in the shared dialog frame, with one cell of padding and the shared footer; the
-// extension opens a bare report overlay and the frontend replaces it with this viewer.
 package report
 
 import (
+	"cmp"
+	"fmt"
+	"maps"
+	"slices"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -27,8 +28,7 @@ const (
 	barCells = 1
 )
 
-// View is one report screen: the Tools, Cost or Prompts page. The zero value is ready; data is set before Render and
-// Open resets the scroll.
+// View is one report screen: the Tools, Cost or Prompts page.
 type View struct {
 	dialog.Pane
 
@@ -104,10 +104,9 @@ func (v *View) Render(palette style.Palette, area dialog.Area) dialog.Block {
 	v.Scroll(0)
 
 	block := dialog.Render(palette, width, dialog.Frame{
-		Title:     v.Title,
-		TitleInfo: dialog.ScrollInfo(palette, v.Offset(), v.Rows(), v.Total()),
-		Parts:     v.Visible(palette, lines, text, pad),
-		Help:      dialog.HelpLine(palette, viewHints, width-dialog.BorderCells),
+		Title: v.Title, TitleInfo: dialog.ScrollInfo(palette, v.Offset(), v.Rows(), v.Total()),
+		Parts: v.Visible(palette, lines, text, pad),
+		Help:  dialog.HelpLine(palette, viewHints, width-dialog.BorderCells),
 	})
 	x, y := dialog.Place("", area, width, len(block))
 
@@ -145,4 +144,156 @@ func heading(palette style.Palette, label string, width int) string {
 	rule := strings.Repeat(style.SectionSeparator, max(width-ansi.StringWidth(label)-1, 0))
 
 	return palette.Fg(style.FgMoreSubtle, label) + " " + palette.Fg(style.Separator, rule)
+}
+
+// Cost is the Cost screen's data: the branch's token totals and the current model's prices per million tokens.
+type Cost struct {
+	Input          int     `json:"input,omitempty"`
+	Output         int     `json:"output,omitempty"`
+	CacheRead      int     `json:"cacheRead,omitempty"`
+	CacheWrite     int     `json:"cacheWrite,omitempty"`
+	Messages       int     `json:"messages,omitempty"`
+	InputRate      float64 `json:"inputRate,omitempty"`
+	OutputRate     float64 `json:"outputRate,omitempty"`
+	CacheReadRate  float64 `json:"cacheReadRate,omitempty"`
+	CacheWriteRate float64 `json:"cacheWriteRate,omitempty"`
+}
+
+const perMillion = 1e6 // prices are per million tokens
+
+// priced reports whether the model has a per-token price.
+func (c *Cost) priced() bool {
+	return c != nil && (c.InputRate != 0 || c.OutputRate != 0 || c.CacheReadRate != 0 || c.CacheWriteRate != 0)
+}
+
+// cost is the spend in dollars.
+func (c *Cost) cost() float64 {
+	if c == nil {
+		return 0
+	}
+
+	return (float64(c.Input)*c.InputRate + float64(c.Output)*c.OutputRate +
+		float64(c.CacheRead)*c.CacheReadRate + float64(c.CacheWrite)*c.CacheWriteRate) / perMillion
+}
+
+// costLines is the Cost page: tokens, price and cost by kind.
+func costLines(palette style.Palette, c *Cost, width int) []string {
+	if c == nil {
+		c = &Cost{}
+	}
+
+	rows := []string{heading(palette, "Tokens and cost", width)}
+
+	kinds := []struct {
+		label  string
+		tokens int
+		rate   float64
+	}{
+		{"Input", c.Input, c.InputRate},
+		{"Output", c.Output, c.OutputRate},
+		{"Cache read", c.CacheRead, c.CacheReadRate},
+		{"Cache write", c.CacheWrite, c.CacheWriteRate},
+	}
+
+	for _, k := range kinds {
+		right := style.Short(k.tokens)
+		if c.priced() {
+			right = fmt.Sprintf("%s %s $%.2f/M = $%.2f", right, style.Times, k.rate, float64(k.tokens)*k.rate/perMillion)
+		}
+
+		rows = append(rows, pair(palette.Fg(style.FgSubtle, k.label), palette.Fg(style.FgBase, right), width))
+	}
+
+	rows = append(rows, "", pair(palette.Fg(style.FgBase, "Total"), costText(palette, c), width), "",
+		palette.Fg(style.FgMoreSubtle, fmt.Sprintf("%d assistant messages on this branch.", c.Messages)))
+
+	if !c.priced() {
+		rows = append(rows, palette.Fg(style.FgMoreSubtle, "The model has no per-token price (billed by plan)."))
+	}
+
+	return rows
+}
+
+// costText is the session's cost in dollars, or "by plan" for a model without a per-token price.
+func costText(palette style.Palette, c *Cost) string {
+	if !c.priced() {
+		return palette.Fg(style.FgSubtle, "by plan")
+	}
+
+	return palette.Fg(style.Primary, fmt.Sprintf("$%.2f", c.cost()))
+}
+
+// promptLines is the Prompts page: the system prompt, wrapped, blank lines kept.
+func promptLines(palette style.Palette, text string, width int) []string {
+	var rows []string
+
+	for line := range strings.SplitSeq(text, "\n") {
+		if line == "" {
+			rows = append(rows, "")
+
+			continue
+		}
+
+		for wrapped := range strings.SplitSeq(ansi.Wrap(line, max(width, 1), ""), "\n") {
+			rows = append(rows, palette.Fg(style.FgBase, wrapped))
+		}
+	}
+
+	return rows
+}
+
+// Tool is one tool of the session as the Tools screen lists it: its name, source, whether it is active, its
+// declaration's token estimate and the calls the branch made to it.
+type Tool struct {
+	Name   string `json:"name"`
+	Source string `json:"source,omitempty"`
+	Active bool   `json:"active,omitempty"`
+	Tokens int    `json:"tokens,omitempty"`
+	Calls  int    `json:"calls,omitempty"`
+}
+
+// toolsLines is the Tools page: a legend of the active and inactive marks, then every tool by source with its
+// declaration size and call count.
+func toolsLines(palette style.Palette, tools []Tool, width int) []string {
+	bySource := map[string][]Tool{}
+
+	for _, t := range tools {
+		source := cmp.Or(t.Source, "builtin")
+		bySource[source] = append(bySource[source], t)
+	}
+
+	if len(bySource) == 0 {
+		return []string{palette.Fg(style.FgSubtle, "No tools.")}
+	}
+
+	legend := palette.Fg(style.Success, style.StatusDot) + " " + palette.Fg(style.FgMoreSubtle, "active") +
+		"  " + palette.Fg(style.FgMoreSubtle, style.RadioOff) + " " + palette.Fg(style.FgMoreSubtle, "inactive")
+	rows := []string{legend, ""}
+
+	for i, source := range slices.Sorted(maps.Keys(bySource)) {
+		if i > 0 {
+			rows = append(rows, "")
+		}
+
+		rows = append(rows, heading(palette, source, width))
+
+		group := bySource[source]
+		slices.SortFunc(group, func(a, b Tool) int { return cmp.Compare(a.Name, b.Name) })
+
+		for _, t := range group {
+			mark, name := palette.Fg(style.Success, style.StatusDot), palette.Fg(style.FgBase, t.Name)
+			if !t.Active {
+				mark, name = palette.Fg(style.FgMoreSubtle, style.RadioOff), palette.Fg(style.FgMoreSubtle, t.Name)
+			}
+
+			right := style.Short(t.Tokens)
+			if t.Calls > 0 {
+				right = fmt.Sprintf("%d calls  %s", t.Calls, right)
+			}
+
+			rows = append(rows, pair(mark+" "+name, palette.Fg(style.FgSubtle, right), width))
+		}
+	}
+
+	return rows
 }

@@ -1,6 +1,5 @@
 // Package webbus is the protocol of the web tools' event bus: crush-web-tools asks whether a provider already ran a
-// web_search or web_fetch call, and crush-provider-claude answers for the calls Claude Code ran itself. Both sides use
-// these types, so the two cannot drift apart. docs/ref/web-tools.md describes the exchange.
+// web_search or web_fetch call, and crush-provider-claude answers for the calls Claude Code ran itself.
 package webbus
 
 // The bus channels.
@@ -20,7 +19,6 @@ type Ask struct {
 // Answer replies to an [Ask] at once: Handled false when the provider did not run the call, and crush-web-tools then
 // runs it itself; Handled and Pending when it runs it, followed by a second Answer with the result.
 type Answer struct {
-	// ToolCallID is the call's ID.
 	ToolCallID string `json:"toolCallId"`
 	// Handled reports that the provider ran the call.
 	Handled bool `json:"handled"`

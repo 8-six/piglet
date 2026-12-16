@@ -77,9 +77,7 @@ const (
 const keypadText = "0123456789./*-+"
 
 // keypadNamed are the keypad keys that act as the key of the same name, from KP_Left.
-//
-//nolint:gochecknoglobals // fixed table
-var keypadNamed = []Name{Left, Right, Up, Down, PageUp, PageDown, Home, End, Insert, Delete}
+var keypadNamed = []Name{Left, Right, Up, Down, PageUp, PageDown, Home, End, Insert, Delete} //nolint:gochecknoglobals
 
 // keypadKey maps a kitty keypad code to the key it stands for; ok is false for the ones with no use here.
 func keypadKey(code int) (Key, bool) {
@@ -107,13 +105,11 @@ var codeNames = map[int]Name{
 }
 
 // IsTerminalReply reports whether input is the terminal answering a query rather than the user typing: a CSI ?
-// reply, an OSC report or a DCS sequence.
 func IsTerminalReply(input string) bool {
 	return strings.HasPrefix(input, "\x1b[?") || strings.HasPrefix(input, "\x1b]") || strings.HasPrefix(input, "\x1bP")
 }
 
-// Parse decodes input as one key press. ok is false for what is not a key: terminal replies (CSI ?, OSC, DCS), mouse
-// reports, bracketed paste and the empty string.
+// Parse decodes input as one key press.
 func Parse(input string) (key Key, ok bool) {
 	switch {
 	case input == "" || IsTerminalReply(input):

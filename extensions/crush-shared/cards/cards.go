@@ -18,12 +18,10 @@ type Result struct {
 	IsError bool
 }
 
-// Body draws the rows under a tool card's header. The frontend frames them and cuts them to ten rows until the card is
-// expanded, so a body is always complete.
+// Body draws the rows under a tool card's header.
 type Body func(p rowtext.Paint, args map[string]any, r Result) []string
 
-// Renderer gives the tools in bodies a result renderer and leaves every other tool to next. A failed call shows its
-// text in the error colour; a partial result shows nothing until the call ends.
+// Renderer gives the tools in bodies a result renderer and leaves every other tool to next.
 func Renderer(bodies map[string]Body) sdk.ToolRendererResolver {
 	return func(name string, next func() *sdk.ToolRenderers) *sdk.ToolRenderers {
 		body, ok := bodies[name]

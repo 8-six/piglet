@@ -1,16 +1,18 @@
 // Package agents is the Agents overlay and the crush-agents report behind it.
-//
-// The report is what the crush extension writes in the live file's "agents" object (see
-// docs/ref/agents.md): the mode, the subagent runs and the agent definitions. The sidebar draws from the same report.
-//
-// The overlay draws the runs with their status, time and tokens, the modes below them, a page for one run or one
-// definition, and the keys that switch the mode or stop a run.
 package agents
 
 import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
 	"time"
 
+	"github.com/charmbracelet/x/ansi"
+
 	"github.com/8-six/pig-crush/frontend/dialog"
+	"github.com/8-six/pig-crush/frontend/keys"
+	"github.com/8-six/pig-crush/frontend/modelpicker"
 	"github.com/8-six/pig-crush/frontend/style"
 )
 
@@ -87,10 +89,8 @@ func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog
 	v.Reveal(page.itemLine, v.Cursor)
 
 	lines := dialog.Render(palette, width, dialog.Frame{
-		Title:     "Agents",
-		TitleInfo: v.titleInfo(palette),
-		Parts:     v.Visible(palette, page.lines, text, pad),
-		Help:      dialog.HelpLine(palette, v.hints(), width-dialog.BorderCells),
+		Title: "Agents", TitleInfo: v.titleInfo(palette), Parts: v.Visible(palette, page.lines, text, pad),
+		Help: dialog.HelpLine(palette, v.hints(), width-dialog.BorderCells),
 	})
 	x, y := dialog.Place("", area, width, len(lines))
 
@@ -165,4 +165,600 @@ type layout struct {
 	lines    []string
 	itemLine []int    // line of each item
 	rowAt    []string // item index of each line, "" for lines with none
+}
+
+const keyWidth = 9
+
+const (
+	runPageRows  = 24 // the detail lines before the task and the report
+	modePageRows = 16
+)
+
+// detailLines is the page of the focused item.
+func (v *View) detailLines(palette style.Palette, text int) layout {
+	it, ok := v.current()
+	if !ok {
+		return layout{}
+	}
+
+	if it.isRun {
+		return layout{lines: v.runPage(palette, it.run, text)}
+	}
+
+	return layout{lines: modePage(palette, it.mode, text)}
+}
+
+func (v *View) runPage(palette style.Palette, r Run, text int) []string {
+	kv := func(key, value string) string {
+		return dialog.KeyValue(palette, key, dialog.Cut(value, text-keyWidth-1), keyWidth)
+	}
+
+	lines := make([]string, 0, runPageRows)
+	lines = append(lines,
+		kv("Run", r.ID+" ("+r.Mode+")"),
+		kv("Status", r.Status+" "+style.DetailSeparator+" "+Plural(r.Turns, "turn")+limit(r.MaxTurns)),
+		kv("Time", elapsedText(v, r)),
+		kv("Model", ModelName(r.Model, r.Thinking)),
+		kv("Tokens", tokensText(r)),
+	)
+
+	if r.Tool != "" {
+		lines = append(lines, kv("Tool", r.Tool))
+	}
+
+	if r.Branch != "" {
+		lines = append(lines, kv("Branch", r.Branch))
+	}
+
+	if r.Error != "" {
+		lines = append(lines, kv("Error", r.Error))
+	}
+
+	lines = append(lines, "", dialog.SectionHeader(palette, "Task", text))
+	lines = append(lines, wrapped(palette, style.FgBase, firstText(r.Prompt, r.Description), text)...)
+	lines = append(lines, "", dialog.SectionHeader(palette, "Report", text))
+
+	if r.Report == "" {
+		return append(lines, palette.Fg(emptyDim, "No report yet."))
+	}
+
+	return append(lines, wrapped(palette, style.FgBase, r.Report, text)...)
+}
+
+func modePage(palette style.Palette, m Mode, text int) []string {
+	kv := func(key, value string) string {
+		return dialog.KeyValue(palette, key, dialog.Cut(value, text-keyWidth-1), keyWidth)
+	}
+
+	role := m.Role
+	if m.Active {
+		role += " " + style.DetailSeparator + " active"
+	}
+
+	lines := make([]string, 0, modePageRows)
+	lines = append(lines,
+		kv("Name", m.Name), kv("Role", role), kv("Model", ModelName(m.Model, m.Thinking)),
+		kv("Tools", listText(m.Tools, "all")), kv("Denied", listText(m.Denied, "none")),
+		kv("Turns", turnsText(m.MaxTurns)), kv("Source", m.Source),
+		"", dialog.SectionHeader(palette, "About", text),
+	)
+
+	return append(lines, wrapped(palette, style.FgBase, firstText(m.Description, "No description."), text)...)
+}
+
+// wrapped is s wrapped to width cells at word ends, one row per line, in the colour of token.
+func wrapped(palette style.Palette, token style.Token, s string, width int) []string {
+	return dialog.Wrap(palette, token, s, width)
+}
+
+func firstText(values ...string) string {
+	for _, s := range values {
+		if strings.TrimSpace(s) != "" {
+			return s
+		}
+	}
+
+	return ""
+}
+
+func listText(items []string, none string) string {
+	if len(items) == 0 {
+		return none
+	}
+
+	return strings.Join(items, ", ")
+}
+
+func turnsText(n int) string {
+	if n <= 0 {
+		return "from settings"
+	}
+
+	return Plural(n, "turn")
+}
+
+func limit(n int) string {
+	if n <= 0 {
+		return ""
+	}
+
+	return " of " + strconv.Itoa(n)
+}
+
+func tokensText(r Run) string {
+	if r.Tokens <= 0 {
+		return "none yet"
+	}
+
+	text := Tokens(r.Tokens) + " context"
+	if r.Output > 0 {
+		text += " " + style.DetailSeparator + " " + Tokens(r.Output) + " written"
+	}
+
+	return text
+}
+
+// Action is what the frontend does after a key in the overlay.
+type Action int
+
+// The actions of [View.Key].
+const (
+	None Action = iota
+	Close
+	SwitchMode
+	StopRun
+)
+
+//nolint:gochecknoglobals // fixed hints
+var (
+	hintOpen   = dialog.Hint{Key: dialog.KeyEnter, Desc: "open"}
+	hintMode   = dialog.Hint{Key: "m", Desc: "switch mode"}
+	hintStop   = dialog.Hint{Key: "x", Desc: "stop"}
+	listHint   = []dialog.Hint{dialog.HintChoose, hintOpen, dialog.HintClose}
+	scrollHint = []dialog.Hint{dialog.HintScroll, dialog.HintPages, dialog.HintBack}
+)
+
+// Click focuses the row at index and opens its page.
+func (v *View) Click(index int) {
+	if v.Detailed() || index < 0 || index >= len(v.items()) {
+		return
+	}
+
+	v.Cursor = index
+	v.activate()
+}
+
+// Key handles one key press. taken is false for what must reach PiG: terminal replies and ctrl+c.
+func (v *View) Key(input string) (act Action, taken bool) {
+	k, ok := keys.Parse(input)
+	if !ok || k.Char("c") {
+		return None, false
+	}
+
+	if k.Release {
+		return None, true
+	}
+
+	if k.Plain() {
+		return v.plain(k.Text), true
+	}
+
+	cmd := dialog.Bind(k)
+
+	if cmd == dialog.CmdClose || (k.Name == keys.Backspace && v.Detailed()) {
+		if v.back() {
+			return Close, true
+		}
+
+		return None, true
+	}
+
+	v.command(cmd)
+
+	return None, true
+}
+
+// plain handles a printable key: the actions, q to leave and the reading keys.
+func (v *View) plain(text string) Action {
+	switch text {
+	case "q":
+		if v.back() {
+			return Close
+		}
+	case "m":
+		if it, ok := v.current(); ok && !it.isRun && it.mode.Primary() {
+			return SwitchMode
+		}
+	case "x":
+		if it, ok := v.current(); ok && it.isRun && it.run.Live() {
+			return StopRun
+		}
+	default:
+		v.command(dialog.ReadingCommand(text))
+	}
+
+	return None
+}
+
+func (v *View) command(cmd dialog.Command) {
+	if v.Detailed() {
+		v.scrollPage(cmd)
+
+		return
+	}
+
+	switch cmd { //nolint:exhaustive // only the moves and select act on the list
+	case dialog.CmdUp, dialog.CmdDown, dialog.CmdPageUp, dialog.CmdPageDown, dialog.CmdTop, dialog.CmdBottom:
+		v.Cursor = max(dialog.Step(len(v.items()), v.Cursor, cmd), 0)
+		v.Follow()
+	case dialog.CmdSelect, dialog.CmdRight:
+		v.activate()
+	default:
+	}
+}
+
+func (v *View) scrollPage(cmd dialog.Command) {
+	switch cmd { //nolint:exhaustive // only the moves scroll
+	case dialog.CmdUp:
+		v.Scroll(-1)
+	case dialog.CmdDown:
+		v.Scroll(1)
+	case dialog.CmdPageUp:
+		v.Page(-1)
+	case dialog.CmdPageDown:
+		v.Page(1)
+	case dialog.CmdTop:
+		v.Top()
+	case dialog.CmdBottom:
+		v.Bottom()
+	case dialog.CmdLeft:
+		v.back()
+	default:
+	}
+}
+
+// hints are the footer keys of the page; the actions show only where they can act.
+func (v *View) hints() []dialog.Hint {
+	base := listHint
+	if v.Detailed() {
+		base = scrollHint
+	}
+
+	it, ok := v.current()
+	if !ok {
+		return base
+	}
+
+	out := slices.Clone(base[:len(base)-1])
+
+	switch {
+	case it.isRun && it.run.Live():
+		out = append(out, hintStop)
+	case !it.isRun && it.mode.Primary():
+		out = append(out, hintMode)
+	default:
+	}
+
+	return append(out, base[len(base)-1])
+}
+
+// Data is the report. Times are Unix milliseconds. The zero value is no report.
+type Data struct {
+	// Mode is the active primary mode, [DefaultMode] without one.
+	Mode          string `json:"mode"`
+	CycleKey      string `json:"cycleKey"`
+	MaxConcurrent int    `json:"maxConcurrent"`
+	Modes         []Mode `json:"modes"`
+	// Runs are the subagent runs, newest first.
+	Runs []Run `json:"runs"`
+}
+
+// Mode is one agent definition; Role is primary, subagent or all.
+type Mode struct {
+	Name        string   `json:"name"`
+	Description string   `json:"description"`
+	Role        string   `json:"role"`
+	Model       string   `json:"model"`
+	Thinking    string   `json:"thinking"`
+	Tools       []string `json:"tools"`
+	Denied      []string `json:"denied"`
+	MaxTurns    int      `json:"maxTurns"`
+	Source      string   `json:"source"`
+	Active      bool     `json:"active"`
+}
+
+// Run is one subagent run; Status is queued, running, done, failed or stopped.
+type Run struct {
+	ID          string `json:"id"`
+	Mode        string `json:"mode"`
+	Description string `json:"description"`
+	Status      string `json:"status"`
+	Model       string `json:"model"`
+	Thinking    string `json:"thinking"`
+	Started     int64  `json:"started"`
+	Ended       int64  `json:"ended"`
+	Tool        string `json:"tool"`
+	Turns       int    `json:"turns"`
+	MaxTurns    int    `json:"maxTurns"`
+	Tokens      int    `json:"tokens"`
+	Output      int    `json:"output"`
+	Background  bool   `json:"background"`
+	Branch      string `json:"branch"`
+	Worktree    string `json:"worktree"`
+	Prompt      string `json:"prompt"`
+	Error       string `json:"error"`
+	Report      string `json:"report"`
+}
+
+// The statuses of a run.
+const (
+	Queued  = "queued"
+	Running = "running"
+	Done    = "done"
+	Failed  = "failed"
+)
+
+// Shown reports whether the sidebar has a section: any reported mode, default included, or a run to list.
+func (d *Data) Shown() bool {
+	return d != nil && (d.Mode != "" || len(d.Runs) > 0)
+}
+
+// Active is how many runs are queued or running.
+func (d *Data) Active() int {
+	if d == nil {
+		return 0
+	}
+
+	n := 0
+
+	for _, r := range d.Runs {
+		if r.Live() {
+			n++
+		}
+	}
+
+	return n
+}
+
+// Summary is the sidebar's first line: "mode plan · 1 running", "mode default · 3 runs" or "no runs".
+func (d *Data) Summary() string {
+	line := "mode " + d.Mode
+
+	switch active := d.Active(); {
+	case active > 0:
+		line += " " + style.DetailSeparator + " " + strconv.Itoa(active) + " running"
+	case len(d.Runs) > 0:
+		line += " " + style.DetailSeparator + " " + Plural(len(d.Runs), "run")
+	default:
+	}
+
+	return line
+}
+
+// Primaries are the modes the main session can switch to.
+func (d *Data) Primaries() []Mode {
+	var out []Mode
+
+	for _, m := range d.Modes {
+		if m.Primary() {
+			out = append(out, m)
+		}
+	}
+
+	return out
+}
+
+// Primary reports whether the main session can switch to the mode.
+func (m Mode) Primary() bool { return m.Role == "primary" || m.Role == "all" }
+
+// Subagent reports whether a subagent can run the mode.
+func (m Mode) Subagent() bool { return m.Role != "primary" }
+
+// Live reports whether the run is queued or running, so it can be stopped.
+func (r Run) Live() bool { return r.Status == Queued || r.Status == Running }
+
+// Elapsed is the time the run took, or has taken so far; zero for a run that has not started.
+func (r Run) Elapsed(now time.Time) time.Duration {
+	switch {
+	case r.Started <= 0:
+		return 0
+	case r.Ended > 0:
+		return max(time.UnixMilli(r.Ended).Sub(time.UnixMilli(r.Started)), 0)
+	default:
+		return max(now.Sub(time.UnixMilli(r.Started)), 0)
+	}
+}
+
+const (
+	markCell  = 2
+	idMin     = 8
+	nameExtra = 2
+	timeCell  = 7 // "1h05m"
+	tokCell   = 7 // "12.3k"
+	statCell  = 8 // "running"
+)
+
+const (
+	noRuns   = "No subagents yet. The agent tool starts one, or mention a subagent mode with @ in the prompt."
+	noModes  = "crush-agents did not report. It lists the modes it reads from ~/.pig/agent/agents and .pi/agents."
+	emptyDim = style.FgMostSubtle
+)
+
+// listLines is the list page: the runs newest first, then the modes.
+func (v *View) listLines(palette style.Palette, text, hover int) layout {
+	var l layout
+
+	items := v.items()
+	v.Cursor = min(max(v.Cursor, 0), max(len(items)-1, 0))
+
+	put := func(line string, item int) {
+		if item >= 0 {
+			l.itemLine = append(l.itemLine, len(l.lines))
+		}
+
+		l.lines = append(l.lines, line)
+		l.rowAt = append(l.rowAt, dialog.ItemID(item))
+	}
+
+	put(dialog.SectionHeader(palette, "Subagents", text), -1)
+
+	if len(v.Data.Runs) == 0 {
+		for _, line := range wrapped(palette, emptyDim, noRuns, text) {
+			put(line, -1)
+		}
+	}
+
+	modesHeader := false
+
+	for i, it := range items {
+		if !it.isRun && !modesHeader {
+			modesHeader = true
+
+			put("", -1)
+			put(dialog.SectionHeader(palette, "Agents", text), -1)
+		}
+
+		put(v.row(palette, it, text, i == v.Cursor, i == hover), i)
+	}
+
+	if len(v.Data.Modes) == 0 {
+		put("", -1)
+
+		for _, line := range wrapped(palette, emptyDim, noModes, text) {
+			put(line, -1)
+		}
+	}
+
+	return l
+}
+
+// row is one run or one mode, the focus mark first.
+func (v *View) row(palette style.Palette, it item, text int, focused, hovered bool) string {
+	var row string
+	if it.isRun {
+		row = v.runRow(palette, it.run, text-markCell)
+	} else {
+		row = modeRow(palette, it.mode, text-markCell)
+	}
+
+	return dialog.HighlightRow(palette, "  "+row, text, focused, hovered)
+}
+
+// runRow is "● id  task  status  tokens  time", the task taking the room the columns leave.
+func (v *View) runRow(palette style.Palette, r Run, room int) string {
+	status := palette.Fg(statusToken(r.Status), dialog.PadRight(r.Status, statCell))
+	tokens := palette.Fg(style.FgMoreSubtle, dialog.PadLeft(Tokens(r.Tokens), tokCell))
+	elapsed := palette.Fg(style.FgMoreSubtle, dialog.PadLeft(elapsedText(v, r), timeCell))
+	id := palette.Fg(style.FgSubtle, dialog.PadRight(r.ID, idMin))
+
+	fixed := 2 + idMin + 1 + statCell + 1 + tokCell + 1 + timeCell + 1
+	task := dialog.PadRight(dialog.Cut(r.Description, max(room-fixed, 0)), max(room-fixed, 0))
+
+	return palette.Fg(statusToken(r.Status), style.StatusDot) + " " + id + " " + palette.Fg(style.FgBase, task) +
+		" " + status + " " + tokens + " " + elapsed
+}
+
+func elapsedText(v *View, r Run) string {
+	if r.Started <= 0 {
+		return ""
+	}
+
+	return Duration(r.Elapsed(v.Now))
+}
+
+// modeRow is "name  role  description", the active mode marked.
+func modeRow(palette style.Palette, m Mode, room int) string {
+	name := palette.Fg(style.FgBase, dialog.PadRight(m.Name, idMin+nameExtra))
+	role := palette.Fg(style.FgMoreSubtle, dialog.PadRight(m.Role, idMin))
+	active := ""
+
+	if m.Active {
+		active = " " + palette.Fg(style.Success, "active")
+	}
+
+	left := idMin + nameExtra + 1 + idMin + 1 + ansi.StringWidth(ansi.Strip(active))
+	desc := palette.Fg(style.FgMoreSubtle, dialog.Cut(m.Description, max(room-left, 0)))
+
+	return name + " " + role + " " + desc + active
+}
+
+// statusToken is the colour of a run's status; the glyph is the same for all.
+func statusToken(status string) style.Token {
+	switch status {
+	case Running:
+		return style.Info
+	case Done:
+		return style.Success
+	case Failed:
+		return style.Error
+	case Queued:
+		return style.Warning
+	default:
+		return style.FgMostSubtle
+	}
+}
+
+// hits names the item rows in view; a detail page has none.
+func (v *View) hits(l layout) *dialog.ListHit {
+	if v.Detailed() {
+		return nil
+	}
+
+	return v.Hits(l.rowAt)
+}
+
+// Plural is "1 run" or "2 runs".
+func Plural(n int, noun string) string {
+	if n == 1 {
+		return "1 " + noun
+	}
+
+	return strconv.Itoa(n) + " " + noun + "s"
+}
+
+// Duration is d as 45s, 3m12s or 1h05m.
+func Duration(d time.Duration) string {
+	d = d.Round(time.Second)
+
+	switch {
+	case d < time.Minute:
+		return strconv.Itoa(int(d/time.Second)) + "s"
+	case d < time.Hour:
+		return fmt.Sprintf("%dm%02ds", int(d/time.Minute), int(d%time.Minute/time.Second))
+	default:
+		return fmt.Sprintf("%dh%02dm", int(d/time.Hour), int(d%time.Hour/time.Minute))
+	}
+}
+
+const thousand = 1000
+
+// Tokens is a token count as 512, 12.3k or 1.2M; "" for none.
+func Tokens(n int) string {
+	switch {
+	case n <= 0:
+		return ""
+	case n >= thousand*thousand:
+		return fmt.Sprintf("%.1fM", float64(n)/(thousand*thousand))
+	case n >= thousand:
+		return fmt.Sprintf("%.1fk", float64(n)/thousand)
+	default:
+		return strconv.Itoa(n)
+	}
+}
+
+// ModelName is the model without its provider, "default" when the run inherits it, with the thinking level after a dot.
+func ModelName(model, thinking string) string {
+	if i := strings.LastIndex(model, "/"); i >= 0 {
+		model = model[i+1:]
+	}
+
+	if model == "" {
+		model = "default"
+	}
+
+	if thinking != "" && thinking != "off" {
+		model += style.DetailSeparator + modelpicker.Capitalise(thinking)
+	}
+
+	return model
 }

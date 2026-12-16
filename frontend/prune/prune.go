@@ -4,6 +4,20 @@
 // the Context overlay.
 package prune
 
+import (
+	"fmt"
+	"slices"
+	"strconv"
+	"strings"
+	"time"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/pig-crush/frontend/dialog"
+	"github.com/8-six/pig-crush/frontend/keys"
+	"github.com/8-six/pig-crush/frontend/style"
+)
+
 // Data is the report. Tokens are PiG's estimate, characters over four. The zero value is no report.
 type Data struct {
 	Enabled  bool `json:"enabled"`
@@ -20,8 +34,7 @@ type Data struct {
 	Pruned   []Call   `json:"pruned,omitempty"` // oldest first
 }
 
-// Call is a tool call whose result the last request carried as a placeholder. Tokens is the size of the full result,
-// Turn the user turn of the call, from 1, and Target the file it read or wrote.
+// Call is a tool call whose result the last request carried as a placeholder.
 type Call struct {
 	ID     string `json:"id"`
 	Tool   string `json:"tool"`
@@ -82,9 +95,7 @@ type Compress struct {
 }
 
 // Kinds are the kinds of prune in the order they are listed, with the words the overlay uses.
-//
-//nolint:gochecknoglobals // fixed order and labels
-var Kinds = []Kind{
+var Kinds = []Kind{ //nolint:gochecknoglobals // fixed labels
 	{"duplicate", "Repeated calls"},
 	{"superseded", "Superseded reads"},
 	{"failed", "Failed calls"},
@@ -101,3 +112,339 @@ func (d Data) Shown() bool {
 
 // Saved is the tokens a kind saved, summed over requests.
 func (d Data) Saved(kind string) int { return d.Applied.ByKind[kind] }
+
+// Brief is the sidebar's one line: "pruning off", "pruning paused", or the saved tokens and the pending ones.
+func (d Data) Brief() string {
+	switch {
+	case d.Paused:
+		return "Prune paused"
+	case !d.Enabled:
+		return "Prune off"
+	}
+
+	line := "Prune saved " + compact(d.Applied.LastRequest)
+	if d.Pending.Tokens > 0 {
+		line += " " + style.DetailSeparator + " " + compact(d.Pending.Tokens) + " pending"
+	}
+
+	return line
+}
+
+func compact(tokens int) string {
+	if tokens >= 1000 { //nolint:mnd // thousands
+		return fmt.Sprintf("%.1fk", float64(tokens)/1000) //nolint:mnd // as above
+	}
+
+	return strconv.Itoa(tokens)
+}
+
+// Age is the time since the last response, false when none is known.
+func (d Data) Age(now time.Time) (time.Duration, bool) {
+	if d.Cache.LastResponseAt <= 0 {
+		return 0, false
+	}
+
+	return max(now.Sub(time.UnixMilli(d.Cache.LastResponseAt)), 0), true
+}
+
+// CacheLine is the cache state with its age and what is left of its lifetime: "warm · 2m 10s old · 2m 50s left".
+func (d Data) CacheLine(now time.Time) string {
+	state := d.Cache.State
+	if state == "" {
+		state = "unknown"
+	}
+
+	age, ok := d.Age(now)
+	if !ok {
+		return state
+	}
+
+	ttl := time.Duration(d.Profile.TTLSeconds) * time.Second
+	if ttl <= 0 {
+		return state + " " + style.DetailSeparator + " " + Duration(age) + " old"
+	}
+
+	left := ttl - age
+	if left > 0 {
+		return state + " " + style.DetailSeparator + " " + Duration(age) + " old " +
+			style.DetailSeparator + " " + Duration(left) + " left"
+	}
+
+	if state == "warm" {
+		state = "cold"
+	}
+
+	return state + " " + style.DetailSeparator + " " + Duration(age) + " old"
+}
+
+// Duration is d to the second as "1m 05s", "42s" or "1h 02m".
+func Duration(d time.Duration) string {
+	secs := int(d.Round(time.Second) / time.Second)
+
+	switch {
+	case secs >= 3600: //nolint:mnd // seconds in an hour
+		return fmt.Sprintf("%dh %02dm", secs/3600, secs%3600/60) //nolint:mnd // as above
+	case secs >= 60: //nolint:mnd // seconds in a minute
+		return fmt.Sprintf("%dm %02ds", secs/60, secs%60) //nolint:mnd // as above
+	default:
+		return fmt.Sprintf("%ds", secs)
+	}
+}
+
+// Restore is the Pruned overlay: the tool calls whose results pruning replaced, newest first. Enter or a click on one
+// asks crush-cache-aware-prune to bring its full result back from the next request on.
+type Restore struct {
+	Calls  []Call // as the report lists them, oldest first
+	Cursor int    // index into the rows, newest first
+
+	scroll dialog.Scroll
+	view   int
+}
+
+// Open starts with the newest call focused.
+func (r *Restore) Open() { *r = Restore{Calls: r.Calls} }
+
+// Target is the ID of the focused call, "" when nothing is pruned.
+func (r *Restore) Target() string {
+	rows := r.rows()
+	if len(rows) == 0 {
+		return ""
+	}
+
+	return rows[min(max(r.Cursor, 0), len(rows)-1)].ID
+}
+
+// Render draws the overlay centred in area; hover is the index of the row under the pointer, -1 for none.
+func (r *Restore) Render(palette style.Palette, area dialog.Area, hover int) dialog.Block {
+	width, height := dialog.Size(area)
+	inner := width - dialog.BorderCells - 2 //nolint:mnd // one cell of padding on each side
+
+	calls := r.rows()
+	r.Cursor = min(max(r.Cursor, 0), max(len(calls)-1, 0))
+
+	var parts []string
+
+	var hit *dialog.ListHit
+
+	if len(calls) == 0 {
+		r.view = 1
+		parts = []string{" " + palette.Fg(style.FgSubtle, emptyRestore)}
+	} else {
+		list := make([]dialog.Row, len(calls))
+		for i, c := range calls {
+			list[i] = dialog.Row{Title: callTitle(c), Note: c.Kind, Info: style.Compact(c.Tokens), Hover: i == hover}
+		}
+
+		r.view = dialog.FitView(len(list), height)
+		offset := r.scroll.Follow(len(list), r.Cursor, r.view)
+
+		for _, line := range dialog.List(palette, list, r.Cursor, offset, r.view, inner) {
+			parts = append(parts, " "+line)
+		}
+
+		hit = &dialog.ListHit{Top: dialog.FrameTop, Rows: rowIDs(offset, min(len(list), offset+r.view)), Selected: -1}
+	}
+
+	lines := dialog.Render(palette, width, dialog.Frame{
+		Title: "Pruned Results", Parts: parts, Help: dialog.HelpLine(palette, restoreHints, width-dialog.BorderCells),
+	})
+	x, y := dialog.Place("", area, width, len(lines))
+
+	return dialog.Block{Lines: lines, X: x, Y: y, List: hit}
+}
+
+// emptyRestore is the overlay's text while nothing is pruned.
+const emptyRestore = "Nothing is pruned."
+
+// rows are the calls newest first.
+func (r *Restore) rows() []Call {
+	calls := slices.Clone(r.Calls)
+	slices.Reverse(calls)
+
+	return calls
+}
+
+// callTitle is "turn 3 read src/main.go": the turn, the tool and the file it touched.
+func callTitle(c Call) string {
+	title := "turn " + strconv.Itoa(c.Turn) + " " + c.Tool
+	if c.Target != "" {
+		title += " " + c.Target
+	}
+
+	return title
+}
+
+// rowIDs are the mouse targets of the drawn rows: their indexes.
+func rowIDs(from, to int) []string {
+	ids := make([]string, 0, to-from)
+	for i := from; i < to; i++ {
+		ids = append(ids, strconv.Itoa(i))
+	}
+
+	return ids
+}
+
+// Action is what a key asks of the frontend.
+type Action int
+
+// The actions of [Restore.Key].
+const (
+	None Action = iota
+	Close
+	Bring
+)
+
+//nolint:gochecknoglobals // fixed hints
+var restoreHints = []dialog.Hint{dialog.HintChoose, {Key: "enter", Desc: "restore"}, dialog.HintClose}
+
+// Key handles one key press. taken is false for what must reach PiG: terminal replies and ctrl+c.
+func (r *Restore) Key(input string) (act Action, taken bool) {
+	k, ok := keys.Parse(input)
+	if !ok || k.Char("c") {
+		return None, false
+	}
+
+	if k.Release {
+		return None, true
+	}
+
+	if k.Plain() {
+		if k.Text == "q" {
+			return Close, true
+		}
+
+		r.move(dialog.ReadingCommand(k.Text))
+
+		return None, true
+	}
+
+	switch cmd := dialog.Bind(k); cmd { //nolint:exhaustive // the moves, select and close act
+	case dialog.CmdClose:
+		return Close, true
+	case dialog.CmdSelect:
+		if r.Target() == "" {
+			return None, true
+		}
+
+		return Bring, true
+	default:
+		r.move(cmd)
+	}
+
+	return None, true
+}
+
+// Click focuses the row at index and reports whether one is there, to restore.
+func (r *Restore) Click(index int) bool {
+	if index < 0 || index >= len(r.Calls) {
+		return false
+	}
+
+	r.Cursor = index
+
+	return true
+}
+
+// Scroll moves the focus by delta rows, for the mouse wheel.
+func (r *Restore) Scroll(delta int) { r.Cursor = min(max(r.Cursor+delta, 0), max(len(r.Calls)-1, 0)) }
+
+// Page moves the focus by whole views.
+func (r *Restore) Page(pages int) { r.Scroll(pages * max(r.view, 1)) }
+
+// Top focuses the newest call.
+func (r *Restore) Top() { r.Cursor = 0 }
+
+// Bottom focuses the oldest call.
+func (r *Restore) Bottom() { r.Cursor = max(len(r.Calls)-1, 0) }
+
+func (r *Restore) move(cmd dialog.Command) {
+	switch cmd { //nolint:exhaustive // only the moves act
+	case dialog.CmdUp, dialog.CmdDown, dialog.CmdPageUp, dialog.CmdPageDown, dialog.CmdTop, dialog.CmdBottom:
+		r.Cursor = max(dialog.Step(len(r.Calls), r.Cursor, cmd), 0)
+	default:
+	}
+}
+
+// The widths of the label columns of the Pruning section, and the narrowest cap bar worth drawing.
+const (
+	labelWidth = 10
+	indent     = 2
+	minCapBar  = 8
+)
+
+// Lines is the Pruning section of the Context overlay, width cells wide: what pruning saved by kind, what waits, the
+// cache with a live age, the gate's reason and the context cap. It is empty when the extension reported nothing.
+func Lines(palette style.Palette, d Data, now time.Time, width int) []string {
+	if !d.Shown() {
+		return nil
+	}
+
+	lines := []string{dialog.SectionHeader(palette, "Pruning", width)}
+	row := func(label, value string) {
+		lines = append(lines, dialog.ValueLine(palette, label, value, width, style.FgBase))
+	}
+
+	row("Status", d.Status())
+	row("Saved", fmt.Sprintf("%s tokens over %d requests", style.Short(d.Applied.Tokens), d.Requests))
+
+	for _, kind := range Kinds {
+		if tokens := d.Saved(kind.ID); tokens > 0 {
+			value := style.Short(tokens) + " tokens"
+			nested := dialog.ValueLine(palette, kind.Label, value, width-indent, style.FgMostSubtle)
+			lines = append(lines, strings.Repeat(" ", indent)+nested)
+		}
+	}
+
+	row("Last", style.Short(d.Applied.LastRequest)+" tokens left out of the last request")
+	row("Pending", fmt.Sprintf("%d results, %s tokens", d.Pending.Results, style.Short(d.Pending.Tokens)))
+	row("Cache", d.CacheLine(now))
+
+	if d.Decision.Reason != "" {
+		row("Gate", d.Decision.Reason)
+	}
+
+	if d.Cap.Enabled {
+		lines = append(lines, capLines(palette, d, width)...)
+	}
+
+	return lines
+}
+
+// Status is whether pruning acts now, in words.
+func (d Data) Status() string {
+	switch {
+	case d.Paused:
+		return "paused (/prune on to resume)"
+	case !d.Enabled:
+		return "off"
+	default:
+		return "on"
+	}
+}
+
+// capLines are the cap's figures and its bar, filled to the share of the cap in use and coloured like any limit.
+func capLines(palette style.Palette, d Data, width int) []string {
+	c := d.Cap
+	figures := style.Short(c.Used) + "/" + style.Short(c.MaxTokens)
+
+	switch {
+	case c.Compacting:
+		figures += ", compacting"
+	case !c.Active:
+		figures += ", the window is smaller"
+	default:
+	}
+
+	room := max(width-labelWidth-ansi.StringWidth(style.Percent(c.Percent))-1, 0)
+	line := dialog.ValueLine(palette, "Cap", figures, width, style.FgBase)
+
+	if room < minCapBar {
+		return []string{line}
+	}
+
+	return []string{
+		line,
+		strings.Repeat(" ", labelWidth) + style.Bar(palette, c.Percent, room, style.LimitToken(c.Percent)) + " " +
+			palette.Bold(style.FgBase, style.Percent(c.Percent)),
+	}
+}

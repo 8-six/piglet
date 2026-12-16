@@ -16,8 +16,7 @@ const (
 	Request = "pig-crush:settings:request"
 )
 
-// Tab is a settings page. The frontend writes each change into File under the dotted Key (the default clears the
-// key); Project, when set, names the workspace file that overrides File.
+// Tab is a settings page.
 type Tab struct {
 	// ID identifies the page.
 	ID string `json:"id"`
@@ -43,8 +42,7 @@ type Group struct {
 	Fields []Field `json:"fields"`
 }
 
-// Field is one setting. Type is "bool", "int", "string" or "list" (a JSON array of strings, typed as comma separated
-// text).
+// Field is one setting.
 type Field struct {
 	// Key names the setting in the file, dotted for a nested key.
 	Key string `json:"key"`
@@ -63,7 +61,6 @@ type Field struct {
 }
 
 // Announcer publishes an extension's page now and whenever the pages are asked for again; the zero value is ready.
-// A request replays the page announced last, so a page that changed between sessions is never replayed stale.
 type Announcer struct {
 	once sync.Once  // subscribes to Request once
 	mu   sync.Mutex // guards page

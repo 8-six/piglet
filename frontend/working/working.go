@@ -163,7 +163,6 @@ func helix(p style.Palette, tick int) string {
 
 	for i := range indicatorCells {
 		frame := dnaFrames[(tick+i*2)%len(dnaFrames)]
-		// Writes to a [strings.Builder] cannot fail.
 		_, _ = out.WriteString(p.Mix(style.Primary, style.Secondary, ramp(i, indicatorCells), string(frame)))
 	}
 

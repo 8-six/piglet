@@ -1,9 +1,43 @@
 // Package layout places Crush's panes: chat, sidebar, editor and status rows, in full and compact form.
 package layout
 
+import (
+	"strings"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/pig-crush/frontend/style"
+)
+
 const (
-	// SidebarWidth is the sidebar's default width in cells, padding included.
-	SidebarWidth = 40
+	wordmark = "PIG"
+	spacing  = 3 // the spaces around the fill and before the details
+)
+
+// Header draws the compact header in width cells: the wordmark, a fill of diagonals, then the details joined by
+// bullets. The details give way before the wordmark does.
+func Header(palette style.Palette, width int, details []string) string {
+	if width <= 0 {
+		return ""
+	}
+
+	mark := palette.Bold(style.Primary, wordmark)
+	if width <= len(wordmark)+1 {
+		return ansi.Truncate(mark, width, "")
+	}
+
+	sep := " " + palette.Fg(style.FgMoreSubtle, style.Bullet) + " "
+	text := ansi.Truncate(strings.Join(details, sep), max(0, width-len(wordmark)-spacing), style.Ellipsis)
+	fill := width - len(wordmark) - spacing + 1 - ansi.StringWidth(text)
+
+	if text == "" {
+		return mark + " " + palette.Fg(style.Separator, strings.Repeat(style.Diagonal, max(0, width-len(wordmark)-1)))
+	}
+
+	return mark + " " + palette.Fg(style.Separator, strings.Repeat(style.Diagonal, max(0, fill))) + " " + text
+}
+
+const (
 	// MinChatWidth is the narrowest chat column that may share the screen with the sidebar.
 	MinChatWidth = 60
 	// CompactWidth is the narrowest terminal that keeps the sidebar.
@@ -43,13 +77,7 @@ type Geometry struct {
 	Status Rect
 }
 
-// Compute lays out a terminal of width x height cells with an editor of editorRows rows.
-func Compute(width, height, editorRows int) Geometry {
-	return ComputeFor(width, height, editorRows, SidebarWidth)
-}
-
-// ComputeFor is Compute with a sidebar sidebarWidth cells wide; zero keeps the compact header at any size. The sidebar
-// also gives way when it would leave the chat narrower than MinChatWidth.
+// ComputeFor is Compute with a sidebar sidebarWidth cells wide; zero keeps the compact header at any size.
 func ComputeFor(width, height, editorRows, sidebarWidth int) Geometry {
 	width, height, editorRows = max(0, width), max(0, height), max(0, editorRows)
 
@@ -94,8 +122,7 @@ func ComputeFor(width, height, editorRows, sidebarWidth int) Geometry {
 const PopupRows = 8
 
 // Popup places a list of rows lines right above the editor, over the bottom of the chat and the gap, as wide as the
-// editor and at most PopupRows tall; it never reaches above the top of the chat. A hidden editor or no rows give an
-// empty rect.
+// editor and at most PopupRows tall; it never reaches above the top of the chat.
 func Popup(geo Geometry, rows int) Rect {
 	height := min(rows, PopupRows, geo.Editor.Y-geo.Chat.Y)
 	if geo.Editor.W <= 0 || height <= 0 {

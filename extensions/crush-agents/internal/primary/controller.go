@@ -1,6 +1,5 @@
 // Package primary switches the main session between primary modes: model, thinking level, active tools, system prompt
-// and permission rules follow the selected mode. What a mode leaves unset, and the `default` choice, return to the
-// session's own values from before crush-agents changed them.
+// and permission rules follow the selected mode.
 package primary
 
 import (
@@ -38,8 +37,7 @@ type Controller struct {
 	// base is the session's own configuration, captured at the first switch.
 	base *baseline
 
-	// setModel, setThinking and setTools record what the active mode changed, so switching away restores it. setModel
-	// is whether the mode set the model.
+	// setModel, setThinking and setTools record what the active mode changed, so switching away restores it.
 	setModel    bool
 	setThinking bool
 	setTools    bool

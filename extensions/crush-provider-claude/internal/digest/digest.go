@@ -1,6 +1,5 @@
 // Package digest hashes a pi conversation message's conversion-visible content, ignoring metadata (pi-claude-bridge
-// src/message-digests.ts). The digests are persisted in the bridge's session state, so the encoding is pinned to the
-// TypeScript's byte for byte (tests/fixtures/message-digests.json).
+// src/message-digests.ts).
 package digest
 
 import (
@@ -58,11 +57,8 @@ func jsNumber(f float64) string {
 	return mant + "e" + sign + exp
 }
 
-// writeJSON canonicalises a JSON value: object keys sorted, numbers as JavaScript renders them. It errors on a value
-// JSON cannot carry (the TypeScript throws).
-//
-//nolint:cyclop,funlen,gocognit // port of the reference; its control flow stays comparable
-func writeJSON(h hash.Hash, v any) error {
+// writeJSON canonicalises a JSON value: object keys sorted, numbers as JavaScript renders them.
+func writeJSON(h hash.Hash, v any) error { //nolint:cyclop,funlen,gocognit // port of the reference
 	switch x := v.(type) {
 	case nil:
 		_, _ = h.Write([]byte("null;"))
@@ -173,8 +169,7 @@ func parts(content any) ([]part, bool) {
 	for _, r := range raw {
 		m, _ := r.(map[string]any)
 		out = append(out, part{
-			typ: str(m["type"]), text: str(m[blockText]),
-			data: str(m["data"]), mimeType: str(m["mimeType"]),
+			typ: str(m["type"]), text: str(m[blockText]), data: str(m["data"]), mimeType: str(m["mimeType"]),
 		})
 	}
 

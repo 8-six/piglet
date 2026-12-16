@@ -1,6 +1,5 @@
 // Package config loads the user-facing claude.json from pig-crush's folder in the agent directory, with the reference's
-// claude-bridge.json as a read-only fallback. There is no project file. Missing or unparseable files count as empty so
-// the extension always starts.
+// claude-bridge.json as a read-only fallback.
 package config
 
 import (
@@ -16,8 +15,7 @@ import (
 
 // Config is claude.json.
 type Config struct {
-	// StartupNoticeShown is the date (YYYY-MM-DD) the one-time startup notice was shown. Written by the extension, not
-	// the user.
+	// StartupNoticeShown is the date (YYYY-MM-DD) the one-time startup notice was shown.
 	StartupNoticeShown string `json:"startupNoticeShown,omitempty"`
 	// Provider is low-level Claude Agent SDK plumbing. Most users won't need it.
 	Provider *ProviderConfig `json:"provider,omitempty"`
@@ -31,37 +29,27 @@ type ProviderConfig struct {
 	StrictMcpConfig            *bool   `json:"strictMcpConfig,omitempty"`
 	AutoMemoryEnabled          *bool   `json:"autoMemoryEnabled,omitempty"`
 	PathToClaudeCodeExecutable *string `json:"pathToClaudeCodeExecutable,omitempty"`
-	// Plan is the subscription tier ("pro" | "max" | "ultra" | "team" | "enterprise"). Every plan but "pro" enables
-	// Opus 4.6 at 1M context. Unset, the extension asks `claude auth status` at load.
+	// Plan is the subscription tier ("pro" | "max" | "ultra" | "team" | "enterprise").
 	Plan *string `json:"plan,omitempty"`
 	// FastMode starts every session with Claude Code's fast mode on; /claude fast toggles it.
 	FastMode *bool `json:"fastMode,omitempty"`
-	// PromptCacheTTL is Claude Code's promptCacheTtl setting for the live session: "1h" or "5m". Unset, Claude Code
-	// picks the TTL itself (1h on a subscription within plan usage, per its docs).
+	// PromptCacheTTL is Claude Code's promptCacheTtl setting for the live session: "1h" or "5m".
 	PromptCacheTTL *string `json:"promptCacheTtl,omitempty"`
-	// LongContextExtraUsage opts into metered 1M context usage. Enables Sonnet 4.6 [1m] on every plan and Opus 4.6 [1m]
-	// on Pro.
+	// LongContextExtraUsage opts into metered 1M context usage.
 	LongContextExtraUsage *bool `json:"longContextExtraUsage,omitempty"`
 	// ForceTwoHundredK lists model ids whose declared 1M context Claude Code does not actually serve; they are pinned
 	// to the bare id at 200K.
 	ForceTwoHundredK []string `json:"forceTwoHundredK,omitempty"`
 	// WebTools gives the model Claude Code's own WebSearch and WebFetch, as the PiG tools web_search and web_fetch.
-	// Claude Code runs them itself, which a subscription covers; the PiG tool returns what Claude Code answered. On
-	// unless set to false.
 	WebTools *bool `json:"webTools,omitempty"`
 }
 
 // WebToolNames maps each PiG web tool to the Claude Code tool that runs it.
-//
-//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
-var WebToolNames = map[string]string{
-	"web_search": "WebSearch",
-	"web_fetch":  "WebFetch",
+var WebToolNames = map[string]string{ //nolint:gochecknoglobals // read-only table
+	"web_search": "WebSearch", "web_fetch": "WebFetch",
 }
 
 // EnabledWebTools are the web tools provider.webTools turns on (PiG name to Claude Code name), empty when it is off.
-// Only the web tools can be: any other builtin (Bash, Edit, ...) would act on the machine before PiG is told of the
-// call.
 func (p *ProviderConfig) EnabledWebTools() map[string]string {
 	if p != nil && p.WebTools != nil && !*p.WebTools {
 		return nil
@@ -76,8 +64,7 @@ func GlobalConfigPath(agentDir string) string {
 	return filepath.Join(agentDir, "pig-crush", "claude.json")
 }
 
-// LegacyConfigPath is the claude-bridge.json the reference extension kept in the agent directory. It is only read, and
-// only while [GlobalConfigPath] does not exist.
+// LegacyConfigPath is the claude-bridge.json the reference extension kept in the agent directory.
 func LegacyConfigPath(agentDir string) string {
 	return filepath.Join(agentDir, "claude-bridge.json")
 }
@@ -115,9 +102,7 @@ func ClaudeCodeSettings(p *ProviderConfig) map[string]any {
 	return map[string]any{"autoMemoryEnabled": enabled}
 }
 
-// Load reads the global file. There is no project config (pi-claude-bridge #198): a cloned repo could otherwise point
-// the bridge at its own Claude Code executable or turn on metered billing. An unreadable or unparseable file counts as
-// empty and is listed in Problems.
+// Load reads the global file.
 func Load(agentDir string) Config {
 	cfg := Config{}
 	path := ReadPath(agentDir)
@@ -140,8 +125,7 @@ func Load(agentDir string) Config {
 }
 
 // decodeValidKeys merges the keys of a JSON file into cfg, skipping any key whose value has the wrong type (TS passes
-// those through; encoding/json would leave a zero-value pointer behind). A syntax error leaves cfg untouched and is
-// returned.
+// those through; encoding/json would leave a zero-value pointer behind).
 func decodeValidKeys(data []byte, cfg *Config) error {
 	var raw map[string]json.RawMessage
 
@@ -170,7 +154,6 @@ func decodeValidKeys(data []byte, cfg *Config) error {
 }
 
 // decodeKeys unmarshals each key into dst only if it names a field exactly and decodes cleanly into a fresh value.
-// encoding/json would also match other casings; JavaScript object keys do not.
 func decodeKeys(keys map[string]json.RawMessage, dst any) {
 	t := reflect.TypeOf(dst).Elem()
 	if t.Kind() == reflect.Pointer {
@@ -200,8 +183,7 @@ func MarkStartupNoticeShown(agentDir, date string) error {
 }
 
 // setGlobalKey leaves an unparseable file alone and returns nil: Load reports it as empty, so rewriting would replace a
-// user's whole config with just this marker. Losing the notice is the cheaper failure; it simply shows again next
-// session.
+// user's whole config with just this marker.
 func setGlobalKey(agentDir, key, value string) error {
 	path := GlobalConfigPath(agentDir)
 	keys, values := []string{}, map[string]json.RawMessage{}
@@ -286,4 +268,28 @@ func parseObject(data []byte) (keys []string, values map[string]json.RawMessage,
 	}
 
 	return keys, values, true
+}
+
+// StateDir is where the bridge keeps its own files: the logs and the session mirrors.
+func StateDir(agentDir string) string {
+	return filepath.Join(agentDir, "pig-crush", "claude")
+}
+
+// DebugLogPath resolves per call so the env override can change mid-process.
+func DebugLogPath(agentDir string) string {
+	if p := os.Getenv("CLAUDE_BRIDGE_DEBUG_PATH"); p != "" {
+		return p
+	}
+
+	return filepath.Join(StateDir(agentDir), "debug.log")
+}
+
+// DiagLogPath is the diagnostics log in the state directory.
+func DiagLogPath(agentDir string) string {
+	return filepath.Join(StateDir(agentDir), "diag.log")
+}
+
+// CLIDebugLogDir holds the per-invocation Claude CLI debug logs, beside the debug log.
+func CLIDebugLogDir(agentDir string) string {
+	return filepath.Join(filepath.Dir(DebugLogPath(agentDir)), "cc-cli-logs")
 }

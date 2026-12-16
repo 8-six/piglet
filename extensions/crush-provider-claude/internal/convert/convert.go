@@ -3,13 +3,174 @@
 package convert
 
 import (
+	"cmp"
 	"encoding/json"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/8-six/pig-crush/extensions/crush-provider-claude/internal/ccsession"
 )
+
+// FormatProjectContext formats the context files Pi loaded, in Pi's order, so Claude receives the same instructions Pi
+// applies.
+func FormatProjectContext(files []map[string]any) (string, bool) {
+	if len(files) == 0 {
+		return "", false
+	}
+
+	var prompt strings.Builder
+
+	_, _ = prompt.WriteString("<project_context>\n\nProject-specific instructions and guidelines:\n\n")
+
+	for _, f := range files {
+		_, _ = prompt.WriteString(
+			`<project_instructions path="` + str(f["path"]) + "\">\n" + str(f["content"]) + "\n</project_instructions>\n\n",
+		)
+	}
+
+	_, _ = prompt.WriteString("</project_context>")
+
+	return prompt.String(), true
+}
+
+// Claude Code expands an `@file` mention itself and writes the expansion as an attachment record pi never sees, so a
+// rebuild from pi's history would keep the prompt text but lose the file.
+const contentBearingAttachment = "file"
+
+// CarriedAttachment is an attachment plus where its parent prompt sits.
+type CarriedAttachment struct {
+	Attachment map[string]any
+	// UserOrdinal is the parent's position among the text-bearing user records.
+	UserOrdinal int
+	// Text is that record's text, to verify the ordinal still points at the same turn.
+	Text string
+}
+
+// userPromptText is the text of a user record holding a prompt, as opposed to one holding tool results.
+func userPromptText(record map[string]any) (string, bool) {
+	if record[fieldType] != roleUser {
+		return "", false
+	}
+
+	message, _ := record["message"].(map[string]any)
+
+	return promptText(message["content"])
+}
+
+func promptText(content any) (string, bool) {
+	blocks, _ := flatBlocks(content)
+	for _, b := range blocks {
+		if b.Type == blockToolResult {
+			return "", false
+		}
+	}
+
+	text := MessageContentToText(content)
+
+	return text, text != ""
+}
+
+// CollectCarriedAttachments finds the content-bearing attachments in a session, each tagged with its parent's ordinal
+// among the prompts.
+func CollectCarriedAttachments(records []ccsession.RawRecord) []CarriedAttachment {
+	ordinalOf := map[string]int{}
+	textOf := map[string]string{}
+	ordinal := 0
+
+	var carried []CarriedAttachment
+
+	for _, raw := range records {
+		var record map[string]any
+		if json.Unmarshal(raw, &record) != nil {
+			continue
+		}
+
+		uuid := str(record["uuid"])
+		if text, ok := userPromptText(record); ok {
+			ordinalOf[uuid], textOf[uuid] = ordinal, text
+			ordinal++
+
+			continue
+		}
+
+		if record[fieldType] != "attachment" {
+			continue
+		}
+
+		parent, isString := record["parentUuid"].(string)
+		if !isString {
+			continue
+		}
+
+		inherited, known := ordinalOf[parent]
+		if !known {
+			continue
+		}
+
+		ordinalOf[uuid], textOf[uuid] = inherited, textOf[parent]
+
+		attachment, _ := record["attachment"].(map[string]any)
+		if attachment == nil || attachment[fieldType] != contentBearingAttachment {
+			continue
+		}
+
+		carried = append(carried, CarriedAttachment{Attachment: attachment, UserOrdinal: inherited, Text: textOf[parent]})
+	}
+
+	return carried
+}
+
+// PlaceCarriedAttachments resolves each carried attachment to an index in msgs, the messages after conversion and
+// repair (repair is idempotent, so the indices stay valid through ImportMessages).
+func PlaceCarriedAttachments(
+	carried []CarriedAttachment, msgs []ccsession.Message,
+) (attachments []ccsession.ImportAttachment, skipped []string) {
+	type prompt struct {
+		index int
+		text  string
+	}
+
+	var prompts []prompt
+
+	for i, msg := range msgs {
+		if msg.Role != roleUser {
+			continue
+		}
+
+		if text, ok := promptText(msg.Content); ok {
+			prompts = append(prompts, prompt{i, text})
+		}
+	}
+
+	for _, item := range carried {
+		name := fmt.Sprint(item.Attachment[fieldType])
+		if f, ok := item.Attachment["filename"]; ok && f != nil {
+			name = fmt.Sprint(f)
+		}
+
+		if item.UserOrdinal >= len(prompts) {
+			skipped = append(skipped, fmt.Sprintf("%s: prompt #%d is no longer in history", name, item.UserOrdinal))
+
+			continue
+		}
+
+		candidate := prompts[item.UserOrdinal]
+		if candidate.text != item.Text {
+			skipped = append(skipped, fmt.Sprintf("%s: prompt #%d changed", name, item.UserOrdinal))
+
+			continue
+		}
+
+		attachments = append(
+			attachments, ccsession.ImportAttachment{AfterIndex: candidate.index, Attachment: item.Attachment},
+		)
+	}
+
+	return attachments, skipped
+}
 
 // Wire names the package matches in several places.
 const (
@@ -27,8 +188,7 @@ const ProviderID = "claude"
 
 var unsafeToolIDChars = regexp.MustCompile(`[^a-zA-Z0-9_-]`)
 
-// SanitizeToolID replaces every character the API rejects in a tool id with "_". JavaScript counts UTF-16 units, so an
-// astral character becomes two.
+// SanitizeToolID replaces every character the API rejects in a tool id with "_".
 func SanitizeToolID(id string) string {
 	return unsafeToolIDChars.ReplaceAllStringFunc(id, func(c string) string {
 		if []rune(c)[0] > maxBMPRune {
@@ -40,16 +200,6 @@ func SanitizeToolID(id string) string {
 }
 
 // MapPiToolNameToSdk names a pi tool as a rebuilt transcript has to call it.
-//
-// The provider runs Claude Code with no builtin tools, so a tool pi calls is a pi tool served as
-// mcp__custom-tools__<name>, and custom carries the served tool's exact casing. The one exception is a web tool of
-// provider.webTools, which Claude Code runs under its own name: custom maps it to itself while it is on. A name custom
-// lacks is a tool pi ran that is not served now;
-// naming it after a Claude Code builtin would announce a tool the model cannot call (the phantom-call deadlock), so it
-// gets the MCP prefix. A nil map is an empty one.
-//
-// It errors on a name that already carries the MCP prefix: pi history holds pi tool names, and prefixing twice invents
-// a tool nobody serves.
 func MapPiToolNameToSdk(name string, custom map[string]string) (string, error) {
 	if name == "" {
 		return "", nil
@@ -133,8 +283,7 @@ func flatBlocks(content any) ([]flatBlock, bool) {
 	return out, true
 }
 
-// MessageContentToText flattens a message's content to text. Blocks that are neither text nor image leave a "[type]"
-// marker, but only alongside real text.
+// MessageContentToText flattens a message's content to text.
 func MessageContentToText(content any) string {
 	if s, ok := content.(string); ok {
 		return s
@@ -168,11 +317,8 @@ func base64Image(mimeType, data string) ccsession.ImageBlock {
 	}
 }
 
-// toolResultContent flattens a tool result to text, which is how Claude Code stores most of them. A result carrying an
-// image keeps the block array shape instead, as Claude Code writes for screenshots.
-//
-//nolint:cyclop // port of the reference; its control flow stays comparable
-func toolResultContent(content any) any {
+// toolResultContent flattens a tool result to text, which is how Claude Code stores most of them.
+func toolResultContent(content any) any { //nolint:cyclop // port of the reference
 	blocks, isArray := flatBlocks(content)
 
 	hasImage := false
@@ -223,12 +369,8 @@ func nonEmptyToolResultContent(msg map[string]any, custom map[string]string) (an
 	return "(" + name + " completed with no output)", nil
 }
 
-// PiMessages converts a pi message array to Anthropic messages. recorded replaces a tool result, by pi tool call id,
-// with the block Claude Code recorded for it, verbatim. origins lists, per Anthropic message, the indices of the pi
-// messages it came from (a results message collects every result of its turn).
-//
-//nolint:cyclop,funlen,gocognit,revive // port of the reference; its control flow and results stay comparable
-func PiMessages(
+// PiMessages converts a pi message array to Anthropic messages.
+func PiMessages( //nolint:cyclop,funlen,gocognit,revive
 	messages []map[string]any, custom map[string]string, recorded map[string]json.RawMessage,
 ) (anthropic []ccsession.Message, sanitizedIDs map[string]string, origins [][]int, err error) {
 	anthropic = []ccsession.Message{}
@@ -280,9 +422,8 @@ func PiMessages(
 				case typ == blockText && str(block[blockText]) != "":
 					blocks = append(blocks, ccsession.TextBlock{Type: blockText, Text: str(block[blockText])})
 				case typ == "thinking":
-					// Only replay thinking Claude Code itself produced: a signature
-					// minted by any other provider is not ours to hand back, and
-					// Anthropic rejects ones it cannot verify.
+					// Only replay thinking Claude Code itself produced: a signature minted by any other provider is not
+					// ours to hand back, and Anthropic rejects ones it cannot verify.
 					if sig := str(block["thinkingSignature"]); msg["provider"] == ProviderID && sig != "" {
 						blocks = append(
 							blocks, ccsession.ThinkingBlock{Type: "thinking", Thinking: str(block["thinking"]), Signature: sig},
@@ -305,10 +446,6 @@ func PiMessages(
 				}
 			}
 			// A turn aborted before anything streamed carries no content at all.
-			// A placeholder would invent a reply and cost the downstream prompt
-			// cache on every rebuild, so drop it. turnResults is deliberately left
-			// alone: clearing it would split parallel results across an abort and
-			// make the repair stub the real one.
 			if len(content) == 0 {
 				continue
 			}
@@ -324,10 +461,8 @@ func PiMessages(
 
 			appendMsg(ccsession.Message{Role: roleAssistant, Content: blocks}, piIndex)
 		case "toolResult":
-			// Pi records one message per tool result, but the repair only pairs
-			// results sharing the user message directly after their assistant
-			// message. Collect them into the turn's first results message, placed
-			// right after the assistant message even when a steer landed between.
+			// Pi records one message per tool result, but the repair only pairs results sharing the user message
+			// directly after their assistant message.
 			id := sanitize(str(msg["toolCallId"]))
 
 			var block ccsession.Block
@@ -406,3 +541,396 @@ func userContent(content any) any {
 
 // maxBMPRune is the last rune JavaScript holds in one UTF-16 unit.
 const maxBMPRune = 0xFFFF
+
+// MCPServerName is the in-process MCP server that carries PiG's tools to Claude Code; MCPToolPrefix starts the names
+// Claude Code gives them.
+const (
+	MCPServerName = "custom-tools"
+	MCPToolPrefix = "mcp__" + MCPServerName + "__"
+)
+
+//nolint:gochecknoglobals // a read-only table, or a seam the tests replace
+var xmlEscaper = strings.NewReplacer("&", "&amp;", "<", "&lt;", ">", "&gt;", `"`, "&quot;", "'", "&apos;")
+
+// RenderSkillsBlock renders the skills Pi would put in its prompt.
+func RenderSkillsBlock(skills []map[string]any, readTool string) (string, bool) {
+	if readTool == "none" || len(skills) == 0 {
+		return "", false
+	}
+
+	block := strings.TrimSpace(formatSkillsForPrompt(skills))
+	if block == "" {
+		return "", false
+	}
+
+	if readTool == "mcp" {
+		return RewriteSkillsBlock(block), true
+	}
+
+	return block, true
+}
+
+// RewriteSkillsBlock names the MCP read tool in a rendered skills block.
+func RewriteSkillsBlock(block string) string {
+	return strings.Replace(block,
+		"Use the read tool to load a skill's file",
+		"Use the read tool ("+MCPToolPrefix+"read) to load a skill's file", 1)
+}
+
+// formatSkillsForPrompt is pi-coding-agent's formatSkillsForPrompt with the default "read" file reader
+// (dist/core/skills.js).
+func formatSkillsForPrompt(skills []map[string]any) string {
+	var visible []map[string]any
+
+	for _, s := range skills {
+		if hidden, _ := s["disableModelInvocation"].(bool); !hidden {
+			visible = append(visible, s)
+		}
+	}
+
+	if len(visible) == 0 {
+		return ""
+	}
+
+	lines := []string{
+		"\n\nThe following skills provide specialized instructions for specific tasks.",
+		"Use the read tool to load a skill's file when the task matches its description.",
+		"When a skill file references a relative path, resolve it against the skill directory (parent of SKILL.md / " +
+			"dirname of the path) and use that absolute path in tool commands.",
+		"",
+		"<available_skills>",
+	}
+	for _, s := range visible {
+		lines = append(lines,
+			"  <skill>",
+			"    <name>"+xmlEscaper.Replace(str(s["name"]))+"</name>",
+			"    <description>"+xmlEscaper.Replace(str(s["description"]))+"</description>",
+			"    <location>"+xmlEscaper.Replace(str(s["filePath"]))+"</location>",
+			"  </skill>")
+	}
+
+	return strings.Join(append(lines, "</available_skills>"), "\n")
+}
+
+// McpContent is the content array of an MCP tool result: text and image blocks.
+type McpContent = []map[string]any
+
+// McpResult is one PiG tool result for the MCP server to return to Claude Code.
+type McpResult struct {
+	Content    McpContent
+	IsError    bool
+	ToolCallID string
+}
+
+// ToolResultToMcpContent converts a pi toolResult message's content to MCP content, never returning an empty array.
+func ToolResultToMcpContent(msg map[string]any) McpContent {
+	empty := McpContent{{fieldType: blockText, blockText: ""}}
+
+	content := msg["content"]
+	if s, ok := content.(string); ok {
+		return McpContent{{fieldType: blockText, blockText: s}}
+	}
+
+	flat, isArray := flatBlocks(content)
+	if !isArray {
+		return empty
+	}
+
+	blocks := McpContent{}
+
+	for _, b := range flat {
+		if b.Type == blockText && b.Text != "" {
+			blocks = append(blocks, map[string]any{fieldType: blockText, blockText: b.Text})
+		} else if b.Type == blockImage && b.Data != "" && b.MimeType != "" {
+			blocks = append(blocks, map[string]any{fieldType: blockImage, "data": b.Data, "mimeType": b.MimeType})
+		}
+	}
+
+	if len(blocks) == 0 {
+		return empty
+	}
+
+	return blocks
+}
+
+// ExtractAllToolResults collects this turn's tool results from the context tail, walking back to the nearest assistant
+// message (the turn boundary) and past user messages a steer or follow-up injected mid-execution.
+func ExtractAllToolResults(messages []map[string]any) (results []McpResult, stopIdx int) {
+	stopIdx = -1
+	for i := len(messages) - 1; i >= 0 && stopIdx < 0; i-- {
+		switch messages[i]["role"] {
+		case "toolResult":
+			isError, _ := messages[i]["isError"].(bool)
+			results = append(
+				results,
+				McpResult{
+					Content: ToolResultToMcpContent(messages[i]), IsError: isError, ToolCallID: str(messages[i]["toolCallId"]),
+				},
+			)
+		case roleAssistant:
+			stopIdx = i
+		default:
+		}
+	}
+
+	for i, j := 0, len(results)-1; i < j; i, j = i+1, j-1 {
+		results[i], results[j] = results[j], results[i]
+	}
+
+	return results, stopIdx
+}
+
+// sectionRank is pi's canonical built-in section order.
+var sectionRank = map[string]int{ //nolint:gochecknoglobals // read-only table
+	"preamble": rankPreamble, "tools": rankTools, "rules": rankRules, "docs": rankDocs, "addendum": rankAddendum,
+	"project_context": rankProjectContext, "skills": rankSkills, "cwd": rankCwd,
+}
+
+// The built-in sections in pi's order.
+const (
+	rankPreamble = iota
+	rankTools
+	rankRules
+	rankDocs
+	rankAddendum
+	rankProjectContext
+	rankSkills
+	rankCwd
+)
+
+const customSectionRank = 8
+
+// orderedMap is a JavaScript Map: re-setting a key keeps its position.
+type orderedMap[V any] struct {
+	keys   []string
+	values map[string]V
+}
+
+func newOrderedMap[V any]() *orderedMap[V] { return &orderedMap[V]{values: map[string]V{}} }
+
+func (m *orderedMap[V]) set(key string, v V) {
+	if _, ok := m.values[key]; !ok {
+		m.keys = append(m.keys, key)
+	}
+
+	m.values[key] = v
+}
+
+func (m *orderedMap[V]) delete(key string) {
+	if _, ok := m.values[key]; !ok {
+		return
+	}
+
+	delete(m.values, key)
+
+	for i, k := range m.keys {
+		if k == key {
+			m.keys = append(m.keys[:i], m.keys[i+1:]...)
+
+			return
+		}
+	}
+}
+
+func sortedKeys(m map[string]any) []string {
+	keys := make([]string, 0, len(m))
+	for k := range m {
+		keys = append(keys, k)
+	}
+
+	slices.Sort(keys)
+
+	return keys
+}
+
+// contentText joins the text blocks of a system message's content.
+func contentText(content any) string {
+	if s, ok := content.(string); ok {
+		return s
+	}
+
+	blocks, _ := flatBlocks(content)
+
+	var parts []string
+
+	for _, b := range blocks {
+		if b.Type == blockText {
+			parts = append(parts, b.Text)
+		}
+	}
+
+	return strings.Join(parts, "\n")
+}
+
+func messageList(messages any) []map[string]any {
+	var out []map[string]any
+
+	switch ms := messages.(type) {
+	case []map[string]any:
+		return ms
+	case []any:
+		for _, m := range ms {
+			if mm, ok := m.(map[string]any); ok {
+				out = append(out, mm)
+			}
+		}
+	default:
+	}
+
+	return out
+}
+
+func toolName(tool any) string {
+	m, _ := tool.(map[string]any)
+
+	return str(m["name"])
+}
+
+// currentTools resolves the tool set after applying every system-message delta in order.
+func currentTools(messages []map[string]any) []any {
+	tools := newOrderedMap[any]()
+
+	for _, m := range messages {
+		if m["role"] != roleSystem {
+			continue
+		}
+
+		removed, _ := m["toolsRemoved"].([]any)
+		for _, t := range removed {
+			tools.delete(toolName(t))
+		}
+
+		added, _ := m["toolsAdded"].([]any)
+		for _, t := range added {
+			tools.set(toolName(t), t)
+		}
+	}
+
+	out := make([]any, len(tools.keys))
+	for i, k := range tools.keys {
+		out[i] = tools.values[k]
+	}
+
+	return out
+}
+
+// canonicalSystemPrompt replays the system messages and renders them in pi's section order, or reports false when there
+// is nothing to render.
+func canonicalSystemPrompt(messages []map[string]any, toolCount int) (string, bool) { //nolint:cyclop,gocognit
+	var content []string
+
+	sections := newOrderedMap[string]()
+	seenTimestamp := false
+
+	for _, m := range messages {
+		if m["role"] != roleSystem {
+			continue
+		}
+
+		seenTimestamp = seenTimestamp || m["timestamp"] != nil
+		if text := contentText(m["content"]); text != "" {
+			content = append(content, text)
+		}
+
+		patch, _ := m["sections"].(map[string]any)
+		for _, name := range sortedKeys(patch) {
+			if patch[name] == nil {
+				sections.delete(name)
+			} else if s, ok := patch[name].(string); ok {
+				sections.set(name, s)
+			}
+		}
+	}
+
+	if !seenTimestamp && toolCount == 0 {
+		return "", false
+	}
+
+	names := append([]string(nil), sections.keys...)
+	rank := func(name string) int {
+		if r, ok := sectionRank[name]; ok {
+			return r
+		}
+
+		return customSectionRank
+	}
+
+	slices.SortStableFunc(names, func(a, b string) int { return cmp.Compare(rank(a), rank(b)) })
+
+	var parts []string
+	if text := strings.Join(content, "\n\n"); text != "" {
+		parts = append(parts, text)
+	}
+
+	for _, n := range names {
+		if s := sections.values[n]; s != "" {
+			parts = append(parts, s)
+		}
+	}
+
+	if len(parts) == 0 {
+		return "", false
+	}
+
+	return strings.Join(parts, "\n\n"), true
+}
+
+// ToBridgeContext restores the systemPrompt and tools fields downstream consumers expect from PiG's transcript-shaped
+// context, where the tool set rides in the system messages, and removes those messages from the history, which then
+// comes back as []map[string]any.
+func ToBridgeContext(context map[string]any) map[string]any {
+	messages := messageList(context["messages"])
+
+	hasSystem := false
+	for _, m := range messages {
+		hasSystem = hasSystem || m["role"] == roleSystem
+	}
+
+	if !hasSystem {
+		return context
+	}
+
+	out := make(map[string]any, len(context)+addedSections)
+	maps.Copy(out, context)
+
+	delete(out, "systemPrompt")
+	delete(out, "tools")
+
+	tools := currentTools(messages)
+	if prompt, ok := canonicalSystemPrompt(messages, len(tools)); ok {
+		out["systemPrompt"] = prompt
+	}
+
+	if len(tools) > 0 {
+		out["tools"] = tools
+	}
+
+	out["messages"] = NonSystemMessages(asAnySlice(messages))
+
+	return out
+}
+
+func asAnySlice(messages []map[string]any) []any {
+	out := make([]any, len(messages))
+	for i, m := range messages {
+		out[i] = m
+	}
+
+	return out
+}
+
+// NonSystemMessages is messages with every prompt-state system message removed.
+func NonSystemMessages(messages []any) []map[string]any {
+	out := []map[string]any{}
+
+	for _, m := range messages {
+		if mm, ok := m.(map[string]any); ok && mm["role"] != roleSystem {
+			out = append(out, mm)
+		}
+	}
+
+	return out
+}
+
+// addedSections is the number of sections the replay adds to the decoded context.
+const addedSections = 2

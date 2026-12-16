@@ -131,7 +131,6 @@ func (l List) Neighbour(step int) (entry Entry, ok bool) {
 }
 
 // LevelEntries lists the thinking levels that contain query, in the order the list has them; the current one is marked.
-// A model that does not reason has none.
 func (l List) LevelEntries(query string) []Entry {
 	var entries []Entry
 

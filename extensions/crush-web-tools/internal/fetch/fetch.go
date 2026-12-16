@@ -163,8 +163,7 @@ func cgnat(ip net.IP) bool {
 	return v4 != nil && v4[0] == 100 && v4[1]&0xc0 == 64
 }
 
-// guardedTransport dials only public addresses. Check sees the host as written; this sees the address a name resolves
-// to, so a public name that points at a local address, or one that changes between the check and the dial, is refused.
+// guardedTransport dials only public addresses.
 func guardedTransport() *http.Transport {
 	dialer := &net.Dialer{Timeout: timeout, Control: refuseLocal}
 

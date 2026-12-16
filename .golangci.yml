@@ -11,6 +11,7 @@ linters:
     - depguard # no import allow-list in this project
     - exhaustruct # zero values are the default style (AGENTS.md)
     - exhaustruct_v5 # same linter, v5 name
+    - funcorder # a package is one file ordered by topic, not by receiver
     - gomodguard # deprecated; no module deny-list here
     - ireturn # Frontend() must return the SDK interface
     - nonamedreturns
@@ -69,36 +70,6 @@ linters:
       allow-first-in-block: true
       allow-whole-block: false
       branch-max-lines: 2
-
-  exclusions:
-    rules:
-      - path: _test\.go
-        linters: [dupl, funlen, goconst, maintidx]
-
-      # The tests of crush-provider-claude replay the reference's test suite: long table-driven functions, fixtures in
-      # package variables, loosely typed JSON, raw JSON fixtures on one line.
-      - path: extensions/crush-provider-claude/.*_test\.go
-        linters:
-          [
-            containedctx,
-            contextcheck,
-            cyclop,
-            errchkjson,
-            forcetypeassert,
-            funcorder,
-            gochecknoglobals,
-            gocognit,
-            gocyclo,
-            gosmopolitan,
-            noinlineerr,
-            lll,
-            musttag,
-            unparam,
-          ]
-
-      - path: extensions/crush-provider-claude/.*_test\.go
-        linters: [revive]
-        text: "^(unchecked-type-assertion|multiline-if-init|nested-structs|flag-parameter|bool-literal-in-expr):" # in a test, a panic on a wrong type fails the test
 
 formatters:
   enable:
