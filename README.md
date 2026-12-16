@@ -2,8 +2,8 @@
 
 [PiG](https://github.com/Pi-in-Go/PiG) in the layout of [Charm's Crush](https://github.com/charmbracelet/crush): chat
 with Crush's message and tool cards on the left, a sidebar on the right (logo, path, context, speed and cache, cost,
-LSPs, MCPs, skills, Goal, checkpoints, agents, to-dos), Crush's dialogs, question dialog, to-do list and context
-screens. It is a Piglet: the frontend in `frontend/` plus the Packages in `components/`, built into one binary.
+LSPs, MCPs, skills, Goal, agents, to-dos), Crush's dialogs, question dialog, to-do list and context screens. It is a
+Piglet: the frontend in `frontend/` plus the Packages in `components/`, built into one binary.
 
 ## Layout
 
@@ -22,7 +22,6 @@ folder; this repository has one Piglet, so `piglet.yaml` stays at the root and n
 | [`crush-base24`](components/crush-base24/README.md)                       | none         | the Base24 themes                                                                                    |
 | [`crush-bg-tasks`](components/crush-bg-tasks/README.md)                   | `bash`       | background bash jobs and `/bg`                                                                       |
 | [`crush-cache-aware-prune`](components/crush-cache-aware-prune/README.md) | `compressor` | cache-aware pruning of stale tool output                                                             |
-| [`crush-checkpoints`](components/crush-checkpoints/README.md)             | none         | undo, redo and restore of edited files                                                               |
 | [`crush-goal`](components/crush-goal/README.md)                           | `goal`       | `/goal` with turn and token budgets                                                                  |
 | [`crush-claude-agent`](components/crush-claude-agent/README.md)           | none         | the `claude` provider through Claude Code                                                            |
 | [`crush-quota`](components/crush-quota/README.md)                         | none         | plan usage from the providers' usage endpoints                                                       |
@@ -55,9 +54,9 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
   closes a dialog.
 - `ctrl+p` opens the commands overlay (like opencode's command palette), which the frontend takes before PiG sees the
   key: a filterable list of Switch Model, Reasoning Effort, Next Model, Previous Model, Context, Pruning, Prune Now,
-  Prune On, Prune Off, Pruned Results, Quota, Checkpoints, Agents, Switch Mode, Undo, Redo, Sessions, Settings,
-  Keybinds, To-Do List, Tools, Cost and System Prompt, each with its key, run with `enter` or a double click. It works
-  like the model overlay. Next and Previous Model replace PiG's `ctrl+p` model cycling.
+  Prune On, Prune Off, Pruned Results, Quota, Agents, Switch Mode, Sessions, Settings, Keybinds, To-Do List, Tools, Cost
+  and System Prompt, each with its key, run with `enter` or a double click. It works like the model overlay. Next and
+  Previous Model replace PiG's `ctrl+p` model cycling.
 - `?` on an empty composer, or `ctrl+/` in a terminal with the kitty keyboard protocol, opens the keybinds overlay:
   every key and mouse gesture from one table, as an accent-coloured key column and a description column under category
   headers (Overlays, Editing, Chat, Dialogs, Mouse, Session), scrolled with the same keys and wheel as the other
@@ -90,20 +89,18 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
   back one page. `w` switches percentages between window and content; `c` copies the table as text; `z` zooms the grid
   to six rows and hides the map and legend; `r` asks the extension for fresh figures; the wheel scrolls. Figures are
   estimates (4 characters per token) scaled to PiG's own total when it has one.
-- Slash commands from the extensions: `/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, `/quota`, `/checkpoints`,
-  `/agents`, `/todo`, `/pruned`, `/prune` (`now`, `on`, `off`, `reload`, `set`, `hand`, `restore`, `status` or `stats`),
-  `/undo`, `/redo`, `/restore N`, `/agent [name]`, `/agent-stop <id>`, `/agent-clean`, `/agent-reload`, `/bg`
-  (`stop <id>`), `/goal` (`<text>`, `edit`, `pause`, `resume`, `clear`, `done`) and `/claude` (`fast`, `account`, `add`
-  or `remove`), plus PiG's own.
+- Slash commands from the extensions: `/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, `/quota`, `/agents`,
+  `/todo`, `/pruned`, `/prune` (`now`, `on`, `off`, `reload`, `set`, `hand`, `restore`, `status` or `stats`),
+  `/agent [name]`, `/agent-stop <id>`, `/agent-clean`, `/agent-reload`, `/bg` (`stop <id>`), `/goal` (`<text>`, `edit`,
+  `pause`, `resume`, `clear`, `done`) and `/claude` (`fast`, `account`, `add` or `remove`), plus PiG's own.
 - Overlays (PiG's selectors and settings, the skill viewer) share one key decoder and keymap: `up`/`down`,
   `pgup`/`pgdn`, `home`/`end`, `enter`, `esc`, `tab`/`shift+tab`, `left`/`right`; the wheel scrolls them wherever the
   pointer is. Text inputs take word moves, `ctrl+u`, `ctrl+w`, `shift` selection, `ctrl+c` and `ctrl+x`.
-- `/settings` shows eleven tabs: General, Display, Images, Crush, Pruning, Permissions, Checkpoints, Agents, Goal,
-  Background tasks and Claude Code. `tab`/`shift+tab` switches tabs and typing filters the rows. While the filter is
-  empty, on pig-crush's and the extensions' pages `left`/`right` step a value, `space` toggles a boolean, `enter`
-  toggles a boolean or opens the input of a number or text, and `ctrl+r` resets a row; changed rows show `*` and each
-  change is written to that tab's file at once (`settings.json` for the Crush tab). On PiG's rows `enter` opens a
-  submenu or changes the value.
+- `/settings` shows ten tabs: General, Display, Images, Crush, Pruning, Permissions, Agents, Goal, Background tasks and
+  Claude Code. `tab`/`shift+tab` switches tabs and typing filters the rows. While the filter is empty, on pig-crush's
+  and the extensions' pages `left`/`right` step a value, `space` toggles a boolean, `enter` toggles a boolean or opens
+  the input of a number or text, and `ctrl+r` resets a row; changed rows show `*` and each change is written to that
+  tab's file at once (`settings.json` for the Crush tab). On PiG's rows `enter` opens a submenu or changes the value.
 - In the composer `shift+arrows`, `shift+home`/`end` and `ctrl+shift+arrows` select; typing replaces the selection,
   `ctrl+c` copies and `ctrl+x` cuts it.
 - The question dialog (`ask`) takes `up` and `down` to move, `enter` to choose, `tab` for the next question, `esc` to
@@ -166,13 +163,13 @@ Left out on purpose: the compact breakpoints (a smaller terminal needs the compa
 selection, copy and hover features all rest on it), the native clipboard fallback (it only runs when `wl-copy` or
 `xclip` exists) and the scrollbar auto-hide.
 
-The sidebar's LSP, MCP, skill, Goal, Checkpoints and Agents sections, and the help row's quota chip, read a live file
-the `crush` extension writes and refreshes: `<agent dir>/pig-crush/live/<hash of the session file>.json`, removed when
-the session ends. Its `stats` object (output speed samples, cache read, write and new tokens, end of the last message)
-feeds the SPEED and CACHE columns of the sidebar's usage block. Its `context` object (model, window, used, buffer,
-categories with children and a capped preview of five items of 400 characters each) feeds the Context overlay; the
-extension rewrites it on turn end, message end, compaction and model change. `PIG_CRUSH_LIVE_FILE` points the sidebar at
-another file; the end-to-end tests use it for fixtures. Sections without data read `None`.
+The sidebar's LSP, MCP, skill, Goal and Agents sections, and the help row's quota chip, read a live file the `crush`
+extension writes and refreshes: `<agent dir>/pig-crush/live/<hash of the session file>.json`, removed when the session
+ends. Its `stats` object (output speed samples, cache read, write and new tokens, end of the last message) feeds the
+SPEED and CACHE columns of the sidebar's usage block. Its `context` object (model, window, used, buffer, categories with
+children and a capped preview of five items of 400 characters each) feeds the Context overlay; the extension rewrites it
+on turn end, message end, compaction and model change. `PIG_CRUSH_LIVE_FILE` points the sidebar at another file; the
+end-to-end tests use it for fixtures. Sections without data read `None`.
 
 ## List navigation
 

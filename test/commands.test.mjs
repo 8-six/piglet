@@ -24,7 +24,6 @@ describe('overlay slash commands', () => {
   it('opens each overlay with one Enter and sends no prompt to the model', async () => {
     const commands = [
       ['/quota', 'Quota', 'No quota data yet'],
-      ['/checkpoints', 'Checkpoints', 'No checkpoints yet.'],
       ['/agents', 'Agents', 'Subagents'],
       ['/todo', 'To-Do', 'No list yet'],
       ['/pruned', 'Pruned Results', 'Nothing is pruned'],

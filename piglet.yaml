@@ -13,7 +13,6 @@ packages:
   crush: local:components/crush
   crush-question: local:components/crush-question
   crush-base24: local:components/crush-base24
-  crush-checkpoints: local:components/crush-checkpoints
   crush-quota: local:components/crush-quota
   crush-todo: local:components/crush-todo
   crush-agents: local:components/crush-agents
@@ -33,10 +32,6 @@ extensions:
 
   - name: crush-base24
     origins: [package:crush-base24]
-    tools: []
-
-  - name: crush-checkpoints
-    origins: [package:crush-checkpoints]
     tools: []
 
   - name: crush-quota

@@ -1340,8 +1340,8 @@ const (
 	maxTurnsLimit                 = 500
 	maxGraceTurnsLimit            = 20
 	maxFinishedLimit              = 200
-	permissionTabOrder            = 45 // before Checkpoints
-	tabOrder                      = 60 // after pig-crush's own tabs, the Pruning and Checkpoints pages
+	permissionTabOrder            = 45 // after the Pruning page
+	tabOrder                      = 60 // after pig-crush's own tabs and the Pruning page
 )
 
 // permissionSettingsPage is the Permissions page for permissions.json at file.
