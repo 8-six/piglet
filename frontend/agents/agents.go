@@ -46,8 +46,7 @@ func (it item) key() string {
 }
 
 const (
-	pad      = 1
-	barCells = 1 // the scrollbar column
+	pad = 1
 )
 
 // Open starts on the list page with the first item focused.
@@ -76,7 +75,7 @@ func (v *View) Target() string {
 // Render draws the overlay centred in area; hover is the index of the row under the pointer, -1 for none.
 func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog.Block {
 	width, height := dialog.Size(area)
-	text := max(1, width-dialog.BorderCells-pad*2-barCells)
+	text := dialog.PaneText(width, pad)
 
 	var page layout
 	if v.Detailed() {
@@ -572,7 +571,7 @@ func (r Run) Elapsed(now time.Time) time.Duration {
 const (
 	markCell  = 2
 	idMin     = 8
-	nameExtra = 2
+	columnGap = 2 // the blanks between two columns
 	timeCell  = 7 // "1h05m"
 	tokCell   = 7 // "12.3k"
 	statCell  = 8 // "running"
@@ -609,10 +608,15 @@ func (v *View) listLines(palette style.Palette, text, hover int) layout {
 	}
 
 	modesHeader := false
-	idWidth := idMin
+	cols := columns{id: idMin}
 
 	for _, r := range v.Data.Runs {
-		idWidth = max(idWidth, ansi.StringWidth(r.ID))
+		cols.id = max(cols.id, ansi.StringWidth(r.ID))
+	}
+
+	for _, m := range v.Data.Modes {
+		cols.name = max(cols.name, ansi.StringWidth(m.Name))
+		cols.role = max(cols.role, ansi.StringWidth(m.Role))
 	}
 
 	for i, it := range items {
@@ -623,7 +627,7 @@ func (v *View) listLines(palette style.Palette, text, hover int) layout {
 			put(dialog.SectionHeader(palette, "Agents", text), -1)
 		}
 
-		put(v.row(palette, it, text, idWidth, i == v.Cursor, i == hover), i)
+		put(v.row(palette, it, text, cols, i == v.Cursor, i == hover), i)
 	}
 
 	if len(v.Data.Modes) == 0 {
@@ -637,13 +641,17 @@ func (v *View) listLines(palette style.Palette, text, hover int) layout {
 	return l
 }
 
+// columns are the widths of the list's columns, each the widest entry, so long names such as investigate never push
+// the columns after them out of line.
+type columns struct{ id, name, role int }
+
 // row is one run or one mode, the focus mark first.
-func (v *View) row(palette style.Palette, it item, text, idWidth int, focused, hovered bool) string {
+func (v *View) row(palette style.Palette, it item, text int, cols columns, focused, hovered bool) string {
 	var row string
 	if it.isRun {
-		row = v.runRow(palette, it.run, text-markCell, idWidth)
+		row = v.runRow(palette, it.run, text-markCell, cols.id)
 	} else {
-		row = modeRow(palette, it.mode, text-markCell)
+		row = modeRow(palette, it.mode, text-markCell, cols)
 	}
 
 	return dialog.HighlightRow(palette, "  "+row, text, focused, hovered)
@@ -674,20 +682,21 @@ func elapsedText(v *View, r Run) string {
 	return format.Duration(r.Elapsed(v.Now))
 }
 
-// modeRow is "name  role  description", the active mode marked.
-func modeRow(palette style.Palette, m Mode, room int) string {
-	name := palette.Fg(style.FgBase, dialog.PadRight(m.Name, idMin+nameExtra))
-	role := palette.Fg(style.FgMoreSubtle, dialog.PadRight(m.Role, idMin))
+// modeRow is "name  role  description", the active mode marked, the name and role in columns of cols' widths.
+func modeRow(palette style.Palette, m Mode, room int, cols columns) string {
+	name := palette.Fg(style.FgBase, dialog.PadRight(m.Name, cols.name))
+	role := palette.Fg(style.FgMoreSubtle, dialog.PadRight(m.Role, cols.role))
 	active := ""
 
 	if m.Active {
 		active = " " + palette.Fg(style.Success, "active")
 	}
 
-	left := idMin + nameExtra + 1 + idMin + 1 + ansi.StringWidth(ansi.Strip(active))
+	left := cols.name + columnGap + cols.role + columnGap + ansi.StringWidth(ansi.Strip(active))
 	desc := palette.Fg(style.FgMoreSubtle, dialog.Cut(m.Description, max(room-left, 0)))
+	gap := strings.Repeat(" ", columnGap)
 
-	return name + " " + role + " " + desc + active
+	return name + gap + role + gap + desc + active
 }
 
 // hits names the item rows in view; a detail page has none.

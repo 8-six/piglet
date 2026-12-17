@@ -253,8 +253,10 @@ const (
 	TreeEnd    = "└─ "
 	TreeRail   = "│  "
 
-	// Cell is the one glyph of the Context map and its legend; categories differ by colour only.
-	Cell = "█"
+	// Cell is the glyph of a used cell of the Context map and its legend; categories differ by colour.
+	Cell = "■"
+	// CellFree is the glyph of a free cell of the Context map, hollow so free space never reads as used.
+	CellFree = "□"
 
 	// BarTrack is the glyph of the empty part of a bar and of a sparkline's padding.
 	BarTrack = "░"

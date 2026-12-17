@@ -83,7 +83,7 @@ describe('base24 themes', () => {
     await openThemePicker();
     const list = rows();
     const at = (pattern) => list.findIndex((line) => pattern.test(line));
-    const [automatic, dark, light, first] = [at(/\bautomatic\b/), at(/\bdark\b.*✓/), at(/│ light\b/), at(/■■■■■■■■/)];
+    const [automatic, dark, light, first] = [at(/\bautomatic\b/), at(/\bdark\b.*✓/), at(/│\s+light\b/), at(/■■■■■■■■/)];
     assert.ok(automatic >= 0 && automatic < dark && dark < light && light < first, `order is not automatic, dark, light, Base24\n${screen()}`);
   });
 

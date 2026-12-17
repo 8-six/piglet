@@ -72,8 +72,8 @@ describe('agent tool and /agent', () => {
     await ask('Run: ext tool agent {"action":"run","run_in_background":false,"prompt":"R\\u0075n: ext tool bash {\\"command\\":\\"sleep 30\\"}"}');
     await until('the running card', hasRow(/\(general\) running/), 30_000);
     tmux('send-keys', '-t', session, 'C-b');
-    await until('the moved result', has('to the background. Its report arrives as a message'), 30_000);
-    assert.ok(screen().includes('Moved to the background: general-'), screen());
+    await until('the moved result', has('Moved to the background: general-'), 30_000);
+    assert.ok(/to the background\. Its report arrives/.test(screen()), screen());
   });
 
   it('switches the mode with /agent plan on the first Enter', async () => {

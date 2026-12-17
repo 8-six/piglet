@@ -29,7 +29,7 @@ function start(width, height) {
 
 const styled = () => tmux('capture-pane', '-e', '-p', '-t', session).split('\n');
 // The row painted with a background inside a dialog is the picked one.
-const pickedRow = () => styled().findIndex((row) => /│\x1b\[38;2;[0-9;]+m\x1b\[48;2;/.test(row));
+const pickedRow = () => styled().findIndex((row) => /│(?:\x1b\[[0-9;:]*m| )*\x1b\[(?:[0-9;:]*;)?48;2;/.test(row));
 const settingsFile = () => join(dir, 'agent', 'truffle', 'settings.json');
 
 async function open(width = 140, height = 40) {
