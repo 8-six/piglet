@@ -275,6 +275,9 @@ const hostSource = "host"
 // nextModeCommand is pig-agents' command that, without a mode name, switches to the next primary mode.
 const nextModeCommand = "/agent"
 
+// backgroundCommand is pig-agents' command that moves the subagents the main session waits on to the background.
+const backgroundCommand = "/agent-bg"
+
 // agentsTarget names the hot target of the sidebar's agents rows.
 const agentsTarget = "agents"
 
@@ -2083,6 +2086,12 @@ func (s *session) shortcut(input string) bool {
 
 	if keybinds.CyclesMode(input) && s.live.state.Agents != nil {
 		s.sendCommand(nextModeCommand)
+
+		return true
+	}
+
+	if keybinds.Backgrounds(input) && s.live.state.Agents.Foreground() {
+		s.sendCommand(backgroundCommand)
 
 		return true
 	}

@@ -357,19 +357,34 @@ func cycleShortcut(a *agents) sdk.ShortcutFunc {
 // backgroundShortcut moves the subagents the main session waits on to the background, as ctrl+b does in Claude Code.
 func backgroundShortcut(a *agents) sdk.ShortcutFunc {
 	return func(ctx sdk.Context) error {
-		a.touch(ctx)
-
-		moved := a.manager.Promote()
-		if len(moved) == 0 {
-			ctx.Notify("No subagent is running in the foreground.", "warning")
-
-			return nil
-		}
-
-		ctx.Notify("Moved to the background: "+strings.Join(moved, ", "), "info")
+		background(a, ctx)
 
 		return nil
 	}
+}
+
+// backgroundCommand is /agent-bg, the same move as the background key; Truffle sends it on ctrl+b while a subagent
+// runs in the foreground, so the key keeps moving the cursor left the rest of the time.
+func backgroundCommand(a *agents) sdk.CommandFunc {
+	return func(ctx sdk.Context, _ string) error {
+		background(a, ctx)
+
+		return nil
+	}
+}
+
+// background moves the foreground subagents to the background and says which, or that there were none.
+func background(a *agents, ctx sdk.Context) {
+	a.touch(ctx)
+
+	moved := a.manager.Promote()
+	if len(moved) == 0 {
+		ctx.Notify("No subagent is running in the foreground.", "warning")
+
+		return
+	}
+
+	ctx.Notify("Moved to the background: "+strings.Join(moved, ", "), "info")
 }
 
 // stopCommand stops a running subagent.
@@ -706,6 +721,9 @@ func Extension() *sdk.Extension {
 	e.RegisterCommand(CleanCommand, sdk.CommandOptions{
 		Description: cleanDescription, Handler: cleanCommand(a),
 		GetArgumentCompletions: commandCompletion(a, CleanCommand),
+	})
+	e.RegisterCommand(BackgroundCommand, sdk.CommandOptions{
+		Description: backgroundDescription, Handler: backgroundCommand(a),
 	})
 	e.RegisterCommand(ReloadCommand, sdk.CommandOptions{
 		Description: reloadDescription, Handler: reloadCommand(a),
@@ -1262,6 +1280,8 @@ const (
 	CleanCommand = "agent-clean"
 	// ReloadCommand reloads settings and modes.
 	ReloadCommand = "agent-reload"
+	// BackgroundCommand moves the subagents the main session waits on to the background.
+	BackgroundCommand = "agent-bg"
 	// AgentFlag selects the initial primary mode.
 	AgentFlag = "agent"
 	// MentionType identifies hidden mention messages.
@@ -1404,7 +1424,8 @@ func modesGroup(d settings.Settings) TabGroup {
 		},
 		{
 			Key: "backgroundKey", Label: "Background key", Type: typeString, Default: d.BackgroundKey,
-			Help: "The shortcut that moves the subagent you wait on to the background; empty turns it off.",
+			Help: "A shortcut that moves the subagent you wait on to the background, as /agent-bg does; empty by default. " +
+				"Truffle uses ctrl+b without it.",
 		},
 	}}
 }

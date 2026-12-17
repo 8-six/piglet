@@ -76,6 +76,17 @@ describe('agent tool and /agent', () => {
     assert.ok(/to the background\. Its report arrives/.test(screen()), screen());
   });
 
+  it('leaves ctrl+b to the editor when no subagent runs, with no shortcut conflict at startup', async () => {
+    await open();
+    assert.ok(!screen().includes('shortcut conflict'), screen());
+    type('abc');
+    await until('the typed text', hasRow(/> abc/));
+    tmux('send-keys', '-t', session, 'C-b');
+    type('X');
+    await until('the cursor moved left', hasRow(/> abXc/), 5_000);
+    assert.ok(!screen().includes('No subagent is running'), screen());
+  });
+
   it('switches the mode with /agent plan on the first Enter', async () => {
     await open();
     type('/agent plan');
