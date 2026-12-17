@@ -44,6 +44,10 @@ decorative. When a rule and a screen disagree, fix the screen, or change the rul
 
 - A scrolling pane lays its text out at `dialog.PaneText(width, gutter)` and draws it with `Pane.Visible`, which puts a
   blank and then the scroll bar (`┃`) after the text. The bar never touches the text.
+- A selectable list (`dialog.List`) puts its bar in the same column: the row's own trailing blank, the bar, then one
+  blank before the border. Every bar in every dialog sits two cells in from the right border.
+- An extension's overlay goes through `dialog.Fit`: PiG renders its lines at a width taken from the terminal, so a row
+  wider than the frame wraps under its own indent and a title rule is cut, instead of losing its end.
 - Keep the focused row in view with `Reveal`; keep the scroll position when the data refreshes.
 
 ## Empty, loading and error states

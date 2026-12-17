@@ -1,6 +1,7 @@
 package dialog
 
 import (
+	"slices"
 	"strings"
 	"testing"
 
@@ -168,5 +169,52 @@ func TestPermissionDialogUsesListSelection(t *testing.T) {
 
 	if !strings.Contains(selected, "48;2;59;55;80") {
 		t.Fatalf("selected permission row lacks SelBg band: %q", selected)
+	}
+}
+
+func TestFitKeepsRowsInsideTheRoom(t *testing.T) {
+	t.Parallel()
+
+	rule := " Questions " + strings.Repeat(style.Diagonal, 40)
+	lines := []string{rule, "", " \x1b[1mWhich of these approaches should we take first?\x1b[22m", "   ○ Alpha"}
+
+	fitted, source := Fit(lines, 24)
+
+	want := []string{
+		" Questions " + strings.Repeat(style.Diagonal, 12),
+		"",
+		" Which of these",
+		" approaches should we",
+		" take first?",
+		"   ○ Alpha",
+	}
+
+	if len(fitted) != len(want) {
+		t.Fatalf("Fit gave %d rows, want %d: %q", len(fitted), len(want), fitted)
+	}
+
+	for i, row := range fitted {
+		if got := ansi.Strip(row); got != want[i] {
+			t.Errorf("row %d = %q, want %q", i, got, want[i])
+		}
+
+		if ansi.StringWidth(row) > 23 {
+			t.Errorf("row %d is %d cells, want at most 23 so a blank cell stays before the border", i, ansi.StringWidth(row))
+		}
+	}
+
+	if got, wantSource := source, []int{0, 1, 2, 2, 2, 3}; !slices.Equal(got, wantSource) {
+		t.Errorf("source = %v, want %v", got, wantSource)
+	}
+}
+
+func TestFitLeavesRowsThatFitAlone(t *testing.T) {
+	t.Parallel()
+
+	lines := []string{" short", " rows"}
+
+	fitted, source := Fit(lines, 40)
+	if !slices.Equal(fitted, lines) || source != nil {
+		t.Errorf("Fit changed rows that fit: %q %v", fitted, source)
 	}
 }

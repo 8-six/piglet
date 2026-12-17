@@ -280,6 +280,9 @@ type Block struct {
 	// Node is the id of the extension overlay this block draws, whose component takes clicks and the wheel through
 	// Env.Click and Env.Wheel; "" for every other block.
 	Node string
+	// Source maps each body row of an extension overlay to the row of the component's own lines it came from, when
+	// Fit wrapped some of them; nil when every row is the component's own.
+	Source []int
 }
 
 // ListHit tells where a dialog's rows are and which item each one is.
@@ -628,18 +631,54 @@ func Overlay(palette style.Palette, o fe.Overlay, area Area) Block {
 	}
 
 	width := min(frameWidth(area), max(o.Width, widest(o.Lines))+BorderCells)
-	lines := Render(palette, width, Frame{Parts: o.Lines})
+	parts, source := Fit(o.Lines, width-BorderCells)
+	lines := Render(palette, width, Frame{Parts: parts})
 	x, y := Place(o.Anchor, area, width, len(lines))
 
-	return Block{Lines: lines, X: x, Y: y}
+	return Block{Lines: lines, X: x, Y: y, Source: source}
 }
 
 // Docked draws an extension's component that takes the editor's place, as the ask dialog does: it spans width cells,
 // the editor's width, like the composer it stands in for, instead of the narrower floating dialog width.
 func Docked(palette style.Palette, o fe.Overlay, width int) Block {
 	width = max(0, min(width, max(o.Width, widest(o.Lines))+BorderCells))
+	parts, source := Fit(o.Lines, width-BorderCells)
 
-	return Block{Lines: Render(palette, width, Frame{Parts: o.Lines})}
+	return Block{Lines: Render(palette, width, Frame{Parts: parts}), Source: source}
+}
+
+// Fit fits an extension component's lines into a frame room cells wide. PiG renders a component's lines at a width
+// it works out from the terminal, which is wider than the room the sidebar leaves, so a row that does not fit would
+// lose its end. When any row is too wide, every row keeps one blank cell before the border, a title row's rule of
+// diagonals is cut short, and any other row wraps under its own indent. source maps each row to the component's row
+// it came from, so a click still lands where the component drew it; it is nil when nothing had to change.
+func Fit(lines []string, room int) (fitted []string, source []int) {
+	if room < 1 || widest(lines) <= room {
+		return lines, nil
+	}
+
+	room = max(1, room-1)
+
+	for i, line := range lines {
+		plain := strings.TrimRight(ansi.Strip(line), " ")
+
+		switch {
+		case ansi.StringWidth(plain) <= room:
+			fitted, source = append(fitted, ansi.Truncate(line, room, "")), append(source, i)
+		case strings.HasSuffix(plain, style.Diagonal):
+			fitted, source = append(fitted, ansi.Truncate(line, room, "")), append(source, i)
+		default:
+			indent := len(plain) - len(strings.TrimLeft(plain, " "))
+			lead := strings.Repeat(" ", indent)
+			body := ansi.TruncateLeft(line, indent, "")
+
+			for row := range strings.SplitSeq(ansi.Wrap(body, max(1, room-indent), " "), "\n") {
+				fitted, source = append(fitted, lead+strings.TrimRight(row, " ")), append(source, i)
+			}
+		}
+	}
+
+	return fitted, source
 }
 
 func widest(lines []string) int {
@@ -862,10 +901,12 @@ func PaneText(width, gutter int) int {
 	return max(1, width-BorderCells-gutter*2-ScrollGap-ScrollCells)
 }
 
-// The scroll bar of a [Pane]: one column, after one blank that keeps it off the text.
+// The scroll bar of a [Pane] and a [List]: one column, after one blank that keeps it off the text, and one blank
+// between a list's bar and the border, matching the blank a row starts with.
 const (
 	ScrollCells = 1
 	ScrollGap   = 1
+	listEdge    = 1
 )
 
 // Visible is the window of lines, each gutter cells in and text cells wide, then a blank and the scrollbar column when
@@ -1599,10 +1640,12 @@ func (s *Scroll) Follow(total, selected, height int) int {
 	return s.Offset
 }
 
-// List paints the rows in a window of height rows at offset, with a scrollbar column when they overflow.
+// List paints the rows in a window of height rows at offset, with a scrollbar column when they overflow. Like a
+// [Pane], the bar sits one cell in from the edge, after the row's own trailing blank, so it lines up with every
+// other scrolling overlay's bar.
 func List(palette style.Palette, rows []Row, selected, offset, height, width int) []string {
 	bar := style.Scrollbar{Total: len(rows), View: height, Offset: offset}.Cells(palette, false)
-	rowWidth := max(0, width-1) // the last cell is the scrollbar, or the right padding
+	rowWidth := max(0, width-ScrollCells-listEdge)
 
 	end := min(len(rows), offset+height)
 	out := make([]string, 0, height)
@@ -1616,9 +1659,9 @@ func List(palette style.Palette, rows []Row, selected, offset, height, width int
 
 		line := rows[i].paint(palette, rowWidth, state, marks)
 		if bar != nil {
-			line += bar[i-offset]
+			line += bar[i-offset] + strings.Repeat(" ", listEdge)
 		} else {
-			line += " "
+			line += strings.Repeat(" ", ScrollCells+listEdge)
 		}
 
 		out = append(out, line)

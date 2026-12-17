@@ -3350,7 +3350,12 @@ func (s *session) overlayCell(p pane, at mousePoint) (overlayTarget, bool) {
 		return overlayTarget{}, false
 	}
 
-	return overlayTarget{node: node, row: at.Row - p.text.Y, column: at.Col - p.text.X}, true
+	row := at.Row - p.text.Y
+	if source := s.mouse.blocks[p.id.index].Source; row >= 0 && row < len(source) {
+		row = source[row]
+	}
+
+	return overlayTarget{node: node, row: row, column: at.Col - p.text.X}, true
 }
 
 // overlayClick hands a click on an extension's overlay to its component, which acts on the cell as it would on a click
