@@ -24,8 +24,7 @@ const (
 )
 
 const (
-	pad      = 1
-	barCells = 1
+	pad = 1
 )
 
 // View is one report screen: the Tools, Cost or Prompts page.
@@ -86,7 +85,7 @@ func (v *View) Key(input string) (closes, taken bool) {
 // Render draws the screen centred in area, as tall as the body needs.
 func (v *View) Render(palette style.Palette, area dialog.Area) dialog.Block {
 	width, height := dialog.Size(area)
-	text := max(1, width-dialog.BorderCells-pad*2-barCells)
+	text := dialog.PaneText(width, pad)
 
 	var lines []string
 

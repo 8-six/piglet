@@ -183,13 +183,13 @@ describe('commands overlay', () => {
     await open(160, 60);
     type('?');
     await until('the overlay', has('Keybinds'));
-    for (const text of ['Truffle settings', 'session list', 'scrolls the chat when the com']) {
+    for (const text of ['Truffle settings', 'sessions', 'chat top when empty']) {
       assert.ok(screen().includes(text), `${text} missing\n${screen()}`);
     }
     type('G');
-    await until('the end of the table', has('suspend (legacy terminal'));
+    await until('the end of the table', has('suspend (undo in kitty)'));
     const body = screen();
-    for (const text of ['clear the editor', 'quit (empty editor)', 'suspend (legacy terminal', 'chat top / bottom']) {
+    for (const text of ['clear the editor', 'quit (empty editor)', 'suspend (undo in kitty)', 'chat top / bottom']) {
       assert.ok(body.includes(text), `${text} missing\n${body}`);
     }
     assert.ok(!/│ ctrl\+c\s+quit/.test(body), `ctrl+c does not quit\n${body}`);

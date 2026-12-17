@@ -142,6 +142,8 @@ type Frame struct {
 	TitleInfo string
 	Parts     []string
 	Help      string
+	// Tight drops the blank row Render keeps between the content and Help, for a dialog squeezed into few rows.
+	Tight bool
 }
 
 // TitleLine is the title, a space and the diagonal fill up to width cells, the fill running from primary to secondary.
@@ -184,6 +186,10 @@ func Render(palette style.Palette, width int, f Frame) []string {
 	}
 
 	if f.Help != "" {
+		if !f.Tight && len(body) > 0 && strings.TrimSpace(ansi.Strip(body[len(body)-1])) != "" {
+			body = append(body, "")
+		}
+
 		body = append(body, f.Help)
 	}
 
@@ -628,6 +634,14 @@ func Overlay(palette style.Palette, o fe.Overlay, area Area) Block {
 	return Block{Lines: lines, X: x, Y: y}
 }
 
+// Docked draws an extension's component that takes the editor's place, as the ask dialog does: it spans width cells,
+// the editor's width, like the composer it stands in for, instead of the narrower floating dialog width.
+func Docked(palette style.Palette, o fe.Overlay, width int) Block {
+	width = max(0, min(width, max(o.Width, widest(o.Lines))+BorderCells))
+
+	return Block{Lines: Render(palette, width, Frame{Parts: o.Lines})}
+}
+
 func widest(lines []string) int {
 	most := 0
 	for _, line := range lines {
@@ -666,6 +680,26 @@ func SectionHeader(palette style.Palette, title string, width int) string {
 // KeyValue is a detail line: the key dim in a column of keyWidth cells, then the value.
 func KeyValue(palette style.Palette, key, value string, keyWidth int) string {
 	return palette.Fg(style.TextMuted, PadRight(key, keyWidth)) + " " + palette.Fg(style.Text, value)
+}
+
+// Fields lays a label and a plain-text value as a detail row: the label dim in a column of labelWidth cells, the value
+// after it, wrapped at spaces under its own first character so long values never push into the label column.
+func Fields(palette style.Palette, label, value string, labelWidth, width int, color style.Token) []string {
+	room := max(width-labelWidth-1, 1)
+	lines := strings.Split(ansi.Wordwrap(value, room, ""), "\n")
+	out := make([]string, 0, len(lines))
+
+	for i, line := range lines {
+		key := ""
+		if i == 0 {
+			key = label
+		}
+
+		out = append(out, palette.Fg(style.TextMuted, PadRight(key, labelWidth))+" "+
+			palette.Fg(color, ansi.Truncate(line, room, style.Ellipsis)))
+	}
+
+	return out
 }
 
 // PadRight is s padded with spaces to width cells; a longer s stays.
@@ -821,7 +855,20 @@ func (p *Pane) Reveal(itemLine []int, focused int) {
 	p.follow = false
 }
 
-// Visible is the window of lines, each gutter cells in and text cells wide, with the scrollbar column on the right when
+// PaneText is the width a [Pane]'s lines are laid out at in a frame width cells wide: the frame's border, a gutter of
+// blanks on both sides, the scroll bar and the blank before it taken off. Every scrolling overlay sizes its text with
+// it, so the bar sits in the same column with the same gap everywhere.
+func PaneText(width, gutter int) int {
+	return max(1, width-BorderCells-gutter*2-ScrollGap-ScrollCells)
+}
+
+// The scroll bar of a [Pane]: one column, after one blank that keeps it off the text.
+const (
+	ScrollCells = 1
+	ScrollGap   = 1
+)
+
+// Visible is the window of lines, each gutter cells in and text cells wide, then a blank and the scrollbar column when
 // the page overflows.
 func (p *Pane) Visible(palette style.Palette, lines []string, text, gutter int) []string {
 	bar := style.Scrollbar{Total: p.total, View: p.rows, Offset: p.offset}.Cells(palette, false)
@@ -838,7 +885,7 @@ func (p *Pane) Visible(palette style.Palette, lines []string, text, gutter int) 
 			cell = bar[i]
 		}
 
-		parts = append(parts, strings.Repeat(" ", gutter)+style.Scrollbar{}.Append(row, text, cell))
+		parts = append(parts, strings.Repeat(" ", gutter)+style.Scrollbar{}.Append(row, text+ScrollGap, cell))
 	}
 
 	return parts
@@ -1100,7 +1147,7 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 
 	lines := Render(palette, width, Frame{
 		Title: p.title, TitleInfo: p.info, Parts: []string{strings.Join(parts, "\n")},
-		Help: HelpLine(palette, p.hints, inner),
+		Help: HelpLine(palette, p.hints, inner), Tight: compact,
 	})
 
 	x, y := Place("", area, width, len(lines))
@@ -1288,6 +1335,10 @@ const (
 // PinCells is the width of the star column of a pinnable row: the star and a space.
 const PinCells = 2
 
+// RowIndent is the cells before a list row's text: the pad and the cursor column (`▸ `). A row's star, or its title
+// when it has none, starts there.
+const RowIndent = 3
+
 // star is the lead of the title for the state: a filled star in the warning colour, a hollow dim one when lit, blanks
 // otherwise.
 func (r Row) star(palette style.Palette, state rowState) string {
@@ -1338,12 +1389,18 @@ const (
 	focused
 )
 
-// paint draws a row exactly width cells wide; the selected one is primary with onPrimary text.
-func (r Row) paint(palette style.Palette, width int, state rowState) string {
-	if r.Header {
-		title := ansi.Truncate(r.Title, max(0, width-padCells-1), style.Ellipsis)
+// paint draws a row exactly width cells wide: one cell of padding, then the content, where the cursor column (▸ on
+// the selected row), a space and, when marks is set, the ● column of the current row come before the title, so every
+// title of a list starts in the same column whether its row is selected, current or neither. The selected row's
+// content is painted as the selection bar.
+func (r Row) paint(palette style.Palette, width int, state rowState, marks bool) string {
+	content := max(0, width-1)
 
-		return " " + SectionHeader(palette, title, max(0, width-padCells)) + " "
+	if r.Header {
+		rule := content - ScrollGap // a blank before the scroll bar, as on every row
+		title := ansi.Truncate(r.Title, max(0, rule-1), style.Ellipsis)
+
+		return " " + SectionHeader(palette, title, rule) + " "
 	}
 
 	if r.Edit != nil {
@@ -1365,37 +1422,46 @@ func (r Row) paint(palette style.Palette, width int, state rowState) string {
 	}
 
 	title = r.star(palette, state) + title
-
 	info = joinNote(note, info)
+	lead := r.lead(palette, state, marks)
+	avail := max(0, content-ansi.StringWidth(lead))
 
 	if r.Modified {
 		marker := r.subtle(palette, " *")
-		_, cutInfo, _ := split("", info, width)
-		room := max(0, width-padCells-ansi.StringWidth(cutInfo)-ansi.StringWidth(" *"))
+		_, cutInfo, _ := split("", info, avail+padCells)
+		room := max(0, avail-ansi.StringWidth(cutInfo)-ansi.StringWidth(" *"))
 		title = ansi.Truncate(title, room, style.Ellipsis) + marker
 	}
 
-	lead := " "
+	title, info, gap := split(title, info, avail+padCells)
+	body := lead + title + strings.Repeat(" ", gap) + info
 
+	if state == focused {
+		return " " + palette.Fill(style.SelBg, style.SelFg, ansi.Strip(lead)+title+strings.Repeat(" ", gap)+info)
+	}
+
+	return " " + body
+}
+
+// lead is the cursor column and a space, then, when marks is set, the current-item column: ● and a space on the
+// current row, two blanks on the others.
+func (r Row) lead(palette style.Palette, state rowState, marks bool) string {
+	lead := "  "
 	if state == focused {
 		lead = style.ListCursor + " "
 	}
 
-	if r.Current {
-		if state == focused {
-			lead = style.ListCursor + " " + style.StatusDot + " "
-		} else {
-			lead = style.StatusDot + " "
-		}
+	switch {
+	case !marks:
+	case r.Current && state == focused:
+		lead += style.StatusDot + " "
+	case r.Current:
+		lead += palette.Fg(style.Primary, style.StatusDot) + " "
+	default:
+		lead += "  "
 	}
 
-	title, info, gap := split(title, info, max(0, width-ansi.StringWidth(lead)+1))
-
-	if state == focused {
-		return palette.Fill(style.SelBg, style.SelFg, lead+title+strings.Repeat(" ", gap)+info+" ")
-	}
-
-	return lead + title + strings.Repeat(" ", gap) + info + " "
+	return lead
 }
 
 // taggedInfo inserts the marker only when the entire detail still fits.
@@ -1460,12 +1526,13 @@ func (r Row) withSwatch(info string, width int) string {
 
 // paintEdit draws a row whose value is being typed: the title in primary, the input in the right half.
 func (r Row) paintEdit(palette style.Palette, width int) string {
-	line := max(0, width-padCells)
+	lead := style.ListCursor + " "
+	line := max(0, width-1-ansi.StringWidth(lead))
 	field := r.Edit.view(palette, max(1, line/halves))
 	title := ansi.Truncate(r.Title, max(0, line-ansi.StringWidth(field)-1), style.Ellipsis)
 	gap := max(1, line-ansi.StringWidth(title)-ansi.StringWidth(field))
 
-	return " " + palette.Fg(style.Primary, title) + strings.Repeat(" ", gap) + field + " "
+	return " " + palette.Fg(style.Primary, lead+title) + strings.Repeat(" ", gap) + field
 }
 
 func (r Row) base(palette style.Palette, s string) string {
@@ -1535,14 +1602,11 @@ func (s *Scroll) Follow(total, selected, height int) int {
 // List paints the rows in a window of height rows at offset, with a scrollbar column when they overflow.
 func List(palette style.Palette, rows []Row, selected, offset, height, width int) []string {
 	bar := style.Scrollbar{Total: len(rows), View: height, Offset: offset}.Cells(palette, false)
-	rowWidth := width
-
-	if bar != nil {
-		rowWidth--
-	}
+	rowWidth := max(0, width-1) // the last cell is the scrollbar, or the right padding
 
 	end := min(len(rows), offset+height)
 	out := make([]string, 0, height)
+	marks := slices.ContainsFunc(rows, func(r Row) bool { return r.Current })
 
 	for i := offset; i < end; i++ {
 		state := blurred
@@ -1550,9 +1614,11 @@ func List(palette style.Palette, rows []Row, selected, offset, height, width int
 			state = focused
 		}
 
-		line := rows[i].paint(palette, rowWidth, state)
+		line := rows[i].paint(palette, rowWidth, state, marks)
 		if bar != nil {
 			line += bar[i-offset]
+		} else {
+			line += " "
 		}
 
 		out = append(out, line)

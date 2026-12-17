@@ -467,7 +467,7 @@ const (
 	keyEnter  = "enter"
 	keyEsc    = "esc"
 	keyCancel = "cancel"
-	starFrom  = 2 // cells from the overlay's left edge to the star: the border and the row's padding
+	starFrom  = 1 + dialog.RowIndent // cells from the overlay's left edge to the star: the border and the row's lead
 )
 
 // chooser is the overlay that lists the models or the thinking levels, opened from the sidebar.
@@ -557,7 +557,7 @@ func (s *session) openChooser(kind string) {
 func chooserRow(kind string, e modelpicker.Entry, query string) dialog.Row {
 	row := dialog.Row{Title: e.Title, Info: e.Info, Header: e.Header, Match: dialog.Matches(e.Title, query)}
 	if kind == palettePick {
-		row.Info = e.Detail
+		row.Info, row.Tag = e.Detail, e.Tag
 	}
 
 	if e.Default {
@@ -591,8 +591,19 @@ func (s *session) chooserBlock() dialog.Block {
 	rows := make([]dialog.Row, len(entries))
 	query := s.choose.filter.String()
 
+	titles := 0
+
+	for _, e := range entries {
+		if !e.Header {
+			titles = max(titles, ansi.StringWidth(e.Title))
+		}
+	}
+
 	for i, e := range entries {
 		rows[i] = chooserRow(s.choose.kind, e, query)
+		if s.choose.kind == palettePick && !e.Header {
+			rows[i].Title = dialog.PadRight(e.Title, titles+1) // the descriptions start in one column
+		}
 	}
 
 	title, confirm := "Select model", "confirm"
@@ -1054,6 +1065,8 @@ const palettePick = "commands"
 // paletteCommand is one line of the commands overlay.
 type paletteCommand struct {
 	ID, Title string
+	Group     string // the section the command sits in while nothing is typed
+	Desc      string // a few dim words on what it does
 	Bind      string // the keybinds.Bindings ID whose keys the row shows
 	Send      string
 }
@@ -1078,28 +1091,49 @@ const (
 // paletteList is the commands overlay, in the order it shows them.
 func paletteList() []paletteCommand {
 	return []paletteCommand{
-		{ID: paletteModel, Title: "Switch Model", Bind: keybinds.BindModel},
-		{ID: paletteThinking, Title: "Reasoning Effort"},
-		{ID: paletteNextModel, Title: "Next Model"},
-		{ID: palettePreviousModel, Title: "Previous Model"},
-		{ID: paletteContext, Title: "Context", Bind: keybinds.BindContext},
-		{ID: palettePruning, Title: "Pruning"},
-		{ID: "prune-now", Title: "Prune Now", Send: "/prune now"},
-		{ID: "prune-on", Title: "Prune On", Send: "/prune on"},
-		{ID: "prune-off", Title: "Prune Off", Send: "/prune off"},
-		{ID: palettePruned, Title: "Pruned Results", Bind: keybinds.BindPruned},
-		{ID: paletteQuota, Title: "Quota", Bind: keybinds.BindQuota},
-		{ID: paletteAgents, Title: "Agents", Bind: keybinds.BindAgents},
-		{ID: "switch-mode", Title: "Switch Mode", Send: "/agent"},
-		{ID: paletteSessions, Title: "Sessions", Bind: keybinds.BindSessions},
-		{ID: paletteSettings, Title: "Settings", Bind: keybinds.BindSettings},
-		{ID: paletteKeybinds, Title: "Keybinds", Bind: keybinds.BindKeybinds},
-		{ID: paletteTodo, Title: "To-Do List", Bind: keybinds.BindTodo},
-		{ID: "tools", Title: "Tools", Send: "/tools"},
-		{ID: "cost", Title: "Cost", Send: "/cost"},
-		{ID: "prompts", Title: "System Prompt", Send: "/prompts"},
+		{ID: paletteModel, Group: groupModel, Title: "Switch Model", Desc: "pick the model", Bind: keybinds.BindModel},
+		{ID: paletteThinking, Group: groupModel, Title: "Reasoning Effort", Desc: "how long the model thinks"},
+		{ID: paletteNextModel, Group: groupModel, Title: "Next Model", Desc: "the next pinned model"},
+		{ID: palettePreviousModel, Group: groupModel, Title: "Previous Model", Desc: "the previous pinned model"},
+		{ID: paletteAgents, Group: groupAgents, Title: "Agents", Desc: "subagents and modes", Bind: keybinds.BindAgents},
+		{ID: "switch-mode", Group: groupAgents, Title: "Switch Mode", Desc: "the next agent mode", Send: "/agent"},
+		{ID: paletteTodo, Group: groupAgents, Title: "To-Do List", Desc: "the agent's plan", Bind: keybinds.BindTodo},
+		{
+			ID: paletteContext, Group: groupContext, Title: "Context", Desc: "what fills the window",
+			Bind: keybinds.BindContext,
+		},
+		{ID: palettePruning, Group: groupContext, Title: "Pruning", Desc: "what pruning saved"},
+		{ID: "prune-now", Group: groupContext, Title: "Prune Now", Desc: "prune old tool results", Send: "/prune now"},
+		{ID: "prune-on", Group: groupContext, Title: "Prune On", Desc: "prune as the session grows", Send: "/prune on"},
+		{ID: "prune-off", Group: groupContext, Title: "Prune Off", Desc: "keep every tool result", Send: "/prune off"},
+		{
+			ID: palettePruned, Group: groupContext, Title: "Pruned Results", Desc: "bring a result back",
+			Bind: keybinds.BindPruned,
+		},
+		{
+			ID: paletteSessions, Group: groupSession, Title: "Sessions", Desc: "switch, rename or delete",
+			Bind: keybinds.BindSessions,
+		},
+		{ID: "cost", Group: groupSession, Title: "Cost", Desc: "tokens and spend", Send: "/cost"},
+		{ID: paletteQuota, Group: groupSession, Title: "Quota", Desc: "plan limits", Bind: keybinds.BindQuota},
+		{ID: "tools", Group: groupSession, Title: "Tools", Desc: "the tools the model has", Send: "/tools"},
+		{ID: "prompts", Group: groupSession, Title: "System Prompt", Desc: "what the model is told", Send: "/prompts"},
+		{
+			ID: paletteSettings, Group: groupApp, Title: "Settings", Desc: "options and extensions",
+			Bind: keybinds.BindSettings,
+		},
+		{ID: paletteKeybinds, Group: groupApp, Title: "Keybinds", Desc: "every key", Bind: keybinds.BindKeybinds},
 	}
 }
+
+// The sections of the command palette, in the order it shows them while nothing is typed.
+const (
+	groupModel   = "Model"
+	groupAgents  = "Agents"
+	groupContext = "Context"
+	groupSession = "Session"
+	groupApp     = "Truffle"
+)
 
 // available reports whether the slash command c sends is registered, or c sends none.
 func (c paletteCommand) available(registered []string) bool {
@@ -1124,10 +1158,11 @@ func paletteFind(id string) (paletteCommand, bool) {
 }
 
 // paletteEntries are the commands whose title fuzzily matches query (see [dialog.Fuzzy]), best first, as chooser rows
-// showing their keys; with no query they keep the order of [paletteList].
+// showing what they do and their keys; with no query they keep the order of [paletteList], under section headers.
 func paletteEntries(query string, registered []string) []modelpicker.Entry {
 	type scored struct {
 		entry modelpicker.Entry
+		group string
 		score int
 	}
 
@@ -1140,16 +1175,25 @@ func paletteEntries(query string, registered []string) []modelpicker.Entry {
 		}
 
 		if score, _, ok := dialog.Fuzzy(c.Title, query); ok {
-			entry := modelpicker.Entry{Value: c.ID, Title: c.Title, Detail: keybinds.KeysOf(c.Bind)}
-			found = append(found, scored{entry, score})
+			entry := modelpicker.Entry{Value: c.ID, Title: c.Title, Tag: c.Desc, Detail: keybinds.KeysOf(c.Bind)}
+			found = append(found, scored{entry, c.Group, score})
 		}
 	}
 
-	slices.SortStableFunc(found, func(a, b scored) int { return cmp.Compare(b.score, a.score) })
+	if query != "" {
+		slices.SortStableFunc(found, func(a, b scored) int { return cmp.Compare(b.score, a.score) })
+	}
 
-	entries := make([]modelpicker.Entry, len(found))
-	for i, f := range found {
-		entries[i] = f.entry
+	entries := make([]modelpicker.Entry, 0, len(found)+len(list))
+	group := ""
+
+	for _, f := range found {
+		if query == "" && f.group != group {
+			group = f.group
+			entries = append(entries, modelpicker.Entry{Title: group, Header: true})
+		}
+
+		entries = append(entries, f.entry)
 	}
 
 	return entries
@@ -2768,6 +2812,7 @@ func (s *session) overlayBlocks() []dialog.Block {
 		if o, ok := e.node.(fe.Overlay); ok && !s.hidesReport(e.id) {
 			block := dialog.Overlay(s.palette, o, s.dialogArea())
 			if o.Anchor == dockedAnchor {
+				block = dialog.Docked(s.palette, o, s.dockArea.W)
 				block.X, block.Y = s.dockArea.X, s.dockArea.Y
 				block.Lines = block.Lines[:min(len(block.Lines), s.dockArea.H)]
 			}
@@ -6269,7 +6314,7 @@ func (v *todoView) Open() { v.Rewind() }
 // Render draws the overlay centred in area, as tall as the list needs.
 func (v *todoView) Render(palette style.Palette, area dialog.Area) dialog.Block {
 	width, height := dialog.Size(area)
-	text := max(1, width-dialog.BorderCells-todoGutter*2-todoBarCells)
+	text := dialog.PaneText(width, todoGutter)
 
 	lines := sidebar.TodoRows(palette, v.Tasks, text)
 	if len(lines) == 0 {
@@ -6339,7 +6384,6 @@ func (v *todoView) move(cmd dialog.Command) {
 
 const (
 	todoGutter    = 1 // the cell left of the rows
-	todoBarCells  = 1 // the scrollbar column
 	todoEmptyList = "No list yet: the agent writes one for work with several steps."
 )
 

@@ -70,7 +70,6 @@ func (v *View) Text() string {
 
 const (
 	pad          = 1
-	barCells     = 1
 	tokenWidth   = 7 // width of the token column
 	percentWidth = 6
 	minGrid      = 8 // narrower than this cells and the grid is left out
@@ -106,7 +105,7 @@ type pageLayout struct {
 // Render draws the overlay centred in area; hover is the index of the item under the pointer, -1 for none.
 func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog.Block {
 	width, height := dialog.Size(area)
-	text := max(1, width-dialog.BorderCells-pad*2-barCells)
+	text := dialog.PaneText(width, pad)
 
 	var layout pageLayout
 
@@ -557,7 +556,8 @@ func (v *View) back() (closed bool) {
 	return false
 }
 
-// listLines is the list page: the grid, the map, the category table and the footer.
+// listLines is the list page: the model and how full the window is, the map with its legend beside it, the breakdown
+// table and the Pruning section.
 func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 	var layout pageLayout
 
@@ -570,14 +570,16 @@ func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 		return layout
 	}
 
+	layout.lines = append(layout.lines, v.headline(palette, text))
+
 	if v.Grid != "off" {
-		layout.lines = append(layout.lines, v.gridLines(palette, text)...)
-		layout.lines = append(layout.lines, "")
+		if grid := v.gridLines(palette, text); len(grid) > 0 {
+			layout.lines = append(layout.lines, "")
+			layout.lines = append(layout.lines, grid...)
+		}
 	}
 
-	layout.lines = append(layout.lines, dialog.SectionHeader(palette, "Usage", text))
-	layout.lines = append(layout.lines,
-		dialog.ValueLines(palette, "Model "+v.Data.Model, v.Data.Summary(), text, style.FgBase)...)
+	layout.lines = append(layout.lines, "", v.tableHeader(palette, text))
 	layout.tableFrom = len(layout.lines)
 
 	v.table(palette, text, hover, &layout)
@@ -591,6 +593,34 @@ func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 	return layout
 }
 
+// headline is the model on the left and how full the window is on the right edge.
+func (v *View) headline(palette style.Palette, text int) string {
+	summary := v.Data.Summary()
+	if v.Data.Window > 0 && text-ansi.StringWidth(summary) >= headlineRoom {
+		summary = fmt.Sprintf("%s free · %s", style.Short(v.Data.Free()), summary)
+	}
+
+	right := palette.Fg(style.FgSubtle, summary)
+	model := v.Data.Model
+
+	if model == "" {
+		model = "Context window"
+	}
+
+	room := max(text-ansi.StringWidth(right)-columnGap, 0)
+	left := palette.Bold(style.FgBase, dialog.Cut(model, room))
+
+	return dialog.PadRight(left, text-ansi.StringWidth(right)) + right
+}
+
+// tableHeader is the Breakdown section rule, with what the percentages are of at its right end.
+func (v *View) tableHeader(palette style.Palette, text int) string {
+	basis := "% of " + v.Basis.Name()
+	rule := dialog.SectionHeader(palette, "Breakdown", max(text-ansi.StringWidth(basis)-1, 0))
+
+	return rule + " " + palette.Fg(style.FgMostSubtle, basis)
+}
+
 // shade is a category's colour: one theme token, or halfway between two.
 type shade struct{ from, to style.Token }
 
@@ -602,9 +632,12 @@ var categoryShades = map[string]shade{ //nolint:gochecknoglobals // fixed colour
 	IDCompacted: {style.Info, style.FgBase}, IDBuffer: {style.FgSubtle, ""}, IDFree: {style.FgMostSubtle, ""},
 }
 
-// categoryCell is the one glyph in a category's colour, from theme tokens only.
+// categoryCell is a category's map glyph in its colour, from theme tokens only; free space is hollow.
 func categoryCell(palette style.Palette, id string) string {
 	text := style.Cell
+	if id == IDFree {
+		text = style.CellFree
+	}
 
 	sh, ok := categoryShades[id]
 
@@ -620,27 +653,56 @@ func categoryCell(palette style.Palette, id string) string {
 
 const halfway = 50
 
-// cellWidth is the display width of a map glyph.
-const cellWidth = 1
+// The map's shape: cells are a glyph and a blank, gridCols across, and as many rows as the mode asks for.
+const (
+	cellWidth   = 2 // a glyph and the blank after it
+	gridCols    = 20
+	gridRows    = 5 // 100 cells: one is a percent of the window
+	compactRows = 2
+	zoomRows    = 10
+	columnGap   = 2 // blanks between the map and its legend, and between two columns
+	legendMin   = 18
+	// headlineRoom is the room the model name keeps on the headline before the free space gives way.
+	headlineRoom = 30
+)
 
-// gridShape is the cells across and down for text cells of room: as many as fit the width, a glyph each, and a height
-// that depends on the mode.
-func (v *View) gridShape(text int) (cols, rows int) {
-	rows = 3
-	if v.Grid == "compact" {
-		rows = 1
+// gridShape is the cells across and down: gridCols when the legend still fits beside the map, fewer down to minGrid,
+// and the full width when the legend goes under the map. beside reports whether the legend sits beside it.
+func (v *View) gridShape(text int) (cols, rows int, beside bool) {
+	rows = gridRows
+
+	switch {
+	case v.Zoom:
+		rows = zoomRows
+	case v.Grid == "compact":
+		rows = compactRows
+	default:
 	}
 
-	if v.Zoom {
-		rows = 6
+	room := text - columnGap - v.legendWidth()
+	cols = min(gridCols, room/cellWidth)
+
+	if cols >= minGrid {
+		return cols, rows, true
 	}
 
-	return text / cellWidth, rows
+	return min(gridCols, (text+1)/cellWidth), rows, false
 }
 
-// gridLines is the grid of cells, then the map of glyphs and the size of one cell.
+// legendWidth is the width of the widest legend line.
+func (v *View) legendWidth() int {
+	most := legendMin
+	for _, row := range v.Data.ChartRows() {
+		most = max(most, cellWidth+ansi.StringWidth(row.Label))
+	}
+
+	return most
+}
+
+// gridLines is the map: rows of cells, each standing for an equal share of the window, with the legend of what each
+// colour is beside it (or under it when the overlay is narrow), and the size of one cell under both.
 func (v *View) gridLines(palette style.Palette, text int) []string {
-	cols, rows := v.gridShape(text)
+	cols, rows, beside := v.gridShape(text)
 	if cols < minGrid {
 		return nil
 	}
@@ -650,54 +712,57 @@ func (v *View) gridLines(palette style.Palette, text int) []string {
 		return nil
 	}
 
-	out := make([]string, 0, rows+previewExcerptLines)
+	grid := make([]string, 0, rows)
 
 	for r := range rows {
 		glyphs := make([]string, 0, cols)
-
 		for c := range cols {
-			id := cells[r*cols+c]
-			glyph := categoryCell(palette, id)
-
-			glyphs = append(glyphs, glyph)
+			glyphs = append(glyphs, categoryCell(palette, cells[r*cols+c]))
 		}
 
-		out = append(out, strings.Join(glyphs, ""))
+		grid = append(grid, strings.Join(glyphs, " "))
 	}
 
-	if v.Zoom {
-		return out
+	legend := v.legendLines(palette)
+	note := palette.Fg(style.FgMostSubtle, v.cellNote(cols*rows))
+
+	if !beside {
+		return append(append(append(grid, ""), legend...), note)
 	}
 
-	out = append(out, "", dialog.SectionHeader(palette, "Map", text))
+	gridWidth := cols*cellWidth - 1
+	out := make([]string, 0, max(len(grid), len(legend))+1)
 
-	return append(out, v.legendLines(palette, text, cols*rows)...)
+	for i := range max(len(grid), len(legend)) {
+		left, right := "", ""
+		if i < len(grid) {
+			left = grid[i]
+		}
+
+		if i < len(legend) {
+			right = legend[i]
+		}
+
+		out = append(out, strings.TrimRight(dialog.PadRight(left, gridWidth+columnGap)+right, " "))
+	}
+
+	return append(out, note)
 }
 
-// legendLines name each glyph, wrapped, and say what one cell stands for.
-func (v *View) legendLines(palette style.Palette, text, cells int) []string {
-	var out []string
+// legendLines name each colour of the map, one a line.
+func (v *View) legendLines(palette style.Palette) []string {
+	rows := v.Data.ChartRows()
+	out := make([]string, 0, len(rows))
 
-	line := ""
-
-	for _, row := range v.Data.ChartRows() {
-		chip := categoryCell(palette, row.ID) + " " + palette.Fg(style.FgSubtle, row.Label)
-		if line != "" && ansi.StringWidth(line)+2+ansi.StringWidth(chip) > text {
-			out = append(out, line)
-			line = ""
-		}
-
-		if line != "" {
-			line += "  "
-		}
-
-		line += chip
+	for _, row := range rows {
+		out = append(out, categoryCell(palette, row.ID)+" "+palette.Fg(style.FgSubtle, row.Label))
 	}
 
-	if line != "" {
-		out = append(out, line)
-	}
+	return out
+}
 
+// cellNote says what one cell stands for when the map has that many.
+func (v *View) cellNote(cells int) string {
 	size := v.Data.CellTokens(cells)
 	base := v.Data.Window
 
@@ -710,14 +775,13 @@ func (v *View) legendLines(palette style.Palette, text, cells int) []string {
 		share = float64(size) * 100 / float64(base) //nolint:mnd // percent
 	}
 
-	return append(out, palette.Fg(style.FgMostSubtle,
-		fmt.Sprintf("One cell is about %s tokens (%s)", style.Short(size), style.Percent(share))))
+	return fmt.Sprintf("Each cell ≈ %s tokens (%s)", style.Short(size), style.Percent(share))
 }
 
 const (
 	previewExcerptLines = 6
 	previewIndent       = 2
-	childIndent         = 8
+	childIndent         = 4
 )
 
 // previewLines is the preview page: the category's sub-rows, then its biggest items with the start of each.
@@ -1005,11 +1069,12 @@ const (
 	markHover
 )
 
-// itemLine draws a category with the same selection colours as other lists.
+// itemLine is a category: its glyph and label, then its tokens and share in right-aligned columns, with the same
+// selection colours as other lists.
 func (v *View) itemLine(palette style.Palette, it entry, text int, mark rowMark) string {
 	left := categoryCell(palette, it.row.ID) + " " + palette.Fg(style.FgBase, it.row.Label)
 
-	line := v.leader(palette, left, it.row.Tokens, text, style.FgSubtle)
+	line := v.columns(palette, left, it.row.Tokens, text, style.FgSubtle)
 	if mark == markFocus {
 		return palette.Fill(style.SelBg, style.SelFg, ansi.Strip(line))
 	}
@@ -1021,24 +1086,23 @@ func (v *View) itemLine(palette style.Palette, it entry, text int, mark rowMark)
 	return line
 }
 
+// childLine is a sub-row, indented under its category's label.
 func (v *View) childLine(palette style.Palette, child Child, text int) string {
-	left := strings.Repeat(" ", childIndent) + palette.Fg(style.FgMostSubtle, child.Label)
+	left := strings.Repeat(" ", childIndent) + palette.Fg(style.FgMoreSubtle, child.Label)
 
-	return v.leader(palette, left, child.Tokens, text, style.FgMostSubtle)
+	return v.columns(palette, left, child.Tokens, text, style.FgMostSubtle)
 }
 
-// leader pads left with dots up to the tokens and the percentage, right-aligned in text cells.
-func (v *View) leader(palette style.Palette, left string, tokens, text int, figures style.Token) string {
+// columns lays left out, then the tokens and the percentage in right-aligned columns that end at the right edge, so
+// every row of the table, and the figures of the Pruning section under it, end in one column.
+func (v *View) columns(palette style.Palette, left string, tokens, text int, figures style.Token) string {
 	percent := style.Percent(v.Data.Percent(tokens, v.Basis))
-	right := palette.Fg(figures, fmt.Sprintf("%*s", tokenWidth, style.Short(tokens))) +
-		palette.Fg(style.FgMostSubtle, fmt.Sprintf("%*s", percentWidth, percent))
+	right := palette.Fg(figures, dialog.PadLeft(style.Short(tokens), tokenWidth)) +
+		palette.Fg(style.FgMostSubtle, dialog.PadLeft(percent, percentWidth))
 
-	room := text - ansi.StringWidth(right)
-	left = ansi.Truncate(left, max(room-2, 0), style.Ellipsis) //nolint:mnd // a dot and a space at least
+	room := max(text-ansi.StringWidth(right)-1, 0)
 
-	dots := max(room-ansi.StringWidth(left)-1, 1)
-
-	return left + " " + palette.Fg(style.Separator, strings.Repeat(style.DetailSeparator, dots-1)) + right
+	return dialog.PadRight(ansi.Truncate(left, room, style.Ellipsis), text-ansi.StringWidth(right)) + right
 }
 
 // table appends one line per visible item and per child of an open row, noting where each item's line is.

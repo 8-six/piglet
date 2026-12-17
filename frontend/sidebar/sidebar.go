@@ -998,7 +998,6 @@ func agentSummaryRow(p style.Palette, d *agents.Data, width int, hot bool) strin
 }
 
 const (
-	none     = "none"
 	minRoom  = 2 // a description or extra shorter than this is dropped
 	thousand = 1_000
 	million  = 1_000_000
@@ -1006,7 +1005,7 @@ const (
 )
 
 // section draws a header, `▾ Title ───…` to width, then a blank row and the rows; folded sections show `▸ Title` only
-// and no rows read None.
+// and a section with no rows says what it lacks (see emptyText).
 func section(p, lit style.Palette, title string, width int, rows []string, state sectionState) []string {
 	label := foldGlyph(state.collapsed) + " " + title
 
@@ -1024,10 +1023,28 @@ func section(p, lit style.Palette, title string, width int, rows []string, state
 	}
 
 	if len(rows) == 0 {
-		rows = []string{p.Fg(style.TextMuted, none)}
+		rows = []string{p.Fg(style.FgMostSubtle, ansi.Truncate(emptyText(title), width, style.Ellipsis))}
 	}
 
 	return append([]string{head, ""}, rows...)
+}
+
+// emptyText is what a section says when it has nothing to list, in words that name what is missing.
+func emptyText(title string) string {
+	switch title {
+	case titleLSPs:
+		return "No language servers"
+	case titleMCPs:
+		return "No MCP servers"
+	case titleSkills:
+		return "No skills loaded"
+	case titleAgents:
+		return "No subagents yet"
+	case titleTodo:
+		return "No to-dos yet"
+	default:
+		return "Nothing here yet"
+	}
 }
 
 // sectionState is how a header is drawn: collapsed sections show their header only, and the one under the pointer
