@@ -128,7 +128,7 @@ func Defaults() Settings {
 	background, worktrees := true, true
 
 	return Settings{
-		CycleKey: "alt+a", BackgroundKey: "ctrl+b",
+		CycleKey: "alt+a",
 		Subagents: Subagents{
 			MaxConcurrent: defaultMaxConcurrent, GraceTurns: defaultGraceTurns, Background: &background,
 			KeepFinished: defaultKeepFinished,

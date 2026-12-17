@@ -16,13 +16,13 @@ The Package builds against [`pig-kit`](../pig-kit/README.md), which sits beside 
 keeps agent modes (Markdown files with frontmatter; the built-in ones are embedded as `.mode` files, see below),
 subagent runs as child sessions behind the `agent` tool, with `run`, `status`, `steer` and `stop` actions, permission
 rules with the shared glob matcher, optional copy-on-write worktrees, `@` mentions and the mode cycle key. The silent
-commands are `/agent [name]`, `/agent-stop <id>`, `/agent-clean` and `/agent-reload`; the lists are the Agents overlay
-(`ctrl+shift+a`, the sidebar's Agents rows, or `ctrl+p`). Its options are the "Agents" page of `/settings`, stored in
-`<agent dir>/pig-agents/agents.json`. Legacy agent tool names map to their corresponding actions in permission rules.
-Child reports are framed as untrusted data, and run IDs include a session-specific prefix to avoid collisions after
-restart. Each model call a subagent makes is recorded in the parent session with `appendUsage` (kind `subagent`), so
-PiG's session totals and the Cost screen include what subagents spent. `pig-agents` also owns the single permission
-gate.
+commands are `/agent [name]`, `/agent-stop <id>`, `/agent-bg`, `/agent-clean` and `/agent-reload`; the lists are the
+Agents overlay (`ctrl+shift+a`, the sidebar's Agents rows, or `ctrl+p`). Its options are the "Agents" page of
+`/settings`, stored in `<agent dir>/pig-agents/agents.json`. Legacy agent tool names map to their corresponding actions
+in permission rules. Child reports are framed as untrusted data, and run IDs include a session-specific prefix to avoid
+collisions after restart. Each model call a subagent makes is recorded in the parent session with `appendUsage` (kind
+`subagent`), so PiG's session totals and the Cost screen include what subagents spent. `pig-agents` also owns the single
+permission gate.
 
 ## Built-in modes
 
@@ -43,9 +43,10 @@ The mode key (`alt+a` by default) cycles default, `plan`, then the other primary
 In Truffle `shift+tab` does the same, as in Claude Code; plain PiG keeps `shift+tab` for the thinking level, so there
 the mode key is `alt+a` (or `shift+tab` once `app.thinking.cycle` is rebound in `keybindings.json`).
 
-`ctrl+b` (`backgroundKey`) moves the subagents the main session waits on to the background, as in Claude Code: the
-`agent` call returns at once and the report arrives as a message when the run ends. In the editor `ctrl+b` no longer
-moves the cursor left; set `backgroundKey` to another key or to an empty string to keep it.
+`/agent-bg` moves the subagents the main session waits on to the background, as `ctrl+b` does in Claude Code: the
+`agent` call returns at once and the report arrives as a message when the run ends. Truffle sends it on `ctrl+b` while
+such a subagent runs, and leaves `ctrl+b` to the editor (cursor left) the rest of the time. In plain PiG `ctrl+b` is the
+editor's cursor-left key, so `backgroundKey` is empty by default; set it to a free key to have a shortcut.
 
 ## Permissions
 

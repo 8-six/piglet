@@ -53,3 +53,29 @@ func TestRunRowsAlignColumns(t *testing.T) {
 		t.Fatalf("run row lacks status glyph: %q", ansi.Strip(row))
 	}
 }
+
+func TestForegroundOnlyCountsLiveRunsTheSessionWaitsOn(t *testing.T) {
+	t.Parallel()
+
+	tests := []struct {
+		name string
+		data *Data
+		want bool
+	}{
+		{name: "no data", data: nil, want: false},
+		{name: "running in front", data: &Data{Runs: []Run{{Status: Running}}}, want: true},
+		{name: "queued in front", data: &Data{Runs: []Run{{Status: Queued}}}, want: true},
+		{name: "running in the background", data: &Data{Runs: []Run{{Status: Running, Background: true}}}, want: false},
+		{name: "finished", data: &Data{Runs: []Run{{Status: Done}, {Status: Failed}}}, want: false},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			t.Parallel()
+
+			if got := tt.data.Foreground(); got != tt.want {
+				t.Errorf("Foreground() = %v, want %v", got, tt.want)
+			}
+		})
+	}
+}

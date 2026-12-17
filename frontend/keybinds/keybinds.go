@@ -183,6 +183,14 @@ func CyclesMode(input string) bool {
 	return ok && !k.Release && k.Name == keys.Tab && k.Shift && !k.Ctrl && !k.Alt
 }
 
+// Backgrounds reports whether input is ctrl+b, which moves the subagent the main session waits on to the background,
+// as in Claude Code. The frontend only takes it while such a subagent runs; otherwise it moves the cursor left.
+func Backgrounds(input string) bool {
+	k, ok := keys.Parse(input)
+
+	return ok && !k.Release && k.Ctrl && !k.Shift && !k.Alt && strings.EqualFold(k.Text, "b")
+}
+
 // chord reports whether input is ctrl+shift and letter, pressed rather than released.
 func chord(input, letter string) bool {
 	k, ok := keys.Parse(input)
@@ -236,7 +244,7 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	{Category: CategoryOverlays, Keys: "ctrl+l", Desc: "model", ID: BindModel},
 	{Category: CategoryOverlays, Keys: "ctrl+,", Desc: "Truffle settings", ID: BindSettings},
 	{Category: CategoryOverlays, Keys: "shift+tab or alt+a", Desc: "next agent mode"},
-	{Category: CategoryOverlays, Keys: "ctrl+b", Desc: "send the subagent to the background"},
+	{Category: CategoryOverlays, Keys: "ctrl+b", Desc: "send the running subagent to the background"},
 	{
 		Category: CategoryOverlays, Keys: "ctrl+shift+j",
 		Desc: "sessions", ID: BindSessions,
