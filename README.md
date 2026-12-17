@@ -194,6 +194,11 @@ chat cards, dialog rows and tabs, and the model and thinking level on the help r
 and the click dispatch all read that map, which is rebuilt every frame and drops its hover when the screen under the
 pointer changes (a resize, an overlay opening or closing).
 
+## Design
+
+[frontend/DESIGN.md](frontend/DESIGN.md) holds the layout rules every screen follows (frames, list columns, scroll bars,
+empty states). `go test ./frontend -run Design` checks the ones a rendered screen can show.
+
 ## License
 
 GPL-3.0, see `LICENSE`.
