@@ -47,7 +47,8 @@ func (r diffRow) paint(p style.Palette, design string, panel style.Token, width 
 
 	zen := design == style.CardsZen
 
-	//exhaustive:ignore // context rows are drawn after the switch
+	// Context rows are drawn after the switch.
+	//exhaustive:ignore
 	switch r.kind {
 	case diffRemoved:
 		if zen {
