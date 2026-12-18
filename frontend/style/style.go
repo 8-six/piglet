@@ -80,6 +80,8 @@ func config(theme *fe.Theme) gansi.StyleConfig {
 			StylePrimitive: fg(FgSubtle), Indent: new(uint(1)), IndentToken: new(BorderThin + " "),
 		},
 		List:          gansi.StyleList{StyleBlock: gansi.StyleBlock{StylePrimitive: fg(FgBase)}, LevelIndent: indent},
+		Item:          gansi.StylePrimitive{BlockPrefix: Bullet + " "},
+		Enumeration:   gansi.StylePrimitive{BlockPrefix: ". "},
 		Heading:       gansi.StyleBlock{StylePrimitive: bold(fg(Primary))},
 		H1:            gansi.StyleBlock{StylePrimitive: bold(fg(Primary))},
 		Strong:        gansi.StylePrimitive{Bold: new(true)},
