@@ -528,6 +528,28 @@ func started(job *jobs.Job) string {
 	return fmt.Sprintf("Started background job %s. Log: %s", job.ID, job.LogPath)
 }
 
+// result is the tool result of a foreground job that has ended. Like Pi's bash, a command that exits with a non-zero
+// code fails the call, with its output and exit code as the error.
+func result(job *jobs.Job) (string, error) {
+	tail, err := jobs.Tail(job.LogPath, foregroundReadSize)
+	if err != nil {
+		return "", err
+	}
+
+	text := finished(job, sdk.TruncateTail(tail, sdk.TruncationOptions{}))
+	if job.Snapshot().ExitCode != 0 {
+		return "", &commandError{text: text}
+	}
+
+	return text, nil
+}
+
+// commandError fails the call of a foreground command that exited with a non-zero code; its text is the output and the
+// exit code, as Pi's bash reports them.
+type commandError struct{ text string }
+
+func (e *commandError) Error() string { return e.text }
+
 // follow waits for a foreground job.
 func follow(ctx sdk.Context, job *jobs.Job, timeout time.Duration, hasUI bool) (string, error) { //nolint:revive
 	timer := time.NewTimer(timeout)
@@ -541,12 +563,7 @@ func follow(ctx sdk.Context, job *jobs.Job, timeout time.Duration, hasUI bool) (
 		case <-job.Promoted():
 			return started(job), nil
 		case <-job.Done():
-			tail, err := jobs.Tail(job.LogPath, foregroundReadSize)
-			if err != nil {
-				return "", err
-			}
-
-			return finished(job, sdk.TruncateTail(tail, sdk.TruncationOptions{})), nil
+			return result(job)
 		case <-ctx.Done():
 			job.Stop(stopGrace)
 
