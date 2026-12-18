@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -18,7 +18,7 @@ function start(width, height) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -35,17 +35,27 @@ describe('layout', () => {
   });
   after(stop);
 
-  it('keeps the sidebar at 140x40', async () => {
-    await until('the sidebar model line', () => /CONTEXT/.test(screen()));
-    const sidebar = rows().filter((row) => row.length > 100 && /CONTEXT/.test(row.slice(100)));
-    assert.ok(sidebar.length > 0, screen());
+  // box is the composer's frame: its top and bottom borders, and how wide it is.
+  const box = () => {
+    const lines = rows();
+    const top = lines.findLastIndex((row) => row.trimStart().startsWith('╭') && row.trimEnd().endsWith('╮'));
+    const bottom = lines.findLastIndex((row) => row.trimStart().startsWith('╰') && row.trimEnd().endsWith('╯'));
+    return { top, bottom, line: lines[bottom] ?? '', width: [...(lines[bottom] ?? '').trimEnd()].length };
+  };
+
+  it('frames the composer in a box across the chat column at 140x40, with no sidebar', async () => {
+    await until('the box', () => box().line.includes('mode default') && box().line.includes('test-faux/faux-1'));
+    const { top, bottom, width } = box();
+    assert.ok(top >= 0 && bottom - top >= 4, `the box is not around the editor\n${screen()}`);
+    assert.ok(width >= 136, `the box is ${width} cells wide at 140 columns\n${screen()}`);
+    assert.ok(!screen().includes('CONTEXT'), `a sidebar is drawn\n${screen()}`);
   });
 
-  it('switches to the compact header below 120x30 and back', async () => {
-    resize(100, 28);
-    await until('the compact header', () => rows().slice(0, 3).some((row) => row.includes('╱')));
-    assert.ok(!rows().some((row) => row.length > 80 && /CONTEXT/.test(row.slice(70))), screen());
-    resize(140, 40);
-    await until('the sidebar again', () => rows().some((row) => /CONTEXT/.test(row.slice(100))));
+  it('keeps the box across the terminal at 80x24 and 60x20, and back', async () => {
+    for (const [width, height] of [[80, 24], [60, 20], [140, 40]]) {
+      resize(width, height);
+      await until(`the box at ${width}x${height}`, () => box().width >= width - 4 && box().width <= width &&
+        box().line.includes('mode default'));
+    }
   });
 });

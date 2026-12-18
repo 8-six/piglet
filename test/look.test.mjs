@@ -22,7 +22,7 @@ function start(width, height) {
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
   tmux('new-session', '-d', '-s', session, '-x', String(width), '-y', String(height), '-c', join(dir, 'work'),
-    `env -u TRUFFLE_STYLE -u TRUFFLE_LAYOUT -u TRUFFLE_CARDS ${exports} '${binary}' --model test-faux/faux-1`);
+    `env ${exports} '${binary}' --model test-faux/faux-1`);
 }
 
 describe('default look', () => {

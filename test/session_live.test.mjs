@@ -34,7 +34,7 @@ function writeFixture(id, name, modified, text) {
 describe('session transitions', () => {
   before(async () => {
     ({ mock: provider } = await startMock());
-    await until('the editor', () => rows().some((row) => / > Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
+    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
       60_000);
     await sleep(1500);
   });
@@ -44,16 +44,17 @@ describe('session transitions', () => {
     await provider?.close();
   });
 
-  it('clears the old chat at 0.5 s after /new and shows the new sidebar after a switch', async () => {
+  it('clears the old chat and figures at 0.5 s after /new, and shows the new session after a switch', async () => {
     const now = Date.now();
     writeFixture('alpha-id', 'Alpha plan', now - 5 * 60_000, 'Alpha plan prompt');
+    const foot = (text) => text.split('\n').findLast((row) => row.trimStart().startsWith('╰─')) ?? '';
 
     type('hello');
     await sleep(150);
     enter();
     await until('the mock reply', () => screen().includes('OK from mock model.'), 30_000);
-    await until('the sidebar from the first session', () => screen().includes('Prune saved 0') &&
-      screen().includes('Mode  default') && screen().includes('mock · Mock Model'), 10_000);
+    await until('the box of the first session', () => foot(screen()).includes('mode default') &&
+      foot(screen()).includes('mock/mock-1') && !/ 0% 0\//.test(foot(screen())), 10_000);
 
     type('/new');
     await sleep(150);
@@ -61,19 +62,18 @@ describe('session transitions', () => {
     enter();
     await sleep(Math.max(0, 500 - (Date.now() - newAt)));
     const afterNew = screen();
-    assert.ok(!afterNew.includes('OK from mock model.') && !afterNew.includes('hello') &&
-      !afterNew.includes('tok/s') && !afterNew.includes('% hit'),
-      `the old chat or sidebar stayed at 0.5 s after /new:\n${afterNew}`);
-    assert.match(afterNew, /CONTEXT\s+0% 0\/128k/, `the context did not clear at 0.5 s after /new:\n${afterNew}`);
+    assert.ok(!afterNew.includes('OK from mock model.') && !afterNew.includes('hello') && !afterNew.includes('tok/s'),
+      `the old chat stayed at 0.5 s after /new:\n${afterNew}`);
+    assert.match(foot(afterNew), / 0% 0\/128k/, `the context did not clear at 0.5 s after /new:\n${afterNew}`);
 
     type('hi');
     await sleep(150);
     enter();
     await until('the second reply', () => screen().includes('OK from mock model.'), 30_000);
-    await until('the populated sidebar', () => screen().includes('tok/s') || screen().includes('% hit'), 10_000);
+    await until('the turn figures', () => screen().includes('tok/s'), 10_000);
 
     type('\x1b[106;6u');
-    await until('the session list', () => screen().includes('Sessions ╱') &&
+    await until('the session list', () => screen().includes('─ Sessions ─') &&
       screen().includes('Alpha plan'), 10_000);
     type('Alpha');
     await until('the filtered list', () => screen().includes('> Alpha') &&
@@ -84,11 +84,8 @@ describe('session transitions', () => {
     await sleep(Math.max(0, 500 - (Date.now() - switchAt)));
     const afterSwitch = screen();
     assert.ok(afterSwitch.includes('Alpha plan prompt'), `the switched chat is missing at 0.5 s:\n${afterSwitch}`);
-    assert.ok(afterSwitch.includes('Prune saved 0') && afterSwitch.includes('Mode  default'),
-      `the new session's sidebar is missing at 0.5 s:\n${afterSwitch}`);
-    assert.ok(!afterSwitch.includes('tok/s') && !afterSwitch.includes('% hit'),
-      `the old session's sidebar stayed at 0.5 s after the switch:\n${afterSwitch}`);
-    assert.ok(afterSwitch.includes('mock · Mock Model'),
-      `the new session's footer is missing at 0.5 s:\n${afterSwitch}`);
+    assert.ok(!afterSwitch.includes('tok/s'), `the old session's chat stayed at 0.5 s after the switch:\n${afterSwitch}`);
+    assert.ok(foot(afterSwitch).includes('mode default') && foot(afterSwitch).includes('mock/mock-1'),
+      `the new session's box is missing at 0.5 s:\n${afterSwitch}`);
   });
 });

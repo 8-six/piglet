@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, stop, overlayOpen } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -19,7 +19,7 @@ function start(width, height, settings = { theme: 'dark' }) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -99,18 +99,6 @@ describe('mouse', () => {
     await until('the line', () => highlightedText().includes('reply with exactly: hello-top'));
   });
 
-  it('selects in the sidebar and stays out of the chat', async () => {
-    const sidebarStart = 140 - 40;
-    const line = rows().findIndex((text) => /\S{4}/.test(text.slice(sidebarStart + 2)) && !text.slice(sidebarStart).includes('█'));
-    assert.ok(line >= 0, screen());
-    const slice = rows()[line].slice(sidebarStart + 2);
-    const word = slice.match(/\S{4,}/)[0];
-    const column = sidebarStart + 2 + slice.indexOf(word);
-    await drag(column, line + 1, word.length);
-    await until('the sidebar highlight', () => highlightedText() === word);
-    assert.ok(!screen().includes('╭'), 'no dialog opened');
-  });
-
   it('never types a mouse report into the editor', async () => {
     sgr(0, 5, 5);
     sgr(0, 5, 5, 'm');
@@ -122,27 +110,27 @@ describe('mouse', () => {
 
   it('expands a tool card on click and shifts its colour on hover', async () => {
     await submit('Run: bash long output');
-    await until('the header', () => /✓ Bash .*seq 1 30 · ok in/.test(screen()), 30_000);
-    const row = rows().findIndex((line) => line.includes('✓ Bash')) + 1;
-    const column = rows()[row - 1].indexOf('Bash');
+    await until('the header', () => /│ bash {2}\$ seq 1 30 {2}ok in/.test(screen()), 30_000);
+    const row = rows().findIndex((line) => line.includes('│ bash')) + 1;
+    const column = rows()[row - 1].indexOf('bash');
     const before = colored()[row - 1];
     sgr(35, column + 1, row);
     await until('the hover colour', () => colored()[row - 1] !== before);
     sgr(0, column + 1, row);
     sgr(0, column + 1, row, 'm');
-    await until('the body cut to ten rows', has('… 20 more lines · space to expand'));
+    await until('the body cut to ten rows', has('+20 lines · ctrl+o to expand'));
     await sleep(500); // past the double-click window, so this is a second single click
     sgr(0, column + 1, row);
     sgr(0, column + 1, row, 'm');
-    await until('the card to expand', () => !screen().includes('more lines'));
-    assert.ok(rows().some((line) => /^\s*│\s+30\s*$/.test(line.slice(0, 98))), `line 30 is visible\n${rows().map((line) => line.slice(0, 108)).join("\n")}`);
+    await until('the card to expand', () => !screen().includes('lines · ctrl+o to expand'));
+    assert.ok(rows().some((line) => /^\s*│ 30\s*$/.test(line)), `line 30 is visible\n${screen()}`);
   });
 
-  it('shifts the colour of the model in the help row on hover', async () => {
+  it('shifts the colour of the model on the box on hover', async () => {
     await until('the help row, after the copy notice', () => rowOf('ctrl+d quit') > 0, 30_000);
-    const row = rowOf('ctrl+d quit');
-    assert.ok(row > 0, screen());
-    const column = rows()[row - 1].lastIndexOf('Test Faux');
+    const row = rows().findLastIndex((line) => line.trimStart().startsWith('╰─')) + 1;
+    const column = rows()[row - 1].lastIndexOf('test-faux/faux-1');
+    assert.ok(column > 0, screen());
     const before = colored()[row - 1];
     sgr(35, column + 3, row);
     await until('the hover colour', () => colored()[row - 1] !== before);

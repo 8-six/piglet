@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, overlayOpen } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -19,7 +19,7 @@ function start(width, height) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -27,10 +27,16 @@ function start(width, height) {
     `env ${exports} '${binary}' --model test-faux/faux-1`);
 }
 
-const pane = (row) => row.slice(0, 100);
-const promptRows = () => rows().map(pane).filter((row) => row.includes('::: ') && row.replace(/[:\s]/g, '') !== '');
-const padRows = () => rows().map(pane).filter((row) => row.trim() === ':::');
-const editorTop = () => rows().findIndex((row) => row.includes(' > '));
+// box is the composer's frame: the rows of its borders and the text between "│ " and " │" on each row inside.
+const box = () => {
+  const lines = rows();
+  const bottom = lines.findLastIndex((row) => row.trimStart().startsWith('╰'));
+  const top = lines.slice(0, Math.max(0, bottom)).findLastIndex((row) => row.trimStart().startsWith('╭'));
+  const inner = lines.slice(top + 1, bottom).map((row) => row.replace(/^\s*│ ?/, '').replace(/\s*│\s*$/, ''));
+  return { top, bottom, inner };
+};
+const editorTop = () => box().top + 1;
+const promptRows = () => box().inner.filter((row) => row.trim() !== '');
 
 describe('editor', () => {
   before(async () => {
@@ -40,29 +46,15 @@ describe('editor', () => {
   });
   after(stop);
 
-  it('shows a Crush placeholder while empty', () => {
-    assert.match(screen(), /Ready!|Ready\.\.\.|Ready\?|Ready for instructions/);
-    assert.ok(editorTop() >= 0, `no ' > ' prompt\n${screen()}`);
+  it('shows a placeholder in the box while empty', () => {
+    assert.match(box().inner[0] ?? '', /Ready!|Ready\.\.\.|Ready\?|Ready for instructions/, screen());
   });
 
-  it('fills its default height with ::: rows below the prompt', () => {
-    const top = editorTop();
-    assert.equal(pane(rows()[top + 1]).trim(), ':::', screen());
-    assert.equal(pane(rows()[top + 2]).trim(), ':::', screen());
-    assert.equal(padRows().length, 2, screen());
-  });
-
-  it('has exactly three text rows, then the blank margin, then the help bar', () => {
-    const top = editorTop();
-    assert.equal(pane(rows()[top + 3]).trim(), '', screen());
-    assert.ok(rows()[top + 5].includes('ctrl+j newline'), screen());
-    assert.equal(rows().slice(top - 1, top).map(pane).join('').trim(), '', 'no chip row without chips');
-  });
-
-  it('paints the ::: rows in the TextSubtle colour', () => {
-    const colored = tmux('capture-pane', '-p', '-e', '-t', session).split('\n');
-    const pad = colored.find((row) => row.includes(':::'));
-    assert.ok(pad.includes('38;2;126;136;142m::: '), `the ::: rows are not TextSubtle\n${JSON.stringify(pad)}`);
+  it('has three text rows inside the box, then its bottom border, then the help row', () => {
+    const { top, bottom } = box();
+    assert.equal(bottom - top - 1, 3, screen());
+    assert.ok(rows().slice(bottom + 1, bottom + 3).some((row) => row.includes('ctrl+j newline')), screen());
+    assert.match(rows()[bottom], /mode default/, screen());
   });
 
   it('lists ctrl+j newline in the help bar and no refresh icon anywhere', () => {
@@ -70,20 +62,19 @@ describe('editor', () => {
     assert.ok(!screen().includes('\u21bb'), `found a refresh icon\n${screen()}`);
   });
 
-  it('ctrl+j adds a ::: row and the editor grows', async () => {
-    assert.equal(promptRows().length, 0);
+  it('ctrl+j adds a row and the box grows upward', async () => {
     const helpBefore = rowOf('ctrl+j newline');
-    const topBefore = editorTop();
+    const topBefore = box().top;
     type('one');
     key('C-j');
     type('two');
-    await until('a ::: row', () => promptRows().some((row) => row.includes('two')));
+    await until('a second row', () => promptRows().some((row) => row.startsWith('two')));
     for (const word of ['three', 'four', 'five']) {
       key('C-j');
       type(word);
     }
-    await until('four ::: rows', () => promptRows().length >= 4);
-    assert.ok(editorTop() < topBefore, `editor did not grow\n${screen()}`);
+    await until('five rows', () => promptRows().length >= 5);
+    assert.ok(box().top < topBefore, `the box did not grow\n${screen()}`);
     assert.equal(rowOf('ctrl+j newline'), helpBefore, 'help bar moved');
   });
 
@@ -92,8 +83,7 @@ describe('editor', () => {
     await sleep(200);
     tmux('send-keys', '-t', session, '-l', '\x1b[13;2u');
     type('x');
-    await sleep(500);
-    assert.ok(rows().some((row) => row.includes('::: x')), screen());
+    await until('the new row', () => box().inner.some((row) => row.startsWith('x')), 5_000);
   });
 
   it('inserts a newline for the kitty forms of shift+enter and ctrl+j', async () => {
@@ -102,8 +92,8 @@ describe('editor', () => {
       await sleep(200);
       tmux('send-keys', '-t', session, '-l', sequence);
       type('y');
-      await sleep(500);
-      assert.ok(rows().some((row) => row.includes('::: y')), `${JSON.stringify(sequence)}\n${screen()}`);
+      await until(`the new row for ${JSON.stringify(sequence)}`, () => box().inner.slice(1).some((row) => row.startsWith('y')),
+        5_000);
     }
   });
 });
@@ -124,9 +114,9 @@ describe('overlay shortcuts', () => {
   ]) {
     it(name, async () => {
       csi(sequence);
-      await until(title, () => screen().includes(title) && screen().includes('╭'));
+      await until(title, () => screen().includes(title) && overlayOpen());
       key('Escape');
-      await until('closed', () => !screen().includes('╭'));
+      await until('closed', () => !overlayOpen());
     });
   }
 
@@ -134,7 +124,7 @@ describe('overlay shortcuts', () => {
     csi('\x1b[109;6u');
     await sleep(500);
     assert.ok(!screen().includes('MCP & LSP'), screen());
-    assert.ok(!screen().includes('╭'), screen());
+    assert.ok(!overlayOpen(), screen());
   });
 
   it('keeps ctrl+k and ctrl+h from opening anything and ctrl+j a newline', async () => {
@@ -142,10 +132,10 @@ describe('overlay shortcuts', () => {
     csi('\x1b[107;5u');
     csi('\x1b[104;5u');
     await sleep(800);
-    assert.ok(!screen().includes('╭'), screen());
+    assert.ok(!overlayOpen(), screen());
     csi('\x1b[106;5u');
     type('d');
-    await until('a newline', () => rows().some((row) => row.includes('::: d')));
+    await until('a newline', () => box().inner.slice(1).some((row) => row.startsWith('d')));
   });
 
   it('lists only the main hints in the help bar', () => {
@@ -185,7 +175,7 @@ describe('editing keys', () => {
   afterEach(stop);
 
   const csi = (sequence) => tmux('send-keys', '-t', session, '-l', sequence);
-  const text = () => (rows().find((row) => row.includes(' > ')) ?? '').replace(/^\s*>\s?/, '').trimEnd();
+  const text = () => (box().inner[0] ?? '').trimEnd();
 
   const cases = [
     ['ctrl+backspace deletes the word before the cursor', '\x1b[127;5u', 'foo bar.baz'],

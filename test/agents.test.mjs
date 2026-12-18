@@ -1,12 +1,12 @@
-// Agents e2e: the sidebar section, the Agents overlay and the Agents page of /settings from a live-file fixture, then the
-// real extension: its report in the live file and the silent mode switch.
+// Agents e2e: the count on the box, the subagents page, the Agents overlay and the Agents page of /settings from a
+// live-file fixture, then the real extension: its report in the live file and the silent mode switch.
 import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, sleep, has, rowOf, liveDir, liveFiles, liveState, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, sleep, has, rowOf, liveDir, liveFiles, liveState, until, goCaches, stop, overlayOpen } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -25,7 +25,7 @@ function start(width, height, { makeLive, files = {} } = {}) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   if (makeLive) {
     writeFileSync(join(dir, 'live.json'), JSON.stringify(makeLive(dir)));
@@ -62,6 +62,8 @@ const openAgents = async () => {
 const agentsFile = () => join(dir, 'agents.json');
 const stored = () => JSON.parse(readFileSync(agentsFile(), 'utf8'));
 const ago = (ms) => Date.now() - ms;
+// foot is the box's bottom border, where the mode is.
+const foot = () => rows().findLast((row) => row.trimStart().startsWith('╰─')) ?? '';
 
 const live = (at, extra = 0) => ({
   updatedAt: 1,
@@ -95,43 +97,31 @@ const live = (at, extra = 0) => ({
 describe('agents (live file fixture)', () => {
   afterEach(stop);
 
-  it('shows the section in the sidebar with the mode and the latest runs', async () => {
+  it('counts the running subagent on the box and shows the mode under it', async () => {
     start(140, 50, { makeLive: live });
-    await until('the section', () => screen().includes('Agents ─'), 60_000);
-    for (const want of ['Mode  plan · 1 running', 'explore-2 find the parser', '12.3k', 'general-1 fix tests']) {
-      assert.ok(screen().includes(want), `${want}\n${screen()}`);
-    }
+    await until('the count', () => screen().includes('▸ 1 subagent running'), 60_000);
+    assert.ok(foot().includes('mode plan'), screen());
   });
 
-  it('folds the section on a click on its header', async () => {
+  it('opens the subagents page from a click on the count, and the overlay from ctrl+p; escape closes each', async () => {
     start(140, 50, { makeLive: live });
-    await until('the section', () => screen().includes('Agents ─'), 60_000);
-    click('Agents ─');
-    await until('the rows to fold', () => !screen().includes('explore-2 find the parser'));
-    await sleep(700);
-    click('Agents ─');
-    await until('the rows to come back', has('explore-2 find the parser'));
-  });
-
-  it('opens the overlay from a click on the sidebar rows and from ctrl+p, and closes with escape', async () => {
-    start(140, 50, { makeLive: live });
-    await until('the section', () => screen().includes('explore-2 find the parser'), 60_000);
-    click('explore-2 find the parser');
-    await until('the overlay', has('enter open'));
+    await until('the count', () => screen().includes('1 subagent running'), 60_000);
+    click('1 subagent running');
+    await until('the subagents page', () => screen().includes('1 running') && screen().includes('explore  find the parser'));
+    key('Escape');
+    await until('the page to close', () => !screen().includes('find the parser'));
+    await openAgents();
     for (const want of ['Subagents', 'running', 'done', 'Agents', 'primary', 'active', 'x stop', 'esc close']) {
       assert.ok(screen().includes(want), `${want}\n${screen()}`);
     }
     assert.match(screen(), /1m \d+s/);
     key('Escape');
     await until('closed', () => !screen().includes('enter open'));
-    await openAgents();
-    key('Escape');
-    await until('closed again', () => !screen().includes('enter open'));
   });
 
   it('drills into a run and goes back one level with escape', async () => {
     start(140, 50, { makeLive: live });
-    await until('the section', () => screen().includes('Agents ─'), 60_000);
+    await until('the count', () => screen().includes('1 subagent running'), 60_000);
     await openAgents();
     enter();
     await until('the run page', has('Find where the parser lives'));
@@ -146,9 +136,9 @@ describe('agents (live file fixture)', () => {
 
   it('grows with its content, scrolls with the wheel and lights the row under the pointer', async () => {
     start(140, 30, { makeLive: (at) => live(at, 40) });
-    await until('the section', () => screen().includes('Agents ─'), 60_000);
+    await until('the count', () => screen().includes('1 subagent running'), 60_000);
     await openAgents();
-    const top = rows().findIndex((row) => row.includes('╭'));
+    const top = rows().findIndex((row) => /╭─ \S/.test(row));
     const bottom = rows().findLastIndex((row) => row.includes('╰'));
     assert.ok(bottom - top + 1 <= 30, 'never taller than the window');
     for (let i = 0; i < 40; i += 1) sgr(65, 70, 15);
@@ -161,7 +151,7 @@ describe('agents (live file fixture)', () => {
 
   it('lists the Agents and Switch Mode entries in ctrl+p', async () => {
     start(140, 50, { makeLive: live });
-    await until('the section', () => screen().includes('Agents ─'), 60_000);
+    await until('the count', () => screen().includes('1 subagent running'), 60_000);
     key('C-p');
     await until('the commands', () => screen().includes('Switch Model'));
     type('mode');
@@ -170,7 +160,7 @@ describe('agents (live file fixture)', () => {
 
   it('draws the Agents page of /settings and writes its fields to the file', async () => {
     start(140, 50, { makeLive: live });
-    await until('the section', () => screen().includes('Agents ─'), 60_000);
+    await until('the count', () => screen().includes('1 subagent running'), 60_000);
     type('/settings');
     await sleep(400);
     enter();
@@ -191,9 +181,9 @@ describe('agents (live file fixture)', () => {
 describe('agents (the extension)', () => {
   afterEach(stop);
 
-  it('shows default at startup in the sidebar and switches to plan on alt+a', async () => {
+  it('shows default at startup on the box and switches to plan on alt+a', async () => {
     start(140, 50);
-    await until('the editor', () => rows().some((row) => / > Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
     await until('the report', () => liveFiles().length === 1 && liveState().agents?.modes?.length >= 3, 60_000);
     const report = liveState().agents;
     assert.equal(report.mode, 'default');
@@ -207,22 +197,22 @@ describe('agents (the extension)', () => {
     assert.equal(agents?.title, 'Agents');
     assert.equal(agents?.order, 60);
 
-    await until('default mode at startup', () => screen().includes('Agents ─') && screen().includes('Mode  default'), 30_000);
+    await until('default mode at startup', () => foot().includes('mode default'), 30_000);
     tmux('send-keys', '-t', session, '-l', '\x1b[97;3u'); // alt+a in the kitty form
     await until('the mode is active', () => liveFiles().length === 1 && liveState().agents?.mode === 'plan', 30_000);
-    await until('the sidebar section', () => screen().includes('Mode  plan'), 30_000);
-    assert.ok(!screen().includes('╭'), `nothing opened\n${screen()}`);
+    await until('the mode on the box', () => foot().includes('mode plan'), 30_000);
+    assert.ok(!overlayOpen(), `nothing opened\n${screen()}`);
   });
 
   it('switches to the next mode on shift+tab and keeps the draft', async () => {
     start(140, 50);
-    await until('the editor', () => rows().some((row) => / > Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
-    await until('default mode at startup', () => screen().includes('Mode  default'), 60_000);
+    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+    await until('default mode at startup', () => foot().includes('mode default'), 60_000);
     tmux('send-keys', '-t', session, '-l', 'draft');
     tmux('send-keys', '-t', session, 'BTab');
-    await until('plan', () => screen().includes('Mode  plan'), 30_000);
+    await until('plan', () => foot().includes('mode plan'), 30_000);
     tmux('send-keys', '-t', session, '-l', '\x1b[9;2u'); // shift+tab in the kitty form
-    await until('investigate', () => screen().includes('Mode  investigate'), 30_000);
-    assert.ok(rows().some((row) => row.includes('> draft')), `the draft is kept\n${screen()}`);
+    await until('investigate', () => foot().includes('mode investigate'), 30_000);
+    assert.ok(rows().some((row) => row.includes('│ draft')), `the draft is kept\n${screen()}`);
   });
 });

@@ -5,14 +5,14 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, primary, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, primary, until, goCaches, stop, overlayOpen } from './tmux.mjs';
 
 let session = '';
 let dir = '';
 // The dialog's rows only: the chat repeats the tool call's arguments, preview included.
 const dialogText = () => {
   const lines = screen().split('\n');
-  const top = lines.findIndex((row) => row.includes('╭'));
+  const top = lines.findIndex((row) => /╭─ \S/.test(row));
   const bottom = lines.findIndex((row) => row.includes('╰'));
   return top < 0 ? '' : lines.slice(top, bottom + 1).join('\n');
 };
@@ -27,7 +27,7 @@ function start(width, height) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -67,7 +67,7 @@ const second = {
 
 const open = async (...questions) => {
   await submit(ask(questions));
-  await until('the question dialog', () => screen().includes('Questions ╱'), 30_000);
+  await until('the question dialog', () => screen().includes('─ Question'), 30_000);
 };
 
 describe('ask', () => {
@@ -81,16 +81,16 @@ describe('ask', () => {
   it('draws one question in the dialog frame with options, descriptions and a free-text row', async () => {
     await open(single);
     const text = screen();
-    assert.ok(text.includes('╭') && text.includes('╰'), 'drawn in the dialog frame');
-    for (const want of ['Database', 'Which database should the service use?', '▸ ○ Postgres (Recommended)',
+    assert.ok(overlayOpen() && text.includes('╰'), 'drawn in the dialog frame');
+    for (const want of ['Which database should the service use?', '→ ○ Postgres (Recommended)',
       'Relational, the team knows it', '○ SQLite', 'Embedded, no server to run', 'Type something…',
       'enter choose']) {
       assert.ok(text.includes(want), `missing ${want}\n${text}`);
     }
-    const border = colored().split('\n').find((row) => row.includes('╭'));
+    const border = colored().split('\n').find((row) => /╭─ \S/.test(row.replace(/\x1b\[[0-9;:]*m/g, '')));
     assert.ok(border.includes(`38;2;${primary}m`), `border is not the theme primary\n${JSON.stringify(border)}`);
-    const focused = colored().split('\n').find((row) => row.includes('Postgres (Recommended)'));
-    assert.ok(focused.includes(`38;2;${primary}m`), 'the focused row is not in the primary colour');
+    const focused = colored().split('\n').findLast((row) => row.includes('Postgres (Recommended)'));
+    assert.ok(focused.includes(`38;2;${primary}mPostgres`), 'the focused row is not in the primary colour');
   });
 
   it('shows the preview of the focused option only', async () => {
@@ -105,16 +105,16 @@ describe('ask', () => {
     key('Down');
     await sleep(200);
     enter();
-    await until('the dialog closed', () => !screen().includes('Questions ╱'));
+    await until('the dialog closed', () => !screen().includes('─ Question'));
     await until('the answer in the transcript', () => screen().includes('SQLite') && screen().includes('Database'), 30_000);
   });
 
   it('escape dismisses without answering', async () => {
     await open(single);
     key('Escape');
-    await until('the dialog closed', () => !screen().includes('Questions ╱'));
+    await until('the dialog closed', () => !screen().includes('─ Question'));
     await until('the dismissal reaches the model', () => screen().includes('dismissed the questions'), 30_000);
-    await until('the dismissed ask warning', () => screen().includes('! Ask'));
+    await until('the dismissed card', () => screen().includes('dismissed without an answer'));
   });
 
   it('walks tabs, multi-select and the review tab, then submits', async () => {
@@ -134,7 +134,7 @@ describe('ask', () => {
     assert.ok(screen().includes('Metrics, Tracing'), screen());
     assert.ok(screen().includes('enter submit'), screen());
     enter();
-    await until('the dialog closed', () => !screen().includes('Questions ╱'));
+    await until('the dialog closed', () => !screen().includes('─ Question'));
     await until('the answers reach the model', () => screen().includes('Metrics, Tracing'), 30_000);
   });
 
@@ -146,29 +146,29 @@ describe('ask', () => {
     type('Cockroach');
     await until('the typed text', () => screen().includes('Cockroach▏'));
     enter();
-    await until('the dialog closed', () => !screen().includes('Questions ╱'));
+    await until('the dialog closed', () => !screen().includes('─ Question'));
     await until('the typed answer reaches the model', () => screen().includes('Cockroach'), 30_000);
   });
 
   it('wheel moves the focus and a click on an option chooses it like enter', async () => {
     await open(single);
-    assert.ok(screen().includes('▸ ○ Postgres (Recommended)'), screen());
+    assert.ok(screen().includes('→ ○ Postgres (Recommended)'), screen());
     sgr(65, 60, 20);
-    await until('the focus moved down', () => screen().includes('▸ ○ SQLite'));
+    await until('the focus moved down', () => screen().includes('→ ○ SQLite'));
     sgr(64, 60, 20);
-    await until('the focus moved back up', () => screen().includes('▸ ○ Postgres (Recommended)'));
+    await until('the focus moved back up', () => screen().includes('→ ○ Postgres (Recommended)'));
     const row = rows().findIndex((line) => line.includes('○ SQLite'));
     const column = rows()[row].indexOf('SQLite');
     sgr(0, column + 1, row + 1);
     sgr(0, column + 1, row + 1, 'm');
-    await until('the dialog closed', () => !screen().includes('Questions ╱'));
+    await until('the dialog closed', () => !screen().includes('─ Question'));
     await until('the clicked answer reaches the model', () => screen().includes('SQLite') && screen().includes('Database'), 30_000);
   });
 
   it('a click on a multiple choice toggles and the Submit tab submits', async () => {
     await open(single, second);
     const at = (text) => {
-      const top = rows().findIndex((line) => line.includes('Questions ╱'));
+      const top = rows().findIndex((line) => line.includes('─ Question'));
       const row = rows().findIndex((line, i) => i > top && line.includes(text));
       return [rows()[row].indexOf(text) + 1, row + 1];
     };
@@ -188,32 +188,32 @@ describe('ask', () => {
     click('Submit');
     await until('the review tab', () => screen().includes('enter submit'));
     click('Submit');
-    await until('the dialog closed', () => !screen().includes('Questions ╱'));
+    await until('the dialog closed', () => !screen().includes('─ Question'));
     await until('the answers reach the model', () => screen().includes('SQLite') && screen().includes('Metrics'), 30_000);
   });
 
   it('reports a malformed call to the model instead of opening a dialog', async () => {
     await submit(ask([{ ...single, question: ' ' }]));
     await until('the error', () => screen().includes('question is empty'), 30_000);
-    assert.ok(!screen().includes('Questions ╱'));
+    assert.ok(!screen().includes('─ Question'));
   });
 
   it('wraps a long question inside the frame and keeps clicks on the right option', async () => {
     const words = 'Which of the three storage layouts should the import service write to when the nightly batch and the live stream both land on the same table, given that the batch replays a whole day';
     await open({ ...single, question: words });
     const lines = rows();
-    const top = lines.findIndex((row) => row.includes('Questions ╱'));
+    const top = lines.findIndex((row) => row.includes('─ Question'));
     const bottom = lines.findIndex((row, i) => i > top && row.includes('╰'));
-    const body = lines.slice(top, bottom);
+    const body = lines.slice(top + 1, bottom);
     const text = body.map((row) => row.replace(/^.*?│ ?/, '').replace(/ *│.*$/, '').trim()).join(' ');
     assert.ok(text.includes(words), `the question lost words\n${screen()}`);
-    const edge = [...lines[top - 1]].indexOf('╮');
+    const edge = [...lines[top]].indexOf('╮');
     assert.ok(body.every((row) => [...row][edge - 1] === ' '), `a row touches the right border\n${screen()}`);
     const row = lines.findIndex((line, i) => i > top && line.includes('○ SQLite'));
     const column = lines[row].indexOf('SQLite');
     sgr(0, column + 1, row + 1);
     sgr(0, column + 1, row + 1, 'm');
-    await until('the dialog closed', () => !screen().includes('Questions ╱'));
+    await until('the dialog closed', () => !screen().includes('─ Question'));
     await until('the clicked answer reaches the model', () => screen().includes('SQLite'), 30_000);
   });
 
@@ -221,13 +221,13 @@ describe('ask', () => {
     await open(single);
     const lines = rows();
     const bottom = lines.findIndex((row) => row.includes('╰'));
-    const help = lines.findIndex((row) => row.includes('ctrl+p commands'));
-    assert.ok(help >= 0 && help - bottom <= 2, `the dialog is not just above the help row\n${screen()}`);
-    assert.ok(!lines.some((row) => row.includes(' > ')), `the composer prompt still shows\n${screen()}`);
-    const top = lines.findIndex((row) => row.includes('╭'));
+    const help = lines.findIndex((row) => row.includes('esc dismiss'));
+    assert.ok(help >= 0 && help > bottom && help - bottom <= 2, `the dialog is not just above the help row\n${screen()}`);
+    assert.ok(!lines.some((row) => row.includes('│ Ready')), `the composer still shows\n${screen()}`);
+    const top = lines.findIndex((row) => /╭─ \S/.test(row));
     assert.ok(lines.slice(0, top).some((row) => row.includes('Ask') || row.includes('ask')), `the chat is gone\n${screen()}`);
     key('Escape');
-    await until('the dialog to close', () => !screen().includes('Questions ╱'));
-    await until('the composer back', has(' > '));
+    await until('the dialog to close', () => !screen().includes('─ Question'));
+    await until('the composer back', has('│ Ready'));
   });
 });

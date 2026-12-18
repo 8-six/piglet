@@ -26,7 +26,7 @@ describe('mock provider', () => {
     enter();
     await until('the streamed reply', () => screen().includes('OK from mock model.'), 30_000);
     await until('the speed figure', () => /\d+ tok\/s/.test(screen()), 30_000);
-    await until('the cache figure', () => /60% hit/.test(screen()), 30_000);
+    await until('the cache figure', () => /cache 60%/.test(screen()), 30_000);
     const posts = mock.requests.filter((request) => request.method === 'POST');
     assert.equal(posts.length, 1, JSON.stringify(mock.requests.map((request) => request.url)));
     assert.match(posts[0].url, /\/chat\/completions$/);
@@ -40,15 +40,15 @@ describe('mock provider', () => {
     await until('the rate-limit error', () => /429|rate.?limit/i.test(screen()), 30_000);
   });
 
-  it('counts blank lines in the read card header and shows them in the expanded body', async () => {
+  it('counts blank lines in the read row and shows them in the expanded body', async () => {
     writeFileSync(join(workDir(), 'main.go'),
       'package main\n\nimport "fmt"\n\nfunc main() { fmt.Println("hi") }\n');
     type('read main.go');
     await sleep(150);
     enter();
-    await until('the read card header', () => rows().some((row) => row.includes('Read main.go') && row.includes('5 lines')),
+    await until('the read card header', () => rows().some((row) => row.includes('read  main.go') && row.includes('5 lines')),
       30_000);
-    assert.ok(!rows().some((row) => row.includes('Read main.go') && row.includes('4 lines')), screen());
+    assert.ok(!rows().some((row) => row.includes('read  main.go') && row.includes('4 lines')), screen());
 
     const click = (text) => {
       const row = rowOf(text);
@@ -56,7 +56,7 @@ describe('mock provider', () => {
       type(`\x1b[<0;${column};${row}M`);
       type(`\x1b[<0;${column};${row}m`);
     };
-    click('Read main.go');
+    click('read  main.go');
     const numbered = (n) => rows().map((row) => row.slice(0, 80).trimEnd())
       .find((row) => new RegExp(`^\\s*│\\s+${n}(?:  |$)`).test(row))
       ?.replace(/^\s*│\s+/, '');
@@ -85,7 +85,7 @@ describe('PiG commands on an empty chat', () => {
 
   before(async () => {
     ({ mock: provider } = await startMock());
-    await until('the editor', () => rows().some((row) => / > Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
+    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
       60_000);
     await sleep(1500);
   });

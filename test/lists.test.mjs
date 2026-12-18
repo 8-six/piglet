@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -24,7 +24,7 @@ function start(width, height, { settings, live } = {}) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   if (live) {
     writeFileSync(join(dir, 'live.json'), JSON.stringify(live));
@@ -53,7 +53,7 @@ const click = (text) => {
 // The highlighted row of the open dialog: the one painted on a background.
 const highlighted = () => {
   const row = colored().find((line) => line.includes('│') && line.includes('48;2;'));
-  return row ? strip(row).replace(/[│\s]+/g, ' ').trim().replace(/^[▸ ]+/, '').replace(/^[★☆] /, '') : '';
+  return row ? strip(row).replace(/[│\s]+/g, ' ').trim().replace(/^[→ ]+/, '').replace(/^[★☆] /, '') : '';
 };
 
 const count = 200;
@@ -96,54 +96,5 @@ describe('list navigation', () => {
     await until('row 60', () => highlighted().startsWith('Model 060'));
     const frame = rows().filter((row) => row.includes('│'));
     assert.ok(frame.some((row) => row.includes('┃')), `no thumb in the dialog\n${frame.join('\n')}`);
-  });
-});
-
-describe('sidebar scrollbar', () => {
-  afterEach(stop);
-
-  const live = {
-    updatedAt: 1,
-    mcps: Array.from({ length: 8 }, (_, i) => ({ name: `mcp${i}`, tools: 4 })),
-    skills: Array.from({ length: 25 }, (_, i) => `skill${i}`),
-  };
-
-  it('draws one thumb column at the right edge beside the scrolling content only, and no track at rest', async () => {
-    await open({ live });
-    await until('the skills', has('skill0'), 60_000);
-    const thumbs = () => rows().map((row, i) => ({ i, at: [...row].indexOf('┃') })).filter((cell) => cell.at >= 0);
-    await until('a thumb', () => thumbs().length > 0);
-    const columns = new Set(thumbs().map((cell) => cell.at));
-    assert.equal(columns.size, 1, `the thumb moves between columns: ${[...columns]}`);
-    assert.ok([...columns][0] >= 138, `the thumb is not at the right edge: ${[...columns]}`);
-    assert.ok(thumbs()[0].i >= rowOf('CONTEXT') - 3, 'the thumb starts above the content');
-    assert.ok(!rows().some((row) => row.includes('│') && row.slice(120).includes('│') && !row.includes('╭')),
-      'a track is drawn at rest');
-  });
-
-  it('keeps the sidebar scrollbar visible while it has focus and leaves focus on esc', async () => {
-    await open({ live });
-    const thumbColumn = () => rows().map((row) => [...row].indexOf('┃')).find((at) => at >= 130);
-    await until('the sidebar thumb', () => thumbColumn() >= 0, 60_000);
-    const column = thumbColumn();
-    const track = () => rows().filter((row) => [...row][column] === '│').length;
-    assert.equal(track(), 0, `a track shows at rest\n${screen()}`);
-
-    csi('\x1b[115;6u');
-    await until('the focused sidebar scrollbar', () => track() > 0, 5_000);
-    key('End');
-    await until('the last skill', has('skill24'));
-    await sleep(3000);
-    assert.ok(track() > 0, `the focused sidebar hid its scrollbar\n${screen()}`);
-
-    key('Escape');
-    await until('the scrollbar to hide after leaving focus', () => track() === 0);
-    type('?');
-    await until('the keybinds overlay', has('Keybinds'));
-    type('G');
-    await until('the focus key in the table', () => screen().includes('ctrl+shift+s'));
-    assert.ok(screen().includes('focus the sidebar'), screen());
-    key('Escape');
-    await until('the overlay to close', () => !screen().includes('Keybinds'));
   });
 });

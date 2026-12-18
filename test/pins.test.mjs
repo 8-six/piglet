@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -19,7 +19,7 @@ function start(width, height, live, prepare) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   if (live) {
     writeFileSync(join(dir, 'live.json'), JSON.stringify(live));
@@ -59,7 +59,7 @@ describe('pinned models', () => {
 
   it('pins with p, keeps the pin in the settings file, and lists the pinned model first', async () => {
     start(140, 40, models);
-    await until('the help row', has('faux-1'), 60_000);
+    await until('the model on the box', has('faux-1'), 60_000);
     click('faux-1');
     await until('the overlay', has('Select model'));
     assert.ok(!screen().includes('★') && screen().includes('p pin'), screen());
@@ -76,7 +76,7 @@ describe('pinned models', () => {
 
   it('shows pins stored earlier, toggles them with a click on the star and filters with p', async () => {
     start(140, 40, models);
-    await until('the help row', has('faux-1'), 60_000);
+    await until('the model on the box', has('faux-1'), 60_000);
     mkdirSync(dirname(settingsFile()), { recursive: true });
     writeFileSync(settingsFile(), JSON.stringify({ pinnedModels: ['zeta/big'] }));
     await sleep(1200);
@@ -95,18 +95,17 @@ describe('pinned models', () => {
   });
 });
 
-describe('compact mode ctx chip', () => {
+describe('context on the box', () => {
   afterEach(stop);
 
   const usage = { updatedAt: 1, context: { categories: [] } };
+  const figure = () => (rows().findLast((row) => row.trimStart().startsWith('╰─')) ?? '').match(/\d+% \S+\/\S+/)?.[0];
 
-  it('opens the Context overlay from the help row and lists it in ctrl+p', async () => {
+  it('opens the Context overlay from the figures on the box and lists it in ctrl+p', async () => {
     start(100, 28, usage);
-    await until('the compact header', () => rows().slice(0, 3).some((row) => row.includes('TRUFFLE')), 60_000);
-    await until('the chip', () => /ctx \S+\/\S+/.test(screen()));
-    const chip = screen().match(/ctx \S+\/\S+/)[0];
+    await until('the figures', () => figure() !== undefined, 60_000);
     assert.ok(rows().every((row) => row.length <= 100), 'no overflow');
-    click(chip);
+    click(figure());
     await until('the overlay', has('No context data yet'));
     press('Escape');
     await until('the overlay closes', () => !screen().includes('No context data yet'));
@@ -117,9 +116,9 @@ describe('compact mode ctx chip', () => {
     await until('the overlay from ctrl+p', has('No context data yet'));
   });
 
-  it('keeps the help row inside 80 columns', async () => {
+  it('keeps every row inside 80 columns', async () => {
     start(80, 24, usage);
-    await until('the chip', () => /ctx \S+\/\S+/.test(screen()), 60_000);
+    await until('the figures', () => figure() !== undefined, 60_000);
     assert.ok(rows().every((row) => row.trimEnd().length <= 80), screen());
   });
 });

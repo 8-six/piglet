@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, liveDir, liveFiles, liveState, until, goCaches, classicLook, stopSession, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, liveDir, liveFiles, liveState, until, goCaches, stopSession, stop } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -26,7 +26,7 @@ function start(width, height, flags = '') {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -57,14 +57,14 @@ const command = async (text) => {
   type(text);
   await sleep(200);
   enter();
-  await until(`${text} to submit`, () => !rows().some((row) => row.includes(`> ${text}`)));
+  await until(`${text} to submit`, () => !rows().some((row) => row.includes(`│ ${text}`)));
   await sleep(300);
 };
 
 describe('prune', () => {
   before(async () => {
     start(140, 50);
-    await until('the editor', () => rows().some((row) => / > Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
     await sleep(1500);
   });
   after(stop);
@@ -84,8 +84,8 @@ describe('prune', () => {
     type('/prune off');
     await sleep(300);
     enter();
-    await until('the paused prune line', () => screen().includes('Prune paused'), 30_000);
-    assert.equal(liveState().prune?.paused, true);
+    await until('the paused prune', () => liveState().prune?.paused === true, 30_000);
+    await until('the prune off chip', () => screen().includes('prune off'), 10_000);
     type('/prune on');
     await sleep(300);
     enter();

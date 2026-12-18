@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, overlayOpen } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -23,7 +23,7 @@ function start(width, height, { theme, settings } = {}) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -32,13 +32,13 @@ function start(width, height, { theme, settings } = {}) {
 }
 
 const colored = () => tmux('capture-pane', '-p', '-e', '-t', session).split('\n');
-const topRow = () => colored().find((row) => row.includes('╭'));
+const topRow = () => colored().find((row) => /╭─ \S/.test(row.replace(/\x1b\[[0-9;:]*m/g, '')));
 
 // Catppuccin Mocha's base0E (#cba6f7) is the primary of the generated theme `base24-catppuccin-mocha`.
 const mochaPrimary = [0xcb, 0xa6, 0xf7].join(';');
 
 async function openThemePicker() {
-  await until('the editor', () => screen().includes(' > '), 60_000);
+  await until('the editor', () => screen().includes('│ Ready'), 60_000);
   await sleep(1000);
   type('/settings');
   await sleep(200);
@@ -57,10 +57,10 @@ describe('base24 themes', () => {
 
   it('paints a Base24 theme from settings.json', async () => {
     start(140, 40, { theme: 'base24-catppuccin-mocha' });
-    await until('the editor', () => screen().includes(' > '), 60_000);
+    await until('the editor', () => screen().includes('│ Ready'), 60_000);
     await sleep(1000);
     key('C-l');
-    await until('the selector frame', () => screen().includes('╭'));
+    await until('the selector frame', () => overlayOpen());
     const top = topRow();
     assert.ok(top.includes(`38;2;${mochaPrimary}m`), `border is not the scheme's primary ${mochaPrimary}\n${JSON.stringify(top)}`);
   });

@@ -2,16 +2,16 @@
 // that no prompt reaches the provider.
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
-import { type, enter, key, screen, rows, sleep, until, startMock, stop } from './tmux.mjs';
+import { type, enter, key, screen, rows, sleep, until, startMock, stop, overlayOpen } from './tmux.mjs';
 
 let provider;
 
-const closed = () => !screen().includes('╭');
+const closed = () => !overlayOpen();
 
 describe('overlay slash commands', () => {
   before(async () => {
     ({ mock: provider } = await startMock());
-    await until('the editor', () => rows().some((row) => / > Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
+    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
       60_000);
     await sleep(1500);
   });
@@ -33,8 +33,8 @@ describe('overlay slash commands', () => {
       type(command);
       await sleep(300);
       enter();
-      await until(`${command} overlay`, () => screen().includes('╭') && rows().some((row) =>
-        row.includes('│') && row.includes(title) && row.includes('╱')) && screen().includes(marker), 30_000);
+      await until(`${command} overlay`, () => rows().some((row) => row.includes(`╭─ ${title} ─`)) &&
+        screen().includes(marker), 30_000);
       key('Escape');
       await until(`${command} to close`, closed, 10_000);
     }
@@ -43,7 +43,7 @@ describe('overlay slash commands', () => {
     await sleep(300);
     enter();
     await until('/settings overlay', () => screen().includes('Settings') && screen().includes('General') &&
-      screen().includes('╭'), 30_000);
+      overlayOpen(), 30_000);
     key('Escape');
     await until('/settings to close', closed, 10_000);
 
