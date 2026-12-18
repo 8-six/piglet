@@ -464,8 +464,7 @@ func bar(p style.Palette, percent float64, width int) string {
 }
 
 const (
-	headerFixed = 6 // cells of the wordmark and the spaces layout.Header puts around the details
-	separators  = 3 // cells of a " • " between two details
+	separators = 3 // cells of a " • " between two details
 )
 
 // HeaderDetails are the parts of the compact header after the wordmark: branch, git status and working directory, the
@@ -495,7 +494,7 @@ func HeaderDetails(p style.Palette, f fe.Footer, live Live, width int) []string 
 		branch += " "
 	}
 
-	room := width - headerFixed - ansi.StringWidth(branch)
+	room := width - layout.HeaderChrome - ansi.StringWidth(branch)
 	for _, part := range rest {
 		room -= separators + ansi.StringWidth(part)
 	}
@@ -767,10 +766,13 @@ func (r *Reader) Read(path string) (Live, bool) {
 const letterSpacing = 1
 
 // letterforms are the three rows of each letter of the wordmark.
-var letterforms = [][3]string{ //nolint:gochecknoglobals // constant glyph art
-	{"█▀▀▀▄", "█▀▀▀ ", "▀    "}, // P
-	{"▀█▀", " █ ", "▀▀▀"},       // I
-	{"▄▀▀▀▀", "█  ▀█", " ▀▀▀▀"}, // G
+var letterforms = map[rune][3]string{ //nolint:gochecknoglobals // constant glyph art
+	'T': {"▀█▀", " █ ", " ▀ "},
+	'R': {"█▀▀▄", "█▀▀▄", "▀  ▀"},
+	'U': {"█  █", "█  █", " ▀▀ "},
+	'F': {"█▀▀▀", "█▀▀ ", "▀   "},
+	'L': {"█   ", "█   ", "▀▀▀▀"},
+	'E': {"█▀▀▀", "█▀▀ ", "▀▀▀▀"},
 }
 
 // isSmall reports whether a sidebar of height rows gets the one-line logo.
@@ -786,7 +788,7 @@ func logoLines(p style.Palette, width, height int, version string) []string {
 }
 
 func smallLogo(p style.Palette, width int) []string {
-	mark := style.Strong(p.Gradient(style.Primary, style.Secondary, "PIG"))
+	mark := style.Strong(p.Gradient(style.Primary, style.Secondary, layout.Wordmark))
 
 	return []string{ansi.Truncate(mark, width, ""), ""}
 }
@@ -794,8 +796,8 @@ func smallLogo(p style.Palette, width int) []string {
 func bigLogo(p style.Palette, width int, version string) []string {
 	var rows [3][]string
 
-	for _, letter := range letterforms {
-		for i, row := range letter {
+	for _, r := range layout.Wordmark {
+		for i, row := range letterforms[r] {
 			rows[i] = append(rows[i], row)
 		}
 	}

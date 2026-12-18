@@ -18,7 +18,7 @@ func TestRunRowsAlignColumns(t *testing.T) {
 	}
 	now := time.Unix(1_800_000_000, 0)
 	v := View{Now: now, Data: Data{
-		Mode: "plan",
+		Mode: modePlan,
 		Runs: []Run{
 			{
 				ID: "explore-2", Description: "find the parser", Status: Running,
@@ -60,8 +60,8 @@ func TestRunRowsAlignColumns(t *testing.T) {
 func TestModeColumnsFitTheLongestName(t *testing.T) {
 	v := View{Data: Data{Modes: []Mode{
 		{Name: "explore", Role: "subagent", Description: "Fast read-only search."},
-		{Name: "investigate", Role: "primary", Description: "Works one hard problem through."},
-		{Name: "plan", Role: "primary", Description: "Plans without changing files.", Active: true},
+		{Name: "investigate", Role: rolePrimary, Description: "Works one hard problem through."},
+		{Name: modePlan, Role: rolePrimary, Description: "Plans without changing files.", Active: true},
 	}}}
 
 	page := v.listLines(style.Palette{}, 78, -1)
@@ -71,24 +71,29 @@ func TestModeColumnsFitTheLongestName(t *testing.T) {
 		plain := ansi.Strip(line)
 
 		fields := strings.Fields(strings.TrimLeft(plain, " "+style.ListCursor))
-		if len(fields) == 0 || !slices.Contains([]string{"explore", "investigate", "plan"}, fields[0]) {
+		if len(fields) == 0 || !slices.Contains([]string{"explore", "investigate", modePlan}, fields[0]) {
 			continue // the headers and the note about subagents
 		}
 
-		for _, role := range []string{"subagent", "primary"} {
-			if before, _, ok := strings.Cut(plain, " "+role+" "); ok {
-				roles[ansi.StringWidth(before)] = true
-			}
-		}
-
-		for _, desc := range []string{"Fast", "Works", "Plans"} {
-			if before, _, ok := strings.Cut(plain, desc); ok {
-				descs[ansi.StringWidth(before)] = true
-			}
-		}
+		columnsOf(plain, []string{" subagent ", " " + rolePrimary + " "}, roles)
+		columnsOf(plain, []string{"Fast", "Works", "Plans"}, descs)
 	}
 
 	if len(roles) != 1 || len(descs) != 1 {
 		t.Fatalf("roles start at %v and descriptions at %v, want one column each", roles, descs)
+	}
+}
+
+const (
+	modePlan    = "plan"
+	rolePrimary = "primary"
+)
+
+// columnsOf records in seen the column where each of marks starts in plain.
+func columnsOf(plain string, marks []string, seen map[int]bool) {
+	for _, mark := range marks {
+		if before, _, ok := strings.Cut(plain, mark); ok {
+			seen[ansi.StringWidth(before)] = true
+		}
 	}
 }

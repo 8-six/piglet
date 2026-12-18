@@ -198,6 +198,25 @@ describe('ask', () => {
     assert.ok(!screen().includes('Questions ╱'));
   });
 
+  it('wraps a long question inside the frame and keeps clicks on the right option', async () => {
+    const words = 'Which of the three storage layouts should the import service write to when the nightly batch and the live stream both land on the same table, given that the batch replays a whole day';
+    await open({ ...single, question: words });
+    const lines = rows();
+    const top = lines.findIndex((row) => row.includes('Questions ╱'));
+    const bottom = lines.findIndex((row, i) => i > top && row.includes('╰'));
+    const body = lines.slice(top, bottom);
+    const text = body.map((row) => row.replace(/^.*?│ ?/, '').replace(/ *│.*$/, '').trim()).join(' ');
+    assert.ok(text.includes(words), `the question lost words\n${screen()}`);
+    const edge = [...lines[top - 1]].indexOf('╮');
+    assert.ok(body.every((row) => [...row][edge - 1] === ' '), `a row touches the right border\n${screen()}`);
+    const row = lines.findIndex((line, i) => i > top && line.includes('○ SQLite'));
+    const column = lines[row].indexOf('SQLite');
+    sgr(0, column + 1, row + 1);
+    sgr(0, column + 1, row + 1, 'm');
+    await until('the dialog closed', () => !screen().includes('Questions ╱'));
+    await until('the clicked answer reaches the model', () => screen().includes('SQLite'), 30_000);
+  });
+
   it('takes the composer\'s place at the bottom, with the chat above and no composer prompt', async () => {
     await open(single);
     const lines = rows();

@@ -271,6 +271,12 @@ func (s *session) Close() error {
 // hostSource is the Toast source of PiG's own notices.
 const hostSource = "host"
 
+// nextModeCommand is pig-agents' command that, without a mode name, switches to the next primary mode.
+const nextModeCommand = "/agent"
+
+// backgroundCommand is pig-agents' command that moves the subagents the main session waits on to the background.
+const backgroundCommand = "/agent-bg"
+
 // agentsTarget names the hot target of the sidebar's agents rows.
 const agentsTarget = "agents"
 
@@ -463,7 +469,7 @@ const (
 	keyEnter  = "enter"
 	keyEsc    = "esc"
 	keyCancel = "cancel"
-	starFrom  = 2 // cells from the overlay's left edge to the star: the border and the row's padding
+	starFrom  = 1 + dialog.RowGutter // cells from the overlay's left edge to the star: the border and the row's lead
 )
 
 // chooser is the overlay that lists the models or the thinking levels, opened from the sidebar.
@@ -1178,7 +1184,7 @@ func paletteEntries(query string, registered []string) []modelpicker.Entry {
 // paletteSections puts a section label before each run of commands of one group, as the model overlay does with
 // providers; a filtered list is ranked by score, so it shows no sections.
 func paletteSections(entries []modelpicker.Entry) []modelpicker.Entry {
-	rows := make([]modelpicker.Entry, 0, len(entries)+len(entries)/2) //nolint:mnd // room for the labels
+	rows := make([]modelpicker.Entry, 0, len(entries)+len(entries)/2) // room for the labels
 	group := ""
 
 	for _, entry := range entries {
@@ -2067,7 +2073,8 @@ func (s *session) focusedCardKey(input string) bool {
 }
 
 // shortcut carries out a key the frontend owns outside any overlay: the commands overlay on ctrl+p, the keybinds
-// overlay on "?" in an empty composer or ctrl+/, and a newline. It reports whether it took the key.
+// overlay on "?" in an empty composer or ctrl+/, the next agent mode on shift+tab, and a newline. It reports whether
+// it took the key.
 func (s *session) shortcut(input string) bool {
 	ed, hasEditor := editorNode(s.dock)
 
@@ -2075,6 +2082,18 @@ func (s *session) shortcut(input string) bool {
 
 	if s.openByKey(input) {
 		_ = s.paint() // a failed repaint is retried by the next one
+
+		return true
+	}
+
+	if keybinds.CyclesMode(input) && s.live.state.Agents != nil {
+		s.sendCommand(nextModeCommand)
+
+		return true
+	}
+
+	if keybinds.Backgrounds(input) && s.live.state.Agents.Foreground() {
+		s.sendCommand(backgroundCommand)
 
 		return true
 	}
@@ -3342,7 +3361,12 @@ func (s *session) overlayCell(p pane, at mousePoint) (overlayTarget, bool) {
 		return overlayTarget{}, false
 	}
 
-	return overlayTarget{node: node, row: at.Row - p.text.Y, column: at.Col - p.text.X}, true
+	row := at.Row - p.text.Y
+	if source := s.mouse.blocks[p.id.index].Source; row >= 0 && row < len(source) {
+		row = source[row]
+	}
+
+	return overlayTarget{node: node, row: row, column: at.Col - p.text.X}, true
 }
 
 // overlayClick hands a click on an extension's overlay to its component, which acts on the cell as it would on a click
@@ -3899,6 +3923,28 @@ func (s *session) paint() error {
 	return nil
 }
 
+// paneAreas are the chat's scrollable area, one cell wider than the chat for the scrollbar the geometry leaves room
+// for, and the part of the sidebar that selects, its gutter taken off.
+func paneAreas(geo layout.Geometry) (scrollable, barText layout.Rect) {
+	scrollable, barText = geo.Chat, geo.Sidebar
+	scrollable.W++
+	barText.W = max(0, barText.W-sidebarGutter)
+
+	return scrollable, barText
+}
+
+// composerFrame is the composer layout's frame around the editor, or nil when the layout has none or a docked overlay
+// stands in the editor's place.
+func (s *session) composerFrame(geo layout.Geometry, foot fe.Footer) []string {
+	if _, docked := s.dockedOverlay(); geo.Composer.H == 0 || docked {
+		return nil
+	}
+
+	width := max(0, geo.Composer.W-layout.ComposerChrome)
+
+	return layout.Composer(s.palette, geo.Composer, sidebar.HeaderDetails(s.palette, foot, s.live.view(), width))
+}
+
 func (s *session) compose() []string {
 	geo, dockRows, popup := s.frame()
 	grid := make([][]segment, s.rows)
@@ -3938,20 +3984,13 @@ func (s *session) compose() []string {
 		put(geo.Header, []string{layout.Header(s.palette, geo.Header.W, details)}, false)
 	}
 
-	if _, docked := s.dockedOverlay(); geo.Composer.H > 0 && !docked {
-		width := max(0, geo.Composer.W-layout.ComposerChrome)
-		details := sidebar.HeaderDetails(s.palette, foot, s.live.view(), width)
-		put(geo.Composer, layout.Composer(s.palette, geo.Composer, details), false)
+	if frame := s.composerFrame(geo, foot); frame != nil {
+		put(geo.Composer, frame, false)
 	}
 
-	scrollable := geo.Chat
-	scrollable.W++ // the scrollbar sits in the cell the geometry leaves free right of the chat
+	scrollable, barText := paneAreas(geo)
 
 	putPane(paneID{kind: paneChat}, scrollable, geo.Chat, s.chat.Render(geo.Chat.W, geo.Chat.H), false)
-
-	barText := geo.Sidebar
-	barText.W = max(0, barText.W-sidebarGutter)
-
 	putPane(paneID{kind: paneSidebar}, geo.Sidebar, barText, s.sidebarRows(geo.Sidebar, foot), false)
 	putPane(paneID{kind: paneEditor}, geo.Editor, geo.Editor, dockRows, true)
 	s.registerHot(scrollable, geo.Sidebar)

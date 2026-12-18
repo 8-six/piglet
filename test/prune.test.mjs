@@ -35,6 +35,8 @@ function start(width, height, flags = '') {
 }
 
 const compress = (ids, summary) => `Run: ext tool compress ${JSON.stringify({ tool_call_ids: ids, summary })}`;
+// composer joins the editor's wrapped rows, so a prompt reads whole wherever it wraps.
+const composer = () => rows().map((row) => row.replace(/^\s*(?:>|:::) ?/, '').trimEnd()).join('');
 const readFile = (path) => `Run: ext tool read ${JSON.stringify({ path })}`;
 const projectFile = () => join(dir, 'work', '.pi', 'pig-prune.json');
 
@@ -112,7 +114,7 @@ describe('prune', () => {
   it('draws a compress call as a compact block with its summary', async () => {
     const prompt = compress(['call_test_faux_1', 'call_test_faux_2'], 'kept the paths');
     type(prompt);
-    await until('the compress prompt', () => screen().includes('Run: ext tool compress') && screen().includes('kept the paths'));
+    await until('the compress prompt', () => composer().includes('Run: ext tool compress') && composer().includes('kept the paths'));
     enter();
     await until('the prompt to be submitted', () => !rows().some((row) => row.includes('> Run: ext tool compress')));
     await until('the summary', () => screen().includes('kept the paths'), 30_000);

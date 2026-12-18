@@ -70,7 +70,7 @@ describe('context overlay (live file fixture)', () => {
     for (const old of ['Token counts are approximate', 'space fold']) {
       assert.ok(!shown.includes(old), `${old} unexpectedly present\n${shown}`);
     }
-    assert.match(shown, /System Prompt ·+\s+12k\s+4%/);
+    assert.match(shown, /System Prompt[\s·]+12k\s+4%/);
     assert.ok(shown.includes('↑/↓ choose • enter preview'), shown);
     key('Down');
     key('Enter');
@@ -79,11 +79,11 @@ describe('context overlay (live file fixture)', () => {
     key('Escape');
     await until('the list again', () => screen().includes('Auto-compact buffer') && !screen().includes('Largest items'));
 
-    assert.match(screen(), /System Prompt ·+\s+12k\s+4%/);
+    assert.match(screen(), /System Prompt[\s·]+12k\s+4%/);
     type('w');
-    await until('content percentages', () => /System Prompt ·+\s+12k\s+9%/.test(screen()));
+    await until('content percentages', () => /System Prompt[\s·]+12k\s+9%/.test(screen()));
     type('z');
-    await until('zoom hides the map', () => !screen().includes('One cell is about'));
+    await until('zoom grows the map', () => rows().filter((row) => /█{20,}/.test(row)).length >= 6);
     type('z');
     key('Escape');
     await until('the overlay closes', () => !screen().includes('Auto-compact buffer'));
@@ -128,7 +128,10 @@ describe('context overlay (live file fixture)', () => {
     await until('the usage block', () => screen().includes('CONTEXT'), 60_000);
     click('CONTEXT');
     await until('the overlay', () => screen().includes('User messages'));
-    click('User messages ·');
+    const row = rows().findIndex((line) => /█ User messages[\s·]+[\d.]+k/.test(line)) + 1;
+    const column = rows()[row - 1].indexOf('User messages') + 1;
+    type(`\x1b[<0;${column};${row}M`);
+    type(`\x1b[<0;${column};${row}m`);
     await until('the preview', () => screen().includes('please refactor everything'));
     key('BSpace');
     await until('the list', () => screen().includes('Auto-compact buffer'));
@@ -145,7 +148,10 @@ describe('context overlay (live file fixture)', () => {
     await until('the usage block', () => screen().includes('CONTEXT'), 60_000);
     click('CONTEXT');
     await until('the overlay', () => screen().includes('User messages'));
-    click('User messages ·');
+    const row = rows().findIndex((line) => /█ User messages[\s·]+[\d.]+k/.test(line)) + 1;
+    const column = rows()[row - 1].indexOf('User messages') + 1;
+    type(`\x1b[<0;${column};${row}M`);
+    type(`\x1b[<0;${column};${row}m`);
     await until('the preview', () => screen().includes('please refactor everything'));
     assert.ok(screen().includes('enter open'), screen());
     assert.ok(!screen().includes('THE LAST LINE'), screen());
@@ -191,7 +197,7 @@ describe('context overlay (live file fixture)', () => {
     await until('the usage block', () => screen().includes('CONTEXT'), 60_000);
     click('CONTEXT');
     await until('the overlay', () => screen().includes('Auto-compact buffer'));
-    assert.ok(!screen().includes('One cell is about'), screen());
+    assert.ok(!screen().includes('Each cell ≈'), screen());
   });
 });
 
@@ -295,7 +301,7 @@ describe('context overlay (real extension data)', () => {
     enter();
     await until('the overlay', () => screen().includes('Built-in tools') && screen().includes('Usage'), 30_000);
     key('Escape');
-    await until('the overlay to close', () => !screen().includes('Auto-compact buffer ·'));
+    await until('the overlay to close', () => !screen().includes('Auto-compact buffer'));
     type('typed after');
     await until('the editor to take input again', () => screen().includes('typed after'));
   });

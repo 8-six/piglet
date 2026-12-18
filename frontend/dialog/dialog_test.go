@@ -18,6 +18,8 @@ const (
 	testSubtle = "#9693a3"
 	rowOne     = "One"
 	rowTwo     = "Two"
+	rowThree   = "Three"
+	paneBody   = "body"
 )
 
 func TestFrameTitleMetaAndWidth(t *testing.T) {
@@ -88,7 +90,7 @@ func TestTabsComponent(t *testing.T) {
 		style.Text: testText, style.TextMuted: "#b9b7c4", style.Accent: testAccent,
 		style.Success: "#7bc48a", style.Border: testBorder,
 	}
-	line, spans := TabStrip(palette, []string{rowOne, rowTwo, "Three"}, 1, map[int]bool{0: true}, true, 80, "")
+	line, spans := TabStrip(palette, []string{rowOne, rowTwo, rowThree}, 1, map[int]bool{0: true}, true, 80, "")
 	plain := ansi.Strip(line)
 
 	if !strings.Contains(plain, "✓ One") || !strings.Contains(plain, "Two") || len(spans) != 3 {
@@ -99,7 +101,7 @@ func TestTabsComponent(t *testing.T) {
 		t.Fatalf("active tab lacks Accent+underline: %q", line)
 	}
 
-	narrow, _ := TabStrip(palette, []string{rowOne, rowTwo, "Three", "Four"}, 2, nil, false, 14, "")
+	narrow, _ := TabStrip(palette, []string{rowOne, rowTwo, rowThree, "Four"}, 2, nil, false, 14, "")
 
 	if !strings.Contains(ansi.Strip(narrow), "‹") && !strings.Contains(ansi.Strip(narrow), "›") {
 		t.Fatalf("overflow markers missing: %q", ansi.Strip(narrow))
@@ -173,7 +175,7 @@ func TestPermissionDialogUsesListSelection(t *testing.T) {
 
 // TestTitleMetaKeepsAGap checks that the meta never runs into the diagonal fill, as "╱╱╱42%" did.
 func TestTitleMetaKeepsAGap(t *testing.T) {
-	lines := Render(style.Palette{}, MaxWidth, Frame{Title: "Keybinds", Meta: "42%", Parts: []string{"body"}})
+	lines := Render(style.Palette{}, MaxWidth, Frame{Title: "Keybinds", Meta: "42%", Parts: []string{paneBody}})
 	top := ansi.Strip(lines[1])
 
 	if strings.Contains(top, style.Diagonal+"42%") || !strings.Contains(top, style.Diagonal+" 42%") {
@@ -187,7 +189,7 @@ func TestTitleMetaKeepsAGap(t *testing.T) {
 
 // TestHelpRowHasBlankRowAbove checks that the help row is set off from the body by one blank row, and only one.
 func TestHelpRowHasBlankRowAbove(t *testing.T) {
-	for _, parts := range [][]string{{"body"}, {"body", ""}} {
+	for _, parts := range [][]string{{paneBody}, {paneBody, ""}} {
 		lines := Render(style.Palette{}, 40, Frame{Title: "To-Do", Parts: parts, Help: "esc close"})
 		help, above := len(lines)-2, len(lines)-3
 
@@ -199,7 +201,7 @@ func TestHelpRowHasBlankRowAbove(t *testing.T) {
 			t.Fatalf("row above help = %q, want blank", ansi.Strip(lines[above]))
 		}
 
-		if inner := strings.Trim(ansi.Strip(lines[above-1]), "│ "); inner != "body" {
+		if inner := strings.Trim(ansi.Strip(lines[above-1]), "│ "); inner != paneBody {
 			t.Fatalf("two blank rows above help: %q", ansi.Strip(lines[above-1]))
 		}
 	}
@@ -211,7 +213,9 @@ func TestRowsKeepTitlesInLine(t *testing.T) {
 	column := func(line, title string) int {
 		plain := ansi.Strip(line)
 
-		return ansi.StringWidth(plain[:strings.Index(plain, title)])
+		before, _, _ := strings.Cut(plain, title)
+
+		return ansi.StringWidth(before)
 	}
 
 	plain := List(style.Palette{}, []Row{{Title: rowOne}, {Title: rowTwo}}, 0, 0, 2, 40)
@@ -219,10 +223,10 @@ func TestRowsKeepTitlesInLine(t *testing.T) {
 		t.Fatalf("plain titles at %d and %d, want %d", a, b, RowGutter)
 	}
 
-	marked := List(style.Palette{}, []Row{{Title: rowOne}, {Title: rowTwo, Current: true}, {Title: "Three"}}, 1, 0, 3, 40)
+	marked := List(style.Palette{}, []Row{{Title: rowOne}, {Title: rowTwo, Current: true}, {Title: rowThree}}, 1, 0, 3, 40)
 	want := column(marked[0], rowOne)
 
-	for i, title := range []string{rowOne, rowTwo, "Three"} {
+	for i, title := range []string{rowOne, rowTwo, rowThree} {
 		if got := column(marked[i], title); got != want {
 			t.Fatalf("row %d title at %d, want %d: %q", i, got, want, ansi.Strip(marked[i]))
 		}

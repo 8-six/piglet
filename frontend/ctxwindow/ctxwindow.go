@@ -1022,14 +1022,15 @@ func (v *View) swatchLine(palette style.Palette, id, label string, tokens, text 
 	rest := max(text-cellWidth-1, 1)
 	line := v.leader(palette, palette.Fg(style.FgBase, label), tokens, rest, style.FgSubtle)
 
-	switch mark {
-	case markFocus:
+	if mark == markFocus {
 		return swatch + palette.Fill(style.SelBg, style.SelFg, ansi.Strip(line))
-	case markHover:
-		return swatch + palette.FgHover(style.FgBase, ansi.Strip(line))
-	default:
-		return swatch + line
 	}
+
+	if mark == markHover {
+		return swatch + palette.FgHover(style.FgBase, ansi.Strip(line))
+	}
+
+	return swatch + line
 }
 
 func (v *View) childLine(palette style.Palette, child Child, text int) string {
