@@ -113,9 +113,7 @@ func config(theme *fe.Theme) gansi.StyleConfig {
 	cfg.H5 = cfg.Heading
 	cfg.H6 = cfg.Heading
 
-	if Mix {
-		piMarkdown(&cfg, palette, fg)
-	}
+	piMarkdown(&cfg, palette, fg)
 
 	return cfg
 }
@@ -160,7 +158,7 @@ func piMarkdown(cfg *gansi.StyleConfig, palette Palette, fg func(Token) gansi.St
 	cfg.CodeBlock.Color = hexOf(palette.Color(MdCodeBlock))
 }
 
-// MixRule is the horizontal rule Markdown draws in the mixed look; the chat stretches a row that holds only it across
+// MixRule is the horizontal rule Markdown draws; the chat stretches a row that holds only it across
 // the text.
 var MixRule = strings.Repeat(SectionSeparator, ruleWidth) //nolint:gochecknoglobals // a constant string
 
@@ -246,31 +244,25 @@ func hexOf(hex string) *string {
 	return &hex
 }
 
-// ListCursor marks the selected row of a list: Crush's "▸", or Pi's "→" in the Pi look.
-var ListCursor = map[bool]string{false: "▸", true: "→"}[PiTouch] //nolint:gochecknoglobals // prototype switch
+// ListCursor marks the selected row of a list, Pi's "→".
+const ListCursor = "→"
 
 // Glyphs Crush draws with: the single-purpose marker runes of the frontend, each named for the kind of thing it marks.
 const (
 	FocusMarker    = "›"
-	FoldOpen       = "▾" // a section header's fold state: open
-	FoldClosed     = "▸" // a section header's fold state: folded
 	PreviousMarker = "‹"
 	GitBehind      = "⇣"
 	GitAhead       = "⇡"
 	StatusDot      = "●" // a status, coloured by it, and the separator of the quota windows
-	ToolSuccess    = StatusSuccessGlyph
 	ToolError      = StatusFailedGlyph
 
-	ModelIcon = "◇"
-	Times     = "×" // the multiplication sign in the cost report
-	Check     = StatusSuccessGlyph
-	StarOn    = "★"
-	StarOff   = "☆"
-	Spinner   = "⋯"
-	Arrow     = "→"
-	ResetIcon = "↻" // before the time left to a quota window's reset
+	Times   = "×" // the multiplication sign in the cost report
+	Check   = StatusSuccessGlyph
+	StarOn  = "★"
+	StarOff = "☆"
+	Spinner = "⋯"
+	Arrow   = "→"
 
-	Diagonal         = "╱"
 	SectionSeparator = "─"
 	Bullet           = "•"
 	DetailSeparator  = "·"
@@ -282,10 +274,6 @@ const (
 
 	RadioOn  = StatusCurrentGlyph
 	RadioOff = StatusPendingGlyph
-
-	TodoDone       = StatusSuccessGlyph
-	TodoPending    = StatusPendingGlyph
-	TodoInProgress = StatusRunningGlyph
 
 	SkillIcon   = "▲"
 	Ellipsis    = "…"
@@ -300,10 +288,6 @@ const (
 	ArrowUp   = "↑"
 	ArrowDown = "↓"
 	ArrowLeft = "←"
-
-	TreeBranch = "├─ "
-	TreeEnd    = "└─ "
-	TreeRail   = "│  "
 
 	// Cell is the one glyph of the Context map and its legend; categories differ by colour only.
 	Cell = "█"
@@ -332,9 +316,6 @@ const (
 	FrameBottomRight = "╯"
 	FrameHorizontal  = "─"
 	FrameVertical    = "│"
-
-	PromptFirst = " > "
-	PromptMore  = "::: "
 )
 
 // Markdown renders Markdown in the theme's colours.
@@ -665,7 +646,7 @@ func Swatch(hexes []string) string {
 	return b.String()
 }
 
-// Scrollbar is the one scrollbar of the chat, the sidebar and every dialog: a window of View rows over Total rows,
+// Scrollbar is the one scrollbar of the chat and every dialog: a window of View rows over Total rows,
 // scrolled to Offset, drawn in a track of Track rows (View when zero).
 type Scrollbar struct {
 	Total, View, Offset int
@@ -799,8 +780,6 @@ const (
 	SelBg       Token = "selBg"
 	SelFg       Token = "selFg"
 	Chip        Token = "chip"
-	// UserBg is the background of a user message in the Pi look.
-	UserBg Token = "userBg"
 
 	Primary              = Accent
 	Secondary            = Border
@@ -810,14 +789,12 @@ const (
 	FgMostSubtle   Token = "fgMostSubtle"
 	OnPrimary      Token = "onPrimary"
 	BgBase         Token = "bgBase"
-	BgMostVisible        = SelBg
 	BgLessVisible  Token = "bgLessVisible"
 	BgLeastVisible       = Surface
 	Separator      Token = "separator"
 
 	SuccessMoreSubtle Token = "successMoreSubtle"
 	SuccessMostSubtle Token = "successMostSubtle"
-	Destructive             = Error
 	DestructiveSubtle Token = "destructiveSubtle"
 	WarningSubtle     Token = "warningSubtle"
 	InfoMoreSubtle    Token = "infoMoreSubtle"
@@ -829,7 +806,7 @@ const (
 	DiffRemoved Token = "diffRemoved"
 	DiffContext Token = "diffContext"
 
-	// ToolPendingBg and the tokens after it are Pi's own roles, used as Pi uses them in the mixed look: the tool cards'
+	// ToolPendingBg and the tokens after it are Pi's own roles, used as Pi uses them: the tool cards'
 	// backgrounds and text, and Markdown.
 	ToolPendingBg     Token = "toolPendingBg"
 	ToolSuccessBg     Token = "toolSuccessBg"
@@ -858,7 +835,6 @@ var roles = map[Token]string{ //nolint:gochecknoglobals // the one token table
 	SuccessMoreSubtle: "toolDiffAdded", SuccessMostSubtle: "toolSuccessBg",
 	DestructiveSubtle: "toolErrorBg", WarningSubtle: "searchMatchBg",
 	InfoMoreSubtle: "thinkingLow", InfoMostSubtle: "infoBg",
-	UserBg:    "userMessageBg",
 	DiffAdded: "toolDiffAdded", DiffRemoved: "toolDiffRemoved", DiffContext: "toolDiffContext",
 	ToolPendingBg: "toolPendingBg", ToolSuccessBg: "toolSuccessBg", ToolErrorBg: "toolErrorBg",
 	ToolTitle: "toolTitle", ToolOutput: "toolOutput", MdHeading: "mdHeading", MdLink: "mdLink", MdLinkURL: "mdLinkUrl",

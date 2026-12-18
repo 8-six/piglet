@@ -43,10 +43,6 @@ func (h ctxHost) idle() bool {
 	return err == nil && idle
 }
 
-func (h ctxHost) publish(state State) {
-	_ = h.ctx.Events().Emit(Channel, state) // events are best effort; without the bus the panel stays empty
-}
-
 func (h ctxHost) widget(state State) {
 	if !h.ctx.HasUI() {
 		return
@@ -97,7 +93,6 @@ func Extension() *sdk.Extension {
 // onEvents registers the handlers that keep the goal in step with the session and the agent loop.
 func onEvents(e *sdk.Extension, a *app, announce func(sdk.Context)) {
 	e.OnEvent(sdk.EventSessionStart, func(ctx sdk.Context, _ map[string]any) (any, error) {
-		a.listen(ctx)
 		announce(ctx)
 		a.restore(ctxHost{ctx: ctx})
 
@@ -132,17 +127,6 @@ func onEvents(e *sdk.Extension, a *app, announce func(sdk.Context)) {
 		a.messageEnd(ctxHost{ctx: ctx}, data)
 
 		return nil, nil //nolint:nilnil // PiG's handler signature
-	})
-}
-
-// listen subscribes to report requests once.
-func (a *app) listen(ctx sdk.Context) {
-	a.once.Do(func() {
-		_, _ = ctx.Events().On(Request, func(ctx sdk.Context, _ any) error {
-			a.show(ctxHost{ctx: ctx})
-
-			return nil
-		})
 	})
 }
 

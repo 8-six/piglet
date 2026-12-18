@@ -653,7 +653,7 @@ func (c *planCache) forDir(dir string) (string, bool) {
 // its API.
 const ProviderID = "claude"
 
-// providerName is the name PiG shows for the provider, in the model list, the help row and the sidebar.
+// providerName is the name PiG shows for the provider, in the model list and the help row.
 const providerName = "Claude"
 
 // provider is the claude-bridge provider.

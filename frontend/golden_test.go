@@ -14,9 +14,7 @@ import (
 	"github.com/8-six/truffle/frontend/chat"
 	"github.com/8-six/truffle/frontend/ctxwindow"
 	"github.com/8-six/truffle/frontend/dialog"
-	"github.com/8-six/truffle/frontend/layout"
 	"github.com/8-six/truffle/frontend/quota"
-	"github.com/8-six/truffle/frontend/sidebar"
 	"github.com/8-six/truffle/frontend/style"
 )
 
@@ -48,7 +46,7 @@ func goldenVariants() []goldenVariant {
 	}
 }
 
-// TestGoldenScreens locks representative chat, dialog, settings, sidebar, context and quota renders at the four
+// TestGoldenScreens locks representative chat, dialog, settings, context and quota renders at the four
 // canonical sizes and colour modes.
 //
 //nolint:gocognit,cyclop,funlen // test table of screen builders
@@ -112,20 +110,6 @@ func TestGoldenScreens(t *testing.T) {
 
 			return block.Lines
 		},
-		"sidebar": func(v goldenVariant) []string {
-			var s sidebar.Sidebar
-
-			pal := style.Resolve(v.theme)
-			in := sidebar.Input{
-				Footer: fe.Footer{
-					Cwd: "/tmp/project", Model: fauxModel, GitBranch: "main",
-					ContextUsage: fe.ContextUsage{Tokens: 12000, Percent: 9.3, ContextWindow: 128000},
-				},
-				Now: time.Unix(1_700_000_000, 0),
-			}
-
-			return s.Render(pal, in, 38, 26)
-		},
 		"context": func(v goldenVariant) []string {
 			var view ctxwindow.View
 
@@ -137,12 +121,6 @@ func TestGoldenScreens(t *testing.T) {
 			view.Open()
 
 			return view.Render(pal, dialog.Area{X: 0, W: min(v.width, 100), Rows: v.rows}, -1).Lines
-		},
-		"composer": func(v goldenVariant) []string {
-			pal := style.Resolve(v.theme)
-			r := layout.Rect{W: min(v.width-2, layout.ComposerMaxWidth), H: layout.EditorRows + 2}
-
-			return layout.Composer(pal, r, []string{"main /tmp/project", "9%"})
 		},
 		"quota": func(v goldenVariant) []string {
 			var view quota.View

@@ -1,18 +1,16 @@
-package sidebar
+package livefile
 
-// Prototype helpers for the layouts without a sidebar (TRUFFLE_LAYOUT). Not part of the shipped frontend.
+// What the box and the work card show from the live file: the folder and branch, the context meter, the mode and the
+// counts of running work.
 
 import (
 	"fmt"
-	"strconv"
 	"strings"
-	"time"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/truffle/frontend/agents"
-	"github.com/8-six/truffle/frontend/format"
 	"github.com/8-six/truffle/frontend/style"
 	"github.com/8-six/truffle/frontend/truncate"
 )
@@ -56,7 +54,7 @@ func shortCwd(path, home string, width int) string {
 //
 //nolint:revive // with or without its label
 func Meter(p style.Palette, f fe.Footer, live Live, barCells int, label bool) string {
-	f, _ = live.Streaming.Apply(f, nil)
+	f = live.Streaming.Apply(f)
 
 	u := f.ContextUsage
 	if u.Unknown || u.ContextWindow <= 0 {
@@ -75,41 +73,6 @@ func Meter(p style.Palette, f fe.Footer, live Live, barCells int, label bool) st
 	}
 
 	return text + p.Fg(style.LimitToken(fill), percent) + " " + p.Fg(style.FgMoreSubtle, figures)
-}
-
-// Chip is one short labelled figure.
-type Chip struct{ Label, Value string }
-
-// Figures are the session figures the sidebar's usage block showed: cost, speed, cache and pruning.
-func Figures(f fe.Footer, live Live) []Chip {
-	f, stats := live.Streaming.Apply(f, live.Stats)
-	out := []Chip{{"", fmt.Sprintf("$%.2f", f.UsageTotals.Cost)}}
-
-	if stats != nil {
-		if n := len(stats.Speeds); n > 0 {
-			out = append(out, Chip{"", format.Speed(stats.Speeds[n-1])})
-		}
-
-		if total := stats.CacheRead + stats.NewInput; total > 0 {
-			out = append(out, Chip{"cache", format.Percent(float64(stats.CacheRead) * percentOf / float64(total))})
-		}
-	}
-
-	return out
-}
-
-// Services are the counts of language servers, MCP servers and skills, with LSP errors in the error colour.
-func Services(p style.Palette, live Live) []string {
-	var out []string //nolint:prealloc // a few rows, appended in turn
-
-	lsp := strconv.Itoa(len(live.LSPs)) + " LSP"
-	if errs := lspErrors(live.LSPs); errs > 0 {
-		lsp += " " + p.Fg(style.Error, fmt.Sprintf("%s %d", style.ErrorIcon, errs))
-	}
-
-	out = append(out, lsp, strconv.Itoa(len(live.MCPs))+" MCP", agents.Plural(len(live.Skills), "skill"))
-
-	return out
 }
 
 // Mode is the active primary mode, "default" without a report.
@@ -146,59 +109,6 @@ func RunningCount(live Live) string {
 	}
 
 	return agents.Plural(n, "subagent") + " running"
-}
-
-// Activity is what is going on right now: the live subagent runs, then the to-dos, at most rows lines, the newest
-// subagents and the to-dos around the one in progress first.
-//
-//nolint:gocognit // one branch per case it draws
-func Activity(p style.Palette, live Live, now time.Time, width, rows int) []string {
-	var out []string
-
-	if live.Agents != nil {
-		for _, r := range live.Agents.Runs {
-			if !r.Live() {
-				continue
-			}
-
-			spec := style.Status(r.Status)
-			desc := format.Duration(r.Elapsed(now))
-
-			if tokens := agents.Tokens(r.Tokens); tokens != "" {
-				desc = tokens + " " + style.DetailSeparator + " " + desc
-			}
-
-			title := p.Fg(style.Primary, r.Mode) + " " + r.Description
-			if r.Background {
-				title += p.Fg(style.FgMoreSubtle, " (bg)")
-			}
-
-			out = append(out, row{icon: p.Fg(spec.Token, spec.Glyph), title: title, desc: desc}.render(p, width))
-		}
-	}
-
-	todos := TodoRows(p, live.Tasks, width)
-	if room := rows - len(out); room > 0 && len(todos) > room {
-		start := 0
-
-		for i, t := range live.Tasks {
-			if t.Status == "in_progress" {
-				start = max(0, min(i-1, len(todos)-room))
-
-				break
-			}
-		}
-
-		todos = todos[start : start+room]
-	}
-
-	out = append(out, todos...)
-
-	if len(out) > rows {
-		out = out[:rows]
-	}
-
-	return out
 }
 
 // Pad right-aligns right after left in width cells, cutting left first.

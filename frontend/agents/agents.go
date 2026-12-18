@@ -498,11 +498,6 @@ const (
 	Failed  = "failed"
 )
 
-// Shown reports whether the sidebar has a section: any reported mode, default included, or a run to list.
-func (d *Data) Shown() bool {
-	return d != nil && (d.Mode != "" || len(d.Runs) > 0)
-}
-
 // Active is how many runs are queued or running.
 func (d *Data) Active() int {
 	if d == nil {
@@ -526,7 +521,7 @@ func (d *Data) Foreground() bool {
 	return d != nil && slices.ContainsFunc(d.Runs, func(r Run) bool { return r.Live() && !r.Background })
 }
 
-// Summary is the sidebar's first line: "mode plan · 1 running", "mode default · 3 runs" or "no runs".
+// Summary is the one-line summary of the runs: "mode plan · 1 running", "mode default · 3 runs" or "no runs".
 func (d *Data) Summary() string {
 	line := "mode " + d.Mode
 

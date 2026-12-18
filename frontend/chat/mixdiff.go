@@ -1,8 +1,7 @@
 package chat
 
-// An edit's diff in the mixed look (TRUFFLE_STYLE=mix), as Claude Code draws one: the line numbers in a gutter, the
-// removed lines on red, the added ones on green, the context on the card's own panel. A prototype, not part of the
-// shipped frontend.
+// An edit's diff, as Claude Code draws one: the line numbers in a gutter, the removed lines in red and the added ones
+// in green, as Pi colours them.
 
 import (
 	"slices"
@@ -14,8 +13,6 @@ import (
 
 	"github.com/8-six/truffle/frontend/style"
 )
-
-const diffShare = 22 // how far a removed or added row moves from the background toward red or green, in percent
 
 // diffKind is what a diff row shows.
 type diffKind int
@@ -36,56 +33,28 @@ type diffRow struct {
 	cells  int // the width of the line number column
 }
 
-// paint draws the row in width cells in the card's design. Pi and the rail colour a change's text as Pi's diffs do;
-// zen puts it on red or green behind a bar of the colour, and the rest on the card's panel.
-func (r diffRow) paint(p style.Palette, design string, panel style.Token, width int) string {
+// paint draws the row as Pi colours a diff: a removed or added line in red or green, the context muted.
+func (r diffRow) paint(p style.Palette) string {
 	num := strings.Repeat(" ", r.cells)
 	if r.number > 0 {
 		num = strconv.Itoa(r.number)
 		num = strings.Repeat(" ", max(0, r.cells-len(num))) + num
 	}
 
-	zen := design == style.CardsZen
-
-	// Context rows are drawn after the switch.
-	//exhaustive:ignore
 	switch r.kind {
 	case diffRemoved:
-		if zen {
-			return p.Bg(style.DiffRemoved, " ") + p.TintToward(style.Error, diffShare,
-				" "+p.Fg(style.DiffRemoved, num+" ")+p.Fg(style.Text, r.text), max(0, width-1))
-		}
-
 		return p.Fg(style.DiffRemoved, num+" - "+r.text)
 	case diffAdded:
-		if zen {
-			return p.Bg(style.DiffAdded, " ") + p.TintToward(style.Success, diffShare,
-				" "+p.Fg(style.DiffAdded, num+" ")+p.Fg(style.Text, r.text), max(0, width-1))
-		}
-
 		return p.Fg(style.DiffAdded, num+" + "+r.text)
 	case diffGap:
-		row := p.Fg(style.TextSubtle, strings.Repeat(" ", max(0, r.cells-1))+"  ...")
-		if zen {
-			return p.Panel(panel, row, width)
-		}
-
-		return row
+		return p.Fg(style.TextSubtle, strings.Repeat(" ", max(0, r.cells-1))+"  ...")
 	case diffHint:
-		row := p.Fg(style.TextSubtle, r.text)
-		if zen {
-			return p.Panel(panel, " "+row, width)
-		}
-
-		return row
-	default: // context
+		return p.Fg(style.TextSubtle, r.text)
+	case diffContext:
+		return p.Fg(style.TextSubtle, num+"   ") + p.Fg(style.DiffContext, r.text)
+	default:
+		return ""
 	}
-
-	if zen {
-		return p.Panel(panel, " "+p.Fg(style.TextSubtle, num+" ")+p.Fg(style.DiffContext, r.text), width)
-	}
-
-	return p.Fg(style.TextSubtle, num+"   ") + p.Fg(style.DiffContext, r.text)
 }
 
 // mixDiff is the rows of a finished edit's diff, cut to the card's row limit until it is expanded; nil for a card with

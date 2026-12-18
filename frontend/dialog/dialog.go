@@ -143,37 +143,11 @@ type Frame struct {
 	Help      string
 }
 
-// TitleLine is the title, a space and the diagonal fill up to width cells, the fill running from primary to secondary.
-func TitleLine(palette style.Palette, title string, width int) string {
-	return titleLineWithToken(palette, title, width, style.Primary)
-}
-
-func titleLineWithToken(palette style.Palette, title string, width int, token style.Token) string {
-	if ansi.StringWidth(title) > width {
-		return ansi.Truncate(title, width, style.Ellipsis)
-	}
-
-	fill := width - ansi.StringWidth(title) - 1
-	if fill <= 0 || style.PiTouch {
-		return title
-	}
-
-	return title + " " + palette.Gradient(token, style.Secondary, strings.Repeat(style.Diagonal, fill))
-}
-
 // Render draws f in a frame width cells wide, border included, and returns its rows.
-//
-//nolint:cyclop,gocognit // one branch per case it draws
 func Render(palette style.Palette, width int, f Frame) []string {
 	inner := max(0, width-BorderCells)
 
 	var body []string
-
-	inTitle := f.Title != "" && !style.Mix // the mixed look puts the title in the top border
-
-	if inTitle {
-		body = append(body, titleRow(palette, f, inner), "")
-	}
 
 	for i, part := range f.Parts {
 		if i == 0 && f.Title != "" {
@@ -194,68 +168,7 @@ func Render(palette style.Palette, width int, f Frame) []string {
 		body = append(body, f.Help)
 	}
 
-	if style.Mix {
-		return mixFrame(palette, f, body, inner)
-	}
-
-	if style.PiTouch {
-		// Pi frames a selector with rules in the border colour above and below it, and no sides.
-		rule := palette.Rule(style.Border, width)
-		out := make([]string, 0, len(body)+BorderCells)
-		out = append(out, rule)
-
-		for _, row := range body {
-			out = append(out, " "+PadTo(row, inner)+" ")
-		}
-
-		return append(out, rule)
-	}
-
-	edge := func(s string) string { return palette.Fg(style.Primary, s) }
-	out := make([]string, 0, len(body)+BorderCells)
-	out = append(out, edge(style.FrameTopLeft+strings.Repeat(style.FrameHorizontal, inner)+style.FrameTopRight))
-
-	for _, row := range body {
-		out = append(out, edge(style.FrameVertical)+PadTo(row, inner)+edge(style.FrameVertical))
-	}
-
-	return append(out, edge(style.FrameBottomLeft+strings.Repeat(style.FrameHorizontal, inner)+style.FrameBottomRight))
-}
-
-// titleRow pads the title by one cell on each side, as Crush does.
-func titleRow(palette style.Palette, f Frame, inner int) string {
-	room := max(0, inner-padCells)
-	meta := f.Meta
-
-	if meta == "" {
-		meta = f.TitleInfo
-	}
-
-	if meta != "" && ansi.StringWidth(f.Title)+2+ansi.StringWidth(meta) > room {
-		meta = ""
-	}
-
-	token := f.TitleToken
-	if token == "" {
-		token = style.Primary
-	}
-
-	title := palette.Fg(token, f.Title)
-
-	// The meta keeps one blank cell between itself and the hatch, so "╱╱╱42%" never runs together.
-	gap := 0
-	if meta != "" {
-		gap = 1
-	}
-
-	fill := max(0, room-ansi.StringWidth(meta)-gap)
-	line := titleLineWithToken(palette, title, fill, token)
-
-	if meta != "" {
-		line = PadTo(line, fill) + strings.Repeat(" ", gap) + meta
-	}
-
-	return " " + PadTo(line, room) + " "
+	return mixFrame(palette, f, body, inner)
 }
 
 // PadTo cuts or pads row to exactly width cells.
@@ -326,12 +239,11 @@ const (
 	percent     = 100
 )
 
-// FrameTop is the rows above a titled frame's body: the top border, the title and a blank row; in the mixed look the
-// title sits in the top border, so only it and the blank row.
-var FrameTop = map[bool]int{false: 3, true: 2}[style.Mix] //nolint:gochecknoglobals,mnd // prototype switch
+// FrameTop is the rows above a titled frame's body: the top border, which holds the title, and a blank row.
+const FrameTop = 2
 
 // viewerChrome is the rows around a viewer's body: the frame's top, then the help line and bottom border.
-var viewerChrome = FrameTop + 2 //nolint:gochecknoglobals // follows FrameTop
+const viewerChrome = FrameTop + 2
 
 // Size is a viewer overlay's width and height in area: 80% of it, at most MaxViewerWidth wide and never wider than the
 // area's column.
@@ -716,7 +628,7 @@ const liftedRows = 2
 const maxLiftedTitle = 24
 
 func liftTitle(lines []string) (title string, body []string, lifted bool) {
-	if !style.Mix || len(lines) < liftedRows {
+	if len(lines) < liftedRows {
 		return "", lines, false
 	}
 
@@ -728,8 +640,11 @@ func liftTitle(lines []string) (title string, body []string, lifted bool) {
 	return head, lines[liftedRows:], true
 }
 
+// componentFill is the diagonal a component's title row may end in, which gives way first when the row does not fit.
+const componentFill = "╱"
+
 // Fit fits an extension component's lines into a frame room cells wide. PiG renders a component's lines at a width
-// it works out from the terminal, which is wider than the room the sidebar leaves, so a row that does not fit would
+// it works out from the terminal, which can be wider than the room the frame leaves, so a row that does not fit would
 // lose its end. When any row is too wide, every row keeps one blank cell before the border, a title row's rule of
 // diagonals is cut short, and any other row wraps under its own indent. source maps each row to the component's row
 // it came from, so a click still lands where the component drew it; it is nil when nothing had to change.
@@ -746,7 +661,7 @@ func Fit(lines []string, room int) (fitted []string, source []int) {
 		switch {
 		case ansi.StringWidth(plain) <= room:
 			fitted, source = append(fitted, ansi.Truncate(line, room, "")), append(source, i)
-		case strings.HasSuffix(plain, style.Diagonal):
+		case strings.HasSuffix(plain, componentFill):
 			fitted, source = append(fitted, ansi.Truncate(line, room, "")), append(source, i)
 		default:
 			indent := len(plain) - len(strings.TrimLeft(plain, " "))
@@ -1018,9 +933,9 @@ var mixChoices = map[string]string{
 const maxNumbered = 9
 
 // Numbered reports whether the selector's choices are numbered and answered with a digit key, as Claude Code's
-// prompts are: in the mixed look, for a short list with no filter.
+// prompts are, for a short list with no filter.
 func Numbered(sel fe.Selector) bool {
-	return style.Mix && !sel.Searchable && sel.Confirm == "" && len(sel.Tabs) < minTabs &&
+	return !sel.Searchable && sel.Confirm == "" && len(sel.Tabs) < minTabs &&
 		len(sel.Items) > 1 && len(sel.Items) <= maxNumbered
 }
 
@@ -1029,7 +944,7 @@ func Numbered(sel fe.Selector) bool {
 func mixPermission(palette style.Palette, p picker, tool, subject, rule string) picker {
 	p.title = permissionKind(tool)
 	p.heading = append([]string{
-		"  " + palette.Fg(style.FgBase, strings.ReplaceAll(subject, "\n", "^J")),
+		"  " + palette.Fg(style.FgBase, strings.ReplaceAll(callSubject(tool, subject), "\n", "^J")),
 		"  " + palette.Fg(style.FgSubtle, "rule "+rule),
 		"",
 		" " + palette.Fg(style.FgBase, "Do you want to proceed?"),
@@ -1063,19 +978,7 @@ func permission(palette style.Palette, p picker) picker {
 		return p
 	}
 
-	label := func(name, value string) string { // a newline would break the row; it shows as ^J, as the gate writes it
-		return " " + palette.Fg(style.FgSubtle, name) + "  " + palette.Fg(style.FgBase, strings.ReplaceAll(value, "\n", "^J"))
-	}
-
-	if style.Mix {
-		return mixPermission(palette, p, m[1], m[2], m[3])
-	}
-
-	p.title = "Permission Required"
-	p.heading = append([]string{label("Tool   ", m[1]), label("Subject", m[2]), label("Rule   ", m[3]), ""}, p.heading...)
-	p.hints = []Hint{HintChoose, {KeyEnter, hintAnswer}, {keyEsc, "deny"}}
-
-	return p
+	return mixPermission(palette, p, m[1], m[2], m[3])
 }
 
 const (
@@ -1119,7 +1022,7 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area
 	ids := make([]string, 0, len(sel.Items))
 
 	numbered := Numbered(sel)
-	asks := style.Mix && permissionTitle.MatchString(sel.Title)
+	asks := permissionTitle.MatchString(sel.Title)
 
 	for i, item := range sel.Items {
 		label := item.Label
@@ -2101,7 +2004,7 @@ func PaneText(width, gutter int) int {
 	return max(1, width-BorderCells-gutter*2-scrollCells)
 }
 
-// mixFrame is the mixed look's dialog: rounded sides in the separator colour like the composer's box, the title and
+// mixFrame is a dialog's frame: rounded sides in the separator colour like the composer's box, the title and
 // its meta in the top border and, under a title, a blank row.
 func mixFrame(palette style.Palette, f Frame, body []string, inner int) []string {
 	edge := func(s string) string { return palette.Fg(style.Separator, s) }

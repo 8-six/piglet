@@ -10,10 +10,7 @@ import (
 func TestMarkdownRender_Lists(t *testing.T) {
 	t.Parallel()
 
-	marker := Bullet
-	if Mix { // Pi's "-" marker
-		marker = "-"
-	}
+	const marker = "-" // Pi's list marker
 
 	tests := []struct {
 		name string

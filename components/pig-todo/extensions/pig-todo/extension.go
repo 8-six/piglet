@@ -1,5 +1,5 @@
 // Package pigtodo is the pig-todo extension of truffle, the to-do list: the todo tool, the pill above the editor,
-// and the list the sidebar and the frontend's To-Do overlay show, published on an event truffle-core relays.
+// and the list the frontend's work card and To-Do overlay show, published on an event truffle-core relays.
 package pigtodo
 
 import (
@@ -24,7 +24,7 @@ type app struct {
 }
 
 // listen answers truffle-core's request for the list, which it sends once it listens: whichever extension starts
-// first, the sidebar gets the list restored from the session.
+// first, the frontend gets the list restored from the session.
 func (a *app) listen(ctx sdk.Context) {
 	a.once.Do(func() {
 		_, _ = ctx.Events().On(request, func(ctx sdk.Context, _ any) error {
@@ -48,7 +48,7 @@ func (a *app) set(l list) {
 	a.mu.Unlock()
 }
 
-// show publishes the list for the sidebar and draws the pill above the editor while an item is open.
+// show publishes the list for the frontend and draws the pill above the editor while an item is open.
 func (a *app) show(ctx sdk.Context) {
 	l := a.get()
 
@@ -71,13 +71,13 @@ func (a *app) show(ctx sdk.Context) {
 }
 
 const (
-	sidebarCells = 36 // the sidebar and the margins around the dock
-	minPill      = 24
+	boxCells = 7 // the margins and the box Truffle draws around the editor
+	minPill  = 24
 )
 
-// pillWidth is the room the dock column leaves the pill.
+// pillWidth is the room the box around the editor leaves the pill.
 func pillWidth(ctx sdk.Context) int {
-	return max(ctx.Width()-sidebarCells, minPill)
+	return max(ctx.Width()-boxCells, minPill)
 }
 
 // todoBody is the to-do list a todo call sent, completed first, then in progress, then pending, each with its glyph.
@@ -172,7 +172,7 @@ func Extension() *sdk.Extension {
 const (
 	toolName  = "todo"
 	widgetKey = "pig-todo"
-	// channel carries the list to truffle-core, which writes it into the live file the sidebar reads.
+	// channel carries the list to truffle-core, which writes it into the live file the frontend reads.
 	channel = "truffle:todos"
 	// request asks for the list again; truffle-core sends it once it listens on channel.
 	request = "truffle:todos:request"
@@ -376,8 +376,8 @@ func tool(a *app) sdk.ToolDefinition {
 		Name:  toolName,
 		Label: "To-Do",
 		Description: "Write the session's to-do list: pass the whole list each time, in order. Use it to plan and " +
-			"track work with three or more steps, or a list of tasks the user gave. The user sees the list above " +
-			"the prompt and in the sidebar.",
+			"track work with three or more steps, or a list of tasks the user gave. The user sees the list next to " +
+			"the prompt.",
 		PromptSnippet: "Write the to-do list that tracks multi-step work",
 		PromptGuidelines: []string{
 			"Use " + guidelineList + " for work with 3+ steps or when the user gives a list of tasks; skip it for single " +

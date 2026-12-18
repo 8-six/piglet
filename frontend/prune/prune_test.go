@@ -76,7 +76,6 @@ func TestLinesDefaultProfileAndNoNoise(t *testing.T) {
 	}
 }
 
-//nolint:cyclop // checks every helper exposed by the package
 func TestKindsAndHelpers(t *testing.T) {
 	found := false
 
@@ -91,10 +90,6 @@ func TestKindsAndHelpers(t *testing.T) {
 	}
 
 	d := fixture()
-
-	if !strings.Contains(d.Brief(), "Prune saved 2.1k") || !strings.Contains(d.Brief(), "900 pending") {
-		t.Errorf("brief = %q", d.Brief())
-	}
 
 	if d.Status() != "on" || !d.Shown() || d.Saved("duplicate") != 12000 {
 		t.Error("status or saved")

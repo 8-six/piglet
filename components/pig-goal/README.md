@@ -19,8 +19,7 @@ calls the `goal` tool (`complete`, `blocked` or `status`); when a turn settles w
 sends one continuation prompt with the objective, status and usage, up to the configured turn and token budgets.
 Continuation stops on completion, `blocked`, pause, clear, budget, user abort or agent error, and never grants new
 permissions: tool calls in a continuation still ask or deny by the normal rules. State is a `pig-goal` custom session
-entry, restored when the session reopens. The sidebar Goal section shows the status dot, objective, usage and stop
-reason; the active Goal pill sits above the editor. Its options are the "Goal" page of `/settings`, stored in
-`<agent dir>/pig-goal/goal.json`: `maxText` (default 4000, 100 to 20000), `maxTurns` (default 20, 1 to 500) and
-`maxTokens` (default 200000, 1000 to 10000000). New or edited goals use the current settings and store the resolved
-limits; existing and resumed goals keep their stored limits. There is no Goal overlay or keybind.
+entry, restored when the session reopens. The active Goal pill sits above the editor. Its options are the "Goal" page of
+`/settings`, stored in `<agent dir>/pig-goal/goal.json`: `maxText` (default 4000, 100 to 20000), `maxTurns` (default 20,
+1 to 500) and `maxTokens` (default 200000, 1000 to 10000000). New or edited goals use the current settings and store the
+resolved limits; existing and resumed goals keep their stored limits. There is no Goal overlay or keybind.

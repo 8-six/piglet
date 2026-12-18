@@ -5,7 +5,6 @@ import (
 	"cmp"
 	"fmt"
 	"maps"
-	"reflect"
 	"regexp"
 	"slices"
 	"strconv"
@@ -19,7 +18,6 @@ import (
 	"github.com/8-six/truffle/frontend/dialog"
 	"github.com/8-six/truffle/frontend/editor"
 	"github.com/8-six/truffle/frontend/format"
-	"github.com/8-six/truffle/frontend/skills"
 	"github.com/8-six/truffle/frontend/states"
 	"github.com/8-six/truffle/frontend/style"
 	"github.com/8-six/truffle/frontend/truncate"
@@ -38,9 +36,9 @@ type entry struct {
 // Chat is the transcript list. The zero value is ready; it is not safe for concurrent use, so the session's lock guards
 // it.
 type Chat struct {
-	bodyBg                 style.Token // the mixed look's card body background, by the card's status
+	bodyBg                 style.Token // a card body's background, by the card's status
 	welcoming              bool        // the last render drew the welcome, nothing else
-	work                   liveWork    // the mixed look's background work, for the cards that started it
+	work                   liveWork    // the background work, for the cards that started it
 	entries                []entry
 	expanded               map[string]bool
 	startupOver            bool            // FinishStartup ran; notices mounted from now on draw
@@ -207,7 +205,7 @@ func (c *Chat) SetSpinner(glyph string) {
 		card, ok := c.entries[i].node.(fe.ToolCard)
 		running := ok && (card.Status == fe.ToolPending || card.Status == fe.ToolRunning)
 
-		if ok && (running && (c.isCompact(card) || style.Mix) || c.backgroundStatus(card) == statusRunning) {
+		if ok && (running || c.backgroundStatus(card) == statusRunning) {
 			c.entries[i].lines = nil
 		}
 	}
@@ -231,7 +229,7 @@ func (c *Chat) Started() bool {
 // hidden reports whether e stays out of the list: PiG's startup lines (before FinishStartup and the ones recorded
 // then), blank lines before anything has drawn, and toasts until the transcript has something else drawing.
 func (c *Chat) hidden(e entry, drawing bool) bool {
-	if style.Mix && toggleNotice(e.node) { // the change itself shows; the notice would only push the chat up
+	if toggleNotice(e.node) { // the change itself shows; the notice would only push the chat up
 		return true
 	}
 
@@ -249,7 +247,7 @@ func (c *Chat) hidden(e entry, drawing bool) bool {
 func (c *Chat) spacesNotice(i int) bool {
 	n, ok := c.entries[i].node.(fe.Lines)
 
-	return ok && style.Mix && blankLines(n) && i+1 < len(c.entries) && toggleNotice(c.entries[i+1].node)
+	return ok && blankLines(n) && i+1 < len(c.entries) && toggleNotice(c.entries[i+1].node)
 }
 
 // toggleNotices are PiG's notices after a key that shows or hides part of every card, "Tool output: expanded".
@@ -283,214 +281,8 @@ func blankLines(n fe.Lines) bool {
 	return true
 }
 
-type argumentNode struct {
-	key      string
-	value    string
-	children []argumentNode
-	more     int
-}
-
-// argumentRows draws arguments independently of the tool's output card.
-func argumentRows(tool string, args map[string]any, width int, fg painter) []string {
-	nodes := argumentChildren(reflect.ValueOf(args), tool, 0)
-
-	var (
-		rows []string
-		draw func([]argumentNode, string)
-	)
-
-	draw = func(nodes []argumentNode, indent string) {
-		for i, node := range nodes {
-			last := i == len(nodes)-1
-
-			branch, next := style.TreeBranch, style.TreeRail
-			if last {
-				branch, next = style.TreeEnd, "   "
-			}
-
-			prefix := indent + branch
-
-			row := fg(style.FgMoreSubtle, prefix+node.key)
-			if node.value != "" {
-				row += fg(style.FgMoreSubtle, ": ") + fg(style.FgBase, node.value)
-			}
-
-			rows = append(rows, ansi.Truncate(row, max(0, width), style.Ellipsis))
-
-			if node.more > 0 {
-				note := indent + next + fmt.Sprintf(style.Ellipsis+" (%d more lines)", node.more)
-				rows = append(rows, fg(style.FgMoreSubtle, ansi.Truncate(note, max(0, width), style.Ellipsis)))
-			}
-
-			draw(node.children, indent+next)
-		}
-	}
-	draw(nodes, "")
-
-	return rows
-}
-
-// The depth bound also keeps cyclic or unexpectedly deep SDK values from blocking rendering.
-const argumentDepth = 64
-
-func argumentChildren(value reflect.Value, tool string, depth int) []argumentNode {
-	if depth >= argumentDepth {
-		return []argumentNode{{key: style.Ellipsis}}
-	}
-
-	value = argumentIndirect(value)
-	if !value.IsValid() {
-		return nil
-	}
-
-	var nodes []argumentNode
-
-	switch value.Kind() { //nolint:exhaustive // All other kinds are scalars or have no children.
-	case reflect.Map:
-		if value.Type().Key().Kind() != reflect.String {
-			return nil
-		}
-
-		keys := value.MapKeys()
-		slices.SortFunc(keys, func(a, b reflect.Value) int {
-			return argumentKeyCompare(tool, a.String(), b.String())
-		})
-
-		for _, key := range keys {
-			if node, ok := argumentValue(key.String(), value.MapIndex(key), tool, depth+1); ok {
-				nodes = append(nodes, node)
-			}
-		}
-	case reflect.Array, reflect.Slice:
-		return argumentItems(value, tool, depth)
-	default:
-	}
-
-	return nodes
-}
-
-func argumentItems(value reflect.Value, tool string, depth int) []argumentNode {
-	var nodes []argumentNode
-
-	for i := range value.Len() {
-		if node, ok := argumentValue(strconv.Itoa(i+1), value.Index(i), tool, depth+1); ok {
-			nodes = append(nodes, node)
-		}
-	}
-
-	return nodes
-}
-
-func argumentValue(key string, value reflect.Value, tool string, depth int) (argumentNode, bool) {
-	value = argumentIndirect(value)
-	if !value.IsValid() {
-		return argumentNode{}, false
-	}
-
-	node := argumentNode{key: key}
-
-	switch value.Kind() { //nolint:exhaustive // All other kinds are scalars or have no children.
-	case reflect.Map, reflect.Slice, reflect.Array:
-		node.children = argumentChildren(value, tool, depth)
-
-		return node, len(node.children) > 0
-	case reflect.String:
-		text := strings.ReplaceAll(value.String(), "\r\n", "\n")
-		if text == "" {
-			return argumentNode{}, false
-		}
-
-		lines := strings.Split(text, "\n")
-		node.value = strings.ReplaceAll(lines[0], "\t", "    ")
-		node.more = len(lines) - 1
-	default:
-		if !value.CanInterface() {
-			return argumentNode{}, false
-		}
-
-		node.value = fmt.Sprint(value.Interface())
-	}
-
-	return node, true
-}
-
-func argumentIndirect(value reflect.Value) reflect.Value {
-	for i := 0; value.IsValid() && (value.Kind() == reflect.Interface || value.Kind() == reflect.Pointer); i++ {
-		if i >= argumentDepth || value.IsNil() {
-			return reflect.Value{}
-		}
-
-		value = value.Elem()
-	}
-
-	return value
-}
-
-func argumentKeyCompare(tool, a, b string) int {
-	var order []string
-
-	switch tool {
-	case toolAsk:
-		order = []string{"questions", "header", "question", "options", "label", "description", "preview"}
-	case toolTodo:
-		order = []string{"todos", "content", "activeForm", "status"}
-	case toolAgent, toolLegacyAgent, "crush_agent_status", "crush_agent_steer", "crush_agent_stop":
-		order = []string{"action", "mode", "id"}
-	default:
-		order = mainArguments
-	}
-
-	ai, bi := slices.Index(order, a), slices.Index(order, b)
-	if ai < 0 {
-		ai = len(order)
-	}
-
-	if bi < 0 {
-		bi = len(order)
-	}
-
-	if ai != bi {
-		return ai - bi
-	}
-
-	return strings.Compare(a, b)
-}
-
-// The role labels of the message blocks; a tool block's label is the tool's name.
-const (
-	labelUser      = "User"
-	labelAssistant = "Assistant"
-)
-
 // painter paints text in a token: the palette's Fg, or its hover shift.
 type painter func(style.Token, string) string
-
-// blockHeader is how every block starts, whatever its role: an icon, the role label in its token, and a space for the
-// caller's detail. The body of the block starts under the label.
-func blockHeader(icon, label string, token style.Token, fg painter) string {
-	return icon + " " + fg(token, label) + " "
-}
-
-// block is a header row over body rows, each behind rail.
-func block(header string, body []string, rail string) []string {
-	out := make([]string, 0, 1+len(body))
-	out = append(out, header)
-
-	return append(out, prefixed(body, rail)...)
-}
-
-// box fills a row to width on the faint background, in the foreground token.
-func (c *Chat) box(foreground style.Token, line string, width int) string {
-	painted := c.palette.Fg(foreground, line)
-	filler := strings.Repeat(" ", max(0, width-ansi.StringWidth(line)))
-
-	bg := style.Surface
-	if style.Mix && c.bodyBg != "" {
-		bg = c.bodyBg
-	}
-
-	return c.palette.Bg(bg, painted+filler)
-}
 
 // Levels of a compact tool card: the header alone, the body cut to the row limit, the whole body.
 const (
@@ -558,54 +350,6 @@ func (c *Chat) toggleCompact(id string) bool {
 	return false
 }
 
-// hintRows is the rows a body adds besides its lines: the gap above it and the hint under it.
-const hintRows = 2
-
-// compactLines draws a compact card: the header, and below it the body at the card's level, behind the status bar.
-func (c *Chat) compactLines(id string, card fe.ToolCard, width int) []string {
-	inner := max(1, width-messagePad)
-	header := make([]string, 1, 1+len(toolBody(card))+hintRows)
-	header[0] = c.compactHeader(id, card, inner)
-
-	body := toolBody(card)
-	level := c.level(id, card)
-
-	if len(body) == 0 || level == levelHeader {
-		return c.railed(card, header, width)
-	}
-
-	if level == levelCut {
-		if kept, hidden := collapse(body, limit(c.toolRows)); hidden > 0 {
-			body = append(slices.Clone(kept), hintMark+hiddenHint(hidden))
-		}
-	}
-
-	number := level == levelFull && card.Name == toolRead
-
-	return c.railed(card, append(header, c.bodyRowsNumbered(id, body, inner, number)...), width)
-}
-
-// railed puts a card's rows behind its status bar, or, in the Pi look, on a block in its status background.
-func (c *Chat) railed(card fe.ToolCard, lines []string, width int) []string {
-	if !style.Pi {
-		return prefixed(lines, c.toolBar(card)+" ")
-	}
-
-	bg := style.BgLessVisible
-
-	// A status maps to a few of the colours.
-	//exhaustive:ignore
-	switch style.Status(toolStatus(card)).Token {
-	case style.Success:
-		bg = style.SuccessMostSubtle
-	case style.Error:
-		bg = style.DestructiveSubtle
-	default:
-	}
-
-	return c.palette.Block(bg, lines, width)
-}
-
 // statusBg is Pi's background for a tool result in the card's status: green when it worked, red when it failed.
 func statusBg(card fe.ToolCard) style.Token {
 	// A status maps to a few of the colours.
@@ -618,49 +362,6 @@ func statusBg(card fe.ToolCard) style.Token {
 	default:
 		return style.BgLessVisible
 	}
-}
-
-// toolBar is the left transcript bar of a tool card in its status colour.
-func (c *Chat) toolBar(card fe.ToolCard) string {
-	return c.palette.Fg(style.Status(toolStatus(card)).Token, style.BorderThin)
-}
-
-func (c *Chat) bodyRowsNumbered(id string, body []string, inner int, number bool) []string {
-	fg := c.fgFor(id)
-	blockWidth := max(1, inner-messagePad)
-	pad := strings.Repeat(" ", messagePad)
-	rows := make([]string, 1, len(body)+1)
-	rows[0] = ""
-
-	for _, line := range c.wrapBody(body, blockWidth, fg, number) {
-		rows = append(rows, pad+line)
-	}
-
-	return rows
-}
-
-// compactHeader is `✓ View main.go:1-80 · 80 lines`, with a diff stat after an edit's file.
-func (c *Chat) compactHeader(id string, card fe.ToolCard, width int) string {
-	fg := c.fgFor(id)
-	sum := summarize(card)
-
-	icon := c.toolIcon(card)
-	if c.spinner != "" && (card.Status == fe.ToolPending || card.Status == fe.ToolRunning) {
-		icon = c.spinner
-	}
-
-	head := blockHeader(icon, toolTitle(card.Name), style.Info, fg)
-	room := max(0, width-ansi.StringWidth(ansi.Strip(head)))
-
-	tail := c.diffTail(sum, fg)
-	if sum.detail != "" {
-		tail += fg(style.FgMoreSubtle, " "+style.DetailSeparator+" "+sum.detail)
-	}
-
-	tailWidth := ansi.StringWidth(ansi.Strip(tail))
-	target := ansi.Truncate(sum.target, max(0, room-tailWidth), style.Ellipsis)
-
-	return head + fg(style.FgSubtle, target) + tail
 }
 
 // diffTail is ` +12 −3`, the added count green and the removed count red; empty for a call with no change.
@@ -843,53 +544,19 @@ func (c *Chat) markdown(width int, src string) []string {
 	return strings.Split(out, "\n")
 }
 
-// userLines draws the message as a block: a `│ User` header, then the text behind the same Accent `│`.
+// userLines draws the user's message: behind an accent "›", with no background.
 func (c *Chat) userLines(text string, width int) []string {
-	if style.Pi {
-		body := c.markdown(max(1, textWidth(width)), strings.TrimSpace(c.chipText(text)))
-
-		return c.palette.Block(style.UserBg, c.chipLines(body), width)
-	}
-
-	bar := c.palette.Fg(style.Accent, style.BorderThin)
-	header := bar + " " + c.palette.Bold(style.Accent, labelUser)
-
-	if style.Mix {
-		return c.mixUser(text, width)
-	}
-
-	body := c.markdown(max(1, textWidth(width)-messagePad), strings.TrimSpace(c.chipText(text)))
-
-	return block(header, c.chipLines(body), bar+" ")
+	return c.mixUser(text, width)
 }
-
-// assistantBar is the left bar of an assistant block.
-func (c *Chat) assistantBar() string { return c.palette.Fg(style.TextMuted, style.BorderThin) }
 
 // assistantHeader is the `│ Assistant` header row of an assistant block.
 func (c *Chat) assistantHeader() string {
-	if style.Pi {
-		return ""
-	}
-
-	if style.Mix { // the Surface panel tells the reply apart; it needs no label
-		return ""
-	}
-
-	return c.assistantBar() + " " + c.palette.Fg(style.TextMuted, labelAssistant)
+	return ""
 }
 
 // assistantBody is the text of an assistant block, under the label of its header.
 func (c *Chat) assistantBody(text string, width int) []string {
-	if style.Pi {
-		return prefixed(c.markdown(max(1, textWidth(width)), text), " ")
-	}
-
-	if style.Mix {
-		return c.mixAssistant(text, width)
-	}
-
-	return prefixed(c.markdown(max(1, textWidth(width)-messagePad), text), c.assistantBar()+" ")
+	return c.mixAssistant(text, width)
 }
 
 func (c *Chat) errorLines(lines []string, width int) []string {
@@ -912,12 +579,12 @@ func (c *Chat) noticeLines(n fe.Lines, width int) []string {
 		return states.Error(c.palette, "Error", shortenErrorPath(message, max(1, inner-errorPad)), inner)
 	}
 
-	name, content, ok := skills.Source(n)
+	name, content, ok := skillSource(n)
 	if !ok {
 		return n.Lines
 	}
 
-	lines := skills.Lines(c.palette, &c.md, c.theme, width, name, content)
+	lines := c.skillLines(width, name, content)
 	if n.View.Root.Expanded {
 		return lines
 	}
@@ -985,7 +652,7 @@ func (c *Chat) Render(width, height int) []string {
 	visible := all[top:min(len(all), top+height)]
 
 	if c.total <= height {
-		if style.Mix && c.welcoming { // the welcome sits on the composer, one blank row above it
+		if c.welcoming { // the welcome sits on the composer, one blank row above it
 			pad := make([]string, max(0, height-len(visible)-1), height)
 
 			return append(pad, visible...)
@@ -1029,7 +696,7 @@ func (c *Chat) rows(width int) (rows, targets []string) {
 
 		block := c.cached(&c.entries[i], width)
 
-		if n, ok := c.entries[i].node.(fe.Lines); ok && style.Mix && blankLines(n) {
+		if n, ok := c.entries[i].node.(fe.Lines); ok && blankLines(n) {
 			if len(rows) > 0 { // PiG's spacer before a message: one blank row, so turns stand two rows apart
 				rows = append(rows, "")
 				targets = append(targets, "")
@@ -1073,22 +740,7 @@ const (
 
 // welcome is the empty-chat block: PiG, the short working directory and the first keys.
 func (c *Chat) welcome(width int) []string {
-	if style.Mix {
-		return c.mixWelcome(width)
-	}
-
-	cwd := c.footer.Cwd
-	if cwd == "" {
-		cwd = "~"
-	} else {
-		cwd = truncate.Path(cwd, min(max(width-messagePad, welcomeCwdMin), welcomeCwdMax))
-	}
-
-	hint := cwd + " " + style.DetailSeparator + " ctrl+p commands " + style.DetailSeparator +
-		" / commands " + style.DetailSeparator + " ? keys"
-	lines := states.Empty(c.palette, "Truffle", hint, max(1, min(width-messagePad, maxText)))
-
-	return prefixed(lines, strings.Repeat(" ", messagePad))
+	return c.mixWelcome(width)
 }
 
 func isNotice(node fe.Node) bool {
@@ -1308,7 +960,7 @@ func (c *Chat) Top() int { return c.top }
 // withScrollbar pads rows to width and appends the scrollbar cell of each row.
 func (c *Chat) withScrollbar(rows []string, width, top int) []string {
 	cells := style.Scrollbar{Total: c.total, View: c.height, Offset: top, Track: len(rows)}.Cells(c.palette, false)
-	if style.Mix && top+c.height >= c.total { // the mixed look shows the bar only once the view leaves the bottom
+	if top+c.height >= c.total { // the bar shows only once the view leaves the bottom
 		cells = nil
 	}
 
@@ -1597,9 +1249,6 @@ func (c *Chat) plainMarkdown(width int, src string) []string {
 	return lines
 }
 
-// hintMark tags the hint row inside toolLines so it can be painted on its own.
-const hintMark = "\x00"
-
 // clickMarker is the text every expand hint carries.
 const clickMarker = "to expand"
 
@@ -1617,97 +1266,7 @@ const (
 func (c *Chat) toolLines(id string, card fe.ToolCard, width int) []string {
 	c.bodyBg = statusBg(card)
 
-	if style.Mix {
-		return c.mixTool(id, card, width)
-	}
-
-	if c.isCompact(card) {
-		return c.compactLines(id, card, width)
-	}
-
-	inner := max(1, width-messagePad)
-	fg := c.fgFor(id)
-
-	lines := []string{c.toolHeader(card, inner, fg)}
-	if c.look.Full {
-		lines = append(lines, argumentRows(card.Name, card.Arguments, inner, fg)...)
-	}
-
-	body := toolBody(card)
-	if len(body) == 0 {
-		return c.railed(card, lines, width)
-	}
-
-	if !c.expanded[id] && !card.Expanded {
-		kept, hidden := collapse(body, limit(c.toolRows))
-		if hidden > 0 {
-			body = append(slices.Clone(kept), hintMark+hiddenHint(hidden))
-		}
-	}
-
-	lines = append(lines, "")
-	blockWidth := max(1, inner-messagePad)
-	number := (c.expanded[id] || card.Expanded) && card.Name == toolRead
-
-	if number {
-		lines = append(lines, c.bodyLinesNumbered(body, blockWidth, fg)...)
-	} else {
-		lines = append(lines, c.bodyLines(body, blockWidth, fg)...)
-	}
-
-	return c.railed(card, lines, width)
-}
-
-// bodyLines draws a card's body rows wrapped inside the card on the Surface band.
-func (c *Chat) bodyLines(body []string, blockWidth int, fg painter) []string {
-	return c.wrapBody(body, blockWidth, fg, false)
-}
-
-func (c *Chat) bodyLinesNumbered(body []string, blockWidth int, fg painter) []string {
-	return c.wrapBody(body, blockWidth, fg, true)
-}
-
-//nolint:revive // numbered selects the expanded read card's line numbers
-func (c *Chat) wrapBody(body []string, blockWidth int, fg painter, numbered bool) []string {
-	lines := make([]string, 0, len(body))
-	digits := len(strconv.Itoa(len(body)))
-	rowNo := 0
-
-	for _, row := range body {
-		if text, isHint := strings.CutPrefix(row, hintMark); isHint {
-			hintRow := fit(" "+text, blockWidth)
-			lines = append(lines, c.hint(hintRow, blockWidth, fg))
-
-			continue
-		}
-
-		for wrapped := range strings.SplitSeq(row, "\n") {
-			rowNo++
-
-			for piece := range strings.SplitSeq(ansi.Wrap(wrapped, max(1, blockWidth), ""), "\n") {
-				text := " " + piece
-
-				if numbered {
-					prefix := fmt.Sprintf("%*d ", digits, rowNo)
-					text = c.palette.Fg(style.TextMuted, prefix) + piece
-				}
-
-				text = fit(text, blockWidth)
-				lines = append(lines, c.box(style.FgSubtle, text, blockWidth))
-			}
-		}
-	}
-
-	return lines
-}
-
-// fit cuts row to width with an ellipsis, unless only trailing blanks (a renderer's padding) overflow.
-func fit(row string, width int) string {
-	if ansi.StringWidth(strings.TrimRight(ansi.Strip(row), " ")) <= width {
-		return ansi.Truncate(row, width, "")
-	}
-
-	return ansi.Truncate(row, width, style.Ellipsis)
+	return c.mixTool(id, card, width)
 }
 
 // fgFor is the painter for a card's text: shifted while the pointer is on the card.
@@ -1719,32 +1278,12 @@ func (c *Chat) fgFor(id string) painter {
 	return c.palette.Fg
 }
 
-func (c *Chat) toolHeader(card fe.ToolCard, width int, fg painter) string {
-	icon := c.toolIcon(card)
-	if (card.Status == fe.ToolPending || card.Status == fe.ToolRunning) && c.spinner != "" {
-		icon = c.spinner
-	}
-
-	prefix := blockHeader(icon, toolTitle(card.Name), style.Info, fg)
-	room := max(0, width-ansi.StringWidth(ansi.Strip(prefix)))
-	params := ansi.Truncate(toolParams(card), room, style.Ellipsis)
-
-	return prefix + fg(style.FgSubtle, params)
-}
-
-// hint is the expand hint row, on the faint block like the body.
-func (c *Chat) hint(row string, width int, fg painter) string {
-	filler := strings.Repeat(" ", max(0, width-ansi.StringWidth(row)))
-
-	return c.palette.Bg(style.BgLeastVisible, fg(style.FgSubtle, row)+filler)
-}
-
 // clickRows are the rows of a drawn entry that toggle it: a tool card's header, and any expand hint.
 func clickRows(node fe.Node, lines []string) []int {
 	var rows []int
 
 	card, isCard := node.(fe.ToolCard)
-	if isCard && style.Mix { // the whole panel toggles a mixed-look card
+	if isCard { // the whole panel toggles a mixed-look card
 		for i := range lines {
 			rows = append(rows, i)
 		}
@@ -1799,12 +1338,6 @@ func toolStatus(card fe.ToolCard) string {
 	}
 
 	return statusRunning
-}
-
-func (c *Chat) toolIcon(card fe.ToolCard) string {
-	spec := style.Status(toolStatus(card))
-
-	return c.palette.Fg(spec.Token, spec.Glyph)
 }
 
 // toolBody is the rows as plain text: the result a tool's renderer drew (truffle-core's bodies) when there is
@@ -2000,11 +1533,7 @@ func collapseTail(lines []string, limit int) (kept []string, hidden int) {
 }
 
 func hiddenHint(hidden int) string {
-	if style.Mix { // space expands only a card that was clicked, with the composer empty; a click always does
-		return fmt.Sprintf(mixHiddenFormat, hidden)
-	}
-
-	return fmt.Sprintf(hiddenFormat, hidden)
+	return fmt.Sprintf(mixHiddenFormat, hidden)
 }
 
 func (c *Chat) turnLines(id string, turn fe.AssistantTurn, width int) []string {
@@ -2074,19 +1603,7 @@ func (c *Chat) turnFooter(usage *fe.TurnUsage, width int) []string {
 		return nil
 	}
 
-	if style.Mix {
-		return c.mixTurnFooter(usage, width)
-	}
-
-	text := c.palette.Fg(style.FgSubtle, style.ModelIcon) + " " + c.palette.Fg(style.FgMoreSubtle, c.footer.Model)
-
-	if c.footer.Provider != "" {
-		text += " " + c.palette.Fg(style.FgSubtle, "via "+c.footer.Provider)
-	}
-
-	text += " " + c.palette.Fg(style.FgSubtle, strings.Join(turnFigures(usage), " "+style.DetailSeparator+" "))
-
-	return []string{ansi.Truncate(strings.Repeat(" ", messagePad)+text, width, style.Ellipsis)}
+	return c.mixTurnFooter(usage, width)
 }
 
 // minSpeedTime is the shortest turn whose output speed means anything.

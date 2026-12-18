@@ -1,8 +1,7 @@
 package frontend
 
-// The box layout's chat columns and its work card (TRUFFLE_STYLE=mix, TRUFFLE_LAYOUT=box): the counts on the
-// box's top border open a card that lists the subagents, the background jobs and the to-dos in the composer's place,
-// as OpenCode does. A prototype, not part of the shipped frontend.
+// The box's chat column and its work card: the counts on the box's top border open a card that lists the subagents,
+// the background jobs and the to-dos in the composer's place, as OpenCode does.
 
 import (
 	"strconv"
@@ -14,8 +13,8 @@ import (
 	"github.com/8-six/truffle/frontend/dialog"
 	"github.com/8-six/truffle/frontend/editor"
 	"github.com/8-six/truffle/frontend/layout"
+	"github.com/8-six/truffle/frontend/livefile"
 	"github.com/8-six/truffle/frontend/modelpicker"
-	"github.com/8-six/truffle/frontend/sidebar"
 	"github.com/8-six/truffle/frontend/style"
 )
 
@@ -47,7 +46,7 @@ func (s *session) sides(top, bottom int, r layout.Rect, put func(layout.Rect, []
 func (s *session) boxModel(foot fe.Footer) string {
 	p := s.palette
 	sep := p.Fg(style.FgMoreSubtle, " · ")
-	model, _ := s.helpModel(foot.Model)
+	model := s.helpModel(foot.Model)
 
 	if foot.Model == "" || foot.Model == modelUnknown {
 		model = ""
@@ -57,7 +56,7 @@ func (s *session) boxModel(foot fe.Footer) string {
 
 	switch provider, id, found := strings.Cut(s.modelSpec(foot), "/"); {
 	case model == "":
-	case style.Mix && found: // "provider/model", so the box says where the model comes from
+	case found: // "provider/model", so the box says where the model comes from
 		parts = append(parts, s.hot.Paint(p, modelpicker.PickModel, style.TextMuted, provider+"/")+
 			s.hot.Paint(p, modelpicker.PickModel, style.Text, id))
 	default:
@@ -68,7 +67,7 @@ func (s *session) boxModel(foot fe.Footer) string {
 		parts = append(parts, s.hot.Paint(p, modelpicker.PickThinking, style.TextMuted, thinking))
 	}
 
-	if m := sidebar.Meter(p, foot, s.live.view(), 0, false); m != "" {
+	if m := livefile.Meter(p, foot, s.live.view(), 0, false); m != "" {
 		parts = append(parts, m)
 	}
 
@@ -95,7 +94,7 @@ func (s *session) hotBoxModel(foot fe.Footer, text string, e layout.Rect, y int)
 	start := e.X + e.W - 3 - ansi.StringWidth(plain) //nolint:mnd // " ─╯" after the text
 
 	parts := strings.Split(plain, " · ")
-	model, _ := s.helpModel(foot.Model)
+	model := s.helpModel(foot.Model)
 	ids := []string{}
 
 	if foot.Model != "" && foot.Model != modelUnknown && model != "" {
@@ -120,7 +119,7 @@ func (s *session) hotBoxModel(foot fe.Footer, text string, e layout.Rect, y int)
 }
 
 // todoDone is "1 of 4".
-func (s *session) todoDone(live sidebar.Live) string {
+func (s *session) todoDone(live livefile.Live) string {
 	done := 0
 
 	for _, t := range live.Tasks {
@@ -152,8 +151,8 @@ func (s *session) boxHelpRow(foot fe.Footer, area layout.Rect, statuses []string
 	e := s.vgeo.area
 	lead := max(0, e.X+2-area.X)
 	width := max(0, min(area.W, e.Right()-2-area.X)-lead)
-	where := sidebar.Where(s.palette, foot, s.live.view(), width*2/5) //nolint:mnd // two fifths of the row
-	room := max(0, width-ansi.StringWidth(where)-2)                   //nolint:mnd // a gap
+	where := livefile.Where(s.palette, foot, s.live.view(), width*2/5) //nolint:mnd // two fifths of the row
+	room := max(0, width-ansi.StringWidth(where)-2)                    //nolint:mnd // a gap
 	hints := editor.HelpRow(s.palette, room, statuses, s.editorState())
 
 	switch {
@@ -168,7 +167,7 @@ func (s *session) boxHelpRow(foot fe.Footer, area layout.Rect, statuses []string
 	default:
 	}
 
-	return strings.Repeat(" ", lead) + sidebar.Pad(where, hints, width)
+	return strings.Repeat(" ", lead) + livefile.Pad(where, hints, width)
 }
 
 // liftHints takes a docked component's key row off its bottom, so the row under the box shows the keys: the last row
@@ -192,10 +191,6 @@ func liftHints(lines []string) (body []string, hints string) {
 
 // boxDocked is a docked component as the box layout draws it: its key row moves under the box.
 func (s *session) boxDocked(o fe.Overlay) fe.Overlay {
-	if layoutVariant != variantBox {
-		return o
-	}
-
 	o.Lines, s.dockHints = liftHints(o.Lines)
 
 	return o
@@ -231,11 +226,7 @@ func (s *session) floatingOpen() bool {
 
 // boxDockGap is the blank row the box layout keeps between the chat and a docked dialog, as it does above the box.
 func boxDockGap() int {
-	if layoutVariant == variantBox {
-		return 1
-	}
-
-	return 0
+	return 1
 }
 
 // boxDockLines draws a docked component in the box: the same borders as the composer's, the component's title on the
@@ -243,7 +234,7 @@ func boxDockGap() int {
 // above the bottom border. Source maps body rows to the component's rows, as dialog.Docked's does.
 func (s *session) boxDockLines(o fe.Overlay, width int) dialog.Block {
 	block := dialog.Docked(s.palette, o, width)
-	if layoutVariant != variantBox || len(block.Lines) < 2 {
+	if len(block.Lines) < 2 { //nolint:mnd // a top and a bottom border at least
 		return block
 	}
 

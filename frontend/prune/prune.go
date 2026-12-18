@@ -1,7 +1,6 @@
 // Package prune is the pig-prune report as truffle-core writes it in the live file's "prune"
-// object (see docs/ref/prune.md), and what the Context overlay and the sidebar draw from it: tokens saved by kind, the
-// cache's age and what is left of its lifetime, the gate's verdict, the sidebar's one line and the Pruning section of
-// the Context overlay.
+// object (see docs/ref/prune.md), and what the Context overlay draws from it: tokens saved by kind, the cache's age
+// and what is left of its lifetime, the gate's verdict and the Pruning section of the Context overlay.
 package prune
 
 import (
@@ -147,23 +146,6 @@ func (d Data) Shown() bool {
 
 // Saved is the tokens a kind saved, summed over requests.
 func (d Data) Saved(kind string) int { return d.Applied.ByKind[kind] }
-
-// Brief is the sidebar's one line: "pruning off", "pruning paused", or the saved tokens and the pending ones.
-func (d Data) Brief() string {
-	switch {
-	case d.Paused:
-		return "Prune paused"
-	case !d.Enabled:
-		return "Prune off"
-	}
-
-	line := "Prune saved " + format.Tokens(d.Applied.LastRequest)
-	if d.Pending.Tokens > 0 {
-		line += " " + style.DetailSeparator + " " + format.Tokens(d.Pending.Tokens) + " pending"
-	}
-
-	return line
-}
 
 // Age is the time since the last response, false when none is known.
 func (d Data) Age(now time.Time) (time.Duration, bool) {
