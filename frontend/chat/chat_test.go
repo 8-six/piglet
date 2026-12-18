@@ -60,7 +60,7 @@ func TestExtensionErrorNoticeUsesBlockWithShortPath(t *testing.T) {
 	}
 }
 
-func TestCompressCardUsesStatusIconAndWraps(t *testing.T) {
+func TestCompressCardWraps(t *testing.T) {
 	c := Chat{palette: testPalette()}
 	result := []string{
 		"kept the paths and the cache result",
@@ -74,7 +74,7 @@ func TestCompressCardUsesStatusIconAndWraps(t *testing.T) {
 	lines := c.toolLines("compress", card, 80)
 
 	plain := ansi.Strip(strings.Join(lines, "\n"))
-	if !strings.Contains(plain, style.Status("done").Glyph+" Compress 2 outputs") {
+	if !strings.Contains(plain, "compress  2 outputs") {
 		t.Fatalf("header = %q", plain)
 	}
 
@@ -89,33 +89,35 @@ func TestCompressCardUsesStatusIconAndWraps(t *testing.T) {
 	}
 }
 
-func TestDismissedAskUsesWarningIconAndBar(t *testing.T) {
+// warning and failure are the testPalette's Warning and Error foregrounds.
+const (
+	warning = "38;2;215;166;95m"
+	failure = "38;2;229;115;115m"
+)
+
+func TestDismissedAskSaysSoInWarning(t *testing.T) {
 	c := Chat{palette: testPalette()}
 	card := frontend.ToolCard{
-		Name: "ask", Status: frontend.ToolDone,
+		Name: toolAsk, Status: frontend.ToolDone,
 		Output: "The user dismissed the questions without answering. Ask them in chat or continue with what you know.",
 	}
-	lines := c.toolLines("ask", card, 80)
+	lines := c.toolLines(toolAsk, card, 80)
 
 	plain := ansi.Strip(strings.Join(lines, "\n"))
-	if !strings.Contains(plain, style.Status("dismissed").Glyph+" Ask") {
-		t.Fatalf("dismissed ask header = %q", plain)
+	if !strings.Contains(plain, "dismissed without an answer") {
+		t.Fatalf("dismissed ask body = %q", plain)
 	}
 
-	if strings.Contains(plain, style.Status("done").Glyph+" Ask") {
-		t.Fatalf("dismissed ask still shows done: %q", plain)
+	if !strings.Contains(lines[0], warning+"dismissed") {
+		t.Fatalf("dismissed ask word is not Warning: %q", lines[0])
 	}
 
-	if !strings.Contains(lines[0], "38;2;215;166;95m"+style.Status("dismissed").Glyph) {
-		t.Fatalf("dismissed ask icon is not Warning: %q", lines[0])
-	}
-
-	if !strings.Contains(lines[1], "38;2;215;166;95m"+style.BorderThin) {
-		t.Fatalf("dismissed ask bar is not Warning: %q", lines[1])
+	if !strings.Contains(lines[0], warning+style.FrameVertical) {
+		t.Fatalf("dismissed ask rail is not Warning: %q", lines[0])
 	}
 }
 
-func TestDeniedCardKeepsErrorIconAndBar(t *testing.T) {
+func TestDeniedCardSaysSoInError(t *testing.T) {
 	c := Chat{palette: testPalette()}
 	card := frontend.ToolCard{
 		Name: toolTodo, Status: frontend.ToolError,
@@ -124,16 +126,16 @@ func TestDeniedCardKeepsErrorIconAndBar(t *testing.T) {
 	lines := c.toolLines("todo", card, 80)
 
 	plain := ansi.Strip(strings.Join(lines, "\n"))
-	if !strings.Contains(plain, style.Status("failed").Glyph+" To-Do") {
-		t.Fatalf("denied card header = %q", plain)
+	if !strings.Contains(plain, "Denied by you") {
+		t.Fatalf("denied card body = %q", plain)
 	}
 
-	if !strings.Contains(lines[0], "38;2;229;115;115m"+style.Status("failed").Glyph) {
-		t.Fatalf("denied card icon is not Error: %q", lines[0])
+	if !strings.Contains(lines[0], failure+"denied") {
+		t.Fatalf("denied card word is not Error: %q", lines[0])
 	}
 
-	if !strings.Contains(lines[1], "38;2;229;115;115m"+style.BorderThin) {
-		t.Fatalf("denied card bar is not Error: %q", lines[1])
+	if !strings.Contains(lines[1], failure+style.FrameVertical) {
+		t.Fatalf("denied card rail is not Error: %q", lines[1])
 	}
 }
 
@@ -163,7 +165,7 @@ func TestGoalStatusNoticeUsesKeyValueBlock(t *testing.T) {
 	}
 }
 
-func TestBlockedGoalUsesWarningIconAndBar(t *testing.T) {
+func TestBlockedGoalSaysSoInWarning(t *testing.T) {
 	c := Chat{palette: testPalette()}
 	card := frontend.ToolCard{
 		Name: "goal", Status: frontend.ToolDone,
@@ -173,19 +175,15 @@ func TestBlockedGoalUsesWarningIconAndBar(t *testing.T) {
 	lines := c.toolLines("goal", card, 80)
 
 	plain := ansi.Strip(strings.Join(lines, "\n"))
-	if !strings.Contains(plain, style.Status("blocked").Glyph+" Goal") {
-		t.Fatalf("blocked goal header = %q", plain)
+	if !strings.Contains(plain, "Goal paused as blocked: waiting for review") {
+		t.Fatalf("blocked goal body = %q", plain)
 	}
 
-	if strings.Contains(plain, style.Status("done").Glyph+" Goal") {
-		t.Fatalf("blocked goal still shows done: %q", plain)
+	if !strings.Contains(lines[0], warning+"blocked") {
+		t.Fatalf("blocked goal word is not Warning: %q", lines[0])
 	}
 
-	if !strings.Contains(lines[0], "38;2;215;166;95m"+style.Status("blocked").Glyph) {
-		t.Fatalf("blocked goal icon is not Warning: %q", lines[0])
-	}
-
-	if !strings.Contains(lines[1], "38;2;215;166;95m"+style.BorderThin) {
-		t.Fatalf("blocked goal bar is not Warning: %q", lines[1])
+	if !strings.Contains(lines[1], warning+style.FrameVertical) {
+		t.Fatalf("blocked goal rail is not Warning: %q", lines[1])
 	}
 }

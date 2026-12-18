@@ -33,8 +33,8 @@ const (
 	modelUnknown   = "unknown"
 )
 
-// layoutVariant is the prototype layout: "" (the sidebar), "line", "frame", "dock" or "mix". The mixed look picks
-// "mix" unless TRUFFLE_LAYOUT=sidebar keeps the sidebar.
+// layoutVariant is the layout: "" (the sidebar), "box", "boxc", "open", "line", "frame", "dock" or "mix". The mixed
+// look picks "box" unless TRUFFLE_LAYOUT names another, and TRUFFLE_LAYOUT=sidebar keeps the sidebar.
 var layoutVariant = pickVariant() //nolint:gochecknoglobals // prototype switch
 
 func pickVariant() string {
@@ -45,7 +45,7 @@ func pickVariant() string {
 
 	switch v {
 	case "":
-		return variantMix
+		return variantBox
 	case "sidebar":
 		return ""
 	default:

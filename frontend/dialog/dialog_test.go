@@ -37,10 +37,14 @@ func TestFrameTitleMetaAndWidth(t *testing.T) {
 	lines := Render(palette, frameWidth(area), Frame{
 		Title: "Commands", Meta: palette.Fg(style.TextMuted, "12%"), Parts: []string{""}, Help: "hint",
 	})
-	top := ansi.Strip(lines[1])
+	top := ansi.Strip(titleRowOf(lines))
 
-	if !strings.Contains(top, "Commands") || !strings.Contains(top, "12%") || !strings.Contains(top, "╱") {
+	if !strings.Contains(top, "Commands") || !strings.Contains(top, "12%") {
 		t.Fatalf("title row = %q", top)
+	}
+
+	if !style.PiTouch && !strings.Contains(top, style.Diagonal) {
+		t.Fatalf("title row lacks the diagonal fill: %q", top)
 	}
 
 	if !strings.HasSuffix(strings.TrimRight(top, " "), "12% │") && !strings.Contains(top, "12%") {
@@ -66,7 +70,8 @@ func TestListSelectionAndHeaders(t *testing.T) {
 	}
 	lines := List(palette, rows, 0, 0, 4, 40)
 
-	if got := ansi.Strip(lines[0]); !strings.HasPrefix(strings.TrimLeft(got, " "), "▸") || !strings.Contains(got, rowOne) {
+	got := ansi.Strip(lines[0])
+	if !strings.HasPrefix(strings.TrimLeft(got, " "), style.ListCursor) || !strings.Contains(got, rowOne) {
 		t.Fatalf("selected row = %q", got)
 	}
 
@@ -151,10 +156,16 @@ func TestPermissionDialogUsesListSelection(t *testing.T) {
 	block := (&Modal{}).Selector(palette, "permission", sel, Area{X: 0, W: 100, Rows: 40})
 	plain := ansi.Strip(strings.Join(block.Lines, "\n"))
 
-	for _, want := range []string{
+	wants, chosen := []string{
 		"Permission Required", "Tool     todo", "Subject  (no arguments)", "Rule     todo",
 		"▸ Allow", allowSession, "enter answer", "esc deny",
-	} {
+	}, "▸ Allow"
+	if style.PiTouch { // Claude Code's prompt: the question, then numbered choices
+		wants = []string{"Do you want to proceed?", style.ListCursor + " 1. Yes", "4. No, and tell the agent", "esc no"}
+		chosen = style.ListCursor + " 1. Yes"
+	}
+
+	for _, want := range wants {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("permission dialog lacks %q:\n%s", want, plain)
 		}
@@ -163,7 +174,7 @@ func TestPermissionDialogUsesListSelection(t *testing.T) {
 	selected := ""
 
 	for _, line := range block.Lines {
-		if strings.Contains(ansi.Strip(line), "▸ Allow") {
+		if strings.Contains(ansi.Strip(line), chosen) {
 			selected = line
 		}
 	}
@@ -173,16 +184,30 @@ func TestPermissionDialogUsesListSelection(t *testing.T) {
 	}
 }
 
-// TestTitleMetaKeepsAGap checks that the meta never runs into the diagonal fill, as "╱╱╱42%" did.
+// titleRowOf is the row that holds a frame's title: the top border in Pi's look, the row under it otherwise.
+func titleRowOf(lines []string) string {
+	if style.PiTouch {
+		return lines[0]
+	}
+
+	return lines[1]
+}
+
+// TestTitleMetaKeepsAGap checks that the meta never runs into the fill before it, as "╱╱╱42%" did.
 func TestTitleMetaKeepsAGap(t *testing.T) {
 	lines := Render(style.Palette{}, MaxWidth, Frame{Title: "Keybinds", Meta: "42%", Parts: []string{paneBody}})
-	top := ansi.Strip(lines[1])
+	top := ansi.Strip(titleRowOf(lines))
 
-	if strings.Contains(top, style.Diagonal+"42%") || !strings.Contains(top, style.Diagonal+" 42%") {
+	fill := style.Diagonal
+	if style.PiTouch {
+		fill = style.FrameHorizontal
+	}
+
+	if strings.Contains(top, fill+"42%") || !strings.Contains(top, fill+" 42%") {
 		t.Fatalf("title row = %q", top)
 	}
 
-	if w := ansi.StringWidth(lines[1]); w != MaxWidth {
+	if w := ansi.StringWidth(titleRowOf(lines)); w != MaxWidth {
 		t.Fatalf("title row is %d cells, want %d", w, MaxWidth)
 	}
 }

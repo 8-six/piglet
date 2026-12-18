@@ -6,7 +6,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, sleep, has, rowOf, liveDir, liveFiles, liveState, until, goCaches, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, sleep, has, rowOf, liveDir, liveFiles, liveState, until, goCaches, classicLook, stop } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -25,7 +25,7 @@ function start(width, height, { makeLive, files = {} } = {}) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(),
+    ...goCaches(), ...classicLook(),
   };
   if (makeLive) {
     writeFileSync(join(dir, 'live.json'), JSON.stringify(makeLive(dir)));

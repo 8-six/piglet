@@ -10,12 +10,17 @@ import (
 func TestMarkdownRender_Lists(t *testing.T) {
 	t.Parallel()
 
+	marker := Bullet
+	if Mix { // Pi's "-" marker
+		marker = "-"
+	}
+
 	tests := []struct {
 		name string
 		src  string
 		want []string
 	}{
-		{name: "bullets", src: "- one\n- two", want: []string{Bullet + " one", Bullet + " two"}},
+		{name: "bullets", src: "- one\n- two", want: []string{marker + " one", marker + " two"}},
 		{name: "numbers", src: "1. one\n2. two", want: []string{"1. one", "2. two"}},
 	}
 
