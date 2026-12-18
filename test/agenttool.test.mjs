@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, sleep, has, rowOf, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, sleep, has, rowOf, until, goCaches, stop } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -20,7 +20,7 @@ function start(width, height) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -30,7 +30,7 @@ function start(width, height) {
 
 const open = async () => {
   start(160, 45);
-  await until('the editor', () => rows().some((row) => / > Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+  await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
   await sleep(1500);
 };
 
@@ -45,10 +45,10 @@ const hasRow = (pattern) => () => rows().some((row) => pattern.test(row));
 describe('agent tool and /agent', () => {
   afterEach(stop);
 
-  it('titles a status call with no runs Agent', async () => {
+  it('names a status call with no runs on the rail', async () => {
     await open();
     await ask('Run: ext tool agent {"action":"status"}');
-    await until('the agent card', hasRow(/\bAgent\b(?!s)/), 30_000);
+    await until('the agent card', hasRow(/│ agent {2}status/), 30_000);
     assert.ok(!screen().includes('unknown agent action'), screen());
   });
 
@@ -57,7 +57,7 @@ describe('agent tool and /agent', () => {
     await ask('Run: ext tool agent {"action":"bogus"}');
     await until('the error', has('Validation failed for tool "agent"'), 30_000);
     assert.ok(screen().includes('expected one of ["run","status","steer","stop"]'), screen());
-    assert.ok(rows().some((row) => /× Agent\b/.test(row)), screen());
+    assert.ok(rows().some((row) => /│ agent .*failed/.test(row)), screen());
   });
 
   it('lists the modes when completing /agent', async () => {
@@ -80,10 +80,10 @@ describe('agent tool and /agent', () => {
     await open();
     assert.ok(!screen().includes('shortcut conflict'), screen());
     type('abc');
-    await until('the typed text', hasRow(/> abc/));
+    await until('the typed text', hasRow(/│ abc/));
     tmux('send-keys', '-t', session, 'C-b');
     type('X');
-    await until('the cursor moved left', hasRow(/> abXc/), 5_000);
+    await until('the cursor moved left', hasRow(/│ abXc/), 5_000);
     assert.ok(!screen().includes('No subagent is running'), screen());
   });
 
@@ -92,6 +92,6 @@ describe('agent tool and /agent', () => {
     type('/agent plan');
     await sleep(300);
     enter();
-    await until('the sidebar mode', has('Mode  plan'), 30_000);
+    await until('the mode on the box', hasRow(/╰─ mode plan /), 30_000);
   });
 });

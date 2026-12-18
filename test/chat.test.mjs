@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -18,7 +18,7 @@ function start(width, height) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -47,30 +47,35 @@ describe('chat', () => {
     await until('the answer', () => rows().filter((row) => row.includes('hello-top')).length >= 2);
     const row = rowOf('hello-top');
     assert.ok(row >= 2 && row <= 3, `first message on row ${row}\n${screen()}`);
-    assert.match(rows()[row - 1], /│ reply with exactly: hello-top/);
+    assert.match(rows()[row - 1], /› reply with exactly: hello-top/);
   });
 
   it('draws the turn footer after the answer', async () => {
-    await until('the turn footer', () => /◇ faux-1.* in (<1s|\d+s)/.test(screen()));
-    const line = rows().find((row) => /◇ faux-1.* in (<1s|\d+s)/.test(row));
-    const from = line.search(/◇ faux-1/);
+    await until('the turn footer', () => /test-faux\/faux-1 · in (<1s|\d+s)/.test(screen()));
+    const line = rows().find((row) => /test-faux\/faux-1 · in (<1s|\d+s)/.test(row));
+    const from = line.search(/test-faux\/faux-1/);
     assert.ok(!line.slice(from, from + 40).includes('─'), `the footer has no trailing rule\n${line}`);
   });
 
-  it('collapses a finished bash call to one header with its outcome', async () => {
+  it('shows a finished bash call as its command and outcome over the start of its output', async () => {
     await submit('Run: bash long output');
-    await until('the header', () => /✓ Bash .*seq 1 30 · ok in/.test(screen()), 30_000);
-    assert.ok(!screen().includes('more lines'), 'the body stays folded');
-    assert.ok(!/^\s+30\s*$/m.test(screen()), 'line 30 must be hidden');
+    await until('the header', () => /│ bash {2}\$ seq 1 30 {2}ok in/.test(screen()), 30_000);
+    await until('the folded rest', () => screen().includes('+25 lines'), 10_000);
+    assert.ok(!/│ 30\s*$/m.test(screen()), 'line 30 must be hidden');
   });
 
-  it('gives the list a scrollbar once it overflows and follows the bottom', async () => {
+  it('follows the bottom of an overflowing list with no scrollbar, and shows one once scrolled up', async () => {
     for (let i = 0; i < 3; i += 1) {
       await submit(`reply with exactly: filler-${i}`);
       await until(`filler ${i}`, () => rows().filter((row) => row.includes(`filler-${i}`)).length >= 2);
     }
-    await until('the scrollbar', has('┃'));
     assert.ok(has('filler-2')(), 'the newest message stays visible while following');
+    assert.ok(!has('┃')(), `a scrollbar shows at the bottom\n${screen()}`);
+    key('PageUp');
+    await until('the scrollbar', has('┃'));
+    key('PageDown');
+    key('PageDown');
+    await until('back at the bottom', () => has('filler-2')() && !has('┃')());
   });
 
   it('PageUp leaves follow mode and shows older rows; PageDown returns', async () => {

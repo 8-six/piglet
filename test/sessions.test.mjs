@@ -3,11 +3,11 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type, enter, key, screen, rows, rowOf, sleep, until, startMock, stop, workDir } from './tmux.mjs';
+import { type, enter, key, screen, rows, rowOf, sleep, until, startMock, stop, workDir, overlayOpen } from './tmux.mjs';
 
 let provider;
 
-const closed = () => !screen().includes('╭');
+const closed = () => !overlayOpen();
 
 // sessionDir is the workspace's session directory under the pane's agent directory.
 function sessionDir() {
@@ -48,7 +48,7 @@ function clickText(text) {
 describe('own session list', () => {
   before(async () => {
     ({ mock: provider } = await startMock());
-    await until('the editor', () => rows().some((row) => / > Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
+    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
       60_000);
     await sleep(1500);
   });
@@ -62,7 +62,7 @@ describe('own session list', () => {
     type('/sessions');
     await sleep(300);
     enter();
-    await until('the session list', () => screen().includes('Sessions ╱') && screen().includes('New session') &&
+    await until('the session list', () => screen().includes('─ Sessions ─') && screen().includes('New session') &&
       screen().includes('● (empty session)'), 30_000);
     for (const text of ['Type to filter', 'enter choose', 'r rename', 'd delete', 'esc close']) {
       assert.ok(screen().includes(text), `${text} missing\n${screen()}`);
@@ -74,18 +74,18 @@ describe('own session list', () => {
 
   it('opens on ctrl+shift+j and from the ctrl+p Sessions entry', async () => {
     type('\x1b[106;6u');
-    await until('the ctrl+shift+j list', () => screen().includes('Sessions ╱') &&
+    await until('the ctrl+shift+j list', () => screen().includes('─ Sessions ─') &&
       screen().includes('● (empty session)'), 10_000);
     key('Escape');
     await until('the list to close', closed, 10_000);
 
     key('C-p');
-    await until('the commands overlay', () => screen().includes('Commands ╱') &&
+    await until('the commands overlay', () => screen().includes('─ Commands ─') &&
       screen().includes('Switch Model'), 10_000);
     type('Sessions');
     await sleep(300);
     enter();
-    await until('the Sessions command list', () => screen().includes('Sessions ╱') &&
+    await until('the Sessions command list', () => screen().includes('─ Sessions ─') &&
       screen().includes('New session') && screen().includes('● (empty session)'), 10_000);
     key('Escape');
     await until('the list to close', closed, 10_000);
@@ -115,7 +115,7 @@ describe('own session list', () => {
     const posts = provider.requests.filter((request) => request.method === 'POST').length;
 
     type('\x1b[106;6u');
-    await until('the session list after a message', () => screen().includes('Sessions ╱') &&
+    await until('the session list after a message', () => screen().includes('─ Sessions ─') &&
       screen().includes('New session'), 10_000);
     clickText('New session');
     await until('the list to close', closed, 10_000);
@@ -186,7 +186,7 @@ describe('own session list', () => {
       screen().includes('"Renamed beta"?') && screen().includes('y delete') &&
       screen().includes('n cancel'), 10_000);
     key('Escape');
-    await until('the declined delete', () => screen().includes('Sessions ╱') &&
+    await until('the declined delete', () => screen().includes('─ Sessions ─') &&
       !screen().includes('Delete session') && screen().includes('Renamed beta'), 10_000);
     assert.ok(existsSync(path), 'declining removed the session file');
 

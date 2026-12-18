@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, liveDir, liveFiles, liveState, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, liveDir, liveFiles, liveState, until, goCaches, stop, overlayOpen } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -35,7 +35,7 @@ function start(width, height) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -55,8 +55,8 @@ const command = async (text) => {
   enter();
 };
 
-// The sidebar is the rightmost 31 cells of the terminal less the 1-cell margin.
-const sidebar = (columns) => rows().map((row) => row.slice(columns - 40)).join('\n');
+// boxFoot is the box's bottom border, where the model and the context figures sit.
+const boxFoot = () => rows().findLast((row) => row.trimStart().startsWith('╰─')) ?? '';
 
 describe('truffle-core extension', () => {
   before(async () => {
@@ -66,41 +66,35 @@ describe('truffle-core extension', () => {
   });
   after(stop);
 
-  it('writes the live file the sidebar reads: skills first, then a context percentage', async () => {
+  it('writes the live file the frontend reads and shows the context on the box', async () => {
     await until('the live file', () => liveFiles().length === 1, 30_000);
-    await until('the skill in the live file', () => liveState().skills?.some((skill) => skill.name === 'demo' && skill.path?.endsWith('SKILL.md')), 30_000);
     assert.ok(liveState().updatedAt > 0);
-    await until('the skill in the sidebar', () => sidebar(140).includes('▲ demo'), 30_000);
     await submit('reply with exactly: hello-live');
     await until('the answer', () => rows().filter((row) => row.includes('hello-live')).length >= 2);
-    await until('a context percentage', () => /CONTEXT\s+\d+% /.test(sidebar(140)), 30_000);
-    await until('the stats in the live file', () => liveState().stats?.endedAt > 0, 30_000);
-    assert.ok(sidebar(140).includes('CONTEXT'), 'the usage block shows once a message is done');
+    await until('a context percentage', () => /\d+% [\d.]+k?\/128k/.test(boxFoot()), 30_000);
+    await until('the context in the live file', () => liveState().context?.categories?.length > 0, 30_000);
   });
 
-  it('draws a read as numbered lines', async () => {
+  it('draws a read as one row on its rail and opens to numbered lines', async () => {
     await submit('Run: read parity-read-target.txt');
-    await until('the read header', () => /✓ Read parity-read-target\.txt · 3 lines/.test(screen()), 30_000);
+    await until('the read row', () => /│ read {2}parity-read-target\.txt {2}3 lines/.test(screen()), 30_000);
     assert.ok(!/1 {2}alpha/.test(screen()), 'the body stays folded');
-    clickText('Read parity-read-target');
+    clickText('read  parity-read-target');
     await until('the numbered lines', () => /1 {2}alpha/.test(screen()), 10_000);
     assert.match(screen(), /3 {2}gamma/);
   });
 
-  it('draws an edit as a diff', async () => {
+  it('draws an edit with its diff', async () => {
     await submit('Run: edit parity-edit-target.txt');
-    await until('the edit header', () => /✓ Edit parity-edit-target\.txt \+1 −1/.test(screen()), 30_000);
-    assert.ok(!screen().includes('REPLACED'), 'the diff stays folded');
-    clickText('Edit parity-edit-target');
-    await until('the diff', () => screen().includes('REPLACED'), 10_000);
-    assert.match(screen(), /-1 before REPLACE_ME after/);
-    assert.match(screen(), /\+1 before REPLACED after/);
+    await until('the edit row', () => /│ edit {2}parity-edit-target\.txt \+1 −1/.test(screen()), 30_000);
+    assert.match(screen(), /│ 1 - before REPLACE_ME after/);
+    assert.match(screen(), /│ 1 \+ before REPLACED after/);
   });
 
   it('shows a typed /context as the Context overlay with the window split', async () => {
     await command('/context');
     await until('the context overlay', has('Auto-compact buffer'), 30_000);
-    assert.ok(screen().includes('╭'), 'drawn in the dialog frame');
+    assert.ok(overlayOpen(), 'drawn in the dialog frame');
     key('Escape');
     await until('the overlay closed', () => !has('Auto-compact buffer')());
   });
@@ -120,7 +114,7 @@ describe('truffle-core extension', () => {
 
   it('lists sessions with /sessions', async () => {
     await command('/sessions');
-    await until('the sessions dialog', () => screen().includes('Sessions ╱') && screen().includes('New session'), 30_000);
+    await until('the sessions dialog', () => screen().includes('─ Sessions ─') && screen().includes('New session'), 30_000);
     key('Escape');
   });
 });

@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -19,7 +19,7 @@ function start(width, height, live) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   if (live) {
     writeFileSync(join(dir, 'live.json'), JSON.stringify(live));
@@ -141,7 +141,7 @@ describe('commands overlay', () => {
       current: 'test-faux/faux-1', thinking: '', levels: [],
       available: [{ provider: 'test-faux', id: 'faux-1', name }],
     } });
-    await until('the long model label', () => screen().includes(name), 30_000);
+    await until('the model on the box', () => screen().includes('test-faux/faux-1'), 30_000);
     assert.ok(rows().some((row) => row.includes('ctrl+p commands')), `ctrl+p commands missing\n${screen()}`);
     assert.ok(!screen().includes('ctrl+c clear'), `ctrl+c clear shows with an empty composer\n${screen()}`);
   });

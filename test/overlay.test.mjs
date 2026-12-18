@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, classicLook, stop, dialogText, liveFiles, liveState } from './tmux.mjs';
+import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, dialogText, liveFiles, liveState, overlayOpen } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -19,7 +19,7 @@ function start(width, height) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -67,9 +67,9 @@ describe('one key script in every overlay', () => {
       await until('up moves it back', () => pickedRow() === before, 5_000);
       for (const [, sequence] of script.slice(2)) csi(sequence);
       await sleep(300);
-      assert.ok(screen().includes('╭'), `still open\n${screen()}`);
+      assert.ok(overlayOpen(), `still open\n${screen()}`);
       csi('\x1b[27;1:1u');
-      await until('esc closes', () => !screen().includes('╭'), 5_000);
+      await until('esc closes', () => !overlayOpen(), 5_000);
     });
   }
 });
@@ -95,7 +95,7 @@ describe('settings dialog', () => {
     await sleep(300);
     await until('truffle rows', has('Git status marks'));
     assert.ok(rows().some((row) => row.includes('Git status marks') && !row.includes(' *')), screen());
-    for (let i = 0; i < 4; i += 1) csi('\x1b[1;1:1B');
+    for (let i = 0; i < 2; i += 1) csi('\x1b[1;1:1B');
     await sleep(200);
     csi('\x1b[1;1:1C');
     await until('the value flips', () => rows().some((row) => row.includes('Git status marks') && row.includes('off')));
@@ -133,7 +133,7 @@ describe('settings dialog', () => {
   });
 
   it('keeps one height and the tab hint on all ten tabs, and wraps the Permissions help', async () => {
-    await until('the settings title', () => screen().includes('Settings ╱'), 20_000);
+    await until('the settings title', () => screen().includes('─ Settings ─'), 20_000);
     await until('the extension settings pages', () => liveFiles().length > 0 &&
       (liveState().settingsTabs?.length ?? 0) >= 6, 30_000);
 
@@ -152,8 +152,8 @@ describe('settings dialog', () => {
       await sleep(150);
 
       const lines = rows();
-      const top = lines.findIndex((row) => row.includes('╭'));
-      const bottom = lines.findLastIndex((row) => row.includes('╰'));
+      const top = lines.findIndex((row) => /╭─ \S/.test(row));
+      const bottom = lines.findIndex((row, r) => r > top && row.includes('╰'));
       assert.ok(top >= 0 && bottom > top, `${name}: no dialog box\n${screen()}`);
       const boxHeight = bottom - top + 1;
 
@@ -161,7 +161,7 @@ describe('settings dialog', () => {
         height = boxHeight;
         topRow = top;
         assert.ok(boxHeight <= 20, `${name}: dialog is ${boxHeight} rows tall\n${screen()}`);
-        assert.ok(lines[top + 1].includes('Settings ╱'), `title row moved\n${screen()}`);
+        assert.ok(lines[top].includes('─ Settings ─'), `title row moved\n${screen()}`);
       } else {
         assert.equal(boxHeight, height, `${name}: box height\n${screen()}`);
         assert.equal(top, topRow, `${name}: top row\n${screen()}`);

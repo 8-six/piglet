@@ -5,12 +5,12 @@
 import assert from 'node:assert/strict';
 import { after, describe, it } from 'node:test';
 import { createServer } from 'node:http';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, statSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
   binary, use, tmux, type, enter, key, screen, rows, resize, sleep, until, stop, stopSession,
-  liveState, workDir, goCaches, classicLook,
+  liveState, workDir, goCaches,
 } from './tmux.mjs';
 
 const POST = 'POST';
@@ -20,12 +20,21 @@ const permissionsFile = () => join(agentDir(), 'pig-agents', 'permissions.json')
 const goalSettingsFile = () => join(agentDir(), 'pig-goal', 'goal.json');
 const goalSettings = () => JSON.parse(readFileSync(goalSettingsFile(), 'utf8'));
 const work = (name) => join(workDir(), name);
+// goal is the goal state pig-goal last stored: the data of the newest pig-goal entry of the newest session file.
 const goal = () => {
-  try {
-    return liveState().goal;
-  } catch {
-    return undefined;
-  }
+  const sessions = join(agentDir(), 'sessions');
+  if (!existsSync(sessions)) return undefined;
+  const newest = readdirSync(sessions, { recursive: true }).map(String).filter((file) => file.endsWith('.jsonl'))
+    .map((file) => join(sessions, file)).sort((a, b) => statSync(b).mtimeMs - statSync(a).mtimeMs)[0];
+  if (!newest) return undefined;
+  const entries = readFileSync(newest, 'utf8').split('\n').filter(Boolean).flatMap((line) => {
+    try {
+      return [JSON.parse(line)];
+    } catch {
+      return []; // a line still being written
+    }
+  });
+  return entries.findLast((entry) => entry.customType === 'pig-goal')?.data;
 };
 const posts = (mock) => mock.requests.filter((request) => request.method === POST);
 
@@ -236,7 +245,7 @@ function launch(flags = '') {
   const env = {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), TERM: 'xterm-256color', COLORTERM: 'truecolor',
-    PATH: `${dirname(process.execPath)}:${process.env.PATH}`, ...goCaches(), ...classicLook(),
+    PATH: `${dirname(process.execPath)}:${process.env.PATH}`, ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   const session = `truffle-${process.pid}-${Date.now() % 100000}`;
@@ -296,14 +305,11 @@ describe('goal', () => {
     const count = posts(mock).length;
     await sleep(1000);
     assert.equal(posts(mock).length, count, 'continuation ran after completion');
-    await until('the completed sidebar row', () => screen().includes('Goal ─') && screen().includes('Ship the milestone') &&
-      screen().includes('completed'), 10_000);
-    assert.ok(!screen().includes('Goal 1/20'), 'the active pill stayed after completion');
+    await until('the active pill to go', () => !/Goal \d+\/20/.test(screen()), 10_000);
   });
 
   it('reports the goal status on /goal and has no Goal overlay, keybind or palette row', async () => {
-    await until('the completed sidebar', () => screen().includes('Goal ─') && screen().includes('Ship the milestone') &&
-      screen().includes('completed'), 10_000);
+    await until('the completed goal', () => goal()?.status === 'completed', 10_000);
 
     key('C-p');
     await until('the commands', () => screen().includes('Switch Model'));
@@ -329,7 +335,7 @@ describe('goal', () => {
     const before = posts(mock).length;
     await submit('/goal Pausable task');
     await until('the pausable goal to start', () => goal()?.status === 'active' && posts(mock).length > before, 30_000);
-    await until('the active pill', () => /Goal \d+\/20/.test(screen()) && screen().includes('Goal ─'), 10_000);
+    await until('the active pill', () => /Goal \d+\/20/.test(screen()), 10_000);
     await submit('/goal pause');
     await until('the paused state', () => goal()?.status === 'paused' && goal()?.stopReason === 'paused', 10_000);
     await sleep(1800);
@@ -349,7 +355,7 @@ describe('goal', () => {
     assert.equal(cleared.stopReason, 'cleared');
     await sleep(1800);
     assert.equal(posts(mock).length, pausedPosts + 1, 'continuation ran after clear');
-    await until('the sidebar to hide the goal', () => !screen().includes('Goal ─'));
+    await until('the pill to go', () => !/Goal \d+\/20/.test(screen()));
     await submit('/goal');
     await until('the cleared status notice', () => screen().includes('Goal cleared.'), 10_000);
     assert.ok(!screen().includes('esc close'), `a Goal overlay opened\n${screen()}`);
@@ -363,15 +369,14 @@ describe('goal', () => {
     assert.equal(state.stopReason, 'budget');
     assert.ok(state.tokens >= 200000, JSON.stringify(state));
     assert.equal(posts(mock).length, before + 1, 'continuation ran after the budget stop');
-    await until('the budget sidebar row', () => screen().includes('budget-exhausted'), 10_000);
-    assert.ok(!screen().includes('Goal 0/20'), 'the active pill stayed after the budget stop');
+    await until('the pill to go after the budget stop', () => !/Goal \d+\/20/.test(screen()), 10_000);
   });
 
   it('still asks permission for a tool call during a continuation and respects the denial', async () => {
     writeFileSync(permissionsFile(), JSON.stringify({ enabled: true, permission: { write: 'ask' } }));
     await submit('/goal Permission task');
-    await until('the permission dialog', () => screen().includes('Permission Required') &&
-      /Tool\s+write/.test(screen()) && screen().includes('denied-by-goal.txt'), 30_000);
+    await until('the permission prompt', () => screen().includes('Do you want to proceed?') &&
+      screen().includes('╭─ Write file ─') && screen().includes('denied-by-goal.txt'), 30_000);
     key('Escape');
     await until('the blocked goal after denial', () => goal()?.status === 'paused' &&
       goal()?.stopReason === 'blocked', 30_000);
@@ -381,12 +386,10 @@ describe('goal', () => {
       screen());
   });
 
-  it('shows a blocked goal in the sidebar and reports its status at both sizes', async () => {
+  it('reports the status of a blocked goal at both sizes', async () => {
     await submit('/goal Blocked capture');
     await until('the blocked goal', () => goal()?.status === 'paused' && goal()?.stopReason === 'blocked' &&
       goal()?.reason === 'waiting for review', 30_000);
-    await until('the paused sidebar', () => screen().includes('Goal ─') && screen().includes('Blocked capture') &&
-      screen().includes('paused') && screen().includes('blocked'), 10_000);
 
     for (const [w, h] of [[140, 40], [119, 30]]) {
       resize(w, h);
@@ -462,9 +465,8 @@ describe('goal budgets settings', () => {
     await submit('/goal Pausable task');
     await until('the configured goal', () => goal()?.status === 'active' && goal()?.maxTurns === 3 &&
       goal()?.maxTokens === 5000, 30_000);
-    await until('the configured active pill and sidebar', () => /Goal \d+\/3/.test(screen()) &&
-      screen().includes('/5k active') && screen().includes('Goal ─') &&
-      screen().includes('Pausable task'), 10_000);
+    await until('the configured active pill', () => /Goal \d+\/3/.test(screen()) &&
+      screen().includes('/5k'), 10_000);
     await submit('/goal pause');
     await until('the paused configured goal', () => goal()?.status === 'paused', 10_000);
     await submit('/goal');
@@ -520,8 +522,6 @@ describe('goal persistence', () => {
     launch('--continue');
     await until('the reopened goal', () => goal()?.text === 'Reopen task' && goal()?.status === 'paused' &&
       goal()?.stopReason === 'blocked' && goal()?.reason === 'needs the user', 60_000);
-    await until('the reopened sidebar', () => screen().includes('Goal ─') && screen().includes('Reopen task') &&
-      screen().includes('paused'), 30_000);
     await sleep(1000);
     assert.equal(posts(mock).length, postsBefore, 'reopening a paused goal started a run');
 

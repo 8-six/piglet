@@ -1,12 +1,12 @@
-// Pruning e2e: the sidebar line, the Pruning section of the Context overlay, the ctrl+p entries and the Pruning page of
-// /settings, from a live-file fixture.
+// Pruning e2e: the Pruning section of the Context overlay, the ctrl+p entries and the Pruning page of /settings, from a
+// live-file fixture.
 import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, overlayOpen } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -20,7 +20,7 @@ function start(width, height, makeLive) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   writeFileSync(join(dir, 'live.json'), JSON.stringify(makeLive(dir)));
   env.TRUFFLE_LIVE_FILE = join(dir, 'live.json');
@@ -73,15 +73,10 @@ const live = (at) => ({
 describe('pruning (live file fixture)', () => {
   afterEach(stop);
 
-  it('shows a compact line in the sidebar context block', async () => {
-    start(140, 50, live);
-    await until('the prune line', () => screen().includes('Prune saved 2.1k'), 60_000);
-    assert.ok(screen().includes('800 pending') || screen().includes('900 pending'), screen());
-  });
-
   it('opens the context overlay on the Pruning section from ctrl+p', async () => {
     start(140, 50, live);
-    await until('the prune line', () => screen().includes('Prune saved'), 60_000);
+    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await sleep(1500); // the live file is read every 500 ms
     key('C-p');
     await until('the commands', () => screen().includes('Switch Model'));
     type('pruning');
@@ -99,7 +94,8 @@ describe('pruning (live file fixture)', () => {
 
   it('lists the pruned results newest first and restores one with enter', async () => {
     start(140, 50, live);
-    await until('the prune line', () => screen().includes('Prune saved'), 60_000);
+    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await sleep(1500); // the live file is read every 500 ms
     key('C-p');
     await until('the commands', () => screen().includes('Switch Model'));
     type('pruned results');
@@ -117,7 +113,8 @@ describe('pruning (live file fixture)', () => {
 
   it('lists the silent prune actions and runs one without opening anything', async () => {
     start(140, 50, live);
-    await until('the prune line', () => screen().includes('Prune saved'), 60_000);
+    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await sleep(1500); // the live file is read every 500 ms
     key('C-p');
     await until('the commands', () => screen().includes('Switch Model'));
     type('prune');
@@ -127,14 +124,15 @@ describe('pruning (live file fixture)', () => {
     enter();
     await until('the list closes', () => !screen().includes('Prune Now'), 10_000);
     await sleep(800);
-    assert.ok(!screen().includes('╭'), `nothing else opened\n${screen()}`);
+    assert.ok(!overlayOpen(), `nothing else opened\n${screen()}`);
     type('still typing');
     await until('the composer takes text', has('still typing'));
   });
 
   it('draws the Pruning page after Truffle and writes its fields to the file', async () => {
     start(140, 50, live);
-    await until('the prune line', () => screen().includes('Prune saved'), 60_000);
+    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await sleep(1500); // the live file is read every 500 ms
     type('/settings');
     await sleep(400);
     enter();

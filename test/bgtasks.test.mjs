@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, sleep, has, rowOf, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, sleep, has, rowOf, until, goCaches, stop } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -20,7 +20,7 @@ function start(width, height) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -30,7 +30,7 @@ function start(width, height) {
 
 const open = async () => {
   start(160, 45);
-  await until('the editor', () => rows().some((row) => / > Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+  await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
   await sleep(1500);
 };
 
@@ -48,7 +48,7 @@ describe('bash tool and /bg', () => {
   it('runs a foreground command without an exit status line', async () => {
     await open();
     await ask('Run: ext tool bash {"command":"printf hi"}');
-    await until('the card', hasRow(/Bash printf hi · ok in/), 30_000);
+    await until('the card', hasRow(/│ bash {2}\$ printf hi {2}ok in/), 30_000);
     await until('the output', has('ext-tool-done: hi'), 30_000);
     await sleep(500);
     assert.ok(!screen().includes('Exit status'), screen());
@@ -61,7 +61,7 @@ describe('bash tool and /bg', () => {
     await until('the job card', has('Started background job'), 30_000);
     assert.match(screen(), /Started background job \S+/, screen());
     await until('the log path', () => screen().includes('Log:'), 30_000);
-    await until('the agent is free', hasRow(/ > Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
+    await until('the agent is free', hasRow(/│ Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
   });
 
   it('says so when /bg has no foreground command to promote', async () => {
@@ -79,7 +79,7 @@ describe('bash tool and /bg', () => {
     await ask('Run: ext tool bash {"command":"sleep 30","background":true}');
     await until('the job card', hasRow(/Started background job \S+/), 30_000);
     const id = screen().match(/Started background job (\S+?)\.?(?:\s|$)/m)[1];
-    await until('the agent is free', hasRow(/ > Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
+    await until('the agent is free', hasRow(/│ Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
     const before = screen().split(id).length;
     type('/bg stop ');
     await until('the id in the completion', () => screen().split(id).length > before, 30_000);

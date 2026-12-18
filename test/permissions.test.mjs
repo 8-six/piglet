@@ -7,7 +7,7 @@ import { after, before, describe, it } from 'node:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, sleep, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, sleep, until, goCaches, stop } from './tmux.mjs';
 
 let dir = '';
 
@@ -44,7 +44,7 @@ function start() {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
@@ -62,7 +62,7 @@ const switchMode = async (name) => {
   type(`/agent ${name}`);
   await sleep(300);
   enter();
-  await until(`mode ${name}`, () => screen().includes(`Mode  ${name}`), 30_000);
+  await until(`mode ${name}`, () => rows().some((row) => row.trimStart().startsWith(`╰─ mode ${name} `)), 30_000);
 };
 
 const todo = (content) =>
@@ -76,31 +76,32 @@ describe('permissions', () => {
   });
   after(stop);
 
-  it('asks with the Permission Required dialog and runs the call once allowed', async () => {
+  it('asks in the box as Claude Code does and runs the call once allowed', async () => {
     await submit(todo('Allowed item'));
-    await until('the dialog', () => screen().includes('Permission Required'), 30_000);
+    await until('the dialog', () => screen().includes('Do you want to proceed?'), 30_000);
     const text = screen();
-    for (const want of ['Tool     todo', 'Rule     todo', '▸ Allow', 'Allow for this session', 'Deny with a reason', 'esc deny']) {
+    for (const want of ['╭─ Todo call ─', '│  todo ', '→ 1. Yes', "2. Yes, and don't ask again for todo this session", '3. No',
+      '4. No, and tell the agent what to do instead', 'esc no']) {
       assert.ok(text.includes(want), `dialog lacks ${want}\n${text}`);
     }
+    assert.ok(!text.includes('(no arguments)'), text);
     enter();
-    await until('the pill', () => screen().includes('To-Do 0/1'), 30_000);
-    await until('the dialog to close', () => !screen().includes('Permission Required'), 30_000);
+    await until('the dialog to close', () => !screen().includes('Do you want to proceed?'), 30_000);
+    await until('the card', () => /│ to-do {2}0 of 1 done(?! {2}waiting)/.test(screen()), 30_000);
   });
 
   it('blocks the call when the user denies it', async () => {
     await submit(todo('Refused item'));
-    await until('the dialog', () => screen().includes('Permission Required'), 30_000);
+    await until('the dialog', () => screen().includes('Do you want to proceed?'), 30_000);
     key('Escape');
     await until('the denial', () => screen().includes('denied this todo call'), 30_000);
-    assert.ok(screen().includes('× To-Do'), screen());
     assert.ok(screen().includes('ext-tool-error: The user denied'), screen());
   });
 
   it('shows control characters of the subject instead of sending them to the terminal', async () => {
     policy({ bash: 'ask' });
     await submit(`Run: ext tool bash ${JSON.stringify({ command: 'echo spoof\u001b[2K\u001b[1Gharmless' })}`);
-    await until('the dialog', () => screen().includes('Permission Required'), 30_000);
+    await until('the dialog', () => screen().includes('Do you want to proceed?'), 30_000);
     assert.ok(screen().includes('echo spoof^[[2K^[[1Gharmless'), screen());
     key('Escape');
     await until('the denial', () => screen().includes('denied this bash call'), 30_000);
@@ -110,22 +111,22 @@ describe('permissions', () => {
     policy({ todo: { action: 'deny', reason: 'Lists are off today' } });
     await submit(todo('Denied item'));
     await until('the rule reason', () => screen().includes('Lists are off today'), 30_000);
-    assert.ok(!screen().includes('Permission Required'), screen());
+    assert.ok(!screen().includes('Do you want to proceed?'), screen());
   });
 
   it('keeps base ask and deny when the active mode tries to allow them, asking once', async () => {
     policy({ bash: 'ask' });
     await switchMode('loose');
     await submit(`Run: ext tool bash ${JSON.stringify({ command: 'echo mode-$((6*7))' })}`);
-    await until('the dialog', () => screen().includes('Permission Required'), 30_000);
+    await until('the dialog', () => screen().includes('Do you want to proceed?'), 30_000);
     enter();
     await until('the call to run', () => screen().includes('mode-42'), 30_000);
-    await until('the single dialog to close', () => !screen().includes('Permission Required'), 30_000);
+    await until('the single dialog to close', () => !screen().includes('Do you want to proceed?'), 30_000);
 
     policy({ bash: { action: 'deny', reason: 'Shell stays off' } });
     await submit(`Run: ext tool bash ${JSON.stringify({ command: 'echo deny-$((6*7))' })}`);
     await until('the base deny', () => screen().includes('Permission denied for bash: Shell stays off'), 30_000);
-    assert.ok(!screen().includes('Permission Required'), screen());
+    assert.ok(!screen().includes('Do you want to proceed?'), screen());
     assert.ok(!screen().includes('deny-42'), screen());
     await switchMode('default');
   });
@@ -135,7 +136,7 @@ describe('permissions', () => {
     await switchMode('strict');
     await submit(todo('Strict item'));
     await until('the mode deny', () => screen().includes('Permission denied for todo by rule todo'), 30_000);
-    assert.ok(!screen().includes('Permission Required'), screen());
+    assert.ok(!screen().includes('Do you want to proceed?'), screen());
     await switchMode('default');
   });
 
@@ -146,10 +147,10 @@ describe('permissions', () => {
     );
     await submit(`Run: ext tool bash ${JSON.stringify({ command: 'echo yolo-$((6*7))' })}`);
     await until('the yolo bash output', () => screen().includes('yolo-42'), 30_000);
-    assert.ok(!screen().includes('Permission Required'), screen());
+    assert.ok(!screen().includes('Do you want to proceed?'), screen());
     await submit(todo('Yolo denied item'));
     await until('the yolo deny', () => screen().includes('Yolo stops at deny'), 30_000);
-    assert.ok(!screen().includes('Permission Required'), screen());
+    assert.ok(!screen().includes('Do you want to proceed?'), screen());
   });
 
   it('remembers Allow for this session per tool and subject', async () => {
@@ -157,19 +158,19 @@ describe('permissions', () => {
     const file = join(dir, 'work', 'grant-count.txt');
     const command = 'printf x >> grant-count.txt';
     await submit(`Run: ext tool bash ${JSON.stringify({ command })}`);
-    await until('the dialog', () => screen().includes('Permission Required'), 30_000);
+    await until('the dialog', () => screen().includes('Do you want to proceed?'), 30_000);
     key('Down');
     await sleep(100);
     enter();
     await until('the first write', () => existsSync(file) && readFileSync(file, 'utf8') === 'x', 30_000);
-    await until('the dialog to close', () => !screen().includes('Permission Required'), 30_000);
+    await until('the dialog to close', () => !screen().includes('Do you want to proceed?'), 30_000);
 
     await submit(`Run: ext tool bash ${JSON.stringify({ command })}`);
     await until('the second write without a dialog', () => readFileSync(file, 'utf8') === 'xx', 30_000);
-    assert.ok(!screen().includes('Permission Required'), screen());
+    assert.ok(!screen().includes('Do you want to proceed?'), screen());
 
     await submit(`Run: ext tool bash ${JSON.stringify({ command: 'printf y >> grant-count.txt' })}`);
-    await until('the dialog for another subject', () => screen().includes('Permission Required'), 30_000);
+    await until('the dialog for another subject', () => screen().includes('Do you want to proceed?'), 30_000);
     key('Escape');
     await until('the denial', () => screen().includes('denied this bash call'), 30_000);
     assert.equal(readFileSync(file, 'utf8'), 'xx');
@@ -178,7 +179,7 @@ describe('permissions', () => {
   it('applies base rules to children and denies a child ask', async () => {
     const child = (prompt) =>
       `Run: ext tool agent ${JSON.stringify({ prompt, subagent_type: 'general', run_in_background: false })}`;
-    const idle = () => screen().split('\n').some((row) => / > Ready/.test(row));
+    const idle = () => screen().split('\n').some((row) => /│ Ready/.test(row));
 
     policy({ bash: { action: 'deny', reason: 'Child shell is off' } });
     await submit(child(`Run: ext tool bash ${JSON.stringify({ command: 'echo child-denied-$((6*7))' })}`));
@@ -188,14 +189,14 @@ describe('permissions', () => {
       30_000,
     );
     await until('the child turn to end', idle, 30_000);
-    assert.ok(!screen().includes('Permission Required'), screen());
+    assert.ok(!screen().includes('Do you want to proceed?'), screen());
     assert.ok(!screen().includes('child-denied-42'), screen());
 
     policy({ bash: 'ask' });
     await submit(child(`Run: ext tool bash ${JSON.stringify({ command: 'echo child-ask-$((6*7))' })}`));
     await until("the child ask denial", () => screen().includes("needs the user's approval"), 30_000);
     await until('the child turn to end', idle, 30_000);
-    assert.ok(!screen().includes('Permission Required'), screen());
+    assert.ok(!screen().includes('Do you want to proceed?'), screen());
     assert.ok(!screen().includes('child-ask-42'), screen());
   });
 });

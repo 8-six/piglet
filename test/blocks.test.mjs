@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, classicLook, stop } from './tmux.mjs';
+import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, overlayOpen } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -31,7 +31,7 @@ function start(width, height, { settings, live, thinking, history } = {}) {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), PIG_TEST_FAUX: '1', PIG_TEST_FAUX_SCENARIO: 'parity-basic',
     TERM: 'xterm-256color', COLORTERM: 'truecolor', PATH: `${dirname(process.execPath)}:${process.env.PATH}`,
-    ...goCaches(), ...classicLook(),
+    ...goCaches(),
   };
   let resume = '';
   if (history) {
@@ -99,8 +99,8 @@ describe('image blocks in the composer', () => {
     type(`look ${imagePath}`);
     await sleep(200);
     enter();
-    await until('the sent chip', () => rows().some((row) => row.includes('│ look') && row.includes('▣ image #1')), 30_000);
-    assert.ok(!rows().some((row) => row.includes('│ look') && row.includes('pi-clipboard')), screen());
+    await until('the sent chip', () => rows().some((row) => row.includes('› look') && row.includes('▣ image #1')), 30_000);
+    assert.ok(!rows().some((row) => row.includes('› look') && row.includes('pi-clipboard')), screen());
     stop();
     await open({ settings: { imageBlocks: false } });
     type(`see ${imagePath}`);
@@ -112,30 +112,22 @@ describe('image blocks in the composer', () => {
 describe('tool blocks', () => {
   afterEach(stop);
 
-  it('keeps the old look with toolBlocks full', async () => {
+  it('shows the lines of a read without a click with toolBlocks full', async () => {
     await open({ settings: { toolBlocks: 'full' } });
-    type('Run: bash long output');
+    writeFileSync(join(dir, 'work', 'parity-read-target.txt'), 'alpha\nbeta\ngamma\n');
+    type('Run: read parity-read-target.txt');
     await sleep(150);
     enter();
-    await until('the hint', has('… 20 more lines · space to expand'), 30_000);
-    assert.ok(!screen().includes(' · ok in'), screen());
+    await until('the read row', () => /│ read {2}parity-read-target\.txt/.test(screen()), 30_000);
+    await until('the lines', () => /1 {2}alpha/.test(screen()) && /3 {2}gamma/.test(screen()), 10_000);
   });
 
-  it('renders nested tool arguments as a tree in full mode', async () => {
-    await open({ settings: { toolBlocks: 'full' } });
-    type('Run: ext tool ask {"questions":[{"question":" ","header":"Tree"}]}');
-    await sleep(150);
-    enter();
-    await until('the argument tree', () => screen().includes('└─ questions') && screen().includes('header: Tree'), 30_000);
-    assert.match(screen(), /[├└]─ header: Tree/);
-  });
-
-  it('titles agent tool calls Agent', async () => {
-    await open({ settings: { toolBlocks: 'full' } });
+  it('names a failed agent call and its subject on the rail', async () => {
+    await open();
     type('Run: ext tool agent {"action":"status","id":"missing"}');
     await sleep(150);
     enter();
-    await until('the agent card', () => rows().some((row) => /× Agent\b/.test(row)), 30_000);
+    await until('the agent card', () => rows().some((row) => /│ agent {2}status missing {2}failed/.test(row)), 30_000);
   });
 
   it('steps the settings rows of both blocks and writes the file', async () => {
@@ -179,14 +171,15 @@ describe('model overlay', () => {
   };
 
   for (const [level, label] of [['medium', 'Medium'], ['off', 'Thinking Off']]) {
-    it(`shows ${label} in the help row`, async () => {
+    it(`shows ${label} on the box`, async () => {
       await open({ thinking: level });
-      await until(`the ${label} label`, () => rows().some((row) => row.includes('ctrl+p commands') && row.includes(label)));
-      assert.ok(rows().some((row) => row.includes('Test Faux') && row.includes(label)), screen());
+      const foot = () => rows().findLast((row) => row.trimStart().startsWith('╰─')) ?? '';
+      await until(`the ${label} label`, () => foot().includes(label));
+      assert.ok(foot().includes('faux-1'), screen());
     });
   }
 
-  it('opens from the model in the help row, filters, marks the current model and closes on esc', async () => {
+  it('opens from the model on the box, filters, marks the current model and closes on esc', async () => {
     await open({ live: models });
     click('faux-1');
     await until('the overlay', has('Select model'));
@@ -200,7 +193,7 @@ describe('model overlay', () => {
 
   it('opens the same overlay from ctrl+l as from a click on the model', async () => {
     await open({ live: models });
-    await until('the model in the help row', has('faux-1'));
+    await until('the model on the box', has('faux-1'));
     await sleep(1500); // the live file with the model list is read every 500 ms
     key('C-l');
     await until('the overlay', has('Select model'));
@@ -217,7 +210,7 @@ describe('model overlay', () => {
     key('Enter');
     await until('the overlay closes', () => !screen().includes('Select model'), 10_000);
     await sleep(800);
-    assert.ok(!screen().includes('╭'), `nothing else opened\n${screen()}`);
+    assert.ok(!overlayOpen(), `nothing else opened\n${screen()}`);
     type('still typing');
     await until('the composer takes text', has('still typing'));
   });

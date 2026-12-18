@@ -47,10 +47,10 @@ export async function until(what, ready, ms = 20_000) {
   }
 }
 
-// classicLook pins the look these tests were written for, Truffle's earlier look with the sidebar; TRUFFLE_STYLE in
-// the environment overrides it. look.test.mjs covers the default look.
-export function classicLook() {
-  return { TRUFFLE_STYLE: process.env.TRUFFLE_STYLE ?? 'classic' };
+// overlayOpen reports whether an overlay or dialog is drawn: a frame with a title on its top border. The box around the
+// composer has none.
+export function overlayOpen() {
+  return rows().some((row) => /╭─ \S/.test(row));
 }
 
 // goCaches keeps Go's caches of the host, so an extension built in the pane does not rebuild the world.
@@ -122,7 +122,7 @@ export async function startMock({
   const env = {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), TERM: 'xterm-256color', COLORTERM: 'truecolor',
-    PATH: `${dirname(process.execPath)}:${process.env.PATH}`, ...goCaches(), ...classicLook(), TRUFFLE_LAYOUT: process.env.TRUFFLE_LAYOUT ?? '',
+    PATH: `${dirname(process.execPath)}:${process.env.PATH}`, ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
