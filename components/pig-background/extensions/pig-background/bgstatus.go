@@ -8,17 +8,18 @@ import (
 	"strings"
 	"sync"
 
-	sdk "github.com/Pi-in-Go/PiG/extensions/sdk"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/truffle/extensions/pig-background/internal/jobs"
 )
 
 const statusKey = "pig-background"
 
+// The jobs of the one running extension, shared by its tool and its session hooks.
 var (
-	jobsMu   sync.Mutex
-	commands = map[*jobs.Job]string{}
-	registry *jobs.Registry
+	jobsMu   sync.Mutex               //nolint:gochecknoglobals // guards commands and registry
+	commands = map[*jobs.Job]string{} //nolint:gochecknoglobals // the command each job runs
+	registry *jobs.Registry           //nolint:gochecknoglobals // the session's registry, set on session start
 )
 
 // remember keeps the command a job runs, for the status line.

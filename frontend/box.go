@@ -5,9 +5,8 @@ package frontend
 // glyphs kept). A prototype, not part of the shipped frontend.
 
 import (
-	"time"
-
 	"strings"
+	"time"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
@@ -21,8 +20,9 @@ import (
 // centredMax is the widest the centred column grows.
 const centredMax = 112
 
-func init() { //nolint:gochecknoinits // prototype switch
-	if layoutVariant == "box" || layoutVariant == "boxc" {
+//nolint:gochecknoinits // prototype switch
+func init() {
+	if layoutVariant == variantBox || layoutVariant == variantBoxC {
 		editor.Bare = true
 		editor.PromptWidth = 0
 	}
@@ -31,7 +31,7 @@ func init() { //nolint:gochecknoinits // prototype switch
 // mixLayout reports whether a layout of the mixed look is on.
 func mixLayout() bool {
 	switch layoutVariant {
-	case "mix", "box", "boxc", "open":
+	case variantMix, variantBox, variantBoxC, variantOpen:
 		return true
 	default:
 		return false
@@ -44,7 +44,7 @@ func centre(r layout.Rect) layout.Rect {
 		return r
 	}
 
-	return layout.Rect{X: r.X + (r.W-centredMax)/2, Y: r.Y, W: centredMax, H: r.H} //nolint:mnd // half each side
+	return layout.Rect{X: r.X + (r.W-centredMax)/2, Y: r.Y, W: centredMax, H: r.H}
 }
 
 // boxGeometry places the strip, the box or the rule, and the composer inside the editor area.
@@ -52,7 +52,7 @@ func (s *session) boxGeometry(geo layout.Geometry, foot fe.Footer) (layout.Geome
 	e := geo.Editor
 	e = layout.Rect{X: e.X, Y: e.Y + 1, W: e.W, H: e.H - 1}
 
-	if layoutVariant == "boxc" {
+	if layoutVariant == variantBoxC {
 		geo.Chat = centre(geo.Chat)
 		e = centre(e)
 	}
@@ -60,13 +60,15 @@ func (s *session) boxGeometry(geo layout.Geometry, foot fe.Footer) (layout.Geome
 	v := variantGeo{area: e, frame: true}
 
 	switch layoutVariant {
-	case "box":
+	case variantBox:
 		v.composer = layout.Rect{X: e.X + 2, Y: e.Y + 1, W: e.W - 4, H: e.H - 2} //nolint:mnd // "│ " and the borders
-		s.bgJobs(foot, time.Now())                                               // a job's time counts from when it first shows, card open or not
+		// A job's time counts from when it first shows, card open or not.
+		s.bgJobs(foot, time.Now())
+
 		if s.workOpen {
 			v.card = s.workCard(foot, v.composer.W-1) // right-aligned figures end under the border's labels
 		}
-	case "boxc":
+	case variantBoxC:
 		v.activity = s.mixStrip(foot, e.W-2) //nolint:mnd // lined up with the box's text
 		top := e.Y + len(v.activity) + 1
 		v.composer = layout.Rect{X: e.X + 2, Y: top, W: e.W - 4, H: e.Bottom() - 1 - top} //nolint:mnd // "│ "
@@ -81,7 +83,6 @@ func (s *session) boxGeometry(geo layout.Geometry, foot fe.Footer) (layout.Geome
 
 // putBox draws the strip, then the box's borders or the open layout's rule.
 func (s *session) putBox(v variantGeo, foot fe.Footer, put func(layout.Rect, []string, bool)) {
-
 	if !v.frame { // a docked dialog has the editor's place
 		return
 	}
@@ -95,7 +96,7 @@ func (s *session) putBox(v variantGeo, foot fe.Footer, put func(layout.Rect, []s
 	title := s.boxTitle(foot)
 
 	switch layoutVariant {
-	case "box":
+	case variantBox:
 		chips := workChips(s.live.view(), foot, false)
 		if ansi.StringWidth(workChipText(chips)) > (e.W-6)/2 { //nolint:mnd // half the border, past the corners
 			chips = workChips(s.live.view(), foot, true)
@@ -107,7 +108,7 @@ func (s *session) putBox(v variantGeo, foot fe.Footer, put func(layout.Rect, []s
 		put(layout.Rect{X: e.X, Y: e.Bottom() - 1, W: e.W, H: 1},
 			[]string{boxBorder(p, e.W, "╰", "╯", title.mode, title.model)}, false)
 		s.hotBoxModel(foot, title.model, e, e.Bottom()-1)
-	case "boxc":
+	case variantBoxC:
 		if n > 0 {
 			put(layout.Rect{X: e.X + 2, Y: e.Y, W: e.W - 2, H: n}, v.activity, false) //nolint:mnd // under the box's text
 		}

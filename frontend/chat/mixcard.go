@@ -38,6 +38,7 @@ func (c *Chat) mixState(card fe.ToolCard) cardState {
 		return stateDenied
 	}
 
+	//exhaustive:ignore // a status maps to a few of the colours
 	switch style.Status(c.mixCardStatus(card)).Token {
 	case style.Success:
 		return stateDone
@@ -52,6 +53,7 @@ func (c *Chat) mixState(card fe.ToolCard) cardState {
 
 // stateWord is the word a card's header ends with, and its colour; "" for a call that worked, which needs none.
 func (c *Chat) stateWord(card fe.ToolCard, state cardState) (word string, token style.Token) {
+	//exhaustive:ignore // a call that worked needs no word
 	switch state {
 	case stateRunning:
 		return "running", style.Accent
@@ -63,9 +65,10 @@ func (c *Chat) stateWord(card fe.ToolCard, state cardState) (word string, token 
 		return "failed", style.Error
 	case stateWarned:
 		return c.mixCardStatus(card), style.Warning
-	default:
-		return "", style.TextMuted
+	default: // a call that worked needs no word
 	}
+
+	return "", style.TextMuted
 }
 
 // cardFrame lays a card's rows out in its design.
@@ -88,12 +91,13 @@ func (f cardFrame) inner() int {
 // bg is the panel's background: Pi's tool backgrounds by status, or the pending one for every card.
 func (f cardFrame) bg() style.Token {
 	if f.design == style.CardsPi {
+		//exhaustive:ignore // the rest stay on the pending background
 		switch f.state {
 		case stateDone:
 			return style.ToolSuccessBg
 		case stateFailed, stateDenied:
 			return style.ToolErrorBg
-		default:
+		default: // the rest stay on the pending background
 		}
 	}
 
@@ -102,6 +106,7 @@ func (f cardFrame) bg() style.Token {
 
 // rail is the rail's colour: the status of the call.
 func (f cardFrame) rail() style.Token {
+	//exhaustive:ignore // a running call takes the accent
 	switch f.state {
 	case stateDone:
 		return style.Success
@@ -109,9 +114,10 @@ func (f cardFrame) rail() style.Token {
 		return style.Error
 	case stateWaiting, stateWarned:
 		return style.Warning
-	default:
-		return style.Accent
+	default: // running
 	}
+
+	return style.Accent
 }
 
 // edge is what comes before a row's content: the margin on the panel, or the rail.

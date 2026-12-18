@@ -47,6 +47,7 @@ func (r diffRow) paint(p style.Palette, design string, panel style.Token, width 
 
 	zen := design == style.CardsZen
 
+	//exhaustive:ignore // context rows are drawn after the switch
 	switch r.kind {
 	case diffRemoved:
 		if zen {
@@ -76,13 +77,14 @@ func (r diffRow) paint(p style.Palette, design string, panel style.Token, width 
 		}
 
 		return row
-	default:
-		if zen {
-			return p.Panel(panel, " "+p.Fg(style.TextSubtle, num+" ")+p.Fg(style.DiffContext, r.text), width)
-		}
-
-		return p.Fg(style.TextSubtle, num+"   ") + p.Fg(style.DiffContext, r.text)
+	default: // context
 	}
+
+	if zen {
+		return p.Panel(panel, " "+p.Fg(style.TextSubtle, num+" ")+p.Fg(style.DiffContext, r.text), width)
+	}
+
+	return p.Fg(style.TextSubtle, num+"   ") + p.Fg(style.DiffContext, r.text)
 }
 
 // mixDiff is the rows of a finished edit's diff, cut to the card's row limit until it is expanded; nil for a card with
@@ -111,7 +113,7 @@ func (c *Chat) mixDiff(id string, card fe.ToolCard, width int, _ painter) []diff
 		return rows
 	}
 
-	keep := 2 * limit(c.toolRows) // a diff is the point of an edit: it gets twice an output's rows
+	keep := 2 * limit(c.toolRows) //nolint:mnd // a diff is the point of an edit: it gets twice an output's rows
 	if len(rows) <= keep {
 		return rows
 	}
@@ -121,6 +123,8 @@ func (c *Chat) mixDiff(id string, card fe.ToolCard, width int, _ painter) []diff
 
 // parsePatch reads a unified diff into rows: each hunk's lines numbered in the new file, a removed line in the old
 // one, and a gap row between hunks. File headers are skipped.
+//
+//nolint:cyclop // a unified diff reader, one branch per line kind
 func parsePatch(text string) []diffRow {
 	var (
 		rows       []diffRow

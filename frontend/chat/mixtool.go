@@ -70,7 +70,9 @@ func (c *Chat) mixTool(id string, card fe.ToolCard, width int) []string {
 const previewRows = 5
 
 // pathTools name a file or folder after their name, which the header paints as a link.
-var pathTools = map[string]bool{toolRead: true, toolEdit: true, toolWrite: true, "ls": true} //nolint:gochecknoglobals // a set
+var pathTools = map[string]bool{ //nolint:gochecknoglobals // a set
+	toolRead: true, toolEdit: true, toolWrite: true, "ls": true,
+}
 
 // mixHeader is "edit  frontend/chat/chat.go +4 -1  running": the tool's name in lower case, what it acted on, the size
 // of its change, the muted detail and, in words, how it went when it did not simply work.
@@ -90,6 +92,7 @@ func (c *Chat) mixHeader(card fe.ToolCard, width int, fg painter, state cardStat
 		word = ""
 	case detail != "":
 		tail += "  " + fg(style.TextMuted, detail)
+	default:
 	}
 
 	if word != "" {
@@ -112,6 +115,8 @@ func (c *Chat) mixHeader(card fe.ToolCard, width int, fg painter, state cardStat
 }
 
 // mixTarget is what the header names after the tool, painted, and the muted detail at its end.
+//
+//nolint:cyclop,gocognit // one branch per case it draws
 func mixTarget(card fe.ToolCard) (target, detail string) {
 	sum := summarize(card)
 	args := card.Arguments
@@ -136,15 +141,15 @@ func mixTarget(card fe.ToolCard) (target, detail string) {
 		done := 0
 
 		for _, raw := range todos {
-			if fields, _ := raw.(map[string]any); fields["status"] == "completed" {
+			if fields, _ := raw.(map[string]any); fields["status"] == todoCompleted {
 				done++
 			}
 		}
 
 		return strconv.Itoa(done) + " of " + strconv.Itoa(len(todos)) + " done", ""
-	case card.Name == "ask" && (card.Status == fe.ToolPending || card.Status == fe.ToolRunning):
+	case card.Name == toolAsk && (card.Status == fe.ToolPending || card.Status == fe.ToolRunning):
 		return "waiting for your answer", ""
-	case card.Name == "ask":
+	case card.Name == toolAsk:
 		if qs, _ := args["questions"].([]any); len(qs) == 1 {
 			fields, _ := qs[0].(map[string]any)
 
@@ -152,7 +157,7 @@ func mixTarget(card fe.ToolCard) (target, detail string) {
 		} else if len(qs) > 1 {
 			return plural(len(qs), "question", "questions"), ""
 		}
-	case card.Name == toolBash && args["background"] == true:
+	case card.Name == toolBash && args["background"] == true: //nolint:revive // the argument may be absent or not a bool
 		return "$ " + sum.target, "background"
 	case card.Name == toolBash:
 		return "$ " + sum.target, sum.detail
@@ -164,6 +169,8 @@ func mixTarget(card fe.ToolCard) (target, detail string) {
 
 // mixBody is the card's body for the tool: a to-do list, the answer to a question, a subagent or background job that
 // started, or the output, cut to the row limit until the card is opened.
+//
+//nolint:funlen,cyclop,gocognit // one branch per case it draws
 func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []string {
 	p := c.palette
 	output := strings.TrimSpace(ansi.Strip(card.Output))
@@ -179,9 +186,9 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 	switch {
 	case card.Name == toolTodo:
 		return c.mixTodos(card)
-	case card.Name == "ask" && card.Status == fe.ToolDone:
+	case card.Name == toolAsk && card.Status == fe.ToolDone:
 		return c.mixAnswers(card, width)
-	case card.Name == "ask":
+	case card.Name == toolAsk:
 		return nil // the dialog is open below; the card only names the question
 	}
 
@@ -216,6 +223,7 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 	}
 
 	hidden := 0
+
 	if !full {
 		rows := limit(c.toolRows)
 		if card.Name == toolBash || card.Name == toolRead { // a preview: Claude Code keeps output short until opened
@@ -241,8 +249,8 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 	return rows
 }
 
-// mixTodos is the to-do list the call wrote, one row each behind a Markdown task box: done ones struck and muted, the one
-// in progress in its active form behind "[~]".
+// mixTodos is the to-do list the call wrote, one row each behind a Markdown task box: done ones struck and muted,
+// the one in progress in its active form behind "[~]".
 func (c *Chat) mixTodos(card fe.ToolCard) []string {
 	p := c.palette
 	todos, _ := card.Arguments["todos"].([]any)
@@ -253,7 +261,7 @@ func (c *Chat) mixTodos(card fe.ToolCard) []string {
 		text := scalar(fields["content"])
 
 		switch scalar(fields["status"]) {
-		case "completed":
+		case todoCompleted:
 			rows = append(rows, p.Fg(style.TextSubtle, "[x] ")+style.Struck(p.Fg(style.TextSubtle, text)))
 		case "in_progress":
 			rows = append(rows, p.Fg(style.Accent, "[~] ")+p.Bold(style.Text, cmp.Or(scalar(fields["activeForm"]), text)))
@@ -373,7 +381,7 @@ func trimExitLine(body []string) []string {
 
 // waits reports whether the card is the running call a permission prompt asks about.
 func (c *Chat) waits(card fe.ToolCard) bool {
-	return c.waitingFor != "" && card.Name == c.waitingFor && (card.Status == fe.ToolPending || card.Status == fe.ToolRunning)
+	return c.waitingFor != "" && card.Name == c.waitingFor && running(card)
 }
 
 // deniedPrefix starts the result pig-agents' permission gate gives the model for a call the user denied.
@@ -387,6 +395,7 @@ func deniedReason(card fe.ToolCard) (reason string, denied bool) {
 	}
 
 	output := strings.TrimSpace(ansi.Strip(card.Output))
+
 	rest, ok := strings.CutPrefix(output, deniedPrefix+card.Name+" call")
 	if !ok {
 		return "", false

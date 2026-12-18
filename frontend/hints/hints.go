@@ -102,7 +102,9 @@ func styles(palette style.Palette) help.Styles {
 
 // Fit selects the leading items that fit in width cells with ` • ` separators. When keepEsc is true and an `esc`
 // binding was dropped it is moved to the front and the selection is recomputed, so close/back stays visible.
-func Fit(items []Item, width int, keepEsc bool) []Item { //nolint:revive // keepEsc preserves the close key
+//
+//nolint:revive // keepEsc preserves the close key
+func Fit(items []Item, width int, keepEsc bool) []Item {
 	sep := ansi.StringWidth(" " + style.Bullet + " ")
 	chosen := selectItems(items, width, sep)
 

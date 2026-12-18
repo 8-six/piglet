@@ -48,6 +48,8 @@ type bgJob struct {
 
 // workChips are the counts on the border: "2 subagents running", "1 bg job", "1/4 to-dos", or the short forms for a
 // narrow box.
+//
+//nolint:revive // the long or the short forms
 func workChips(live sidebar.Live, foot fe.Footer, short bool) []workChip {
 	var chips []workChip
 
@@ -149,12 +151,15 @@ func (s *session) workCounts(chips []workChip, e layout.Rect) string {
 
 	toggle := hotID(kindWork, workTarget)
 	s.hot.Add(hotTarget{ID: toggle, Row: e.Y, From: x, To: x + 1})
-	out := s.hot.Paint(p, toggle, style.TextMuted, glyph) + " "
+
+	var out strings.Builder
+
+	_, _ = out.WriteString(s.hot.Paint(p, toggle, style.TextMuted, glyph) + " ")
 	x += ansi.StringWidth(glyph) + 1
 
 	for i, c := range chips {
 		if i > 0 {
-			out += p.Fg(style.FgMoreSubtle, sep)
+			_, _ = out.WriteString(p.Fg(style.FgMoreSubtle, sep))
 			x += ansi.StringWidth(sep)
 		}
 
@@ -163,21 +168,21 @@ func (s *session) workCounts(chips []workChip, e layout.Rect) string {
 		s.hot.Add(hotTarget{ID: id, Row: e.Y, From: x, To: x + w})
 
 		if c.page == open {
-			out += style.Strong(s.hot.Paint(p, id, style.Accent, c.text))
+			_, _ = out.WriteString(style.Strong(s.hot.Paint(p, id, style.Accent, c.text)))
 		} else {
-			out += s.hot.Paint(p, id, style.TextMuted, c.text)
+			_, _ = out.WriteString(s.hot.Paint(p, id, style.TextMuted, c.text))
 		}
 
 		x += w
 	}
 
-	return out
+	return out.String()
 }
 
 // workClick acts on a click on the border: the ▸ toggles the card, a count opens its page or, when that page is the
 // one showing, closes the card.
 func (s *session) workClick(name string) {
-	if layoutVariant != "box" {
+	if layoutVariant != variantBox {
 		return
 	}
 
@@ -203,7 +208,7 @@ func (s *session) openPage(name string) {
 
 // toggleWork shows the card on the page last open, or the composer again.
 func (s *session) toggleWork() {
-	if layoutVariant != "box" {
+	if layoutVariant != variantBox {
 		return
 	}
 
@@ -251,8 +256,10 @@ func (s *session) pageItems() int {
 // workKey takes alt+w or ctrl+shift+w, which toggle the card, and the card's own keys while it shows: up and down move
 // the cursor, enter opens the item's details, left, right and tab turn the page, and esc goes back from the details or
 // closes the card. Any other key closes the card and goes on to the composer.
+//
+//nolint:cyclop // one branch per key of the work pages
 func (s *session) workKey(input string) bool {
-	if layoutVariant != "box" {
+	if layoutVariant != variantBox {
 		return false
 	}
 
@@ -305,11 +312,11 @@ func (s *session) workHints() []dialog.Hint {
 
 	switch {
 	case s.workDetail:
-		hints = []dialog.Hint{turn, {Key: "esc", Desc: "back"}}
+		hints = []dialog.Hint{turn, {Key: keyEsc, Desc: "back"}}
 	case s.page() == pageTodos:
-		hints = []dialog.Hint{turn, {Key: "esc", Desc: "close"}}
+		hints = []dialog.Hint{turn, {Key: keyEsc, Desc: "close"}}
 	default:
-		hints = []dialog.Hint{{Key: "↑↓", Desc: "select"}, {Key: "enter", Desc: "view"}, turn, {Key: "esc", Desc: "close"}}
+		hints = []dialog.Hint{{Key: "↑↓", Desc: "select"}, {Key: "enter", Desc: "view"}, turn, {Key: keyEsc, Desc: "close"}}
 	}
 
 	out := hints[:0]
@@ -411,7 +418,7 @@ func (s *session) pageHead(title, sub string, width int) []string {
 // rows, scrolled to keep the cursor in view, with a dim "↑ 2 more" or "↓ 3 more" where rows are hidden.
 func (s *session) pickRows(rows []string, plain []string, sel, width int) []string {
 	p := s.palette
-	from := max(0, min(sel-workListRows/2, len(rows)-workListRows)) //nolint:mnd // the cursor in the middle
+	from := max(0, min(sel-workListRows/2, len(rows)-workListRows))
 	to := min(len(rows), from+workListRows)
 	out := make([]string, 0, to-from+2) //nolint:mnd // the two "more" rows
 
@@ -510,9 +517,9 @@ func (s *session) todoPage(tasks []sidebar.Task, width int) []string {
 		text := p.Fg(style.Text, t.Content)
 
 		switch t.Status {
-		case "completed", "done":
+		case todoCompleted, todoDone:
 			text = style.Struck(p.Fg(style.TextMuted, t.Content))
-		case "in_progress":
+		case todoInProgress:
 			text = p.Bold(style.Text, cmp.Or(t.ActiveForm, t.Content))
 		default:
 		}
@@ -545,7 +552,7 @@ func (s *session) agentDetails(r agents.Run, now time.Time, width int) []string 
 
 	if r.Model != "" {
 		model := r.Model
-		if r.Thinking != "" && r.Thinking != "off" {
+		if r.Thinking != "" && r.Thinking != thinkingOff {
 			model += " · " + r.Thinking
 		}
 
@@ -603,7 +610,8 @@ func (s *session) jobDetails(j bgJob, now time.Time, width int) []string {
 
 // wrapped is text wrapped to width in the token, at most promptRows rows, the last cut with an ellipsis.
 func (s *session) wrapped(text string, token style.Token, width int) []string {
-	lines := strings.Split(ansi.Wrap(strings.Join(strings.Fields(text), " "), max(1, width-2), " "), "\n") //nolint:mnd // indent
+	room := max(1, width-2) //nolint:mnd // indent
+	lines := strings.Split(ansi.Wrap(strings.Join(strings.Fields(text), " "), room, " "), "\n")
 
 	cut := len(lines) > promptRows
 	if cut {

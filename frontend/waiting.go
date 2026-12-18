@@ -1,8 +1,9 @@
 package frontend
 
 // The question the agent waits on, in the composer's place: in the box layout pig-agents' permission prompt and the
-// reason it asks for after "No, and tell the agent what to do instead" take the composer's place as the ask dialog does,
-// so the chat above stays in view while the user answers. Pickers (commands, model, keys) still float over the chat.
+// reason it asks for after "No, and tell the agent what to do instead" take the composer's place as the ask dialog
+// does, so the chat above stays in view while the user answers. Pickers (commands, model, keys) still float over the
+// chat.
 
 import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
@@ -13,7 +14,7 @@ import (
 )
 
 // waitsInBox reports whether the layout draws a question the agent waits on in the composer's place.
-func waitsInBox() bool { return layoutVariant == "box" && style.Mix }
+func waitsInBox() bool { return layoutVariant == variantBox && style.Mix }
 
 // waitingEntry is the dock's permission selector, when the box layout draws it in the composer's place.
 func (s *session) waitingEntry() (string, fe.Selector, bool) {
@@ -121,9 +122,10 @@ func (s *session) waitingBlock(w dialog.Waiting, width int) dialog.Block {
 	lines = append(lines, row(""), boxBorder(p, width, "╰", "╯", title.mode, title.model))
 
 	block := dialog.Block{Lines: lines, Docked: true}
+
 	if w.List != nil {
 		hit := *w.List
-		hit.Top += 2 //nolint:mnd // the top border and the blank row under it
+		hit.Top += 2
 		block.List = &hit
 	}
 

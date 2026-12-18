@@ -139,7 +139,9 @@ func piMarkdown(cfg *gansi.StyleConfig, palette Palette, fg func(Token) gansi.St
 	cfg.Item = gansi.StylePrimitive{BlockPrefix: palette.Fg(MdListBullet, "-") + " "}
 	cfg.Enumeration = gansi.StylePrimitive{BlockPrefix: ". "}
 	cfg.Task = gansi.StyleTask{
-		StylePrimitive: bullet, Ticked: palette.Fg(MdListBullet, "[x]") + " ", Unticked: palette.Fg(MdListBullet, "[ ]") + " ",
+		StylePrimitive: bullet,
+		Ticked:         palette.Fg(MdListBullet, "[x]") + " ",
+		Unticked:       palette.Fg(MdListBullet, "[ ]") + " ",
 	}
 	rule := func(s string) *string { return new(palette.Fg(MdHr, s)) }
 	cfg.Table.ColumnSeparator = rule(FrameVertical)
@@ -827,7 +829,8 @@ const (
 	DiffRemoved Token = "diffRemoved"
 	DiffContext Token = "diffContext"
 
-	// Pi's own roles, used as Pi uses them in the mixed look: the tool cards' backgrounds and text, and Markdown.
+	// ToolPendingBg and the tokens after it are Pi's own roles, used as Pi uses them in the mixed look: the tool cards'
+	// backgrounds and text, and Markdown.
 	ToolPendingBg     Token = "toolPendingBg"
 	ToolSuccessBg     Token = "toolSuccessBg"
 	ToolErrorBg       Token = "toolErrorBg"

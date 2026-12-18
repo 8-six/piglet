@@ -1153,10 +1153,10 @@ func WordEnd(text []rune, offset int) int {
 }
 
 // PromptWidth is the cells of the prompt glyph; the text starts after it. The Pi look has no glyph.
-var PromptWidth = piOr(0, 4) //nolint:gochecknoglobals // prototype switch
+var PromptWidth = piOr(0, 4) //nolint:gochecknoglobals,mnd // prototype switch
 
 // MinTextRows bounds the text area's height from below; the Pi look starts at one row and grows.
-var MinTextRows = piOr(1, 3) //nolint:gochecknoglobals // prototype switch
+var MinTextRows = piOr(1, 3) //nolint:gochecknoglobals,mnd // prototype switch
 
 // Bare drops the prompt glyphs: a layout that boxes the editor shows the text alone, as Pi does.
 var Bare = false //nolint:gochecknoglobals // prototype switch

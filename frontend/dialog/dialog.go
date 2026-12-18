@@ -162,6 +162,8 @@ func titleLineWithToken(palette style.Palette, title string, width int, token st
 }
 
 // Render draws f in a frame width cells wide, border included, and returns its rows.
+//
+//nolint:cyclop,gocognit // one branch per case it draws
 func Render(palette style.Palette, width int, f Frame) []string {
 	inner := max(0, width-BorderCells)
 
@@ -329,7 +331,7 @@ const (
 var FrameTop = map[bool]int{false: 3, true: 2}[style.Mix] //nolint:gochecknoglobals,mnd // prototype switch
 
 // viewerChrome is the rows around a viewer's body: the frame's top, then the help line and bottom border.
-var viewerChrome = FrameTop + 2 //nolint:gochecknoglobals,mnd // follows FrameTop
+var viewerChrome = FrameTop + 2 //nolint:gochecknoglobals // follows FrameTop
 
 // Size is a viewer overlay's width and height in area: 80% of it, at most MaxViewerWidth wide and never wider than the
 // area's column.
@@ -1032,7 +1034,7 @@ func mixPermission(palette style.Palette, p picker, tool, subject, rule string) 
 		"",
 		" " + palette.Fg(style.FgBase, "Do you want to proceed?"),
 	}, p.heading...)
-	p.hints = []Hint{{"1-" + strconv.Itoa(len(p.rows)), "answer"}, HintChoose, {KeyEnter, "select"}, {keyEsc, "no"}}
+	p.hints = []Hint{{"1-" + strconv.Itoa(len(p.rows)), hintAnswer}, HintChoose, {KeyEnter, hintSelect}, {keyEsc, "no"}}
 
 	return p
 }
@@ -1040,7 +1042,7 @@ func mixPermission(palette style.Palette, p picker, tool, subject, rule string) 
 // permissionKind is the prompt's title for a tool: "Bash command", "Edit file", or "Agent call" for any other.
 func permissionKind(tool string) string {
 	switch tool {
-	case "bash":
+	case toolBash:
 		return "Bash command"
 	case "edit", "multiedit":
 		return "Edit file"
@@ -1071,7 +1073,7 @@ func permission(palette style.Palette, p picker) picker {
 
 	p.title = "Permission Required"
 	p.heading = append([]string{label("Tool   ", m[1]), label("Subject", m[2]), label("Rule   ", m[3]), ""}, p.heading...)
-	p.hints = []Hint{HintChoose, {KeyEnter, "answer"}, {keyEsc, "deny"}}
+	p.hints = []Hint{HintChoose, {KeyEnter, hintAnswer}, {keyEsc, "deny"}}
 
 	return p
 }
@@ -1138,10 +1140,11 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area
 
 	selected := slices.IndexFunc(sel.Items, func(item fe.SelectorItem) bool { return item.ID == sel.Selected })
 
-	helpHints := []Hint{HintChoose, {KeyEnter, "select"}}
+	helpHints := []Hint{HintChoose, {KeyEnter, hintSelect}}
 	if numbered {
-		helpHints = []Hint{{"1-" + strconv.Itoa(len(sel.Items)), "pick"}, HintChoose, {KeyEnter, "select"}}
+		helpHints = []Hint{{"1-" + strconv.Itoa(len(sel.Items)), "pick"}, HintChoose, {KeyEnter, hintSelect}}
 	}
+
 	if len(sel.Tabs) >= minTabs {
 		helpHints = append(helpHints, Hint{"tab", "switch"})
 	}
@@ -2108,6 +2111,7 @@ func mixFrame(palette style.Palette, f Frame, body []string, inner int) []string
 	top := edge(style.FrameTopLeft + style.FrameHorizontal)
 
 	used := 1
+
 	if f.Title != "" {
 		title := " " + ansi.Truncate(f.Title, max(0, inner-4), style.Ellipsis) + " " //nolint:mnd // room for the ends
 		top += palette.Bold(token, title)
@@ -2115,7 +2119,7 @@ func mixFrame(palette style.Palette, f Frame, body []string, inner int) []string
 	}
 
 	tail := ""
-	if meta != "" && used+ansi.StringWidth(meta)+3 <= inner { //nolint:mnd // spaces and a dash
+	if meta != "" && used+ansi.StringWidth(meta)+3 <= inner {
 		tail = " " + meta + " " + edge(style.FrameHorizontal)
 	}
 

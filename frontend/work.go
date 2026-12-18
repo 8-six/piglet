@@ -42,14 +42,14 @@ func (s *session) sides(top, bottom int, r layout.Rect, put func(layout.Rect, []
 	}
 }
 
-// boxModel is "faux/faux-1 · high · 7% 9.7k/128k" for the box's bottom border: the model and the thinking level open their
-// pickers, the context its overlay.
+// boxModel is "faux/faux-1 · high · 7% 9.7k/128k" for the box's bottom border: the model and the thinking level open
+// their pickers, the context its overlay.
 func (s *session) boxModel(foot fe.Footer) string {
 	p := s.palette
 	sep := p.Fg(style.FgMoreSubtle, " · ")
 	model, _ := s.helpModel(foot.Model)
 
-	if foot.Model == "" || foot.Model == "unknown" {
+	if foot.Model == "" || foot.Model == modelUnknown {
 		model = ""
 	}
 
@@ -98,7 +98,7 @@ func (s *session) hotBoxModel(foot fe.Footer, text string, e layout.Rect, y int)
 	model, _ := s.helpModel(foot.Model)
 	ids := []string{}
 
-	if foot.Model != "" && foot.Model != "unknown" && model != "" {
+	if foot.Model != "" && foot.Model != modelUnknown && model != "" {
 		ids = append(ids, modelpicker.PickModel)
 
 		if helpThinkingLabel(foot.ThinkingLevel) != "" {
@@ -124,7 +124,7 @@ func (s *session) todoDone(live sidebar.Live) string {
 	done := 0
 
 	for _, t := range live.Tasks {
-		if t.Status == "completed" || t.Status == "done" {
+		if t.Status == todoCompleted || t.Status == todoDone {
 			done++
 		}
 	}
@@ -150,8 +150,8 @@ func bgCommands(foot fe.Footer) []string {
 // boxHelpRow is the row under the box: the branch and folder on the left, the keys on the right.
 func (s *session) boxHelpRow(foot fe.Footer, area layout.Rect, statuses []string) string {
 	e := s.vgeo.area
-	lead := max(0, e.X+2-area.X)                                      //nolint:mnd // under the composer's text
-	width := max(0, min(area.W, e.Right()-2-area.X)-lead)             //nolint:mnd // ending where the composer's text ends
+	lead := max(0, e.X+2-area.X)
+	width := max(0, min(area.W, e.Right()-2-area.X)-lead)
 	where := sidebar.Where(s.palette, foot, s.live.view(), width*2/5) //nolint:mnd // two fifths of the row
 	room := max(0, width-ansi.StringWidth(where)-2)                   //nolint:mnd // a gap
 	hints := editor.HelpRow(s.palette, room, statuses, s.editorState())
@@ -165,6 +165,7 @@ func (s *session) boxHelpRow(foot fe.Footer, area layout.Rect, statuses []string
 		hints = s.fitHints(s.waitHints, room, "choose", "select")
 	case s.dockHints != "":
 		hints = s.dockHints
+	default:
 	}
 
 	return strings.Repeat(" ", lead) + sidebar.Pad(where, hints, width)
@@ -191,7 +192,7 @@ func liftHints(lines []string) (body []string, hints string) {
 
 // boxDocked is a docked component as the box layout draws it: its key row moves under the box.
 func (s *session) boxDocked(o fe.Overlay) fe.Overlay {
-	if layoutVariant != "box" {
+	if layoutVariant != variantBox {
 		return o
 	}
 
@@ -202,6 +203,8 @@ func (s *session) boxDocked(o fe.Overlay) fe.Overlay {
 
 // floatingOpen reports whether a dialog floats over the chat: a viewer, a picker, the settings or an extension's
 // overlay that does not take the composer's place.
+//
+//nolint:cyclop // one branch per page of the floating card
 func (s *session) floatingOpen() bool {
 	if s.viewerOpen() || s.choose.open || s.localSettings {
 		return true
@@ -228,7 +231,7 @@ func (s *session) floatingOpen() bool {
 
 // boxDockGap is the blank row the box layout keeps between the chat and a docked dialog, as it does above the box.
 func boxDockGap() int {
-	if layoutVariant == "box" {
+	if layoutVariant == variantBox {
 		return 1
 	}
 
@@ -240,7 +243,7 @@ func boxDockGap() int {
 // above the bottom border. Source maps body rows to the component's rows, as dialog.Docked's does.
 func (s *session) boxDockLines(o fe.Overlay, width int) dialog.Block {
 	block := dialog.Docked(s.palette, o, width)
-	if layoutVariant != "box" || len(block.Lines) < 2 { //nolint:mnd // the two borders
+	if layoutVariant != variantBox || len(block.Lines) < 2 {
 		return block
 	}
 

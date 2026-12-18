@@ -142,7 +142,7 @@ func TestPermissionDialogUsesListSelection(t *testing.T) {
 		Title: "Allow todo? (no arguments) (rule todo)",
 		Items: []fe.SelectorItem{
 			{ID: "0", Label: "Allow"},
-			{ID: "1", Label: "Allow for this session"},
+			{ID: "1", Label: allowSession},
 			{ID: "2", Label: "Deny"},
 			{ID: "3", Label: "Deny with a reason"},
 		},
@@ -153,7 +153,7 @@ func TestPermissionDialogUsesListSelection(t *testing.T) {
 
 	for _, want := range []string{
 		"Permission Required", "Tool     todo", "Subject  (no arguments)", "Rule     todo",
-		"▸ Allow", "Allow for this session", "enter answer", "esc deny",
+		"▸ Allow", allowSession, "enter answer", "esc deny",
 	} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("permission dialog lacks %q:\n%s", want, plain)
