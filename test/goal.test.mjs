@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
   binary, use, tmux, type, enter, key, screen, rows, resize, sleep, until, stop, stopSession,
-  liveState, workDir, goCaches,
+  liveState, workDir, goCaches, classicLook,
 } from './tmux.mjs';
 
 const POST = 'POST';
@@ -236,7 +236,7 @@ function launch(flags = '') {
   const env = {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), TERM: 'xterm-256color', COLORTERM: 'truecolor',
-    PATH: `${dirname(process.execPath)}:${process.env.PATH}`, ...goCaches(),
+    PATH: `${dirname(process.execPath)}:${process.env.PATH}`, ...goCaches(), ...classicLook(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   const session = `truffle-${process.pid}-${Date.now() % 100000}`;

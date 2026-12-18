@@ -87,7 +87,7 @@ func (c *Chat) mixHeader(card fe.ToolCard, width int, fg painter, state cardStat
 
 	switch {
 	case state == stateDenied:
-	case state == stateFailed && strings.HasPrefix(detail, "exit "):
+	case state == stateFailed && (strings.HasPrefix(detail, "exit ") || strings.HasPrefix(detail, "failed")):
 		tail += "  " + fg(style.Error, detail)
 		word = ""
 	case detail != "":

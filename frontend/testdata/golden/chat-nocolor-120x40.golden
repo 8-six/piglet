@@ -1,7 +1,9 @@
-│ [1mUser[22m
-│ Show me main.go                                                                             
+ [1m›[22m Show me main.go                                                                             
 
-│ Assistant
-│ Here is the file:                                                                           
-│                                                                                             
-│   package main                                                                              
+                                                                                                
+  Here is the file:                                                                             
+                                                                                                
+    go                                                                                          
+    package main                                                                                
+                                                                                                
+                                                                                                

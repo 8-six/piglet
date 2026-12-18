@@ -15,7 +15,7 @@ func TestPaletteSectionsGroupCommands(t *testing.T) {
 	seen := map[string]bool{}
 
 	for _, e := range entries {
-		if !e.Header {
+		if !e.Header || e.Title == "" { // an empty header is the gap Pi's look puts between groups
 			continue
 		}
 

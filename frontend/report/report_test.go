@@ -46,7 +46,7 @@ func TestReportTitleShowsScrollPercent(t *testing.T) {
 	v := View{Title: TitlePrompts, Prompt: strings.Join(lines, "\n")}
 	block := v.Render(testPalette(), dialogArea(76, 24))
 
-	title := ansi.Strip(block.Lines[1])
+	title := ansi.Strip(block.Lines[0] + block.Lines[1]) // the top border holds the title in Pi's look
 	if !strings.Contains(title, "%") {
 		t.Fatalf("title lacks scroll percent: %q", title)
 	}

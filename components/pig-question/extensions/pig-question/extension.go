@@ -161,10 +161,11 @@ func (m *model) hints() []hint {
 	}
 }
 
-// piLook is Truffle's prototype Pi look (TRUFFLE_STYLE=pi): no diagonal fill and Pi's "→" focus. Not shipped.
+// piLook is Pi's look for the question dialog: no diagonal fill and Pi's "→" focus. TRUFFLE_STYLE=classic keeps the
+// earlier look.
 //
 //nolint:gochecknoglobals // prototype switch
-var piLook = os.Getenv("TRUFFLE_STYLE") == "pi" || os.Getenv("TRUFFLE_STYLE") == "mix"
+var piLook = os.Getenv("TRUFFLE_STYLE") != "classic"
 
 func focusGlyph() string {
 	if piLook {

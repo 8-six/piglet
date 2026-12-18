@@ -15,9 +15,9 @@ import (
 // Pi reports whether the Pi look is on.
 var Pi = os.Getenv("TRUFFLE_STYLE") == "pi" //nolint:gochecknoglobals // prototype switch
 
-// Mix reports whether the mixed look is on (TRUFFLE_STYLE=mix): Truffle's chat and composer with Pi's rules, glyphs
-// and message tints.
-var Mix = os.Getenv("TRUFFLE_STYLE") == "mix" //nolint:gochecknoglobals // prototype switch
+// Mix reports whether the mixed look is on, Truffle's default: its chat and composer with Pi's theme roles, rules and
+// glyphs. TRUFFLE_STYLE=classic keeps the earlier look and TRUFFLE_STYLE=pi picks the Pi look.
+var Mix = os.Getenv("TRUFFLE_STYLE") == "" || os.Getenv("TRUFFLE_STYLE") == "mix" //nolint:gochecknoglobals // a switch
 
 // PiTouch reports whether Pi's rules and glyphs replace Truffle's in dialogs and lists: in the Pi look and the mix.
 var PiTouch = Pi || Mix //nolint:gochecknoglobals // prototype switch
