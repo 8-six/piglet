@@ -138,9 +138,9 @@ func (s *State) nudgeable(x *call, cfg Settings, protected, queued map[string]bo
 func nudgeText(contextTokens int, ranges []nudgeRange) string {
 	var b strings.Builder
 
-	fmt.Fprintf(&b, "Context is at %s tokens. Use compressor on the largest finished tool-output ranges below "+
+	fmt.Fprintf(&b, "Context is at %s tokens. Use compress on the largest finished tool-output ranges below "+
 		"that you no longer need in full; keep every fact you still need in the summary (paths, line numbers, names, "+
-		"values, decisions). Do not include edit, write, todo, ask, agent or compressor outputs.\n", Short(contextTokens))
+		"values, decisions). Do not include edit, write, todo, ask, agent or compress outputs.\n", Short(contextTokens))
 
 	for _, r := range ranges {
 		fmt.Fprintf(&b, "- turn %d: %d call(s), %s tokens — %s\n", r.Turn, len(r.IDs), Short(r.Total),

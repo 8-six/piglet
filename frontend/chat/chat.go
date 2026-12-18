@@ -1191,7 +1191,7 @@ const (
 	toolWrite = "write"
 
 	// toolCompress is the pig-prune tool that replaces earlier tool outputs with a summary.
-	toolCompress = "compressor"
+	toolCompress = "compress"
 )
 
 // summary is the parts of a compact header after the tool's name.

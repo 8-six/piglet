@@ -1,6 +1,7 @@
 package agents
 
 import (
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -51,5 +52,43 @@ func TestRunRowsAlignColumns(t *testing.T) {
 
 	if !strings.Contains(ansi.Strip(row), spec.Glyph+" explore-2") {
 		t.Fatalf("run row lacks status glyph: %q", ansi.Strip(row))
+	}
+}
+
+// TestModeColumnsFitTheLongestName checks that a name longer than the minimum, such as "investigate", widens the
+// name column for every mode, so the roles and the descriptions start in one column.
+func TestModeColumnsFitTheLongestName(t *testing.T) {
+	v := View{Data: Data{Modes: []Mode{
+		{Name: "explore", Role: "subagent", Description: "Fast read-only search."},
+		{Name: "investigate", Role: "primary", Description: "Works one hard problem through."},
+		{Name: "plan", Role: "primary", Description: "Plans without changing files.", Active: true},
+	}}}
+
+	page := v.listLines(style.Palette{}, 78, -1)
+	roles, descs := map[int]bool{}, map[int]bool{}
+
+	for _, line := range page.lines {
+		plain := ansi.Strip(line)
+
+		fields := strings.Fields(strings.TrimLeft(plain, " "+style.ListCursor))
+		if len(fields) == 0 || !slices.Contains([]string{"explore", "investigate", "plan"}, fields[0]) {
+			continue // the headers and the note about subagents
+		}
+
+		for _, role := range []string{"subagent", "primary"} {
+			if before, _, ok := strings.Cut(plain, " "+role+" "); ok {
+				roles[ansi.StringWidth(before)] = true
+			}
+		}
+
+		for _, desc := range []string{"Fast", "Works", "Plans"} {
+			if before, _, ok := strings.Cut(plain, desc); ok {
+				descs[ansi.StringWidth(before)] = true
+			}
+		}
+	}
+
+	if len(roles) != 1 || len(descs) != 1 {
+		t.Fatalf("roles start at %v and descriptions at %v, want one column each", roles, descs)
 	}
 }

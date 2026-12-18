@@ -184,6 +184,10 @@ func Render(palette style.Palette, width int, f Frame) []string {
 	}
 
 	if f.Help != "" {
+		if n := len(body); n > 0 && strings.TrimSpace(ansi.Strip(body[n-1])) != "" {
+			body = append(body, "")
+		}
+
 		body = append(body, f.Help)
 	}
 
@@ -207,7 +211,7 @@ func titleRow(palette style.Palette, f Frame, inner int) string {
 		meta = f.TitleInfo
 	}
 
-	if meta != "" && ansi.StringWidth(f.Title)+1+ansi.StringWidth(meta) > room {
+	if meta != "" && ansi.StringWidth(f.Title)+2+ansi.StringWidth(meta) > room {
 		meta = ""
 	}
 
@@ -217,14 +221,18 @@ func titleRow(palette style.Palette, f Frame, inner int) string {
 	}
 
 	title := palette.Fg(token, f.Title)
-	line := titleLineWithToken(palette, title, max(0, room-ansi.StringWidth(meta)), token)
+
+	// The meta keeps one blank cell between itself and the hatch, so "╱╱╱42%" never runs together.
+	gap := 0
+	if meta != "" {
+		gap = 1
+	}
+
+	fill := max(0, room-ansi.StringWidth(meta)-gap)
+	line := titleLineWithToken(palette, title, fill, token)
 
 	if meta != "" {
-		if ansi.StringWidth(line) < room-ansi.StringWidth(meta) {
-			line += strings.Repeat(" ", max(0, room-ansi.StringWidth(meta)-ansi.StringWidth(line)))
-		}
-
-		line += meta
+		line = PadTo(line, fill) + strings.Repeat(" ", gap) + meta
 	}
 
 	return " " + PadTo(line, room) + " "
@@ -628,6 +636,12 @@ func Overlay(palette style.Palette, o fe.Overlay, area Area) Block {
 	return Block{Lines: lines, X: x, Y: y}
 }
 
+// Docked draws an extension's component that takes the editor's place, framed at the editor's full width rather
+// than the standard dialog's MaxWidth, so it spans the column the composer spans. Its top-left is the dock's.
+func Docked(palette style.Palette, o fe.Overlay, width int) Block {
+	return Block{Lines: Render(palette, max(BorderCells, width), Frame{Parts: o.Lines})}
+}
+
 func widest(lines []string) int {
 	most := 0
 	for _, line := range lines {
@@ -681,6 +695,9 @@ func PadLeft(s string, width int) string {
 // Cut is s cut to width cells with an ellipsis.
 func Cut(s string, width int) string { return truncate.End(s, width) }
 
+// leaderCells is the least room a dot leader takes between a label and its value: a space, a dot and a space.
+const leaderCells = 3
+
 // ValueLines lays a label and value in width cells. When the value fits, the label sits on the left, the value on the
 // right edge, and dim dots fill the gap. When it does not, the row wraps under the label: the first word(s) after the
 // label and dots and the rest on full-width lines below its left edge. Every line is at most width cells.
@@ -692,14 +709,15 @@ func ValueLines(palette style.Palette, label, value string, width int, color sty
 	labelWidth := ansi.StringWidth(label)
 	valueWidth := ansi.StringWidth(value)
 
-	if labelWidth+1+valueWidth <= width {
-		dots := max(width-labelWidth-valueWidth-1, 0)
+	// A space on both sides of the dots keeps the leader from running into the label or the value.
+	if labelWidth+leaderCells+valueWidth <= width {
+		dots := max(width-labelWidth-valueWidth-2, 1)
 
 		return []string{palette.Fg(style.FgMoreSubtle, label) + " " +
-			palette.Fg(style.Separator, strings.Repeat(style.DetailSeparator, dots)) + palette.Fg(color, value)}
+			palette.Fg(style.Separator, strings.Repeat(style.DetailSeparator, dots)) + " " + palette.Fg(color, value)}
 	}
 
-	const firstLeader = 2 // a space after the label and at least one dot
+	const firstLeader = leaderCells // a space after the label, at least one dot and a space
 
 	firstWidth := width - labelWidth - firstLeader
 
@@ -715,9 +733,9 @@ func ValueLines(palette style.Palette, label, value string, width int, color sty
 		return lines
 	}
 
-	dots := width - labelWidth - 1 - ansi.StringWidth(head)
+	dots := max(width-labelWidth-2-ansi.StringWidth(head), 1)
 	lines := []string{palette.Fg(style.FgMoreSubtle, label) + " " +
-		palette.Fg(style.Separator, strings.Repeat(style.DetailSeparator, dots)) + palette.Fg(color, head)}
+		palette.Fg(style.Separator, strings.Repeat(style.DetailSeparator, dots)) + " " + palette.Fg(color, head)}
 
 	if rest != "" {
 		for line := range strings.SplitSeq(ansi.Wrap(rest, width, ""), "\n") {
@@ -1273,6 +1291,10 @@ type Row struct {
 	Hover bool
 	// Edit, when set, replaces Info with a text input and paints the row in the primary colour.
 	Edit *Input
+
+	// dotColumn reserves the current-row dot's column on a row that is not current, so titles stay in line; List sets
+	// it when any of its rows is current.
+	dotColumn bool
 }
 
 // Pin is the pinned state of a row that can be pinned.
@@ -1375,19 +1397,7 @@ func (r Row) paint(palette style.Palette, width int, state rowState) string {
 		title = ansi.Truncate(title, room, style.Ellipsis) + marker
 	}
 
-	lead := " "
-
-	if state == focused {
-		lead = style.ListCursor + " "
-	}
-
-	if r.Current {
-		if state == focused {
-			lead = style.ListCursor + " " + style.StatusDot + " "
-		} else {
-			lead = style.StatusDot + " "
-		}
-	}
+	lead := r.lead(palette, state)
 
 	title, info, gap := split(title, info, max(0, width-ansi.StringWidth(lead)+1))
 
@@ -1396,6 +1406,33 @@ func (r Row) paint(palette style.Palette, width int, state rowState) string {
 	}
 
 	return lead + title + strings.Repeat(" ", gap) + info + " "
+}
+
+// RowGutter is the cells before a row's title: one of padding, the cursor column and a space. The title starts in
+// the same column as the filter's text after its " > " prompt, and the cursor sits under the frame's title.
+const RowGutter = 3
+
+// lead is the gutter before the title. It is the same width on every row of a list, focused or not, so the focus
+// never shifts a title sideways; a list with a current row gives every row a dot column, filled on the current one.
+func (r Row) lead(palette style.Palette, state rowState) string {
+	cursor := " "
+	if state == focused {
+		cursor = style.ListCursor
+	}
+
+	lead := " " + cursor + " "
+
+	switch {
+	case r.Current && state == focused:
+		lead += style.StatusDot + " "
+	case r.Current:
+		lead += palette.Fg(style.Primary, style.StatusDot) + " "
+	case r.dotColumn:
+		lead += "  "
+	default:
+	}
+
+	return lead
 }
 
 // taggedInfo inserts the marker only when the entire detail still fits.
@@ -1543,6 +1580,7 @@ func List(palette style.Palette, rows []Row, selected, offset, height, width int
 
 	end := min(len(rows), offset+height)
 	out := make([]string, 0, height)
+	dots := slices.ContainsFunc(rows, func(r Row) bool { return r.Current })
 
 	for i := offset; i < end; i++ {
 		state := blurred
@@ -1550,7 +1588,10 @@ func List(palette style.Palette, rows []Row, selected, offset, height, width int
 			state = focused
 		}
 
-		line := rows[i].paint(palette, rowWidth, state)
+		row := rows[i]
+		row.dotColumn = dots
+
+		line := row.paint(palette, rowWidth, state)
 		if bar != nil {
 			line += bar[i-offset]
 		}

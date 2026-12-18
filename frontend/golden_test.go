@@ -14,6 +14,7 @@ import (
 	"github.com/8-six/truffle/frontend/chat"
 	"github.com/8-six/truffle/frontend/ctxwindow"
 	"github.com/8-six/truffle/frontend/dialog"
+	"github.com/8-six/truffle/frontend/layout"
 	"github.com/8-six/truffle/frontend/quota"
 	"github.com/8-six/truffle/frontend/sidebar"
 	"github.com/8-six/truffle/frontend/style"
@@ -134,6 +135,12 @@ func TestGoldenScreens(t *testing.T) { //nolint:gocognit,cyclop,funlen // test t
 			view.Open()
 
 			return view.Render(pal, dialog.Area{X: 0, W: min(v.width, 100), Rows: v.rows}, -1).Lines
+		},
+		"composer": func(v goldenVariant) []string {
+			pal := style.Resolve(v.theme)
+			r := layout.Rect{W: min(v.width-2, layout.ComposerMaxWidth), H: layout.EditorRows + 2}
+
+			return layout.Composer(pal, r, []string{"main /tmp/project", "9%"})
 		},
 		"quota": func(v goldenVariant) []string {
 			var view quota.View

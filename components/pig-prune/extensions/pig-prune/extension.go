@@ -1,6 +1,6 @@
 // Package pigprune is the pig-prune extension of truffle: it replaces stale tool output
 // with short placeholders when that costs no prompt-cache rebuild, caps the context of long-window models, offers the
-// optional compressor tool, owns the "Pruning" settings page and publishes its figures for the live file.
+// optional compress tool, owns the "Pruning" settings page and publishes its figures for the live file.
 package pigprune
 
 import (
@@ -25,7 +25,7 @@ var (
 	errHandUsage = errors.New("usage: /prune hand <call id>")
 )
 
-// cardResolver gives compressor a result renderer; every other tool keeps what the remaining resolvers choose.
+// cardResolver gives compress a result renderer; every other tool keeps what the remaining resolvers choose.
 func cardResolver(name string, next func() *sdk.ToolRenderers) *sdk.ToolRenderers {
 	if name != engine.CompressTool {
 		return next()
@@ -935,7 +935,7 @@ func callsOf(pruned []engine.Pruned) []Call {
 }
 
 // Extension is the factory PiG calls: it builds the extension that prunes stale tool output from each request, caps the
-// context, offers the compressor tool and the /prune command, and publishes its figures.
+// context, offers the compress tool and the /prune command, and publishes its figures.
 func Extension() *sdk.Extension {
 	return newExtension(wallClock{})
 }
@@ -1200,7 +1200,7 @@ func protectGroup(d engine.Settings) TabGroup {
 		{
 			Key: "protect.tools", Label: "Protected tools", Type: typeList, Default: d.Protect.Tools,
 			Help: "Tools never pruned, added to the built-in list (agent, ask, edit, goal, write, todo, " +
-				"compressor).",
+				"compress).",
 		},
 		{
 			Key: "protect.paths", Label: "Protected paths", Type: typeList, Default: d.Protect.Paths,
@@ -1251,7 +1251,7 @@ func capGroup(d engine.Settings) TabGroup {
 
 const typeKey = "type"
 
-// compressTool is compressor: replace earlier tool outputs with the model's summary.
+// compressTool is compress: replace earlier tool outputs with the model's summary.
 func compressTool(p *engine.State) sdk.ToolDefinition {
 	return sdk.ToolDefinition{
 		Name:  engine.CompressTool,
@@ -1263,12 +1263,12 @@ func compressTool(p *engine.State) sdk.ToolDefinition {
 			"recent output, edits or writes; protected tools and unknown IDs are ignored with a reason. A warm-cache " +
 			"compression is accepted only when the saved reads outweigh the cache rebuild; otherwise it is queued and " +
 			"applied at the next free moment (cold cache, compaction or model change). Prefer large ranges at once " +
-			"with compressor over small pieces often.",
-		PromptSnippet: "Replace finished tool outputs with your own durable summary (compressor)",
+			"with compress over small pieces often.",
+		PromptSnippet: "Replace finished tool outputs with your own durable summary (compress)",
 		PromptGuidelines: []string{
-			"Use compressor only on large, finished tool outputs you no longer need; never include edit, write, " +
-				"todo, ask, agent or compressor outputs.",
-			"Each compressor summary must preserve every fact, path, line number, value and decision still needed " +
+			"Use compress only on large, finished tool outputs you no longer need; never include edit, write, " +
+				"todo, ask, agent or compress outputs.",
+			"Each compress summary must preserve every fact, path, line number, value and decision still needed " +
 				"because the original outputs will no longer be shown in full.",
 		},
 		DefaultActive: sdk.Bool(p.CompressEnabled()),

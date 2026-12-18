@@ -170,3 +170,90 @@ func TestPermissionDialogUsesListSelection(t *testing.T) {
 		t.Fatalf("selected permission row lacks SelBg band: %q", selected)
 	}
 }
+
+// TestTitleMetaKeepsAGap checks that the meta never runs into the diagonal fill, as "╱╱╱42%" did.
+func TestTitleMetaKeepsAGap(t *testing.T) {
+	lines := Render(style.Palette{}, MaxWidth, Frame{Title: "Keybinds", Meta: "42%", Parts: []string{"body"}})
+	top := ansi.Strip(lines[1])
+
+	if strings.Contains(top, style.Diagonal+"42%") || !strings.Contains(top, style.Diagonal+" 42%") {
+		t.Fatalf("title row = %q", top)
+	}
+
+	if w := ansi.StringWidth(lines[1]); w != MaxWidth {
+		t.Fatalf("title row is %d cells, want %d", w, MaxWidth)
+	}
+}
+
+// TestHelpRowHasBlankRowAbove checks that the help row is set off from the body by one blank row, and only one.
+func TestHelpRowHasBlankRowAbove(t *testing.T) {
+	for _, parts := range [][]string{{"body"}, {"body", ""}} {
+		lines := Render(style.Palette{}, 40, Frame{Title: "To-Do", Parts: parts, Help: "esc close"})
+		help, above := len(lines)-2, len(lines)-3
+
+		if !strings.Contains(ansi.Strip(lines[help]), "esc close") {
+			t.Fatalf("help row = %q", ansi.Strip(lines[help]))
+		}
+
+		if inner := strings.Trim(ansi.Strip(lines[above]), "│ "); inner != "" {
+			t.Fatalf("row above help = %q, want blank", ansi.Strip(lines[above]))
+		}
+
+		if inner := strings.Trim(ansi.Strip(lines[above-1]), "│ "); inner != "body" {
+			t.Fatalf("two blank rows above help: %q", ansi.Strip(lines[above-1]))
+		}
+	}
+}
+
+// TestRowsKeepTitlesInLine checks that the focus and the current dot never move a title sideways: every title of a
+// list starts in one column, and plain lists start it where the filter's text starts.
+func TestRowsKeepTitlesInLine(t *testing.T) {
+	column := func(line, title string) int {
+		plain := ansi.Strip(line)
+
+		return ansi.StringWidth(plain[:strings.Index(plain, title)])
+	}
+
+	plain := List(style.Palette{}, []Row{{Title: rowOne}, {Title: rowTwo}}, 0, 0, 2, 40)
+	if a, b := column(plain[0], rowOne), column(plain[1], rowTwo); a != RowGutter || b != RowGutter {
+		t.Fatalf("plain titles at %d and %d, want %d", a, b, RowGutter)
+	}
+
+	marked := List(style.Palette{}, []Row{{Title: rowOne}, {Title: rowTwo, Current: true}, {Title: "Three"}}, 1, 0, 3, 40)
+	want := column(marked[0], rowOne)
+
+	for i, title := range []string{rowOne, rowTwo, "Three"} {
+		if got := column(marked[i], title); got != want {
+			t.Fatalf("row %d title at %d, want %d: %q", i, got, want, ansi.Strip(marked[i]))
+		}
+	}
+
+	for i, line := range marked {
+		if w := ansi.StringWidth(line); w != 40 {
+			t.Fatalf("row %d is %d cells, want 40", i, w)
+		}
+	}
+}
+
+// TestValueLinesSpaceTheLeader checks that the dots keep a blank cell on both sides and the line fills the width.
+func TestValueLinesSpaceTheLeader(t *testing.T) {
+	lines := ValueLines(style.Palette{}, "Status", "on", 20, style.FgBase)
+	got := ansi.Strip(lines[0])
+
+	if !strings.HasPrefix(got, "Status "+style.DetailSeparator) || !strings.HasSuffix(got, style.DetailSeparator+" on") {
+		t.Fatalf("value line = %q", got)
+	}
+
+	if w := ansi.StringWidth(got); w != 20 {
+		t.Fatalf("value line is %d cells, want 20", w)
+	}
+}
+
+// TestDockedSpansTheEditor checks that a docked overlay is framed at the editor's width, not the dialog's MaxWidth.
+func TestDockedSpansTheEditor(t *testing.T) {
+	block := Docked(style.Palette{}, fe.Overlay{Lines: []string{"Questions"}}, 110)
+
+	if w := ansi.StringWidth(block.Lines[0]); w != 110 {
+		t.Fatalf("docked frame is %d cells, want 110", w)
+	}
+}

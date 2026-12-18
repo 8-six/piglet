@@ -226,14 +226,16 @@ func pulse(p style.Palette, label string, tick int) string {
 	return p.Mix(style.FgMoreSubtle, style.Primary, at*100/pulseHalf, text)
 }
 
-// Spinner is the glyph of a running tool call: a braille dot turning with the tick, in the gradient of the indicator's
-// colours. The still preset keeps a static dot.
+// Spinner is the glyph of a running tool call: a block bar rising and falling with the tick, in the gradient of the
+// indicator's colours. It uses the block elements, which every monospace font draws, and not braille, which many
+// draw as an empty box. The still preset keeps a static dot.
 func Spinner(p style.Palette, preset string, tick int) string {
 	if !Animated(preset) {
 		return p.Fg(style.Primary, style.StatusDot)
 	}
 
-	const span = 10
+	span := len(barLevels) - 1
+	at := bounce(tick, span)
 
-	return p.Mix(style.Primary, style.Secondary, bounce(tick, span)*100/span, string(dotFrames[tick%len(dotFrames)]))
+	return p.Mix(style.Primary, style.Secondary, at*100/span, string(barLevels[at]))
 }

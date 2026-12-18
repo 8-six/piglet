@@ -192,8 +192,6 @@ func (m *model) tabLine(p paint, width int) (string, [][2]int) { //nolint:funlen
 		column += tui.VisibleWidth(text)
 	}
 
-	write(" ")
-
 	control := func(label string, index int) {
 		if column+2 > width {
 			return
@@ -223,7 +221,8 @@ func (m *model) tabLine(p paint, width int) (string, [][2]int) { //nolint:funlen
 			name = rowtext.GlyphDone + " " + name
 		}
 
-		label := tui.TruncateToWidth(" "+name+" ", max(0, width-column-reserve), rowtext.GlyphEllipsis, false)
+		// The label carries no padding of its own, so the first tab's text lines up with the title and the question.
+		label := tui.TruncateToWidth(name, max(0, width-column-reserve), rowtext.GlyphEllipsis, false)
 		if i == current {
 			label = p.underline(p.bold(tokenAccent, label))
 		} else {
@@ -237,7 +236,7 @@ func (m *model) tabLine(p paint, width int) (string, [][2]int) { //nolint:funlen
 		spans[i] = [2]int{begin, column}
 
 		if column < width-reserve {
-			write(" ")
+			write(tabGap)
 		}
 	}
 
@@ -247,6 +246,9 @@ func (m *model) tabLine(p paint, width int) (string, [][2]int) { //nolint:funlen
 
 	return out.String(), spans
 }
+
+// tabGap is the blank run between two tabs; tabWindow's cost counts it.
+const tabGap = "   "
 
 // tabNames are the tab labels of the ask dialog: the question headers, then Submit when there is more than one.
 func (m *model) tabNames() []string {

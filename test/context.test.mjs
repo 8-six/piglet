@@ -61,10 +61,10 @@ describe('context overlay (live file fixture)', () => {
     start(140, 50, fixture);
     await until('the usage block', () => screen().includes('CONTEXT'), 60_000);
     click('CONTEXT');
-    await until('the overlay', () => screen().includes('127.1k/272k (47%)'));
+    await until('the overlay', () => screen().includes('127.1k of 272k tokens used'));
     const shown = screen();
     for (const want of ['System Prompt', 'Instruction files', 'Tool output', 'read', 'bash', 'User messages',
-      'Auto-compact buffer', 'Map', '█', 'One cell is about', 'Free space', 'faux-1']) {
+      'Auto-compact buffer', '█', 'One cell is about', 'Free space', 'faux-1', 'tokens', '47%']) {
       assert.ok(shown.includes(want), `${want} missing\n${shown}`);
     }
     for (const old of ['Token counts are approximate', 'space fold']) {
@@ -166,7 +166,7 @@ describe('context overlay (live file fixture)', () => {
     await until('the editor', () => screen().trim().length > 0, 60_000);
     await sleep(1500);
     type('\x1b[99;6u');
-    await until('the overlay', () => screen().includes('System Prompt') && screen().includes('127.1k/272k'));
+    await until('the overlay', () => screen().includes('System Prompt') && screen().includes('127.1k of 272k'));
     for (const row of rows()) assert.ok(row.length <= 100);
     key('Escape');
     await until('the overlay closes', () => !screen().includes('System Prompt'));
@@ -209,7 +209,7 @@ describe('context overlay (real extension data)', () => {
     await until('the usage block', () => screen().includes('CONTEXT'), 60_000);
     click('CONTEXT');
     await until('the overlay', () => screen().includes('System Prompt'));
-    assert.ok(screen().includes('Free space'), `Free space missing from the 0% map legend\n${screen()}`);
+    assert.ok(screen().includes('Free space'), `Free space missing from the usage table\n${screen()}`);
     await sleep(1000);
     assert.ok(screen().includes('Built-in tools'), screen());
     assert.ok(!screen().includes('truffle-context-refresh'), 'the refresh command stays out of the chat');

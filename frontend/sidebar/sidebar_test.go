@@ -65,3 +65,28 @@ func TestGoalRowsStatusAndShortTokens(t *testing.T) {
 		t.Fatalf("goal usage row = %q", plain)
 	}
 }
+
+// TestEmptySectionIsOneRow checks that an empty section is its header alone, with a note saying what is missing in
+// place of a row that reads "none", and that the row fills the width exactly.
+func TestEmptySectionIsOneRow(t *testing.T) {
+	palette := style.Palette{}
+	lines := section(palette, palette, titleLSPs, 38, nil, sectionState{})
+
+	if len(lines) != 1 {
+		t.Fatalf("empty section is %d rows, want 1: %q", len(lines), lines)
+	}
+
+	plain := ansi.Strip(lines[0])
+	if !strings.HasSuffix(plain, " no servers") || strings.Contains(plain, "none") {
+		t.Fatalf("empty section = %q", plain)
+	}
+
+	if w := ansi.StringWidth(plain); w != 38 {
+		t.Fatalf("empty section is %d cells, want 38", w)
+	}
+
+	full := section(palette, palette, titleLSPs, 38, []string{"gopls"}, sectionState{})
+	if len(full) != 3 || !strings.Contains(ansi.Strip(full[0]), style.FoldOpen) {
+		t.Fatalf("section with rows = %q", full)
+	}
+}
