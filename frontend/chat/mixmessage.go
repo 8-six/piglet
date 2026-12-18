@@ -1,7 +1,7 @@
 package chat
 
-// Messages in the mixed look (TRUFFLE_STYLE=mix), as Claude Code and pi-style set them: the user's prompt as plain text
-// behind an accent "›", the agent's reply on the Surface panel. A prototype, not part of the shipped frontend.
+// Messages as Claude Code and pi-style set them: the user's prompt as plain text behind an accent "›", the agent's
+// reply on the Surface panel.
 
 import (
 	"strings"

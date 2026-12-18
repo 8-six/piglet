@@ -23,19 +23,8 @@ const (
 	DefaultThinkingLines = 10
 	DefaultToastSeconds  = 3 // auto-dismiss 3s
 
-	// DefaultSidebarWidth is the sidebar's width unless set; MinSidebarWidth and MaxSidebarWidth bound it.
-	DefaultSidebarWidth = 40
-	MinSidebarWidth     = 24
-	MaxSidebarWidth     = 60
-
 	maxLines   = 200
 	maxSeconds = 600
-
-	// SidebarNever keeps the compact header at any size; any other value is the automatic layout.
-	SidebarNever = "never"
-	// SidebarComposer is the composer layout: no sidebar and no header, the chat in a centred column, and the editor
-	// in a framed composer that carries the header's details on its top border.
-	SidebarComposer = "composer"
 )
 
 // Settings is the file's content. A pointer marks a flag that is on unless the file turns it off.
@@ -44,11 +33,6 @@ type Settings struct {
 	ToolLines int `json:"toolLines,omitempty"`
 	// ThinkingLines is how many rows of a thinking box show before it collapses.
 	ThinkingLines int `json:"thinkingLines,omitempty"`
-	// Sidebar is "auto" (the sidebar when the terminal is large enough), "never", or "composer" (the layout built
-	// around the editor, without the sidebar).
-	Sidebar string `json:"sidebar,omitempty"`
-	// SidebarWidth is the sidebar's width in cells, padding included.
-	SidebarWidth int `json:"sidebarWidth,omitempty"`
 	// GitMarks shows the git status after the branch.
 	GitMarks *bool `json:"gitMarks,omitempty"`
 	// HelpStatus shows extension statuses, such as plan usage, in the help row.
@@ -61,10 +45,6 @@ type Settings struct {
 	WorkingAnimation string `json:"workingAnimation,omitempty"`
 	// WorkingLabel is the indicator's text; "" is "Working".
 	WorkingLabel string `json:"workingLabel,omitempty"`
-	// SidebarContrast is "dim" (the sidebar recedes; also "") or "normal".
-	SidebarContrast string `json:"sidebarContrast,omitempty"`
-	// UsageStyle is "compact" (also "") or "card".
-	UsageStyle string `json:"usageStyle,omitempty"`
 	// ImageBlocks collapses a pasted image's path into one block; on unless the file turns it off.
 	ImageBlocks *bool `json:"imageBlocks,omitempty"`
 	// ThemeSwatches shows a row of each theme's colours in the theme picker; on unless the file turns it off.
@@ -89,10 +69,6 @@ type Settings struct {
 	QuotaOllama      *bool `json:"quotaOllama,omitempty"`
 	QuotaOpenCodeGo  *bool `json:"quotaOpenCodeGo,omitempty"`
 	QuotaCommandCode *bool `json:"quotaCommandCode,omitempty"`
-	// QuotaChipColour controls warning colours in the help row.
-	QuotaChipColour *bool `json:"quotaChipColour,omitempty"`
-	// QuotaChipResets shows each window's time to reset in the help row chip; on unless the file turns it off.
-	QuotaChipResets *bool `json:"quotaChipResets,omitempty"`
 	// QuotaWarnAt and QuotaCriticalAt are usage percentages for chip warnings.
 	QuotaWarnAt     int `json:"quotaWarnAt,omitempty"`
 	QuotaCriticalAt int `json:"quotaCriticalAt,omitempty"`
@@ -104,23 +80,19 @@ type Settings struct {
 	QuotaModels    *bool `json:"quotaModels,omitempty"`
 	QuotaHistory   *bool `json:"quotaHistory,omitempty"`
 	QuotaAnalytics *bool `json:"quotaAnalytics,omitempty"`
-	// LiveUsage updates the sidebar's context, speed and cache while a message streams; on unless turned off.
+	// LiveUsage updates the context figures while a message streams; on unless turned off.
 	LiveUsage *bool `json:"liveUsage,omitempty"`
 	// PinnedModels are the `provider/id` specs the model overlay lists first and Next and Previous Model cycle first.
 	PinnedModels []string `json:"pinnedModels,omitempty"`
 }
 
-// Choices of SidebarContrast and UsageStyle.
+// Choices of ToolBlocks and ContextGrid.
 const (
-	ContrastDim    = "dim"
-	ContrastNormal = "normal"
-	UsageCompact   = "compact"
-	UsageCard      = "card"
-	BlocksCompact  = "compact"
-	BlocksFull     = "full"
-	GridBlocks     = "blocks"
-	GridCompact    = "compact"
-	GridOff        = "off"
+	BlocksCompact = "compact"
+	BlocksFull    = "full"
+	GridBlocks    = "blocks"
+	GridCompact   = "compact"
+	GridOff       = "off"
 )
 
 const (
@@ -660,12 +632,6 @@ const (
 	MaxQuotaMinutes     = 60
 )
 
-// ChipColour reports whether quota warnings use colour.
-func (s Settings) ChipColour() bool { return s.QuotaChipColour == nil || *s.QuotaChipColour }
-
-// ChipResets reports whether the help row chip shows the time left to each window's reset.
-func (s Settings) ChipResets() bool { return s.QuotaChipResets == nil || *s.QuotaChipResets }
-
 // WarnAt is the warning threshold in percent.
 func (s Settings) WarnAt() int { return min(max(cmp.Or(s.QuotaWarnAt, defaultWarnAt), 1), maxPercent) }
 
@@ -682,7 +648,7 @@ func (s Settings) QuotaEvery() int {
 	return min(max(cmp.Or(s.QuotaMinutes, DefaultQuotaMinutes), MinQuotaMinutes), MaxQuotaMinutes)
 }
 
-// ShowLiveUsage reports whether the sidebar's figures follow a streaming message.
+// ShowLiveUsage reports whether the context figures follow a streaming message.
 func (s Settings) ShowLiveUsage() bool { return s.LiveUsage == nil || *s.LiveUsage }
 
 // HiddenQuotaSections names the sections of the Quota overlay the settings turn off.
@@ -700,17 +666,13 @@ func (s Settings) HiddenQuotaSections() map[string]bool {
 	return hidden
 }
 
-// quotaSpecs are the settings of the Quota overlay, the quota fetch and the live sidebar figures.
+// quotaSpecs are the settings of the Quota overlay, the quota fetch and the live context figures.
 func quotaSpecs() []Spec {
 	minutes := numberSpec("quotaMinutes", "Quota refresh", " min", DefaultQuotaMinutes, MaxQuotaMinutes, nil,
 		Settings.QuotaEvery, func(s *Settings, n int) { s.QuotaMinutes = number(strconv.Itoa(n), DefaultQuotaMinutes) })
 	minutes.Min = MinQuotaMinutes
 
 	return []Spec{
-		boolSpec("quotaChipColour", "Quota chip colour", Settings.ChipColour,
-			func(s *Settings, v *bool) { s.QuotaChipColour = v }),
-		boolSpec("quotaChipResets", "Quota chip reset times", Settings.ChipResets,
-			func(s *Settings, v *bool) { s.QuotaChipResets = v }),
 		numberSpec("quotaWarnAt", "Quota warning threshold", "%", defaultWarnAt, maxPercent, nil, Settings.WarnAt,
 			func(s *Settings, n int) { s.QuotaWarnAt = n }),
 		numberSpec("quotaCriticalAt", "Quota critical threshold", "%", defaultCriticalAt, maxPercent, nil,
@@ -745,7 +707,7 @@ func quotaSpecs() []Spec {
 		boolSpec("quotaHistory", "Quota: history", shown("history"), func(s *Settings, v *bool) { s.QuotaHistory = v }),
 		boolSpec("quotaAnalytics", "Quota: analytics", shown("analytics"),
 			func(s *Settings, v *bool) { s.QuotaAnalytics = v }),
-		boolSpec("liveUsage", "Live sidebar figures", Settings.ShowLiveUsage,
+		boolSpec("liveUsage", "Live context figures", Settings.ShowLiveUsage,
 			func(s *Settings, v *bool) { s.LiveUsage = v }),
 	}
 }
@@ -788,9 +750,8 @@ const (
 )
 
 const (
-	valueTrue   = "true"
-	valueFalse  = "false"
-	sidebarAuto = "auto"
+	valueTrue  = "true"
+	valueFalse = "false"
 
 	maxGitSeconds = 3600
 )
@@ -950,19 +911,14 @@ func Specs() []Spec {
 //nolint:gochecknoglobals // descriptions for the settings table
 var specHelp = map[string]string{
 	"toolLines": "Maximum visible lines in a tool card.", "thinkingLines": "Maximum visible lines in the thinking box.",
-	"sidebar":      "Show the sidebar automatically, never, or use the composer layout without it.",
-	"sidebarWidth": "Width of the sidebar in terminal cells.",
-	"gitMarks":     "Show Git status marks in the sidebar.", "helpStatus": "Show status indicators in the help row.",
+	"gitMarks": "Show Git status marks after the branch.", "helpStatus": "Show status indicators in the help row.",
 	"toastSeconds":     "Time notices stay visible, in seconds.",
 	"gitSeconds":       "Interval between Git status refreshes, in seconds.",
 	"workingAnimation": "Choose the animation shown while working.",
 	"workingLabel":     "Text shown alongside the working animation.",
-	"sidebarContrast":  "Choose dim or normal sidebar contrast.", "usageStyle": "Show usage as compact text or a card.",
-	"imageBlocks": "Show images as blocks in chat.", "toolBlocks": "Show compact or full tool blocks.",
+	"imageBlocks":      "Show images as blocks in chat.", "toolBlocks": "Show compact or full tool blocks.",
 	"themeSwatches":   "Show colour swatches in the theme picker.",
 	"contextGrid":     "Show context as blocks, compact text, or off.",
-	"quotaChipColour": "Colour the quota window nearest its limit.",
-	"quotaChipResets": "Show the time left to each quota window's reset in the help row chip.",
 	"quotaWarnAt":     "Usage percentage at which the quota chip warns.",
 	"quotaCriticalAt": "Usage percentage at which the quota chip is critical.",
 	"quotaFetch":      "Allow fetching quota from Codex.", "quotaOpenRouter": "Allow fetching quota from OpenRouter.",
@@ -976,7 +932,7 @@ var specHelp = map[string]string{
 	"quotaModels":      "Show model usage in the quota overlay.",
 	"quotaHistory":     "Show usage history in the quota overlay.",
 	"quotaAnalytics":   "Show analytics in the quota overlay.",
-	"liveUsage":        "Update sidebar usage figures while a response streams.",
+	"liveUsage":        "Update the context figures while a response streams.",
 }
 
 func baseSpecs() []Spec {
@@ -987,27 +943,6 @@ func baseSpecs() []Spec {
 			func(s Settings) int { return s.ToolRows() }, func(s *Settings, n int) { s.ToolLines = n }),
 		numberSpec("thinkingLines", "Thinking box lines", " lines", DefaultThinkingLines, maxLines, lineSteps,
 			func(s Settings) int { return s.ThinkingRows() }, func(s *Settings, n int) { s.ThinkingLines = n }),
-		{
-			ID: "sidebar", Label: "Sidebar", Kind: Enum, Choices: []string{sidebarAuto, SidebarNever, SidebarComposer},
-			Default: sidebarAuto,
-			get: func(s Settings) string {
-				switch {
-				case s.ComposerLayout():
-					return SidebarComposer
-				case s.SidebarAllowed():
-					return sidebarAuto
-				default:
-					return SidebarNever
-				}
-			},
-			set: func(s *Settings, v string) {
-				s.Sidebar = ""
-				if v == SidebarNever || v == SidebarComposer {
-					s.Sidebar = v
-				}
-			},
-		},
-		sidebarWidthSpec(),
 		boolSpec("gitMarks", "Git status marks", Settings.ShowGit, func(s *Settings, v *bool) { s.GitMarks = v }),
 		boolSpec("helpStatus", "Statuses in the help row", Settings.ShowStatuses,
 			func(s *Settings, v *bool) { s.HelpStatus = v }),
@@ -1040,31 +975,9 @@ func baseSpecs() []Spec {
 	}
 }
 
-// appearanceSpecs are the settings of the sidebar look.
+// appearanceSpecs are the settings of the chat's look.
 func appearanceSpecs() []Spec {
 	return []Spec{
-		{
-			ID: "sidebarContrast", Label: "Sidebar contrast", Kind: Enum, Choices: []string{ContrastDim, ContrastNormal},
-			Default: ContrastDim,
-			get:     Settings.Contrast,
-			set: func(s *Settings, v string) {
-				s.SidebarContrast = ""
-				if v == ContrastNormal {
-					s.SidebarContrast = v
-				}
-			},
-		},
-		{
-			ID: "usageStyle", Label: "Usage style", Kind: Enum, Choices: []string{UsageCompact, UsageCard},
-			Default: UsageCompact,
-			get:     Settings.Usage,
-			set: func(s *Settings, v string) {
-				s.UsageStyle = ""
-				if v == UsageCard {
-					s.UsageStyle = v
-				}
-			},
-		},
 		boolSpec("imageBlocks", "Image blocks", Settings.ImageChips, func(s *Settings, v *bool) { s.ImageBlocks = v }),
 		{
 			ID: "toolBlocks", Label: "Tool blocks", Kind: Enum, Choices: []string{BlocksCompact, BlocksFull},
@@ -1091,14 +1004,6 @@ func appearanceSpecs() []Spec {
 			},
 		},
 	}
-}
-
-func sidebarWidthSpec() Spec {
-	spec := numberSpec("sidebarWidth", "Sidebar width", " cells", DefaultSidebarWidth, MaxSidebarWidth, nil,
-		Settings.SidebarCells, func(s *Settings, n int) { s.SidebarWidth = n })
-	spec.Min, spec.Step = MinSidebarWidth, 2
-
-	return spec
 }
 
 func numberSpec(
@@ -1193,46 +1098,11 @@ func (s Settings) Blocks() string {
 	return BlocksCompact
 }
 
-// Contrast is SidebarContrast, never empty.
-func (s Settings) Contrast() string {
-	if s.SidebarContrast == ContrastNormal {
-		return ContrastNormal
-	}
-
-	return ContrastDim
-}
-
-// Usage is UsageStyle, never empty.
-func (s Settings) Usage() string {
-	if s.UsageStyle == UsageCard {
-		return UsageCard
-	}
-
-	return UsageCompact
-}
-
 // ToolRows is ToolLines or its default.
 func (s Settings) ToolRows() int { return rows(s.ToolLines, DefaultToolLines) }
 
 // ThinkingRows is ThinkingLines or its default.
 func (s Settings) ThinkingRows() int { return rows(s.ThinkingLines, DefaultThinkingLines) }
-
-// SidebarAllowed reports whether the sidebar may show.
-func (s Settings) SidebarAllowed() bool {
-	return s.Sidebar != SidebarNever && s.Sidebar != SidebarComposer
-}
-
-// ComposerLayout reports whether the frame is the composer layout instead of the sidebar or compact one.
-func (s Settings) ComposerLayout() bool { return s.Sidebar == SidebarComposer }
-
-// SidebarCells is SidebarWidth within its bounds, or the default.
-func (s Settings) SidebarCells() int {
-	if s.SidebarWidth <= 0 {
-		return DefaultSidebarWidth
-	}
-
-	return min(max(s.SidebarWidth, MinSidebarWidth), MaxSidebarWidth)
-}
 
 // ShowGit reports whether git marks show.
 func (s Settings) ShowGit() bool { return s.GitMarks == nil || *s.GitMarks }

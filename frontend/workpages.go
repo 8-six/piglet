@@ -1,9 +1,8 @@
 package frontend
 
-// The box layout's work pages (TRUFFLE_STYLE=mix, TRUFFLE_LAYOUT=box), after Claude Code's background-tasks dialog:
-// each count on the box's top border opens its own page in the composer's place. The subagents and the background
-// jobs are lists with a cursor, and enter opens one item's details; the to-dos are a checklist. A prototype, not part
-// of the shipped frontend.
+// The box's work pages, after Claude Code's background-tasks dialog: each count on the box's top border opens its own
+// page in the composer's place. The subagents and the background jobs are lists with a cursor, and enter opens one
+// item's details; the to-dos are a checklist.
 
 import (
 	"cmp"
@@ -20,7 +19,7 @@ import (
 	"github.com/8-six/truffle/frontend/format"
 	"github.com/8-six/truffle/frontend/keys"
 	"github.com/8-six/truffle/frontend/layout"
-	"github.com/8-six/truffle/frontend/sidebar"
+	"github.com/8-six/truffle/frontend/livefile"
 	"github.com/8-six/truffle/frontend/style"
 )
 
@@ -50,14 +49,14 @@ type bgJob struct {
 // narrow box.
 //
 //nolint:revive // the long or the short forms
-func workChips(live sidebar.Live, foot fe.Footer, short bool) []workChip {
+func workChips(live livefile.Live, foot fe.Footer, short bool) []workChip {
 	var chips []workChip
 
 	if short {
 		if n := live.Agents.Active(); n > 0 {
 			chips = append(chips, workChip{pageAgents, agents.Plural(n, "agent")})
 		}
-	} else if c := sidebar.RunningCount(live); c != "" {
+	} else if c := livefile.RunningCount(live); c != "" {
 		chips = append(chips, workChip{pageAgents, c})
 	}
 
@@ -70,7 +69,7 @@ func workChips(live sidebar.Live, foot fe.Footer, short bool) []workChip {
 		chips = append(chips, workChip{pageJobs, text})
 	}
 
-	if c := sidebar.TodoCount(live); c != "" {
+	if c := livefile.TodoCount(live); c != "" {
 		if short {
 			c = strings.TrimSuffix(c, " to-dos") + " todos"
 		}
@@ -92,12 +91,12 @@ func workChipText(chips []workChip) string {
 }
 
 // workTitle is the counts in their long form, or "" when nothing runs and there are no to-dos.
-func workTitle(live sidebar.Live, foot fe.Footer) string {
+func workTitle(live livefile.Live, foot fe.Footer) string {
 	return workChipText(workChips(live, foot, false))
 }
 
 // shortWorkTitle is the counts for a narrow box: "2 agents · 1 bg · 1/4 todos".
-func shortWorkTitle(live sidebar.Live, foot fe.Footer) string {
+func shortWorkTitle(live livefile.Live, foot fe.Footer) string {
 	return workChipText(workChips(live, foot, true))
 }
 
@@ -182,10 +181,6 @@ func (s *session) workCounts(chips []workChip, e layout.Rect) string {
 // workClick acts on a click on the border: the ▸ toggles the card, a count opens its page or, when that page is the
 // one showing, closes the card.
 func (s *session) workClick(name string) {
-	if layoutVariant != variantBox {
-		return
-	}
-
 	if name == workTarget {
 		s.toggleWork()
 
@@ -208,10 +203,6 @@ func (s *session) openPage(name string) {
 
 // toggleWork shows the card on the page last open, or the composer again.
 func (s *session) toggleWork() {
-	if layoutVariant != variantBox {
-		return
-	}
-
 	if s.workOpen {
 		s.workOpen = false
 
@@ -259,10 +250,6 @@ func (s *session) pageItems() int {
 //
 //nolint:cyclop // one branch per key of the work pages
 func (s *session) workKey(input string) bool {
-	if layoutVariant != variantBox {
-		return false
-	}
-
 	k, ok := keys.Parse(input)
 	if !ok || k.Release || keys.IsTerminalReply(input) {
 		return false
@@ -465,8 +452,8 @@ func (s *session) agentPage(runs []agents.Run, now time.Time, width int) []strin
 		gap := strings.Repeat(" ", modeCells-ansi.StringWidth(r.Mode)+2) //nolint:mnd // a gap
 		facts := runFacts(r, now)
 		left := p.Fg(spec.Token, spec.Glyph) + " " + p.Fg(style.Text, r.Mode) + gap + p.Fg(style.TextMuted, r.Description)
-		rows[i] = sidebar.Pad(left, p.Fg(style.FgMoreSubtle, facts), inner)
-		plain[i] = ansi.Strip(sidebar.Pad(spec.Glyph+" "+r.Mode+gap+r.Description, facts, inner))
+		rows[i] = livefile.Pad(left, p.Fg(style.FgMoreSubtle, facts), inner)
+		plain[i] = ansi.Strip(livefile.Pad(spec.Glyph+" "+r.Mode+gap+r.Description, facts, inner))
 	}
 
 	return append(out, s.pickRows(rows, plain, min(s.workSel, len(runs)-1), width)...)
@@ -499,8 +486,8 @@ func (s *session) jobPage(jobs []bgJob, now time.Time, width int) []string {
 	for i, j := range jobs {
 		took := format.Duration(now.Sub(j.since))
 		left := p.Fg(spec.Token, spec.Glyph) + " " + p.Fg(style.Text, "bash") + "  " + p.Fg(style.TextMuted, j.command)
-		rows[i] = sidebar.Pad(left, p.Fg(style.FgMoreSubtle, took), inner)
-		plain[i] = sidebar.Pad(spec.Glyph+" bash  "+j.command, took, inner)
+		rows[i] = livefile.Pad(left, p.Fg(style.FgMoreSubtle, took), inner)
+		plain[i] = livefile.Pad(spec.Glyph+" bash  "+j.command, took, inner)
 	}
 
 	return append(out, s.pickRows(rows, plain, min(s.workSel, len(jobs)-1), width)...)
@@ -508,9 +495,9 @@ func (s *session) jobPage(jobs []bgJob, now time.Time, width int) []string {
 
 // todoPage is the checklist: ☒ and the text struck through for a finished to-do, ☐ for the rest, the one in progress
 // in bold.
-func (s *session) todoPage(tasks []sidebar.Task, width int) []string {
+func (s *session) todoPage(tasks []livefile.Task, width int) []string {
 	p := s.palette
-	out := s.pageHead("To-dos", s.todoDone(sidebar.Live{Tasks: tasks})+" done", width)
+	out := s.pageHead("To-dos", s.todoDone(livefile.Live{Tasks: tasks})+" done", width)
 
 	for _, t := range tasks {
 		spec := style.Status(t.Status) // the glyphs of the to-do card: ✓ done, ⋯ in progress, ○ pending

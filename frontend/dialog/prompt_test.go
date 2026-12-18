@@ -66,10 +66,6 @@ func TestPermissionChoices(t *testing.T) {
 }
 
 func TestPermissionPromptRows(t *testing.T) {
-	style.Mix = true
-
-	t.Cleanup(func() { style.Mix = false })
-
 	sel := fe.Selector{
 		Title: "Allow bash? git push origin main (rule bash git push *)", Selected: "0",
 		Items: []fe.SelectorItem{

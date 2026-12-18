@@ -1,6 +1,6 @@
 # pig-todo
 
-The todo tool: a task list for multi-step work, its card, the pill above the editor and the sidebar list.
+The todo tool: a task list for multi-step work, its card, the pill above the editor and the To-dos page.
 
 It is one Package of the [truffle Piglet](../../README.md) and installs on its own too:
 

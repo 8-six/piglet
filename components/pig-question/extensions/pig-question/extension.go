@@ -4,7 +4,6 @@ package pigquestion
 import (
 	"errors"
 	"fmt"
-	"os"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -93,11 +92,11 @@ func (m *model) view(p paint, width int) []string {
 	m.hits, m.tabSpans = map[int]hit{}, nil
 
 	tabs, spans := m.tabLine(p, inner)
-	rows := []string{title(p, "Questions", inner), "", tabs, ""}
+	rows := []string{title(p, "Questions"), "", tabs, ""}
 	m.tabSpans = spans
 
-	if piLook && len(m.questions) == 1 { // one question needs no tab: its header only repeats the question
-		rows = []string{title(p, "Question", inner), ""}
+	if len(m.questions) == 1 { // one question needs no tab: its header only repeats the question
+		rows = []string{title(p, "Question"), ""}
 		m.tabSpans = nil
 	}
 
@@ -161,29 +160,14 @@ func (m *model) hints() []hint {
 	}
 }
 
-// piLook is Pi's look for the question dialog: no diagonal fill and Pi's "→" focus. TRUFFLE_STYLE=classic keeps the
-// earlier look.
-//
-//nolint:gochecknoglobals // prototype switch
-var piLook = os.Getenv("TRUFFLE_STYLE") != "classic"
-
+// focusGlyph marks the focused option, as Pi marks a selected row.
 func focusGlyph() string {
-	if piLook {
-		return "→"
-	}
-
-	return rowtext.GlyphFocus
+	return "→"
 }
 
-// title is Crush's dialog title: the words, then diagonals up to width.
-func title(p paint, text string, width int) string {
-	if piLook {
-		return p.fg(tokenAccent, text)
-	}
-
-	fill := strings.Repeat(rowtext.GlyphDiagonal, max(width-len([]rune(text))-1, 0))
-
-	return p.fg(tokenAccent, text) + " " + p.fg(tokenBorder, fill)
+// title is the dialog's title in the accent.
+func title(p paint, text string) string {
+	return p.fg(tokenAccent, text)
 }
 
 func pad(rows []string) []string {

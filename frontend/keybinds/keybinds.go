@@ -198,10 +198,6 @@ func chord(input, letter string) bool {
 	return ok && !k.Release && k.Ctrl && k.Shift && !k.Alt && strings.EqualFold(k.Text, letter)
 }
 
-// TogglesSidebar reports whether input is ctrl+shift+s, which focuses the sidebar where the terminal sends it (kitty
-// keyboard protocol) and leaves it again.
-func TogglesSidebar(input string) bool { return chord(input, "s") }
-
 // Binding is one line of the keybinds overlay: what is pressed and what it does.
 type Binding struct {
 	Category string
@@ -308,13 +304,10 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	{Category: CategoryMouse, Keys: "double click", Desc: "select word, choose row"},
 	{Category: CategoryMouse, Keys: "triple click", Desc: "select line"},
 	{Category: CategoryMouse, Keys: "drag", Desc: "select and copy"},
-	{Category: CategoryMouse, Keys: "wheel", Desc: "scroll chat, sidebar, lists"},
+	{Category: CategoryMouse, Keys: "wheel", Desc: "scroll chat, lists"},
 	{Category: CategoryMouse, Keys: "click star", Desc: "pin or unpin the model"},
-	{Category: CategoryMouse, Keys: "click ctx chip", Desc: "open the context overlay"},
+	{Category: CategoryMouse, Keys: "click context", Desc: "open the context overlay"},
 	{Category: CategoryMouse, Keys: "click model / thinking", Desc: "switch model / reasoning effort"},
-	{Category: CategoryMouse, Keys: "click header", Desc: "fold sidebar section"},
-	{Category: CategoryMouse, Keys: "click skill", Desc: "open the skill"},
-	{Category: CategoryMouse, Keys: "click CONTEXT", Desc: "open the context overlay"},
 	{Category: CategoryMouse, Keys: "click card", Desc: "expand tool card"},
 
 	{Category: CategorySession, Keys: dialog.KeyEnter, Desc: "send"},
@@ -322,10 +315,6 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	{Category: CategorySession, Keys: "ctrl+c", Desc: "clear the editor"},
 	{Category: CategorySession, Keys: "ctrl+d", Desc: "quit (empty editor)"},
 	{Category: CategorySession, Keys: "ctrl+z", Desc: "suspend (undo in kitty)"},
-	{
-		Category: CategorySession, Keys: "ctrl+shift+s",
-		Desc: "focus the sidebar (esc leaves)",
-	},
 }
 
 // KeysOf is the keys of the binding with the ID, "" for none.

@@ -29,13 +29,12 @@ type sentMessage struct {
 	content, deliverAs string
 }
 
-// fakeHost is the session PiG side of the goal state machine: entries, sent messages, idle state and published reports.
+// fakeHost is the session PiG side of the goal state machine: entries, sent messages, idle state and the pill's states.
 type fakeHost struct {
 	clock     time.Time
 	entries   []map[string]any
 	sent      []sentMessage
 	idleOn    bool
-	reports   []State
 	widgets   []State
 	notices   []string
 	sendErr   error
@@ -75,15 +74,13 @@ func (h *fakeHost) sendUser(content, deliverAs string) error {
 
 func (h *fakeHost) idle() bool { return h.idleOn }
 
-func (h *fakeHost) publish(state State) { h.reports = append(h.reports, state) }
-
 func (h *fakeHost) widget(state State) { h.widgets = append(h.widgets, state) }
 
 func (h *fakeHost) notify(message string) { h.notices = append(h.notices, message) }
 
 func (h *fakeHost) advance(d time.Duration) { h.clock = h.clock.Add(d) }
 
-func (h *fakeHost) lastReport() State { return h.reports[len(h.reports)-1] }
+func (h *fakeHost) lastReport() State { return h.widgets[len(h.widgets)-1] }
 
 func run(t *testing.T, h *fakeHost, a *app, args string) error {
 	t.Helper()
@@ -177,8 +174,8 @@ func TestSetViewEditPauseResumeClearDone(t *testing.T) {
 		t.Fatalf("empty state = %+v", got)
 	}
 
-	if len(h.reports) != 1 || h.reports[0].Status != "" || len(h.sent) != 0 {
-		t.Fatalf("empty restore: reports=%+v sent=%+v", h.reports, h.sent)
+	if len(h.widgets) != 1 || h.widgets[0].Status != "" || len(h.sent) != 0 {
+		t.Fatalf("empty restore: widgets=%+v sent=%+v", h.widgets, h.sent)
 	}
 
 	mustRun(t, h, a, "ship it")
@@ -194,8 +191,8 @@ func TestSetViewEditPauseResumeClearDone(t *testing.T) {
 		t.Fatalf("initial message = %+v", h.sent)
 	}
 
-	if len(h.reports) != 2 || h.lastReport().Status != statusActive || len(h.widgets) != 2 {
-		t.Fatalf("published = %+v, widgets=%+v", h.reports, h.widgets)
+	if len(h.widgets) != 2 || h.lastReport().Status != statusActive {
+		t.Fatalf("widgets = %+v", h.widgets)
 	}
 
 	a.messageEnd(h, map[string]any{testMessage: map[string]any{

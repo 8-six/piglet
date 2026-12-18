@@ -1,7 +1,6 @@
 package pigbackground
 
-// Prototype for the mixed look (TRUFFLE_STYLE=mix): the running background jobs as a status line the frontend lifts
-// next to the composer. Not part of the shipped package.
+// The running background jobs as a status line, which Truffle's frontend counts on the box around the composer.
 
 import (
 	"fmt"

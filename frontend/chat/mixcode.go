@@ -1,8 +1,7 @@
 package chat
 
-// Code blocks in the mixed look (TRUFFLE_STYLE=mix): one panel the width of the text, in an assistant reply and in a
-// user message alike, instead of a background that follows each line's text. A prototype, not part of the shipped
-// frontend.
+// Code blocks: one panel the width of the text, in an assistant reply and in a user message alike, instead of a
+// background that follows each line's text.
 
 import (
 	"regexp"

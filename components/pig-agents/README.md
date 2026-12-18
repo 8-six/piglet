@@ -17,7 +17,7 @@ keeps agent modes (Markdown files with frontmatter; the built-in ones are embedd
 subagent runs as child sessions behind the `agent` tool, with `run`, `status`, `steer` and `stop` actions, permission
 rules with the shared glob matcher, optional copy-on-write worktrees, `@` mentions and the mode cycle key. The silent
 commands are `/agent [name]`, `/agent-stop <id>`, `/agent-bg`, `/agent-clean` and `/agent-reload`; the lists are the
-Agents overlay (`ctrl+shift+a`, the sidebar's Agents rows, or `ctrl+p`). Its options are the "Agents" page of
+Agents overlay (`ctrl+shift+a`, the subagent count on the box, or `ctrl+p`). Its options are the "Agents" page of
 `/settings`, stored in `<agent dir>/pig-agents/agents.json`. Legacy agent tool names map to their corresponding actions
 in permission rules. Child reports are framed as untrusted data, and run IDs include a session-specific prefix to avoid
 collisions after restart. Each model call a subagent makes is recorded in the parent session with `appendUsage` (kind

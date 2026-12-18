@@ -15,10 +15,6 @@ import (
 const (
 	// EntryType is the custom session entry that stores the goal state.
 	EntryType = "pig-goal"
-	// Channel carries the [State] report to truffle-core, which relays it into the live file.
-	Channel = "truffle:goal"
-	// Request asks the extension to publish a fresh report.
-	Request = "truffle:goal:request"
 	// CommandName is the slash command.
 	CommandName = "goal"
 	// ToolName is the goal tool the model calls to complete, block or inspect the goal.
@@ -81,8 +77,7 @@ var (
 	errAction    = errors.New("unknown goal action; use complete, blocked or status")
 )
 
-// State is the goal and its usage. It is what the pig-goal custom session entry stores, what the extension publishes
-// on [Channel] and what the live file's "goal" field carries.
+// State is the goal and its usage, as the pig-goal custom session entry stores it.
 type State struct {
 	// Text is the objective, at most the configured maxText characters.
 	Text string `json:"text"`
@@ -110,7 +105,6 @@ type host interface {
 	appendEntry(state State) error
 	sendUser(content, deliverAs string) error
 	idle() bool
-	publish(state State)
 	widget(state State)
 	notify(message string)
 	settings() settings
@@ -123,7 +117,6 @@ type app struct {
 	running bool   // an agent run is active
 	pending bool   // a goal message was sent and the run it starts has not begun yet
 	failure string // stop reason found at agent_end for the run that is settling
-	once    sync.Once
 }
 
 // current is the goal state as of now.
@@ -411,14 +404,13 @@ func (a *app) block(h host, reason string) (string, error) {
 	return "Goal paused as blocked: " + reason, nil
 }
 
-// save persists and publishes a state change; a failed append still keeps the live report current.
+// save persists a state change and shows it on the pill; a failed append still keeps the pill current.
 func (a *app) save(h host, state State) {
 	err := h.appendEntry(state)
 	if err != nil {
 		h.notify("goal: save: " + err.Error())
 	}
 
-	h.publish(state)
 	h.widget(state)
 }
 
@@ -443,7 +435,7 @@ func (a *app) sendGoal(h host, state State) {
 	}
 }
 
-// restore rebuilds the state from the latest pig-goal entry on the session branch and publishes it.
+// restore rebuilds the state from the latest pig-goal entry on the session branch and shows it.
 func (a *app) restore(h host) {
 	entries, err := h.branch()
 
@@ -497,10 +489,9 @@ func (a *app) compact(h host) {
 	a.show(h)
 }
 
-// show publishes the report and updates the pill.
+// show updates the pill.
 func (a *app) show(h host) {
 	state := a.current()
-	h.publish(state)
 	h.widget(state)
 }
 

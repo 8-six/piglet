@@ -14,7 +14,7 @@ import (
 )
 
 // waitsInBox reports whether the layout draws a question the agent waits on in the composer's place.
-func waitsInBox() bool { return layoutVariant == variantBox && style.Mix }
+func waitsInBox() bool { return true }
 
 // waitingEntry is the dock's permission selector, when the box layout draws it in the composer's place.
 func (s *session) waitingEntry() (string, fe.Selector, bool) {

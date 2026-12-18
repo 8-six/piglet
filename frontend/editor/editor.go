@@ -220,9 +220,6 @@ func ChipRow(palette style.Palette, labels []string, width int) string {
 // TextRow is how many rows above the first text row the editor draws: one for the attachment chip row.
 func TextRow(text string) int {
 	n := 0
-	if style.Pi && Rules {
-		n = 1 // the Pi look's rule above the text
-	}
 
 	if len(Chips(text)) > 0 {
 		return n + 1
@@ -808,7 +805,7 @@ func snap(blocks []Block, at, dir int) int {
 // BlockAtCell is the image block drawn at a cell of the editor's text rows: row counts from the first text row, col
 // from the first cell after the prompt. Rows that scroll out of view are accounted for.
 func BlockAtCell(text string, cursor, width, row, col int) (Block, bool) {
-	lay := WrapBlocks(text, cursor, width-PromptWidth)
+	lay := WrapBlocks(text, cursor, width)
 	top, _ := window(len(lay.Rows), lay.CursorRow, MaxTextRows)
 
 	row += top
@@ -952,40 +949,10 @@ func ViewWith(palette style.Palette, ed fe.Editor, width, pick int, state State,
 	}
 
 	for len(lines) < first+MinTextRows {
-		lines = append(lines, promptAt(palette, len(lines)-first))
-	}
-
-	if style.Pi && Rules {
-		rule := palette.Rule(style.Separator, width)
-
-		return append(append([]string{rule}, lines...), rule)
-	}
-
-	if style.Pi {
-		return lines
+		lines = append(lines, "")
 	}
 
 	return append(lines, "")
-}
-
-func promptFirst(palette style.Palette) string {
-	if style.Pi || Bare {
-		return ""
-	}
-
-	return palette.Bold(style.Success, " "+style.PromptFirst)
-}
-
-func promptAt(palette style.Palette, row int) string {
-	if style.Pi || Bare {
-		return ""
-	}
-
-	if row == 0 {
-		return promptFirst(palette)
-	}
-
-	return palette.Fg(style.TextSubtle, style.PromptMore)
 }
 
 // withCursor draws a block cursor on the cell at col of s, or after it.
@@ -1065,14 +1032,14 @@ func paintSpan(palette style.Palette, row string, start, from, to int) string {
 
 // emptyRow is the first row of an empty editor: the prompt, the cursor and the placeholder.
 func emptyRow(palette style.Palette, placeholder string) string {
-	return promptFirst(palette) + withCursor(palette.Fg(style.FgMoreSubtle, placeholder), 0)
+	return withCursor(palette.Fg(style.FgMoreSubtle, placeholder), 0)
 }
 
 // textRows are the rows of the text that show: the window around the cursor, each with its prompt.
 func textRows(palette style.Palette, ed fe.Editor, width int, opt Options) []string {
-	lay := Wrap(ed.Text, ed.Cursor, width-PromptWidth)
+	lay := Wrap(ed.Text, ed.Cursor, width)
 	if opt.Blocks {
-		lay = WrapBlocks(ed.Text, ed.Cursor, width-PromptWidth)
+		lay = WrapBlocks(ed.Text, ed.Cursor, width)
 	}
 
 	top, bottom := window(len(lay.Rows), lay.CursorRow, MaxTextRows)
@@ -1085,7 +1052,7 @@ func textRows(palette style.Palette, ed fe.Editor, width int, opt Options) []str
 			text = withCursor(text, lay.CursorCol)
 		}
 
-		rows = append(rows, promptAt(palette, i)+text)
+		rows = append(rows, text)
 	}
 
 	return rows
@@ -1152,28 +1119,11 @@ func WordEnd(text []rune, offset int) int {
 	return i
 }
 
-// PromptWidth is the cells of the prompt glyph; the text starts after it. The Pi look has no glyph.
-var PromptWidth = piOr(0, 4) //nolint:gochecknoglobals,mnd // prototype switch
-
-// MinTextRows bounds the text area's height from below; the Pi look starts at one row and grows.
-var MinTextRows = piOr(1, 3) //nolint:gochecknoglobals,mnd // prototype switch
-
-// Bare drops the prompt glyphs: a layout that boxes the editor shows the text alone, as Pi does.
-var Bare = false //nolint:gochecknoglobals // prototype switch
-
-// Rules draws the Pi look's rules above and below the text; a layout that frames the editor itself turns them off.
-var Rules = true //nolint:gochecknoglobals // prototype switch
+// MinTextRows bounds the text area's height from below.
+const MinTextRows = 3
 
 // MaxTextRows is the tallest the text area grows before it scrolls.
 const MaxTextRows = 15
-
-func piOr(pi, crush int) int {
-	if style.Pi {
-		return pi
-	}
-
-	return crush
-}
 
 // Layout is the text soft-wrapped to a width, with the cursor's place in it.
 type Layout struct {

@@ -1,7 +1,7 @@
 package chat
 
-// Live state for the mixed look's cards (TRUFFLE_STYLE=mix): a subagent or background job that started in the
-// background shows as running until the frontend reports it ended. A prototype, not part of the shipped frontend.
+// Live state for the tool cards: a subagent or background job that started in the background shows as running until
+// the frontend reports it ended.
 
 import (
 	"maps"
@@ -10,8 +10,6 @@ import (
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
-
-	"github.com/8-six/truffle/frontend/style"
 )
 
 // liveWork is what the frontend knows about work started in the background.
@@ -39,7 +37,7 @@ func (c *Chat) SetWork(runs map[string]string, jobs []string) {
 // backgroundStatus is the status of the subagent or background job a finished card started, "" when the card started
 // none or its work is unknown: "running" while it runs, else the subagent's own status or "done".
 func (c *Chat) backgroundStatus(card fe.ToolCard) string {
-	if !style.Mix || card.Status != fe.ToolDone {
+	if card.Status != fe.ToolDone {
 		return ""
 	}
 

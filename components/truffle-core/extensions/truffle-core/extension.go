@@ -1,4 +1,4 @@
-// Package trufflecore is the core extension of Truffle: tool card bodies, the live state file the frontend's sidebar
+// Package trufflecore is the core extension of Truffle: tool card bodies, the live state file the frontend
 // reads, the todo tool, /sessions and the /context, /tools, /cost and /prompts screens.
 package trufflecore
 
@@ -1208,7 +1208,6 @@ func decode(data, out any) bool {
 
 // Channels the extension listens on.
 const (
-	lspChannel  = "pig-lsp:status"
 	todoChannel = "truffle:todos" // the todo package publishes its list here
 	todoRequest = "truffle:todos:request"
 	// quotaChannel is where the quota package publishes a provider's quota; docs/ref/quota.md has the payload.
@@ -1224,10 +1223,6 @@ const (
 	// pig-agents publishes its modes and subagent runs on agentsChannel.
 	agentsChannel = "truffle:agents"
 	agentsRequest = "truffle:agents:request"
-
-	// pig-goal publishes its goal state on goalChannel.
-	goalChannel = "truffle:goal"
-	goalRequest = "truffle:goal:request"
 )
 
 // settingsTab is a /settings page an extension announced; only its id and order are read here, the rest is relayed.
@@ -1243,22 +1238,19 @@ func (s *state) listen(ctx sdk.Context) {
 		s.on(ctx, quotaChannel, s.storeQuota)
 		s.on(ctx, todoChannel, s.storeTodos)
 		s.listenRelayed(ctx)
-		s.on(ctx, lspChannel, s.storeLSPs)
 	})
 }
 
-// listenRelayed follows what other extensions publish for the live file: the reports of pig-prune,
-// pig-agents and pig-goal, and the pages for /settings.
+// listenRelayed follows what other extensions publish for the live file: the reports of pig-prune and pig-agents,
+// and the pages for /settings.
 func (s *state) listenRelayed(ctx sdk.Context) {
 	s.on(ctx, pruneChannel, func(data any) error { return s.storeRaw(&s.prune, "prune report", data) })
 	s.on(ctx, agentsChannel, func(data any) error { return s.storeRaw(&s.agents, "agents report", data) })
-	s.on(ctx, goalChannel, func(data any) error { return s.storeRaw(&s.goal, "goal report", data) })
 	s.on(ctx, settingsChannel, s.storeSettingsTab)
 	// events are best effort; without the bus the panel stays empty
 	_ = ctx.Events().Emit(settingsRequest, nil) // events are best effort; without the bus the panel stays empty
 	_ = ctx.Events().Emit(pruneRequest, nil)    // events are best effort; without the bus the panel stays empty
 	_ = ctx.Events().Emit(agentsRequest, nil)   // events are best effort; without the bus the panel stays empty
-	_ = ctx.Events().Emit(goalRequest, nil)     // events are best effort; without the bus the panel stays empty
 	_ = ctx.Events().Emit(todoRequest, nil)     // events are best effort; without the bus the panel stays empty
 }
 
@@ -1308,23 +1300,6 @@ func (s *state) storeTodos(data any) error {
 	defer s.mu.Unlock()
 
 	s.todos = list.Todos
-
-	return nil
-}
-
-// storeLSPs keeps pig-lsp's server list.
-func (s *state) storeLSPs(data any) error {
-	var status struct {
-		Servers []lspState `json:"servers"`
-	}
-	if !decode(data, &status) {
-		return nil
-	}
-
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	s.lsps = status.Servers
 
 	return nil
 }
@@ -1394,52 +1369,42 @@ func (s *state) settingsTabs() []json.RawMessage {
 // liveCheck is how long the liveUsage setting is trusted before the file is read again.
 const liveCheck = 2 * time.Second
 
-// eventMessage is the part of a message_start or message_end event the speed log reads.
+// eventMessage is the part of a message_start or message_end event the stream log reads.
 type eventMessage struct {
-	Role  string      `json:"role"`
-	Usage usageTokens `json:"usage"`
+	Role string `json:"role"`
 }
 
-type usageTokens struct {
-	Output int `json:"output"`
-}
-
-// messageUsage reads the role and output tokens of a message_start or message_end event.
-func messageUsage(data map[string]any) (role string, output int) {
+// messageRole reads the role of the message of a message_start or message_end event.
+func messageRole(data map[string]any) string {
 	var event struct {
 		Message eventMessage `json:"message"`
 	}
 
 	if !decode(data, &event) {
-		return "", 0
+		return ""
 	}
 
-	return event.Message.Role, event.Message.Usage.Output
+	return event.Message.Role
 }
 
-// messageStarted starts the speed and stream logs for an assistant message.
+// messageStarted starts the stream log for an assistant message.
 func (s *state) messageStarted(data map[string]any) {
-	role, _ := messageUsage(data)
-	if role != stats.RoleAssistant {
+	if messageRole(data) != stats.RoleAssistant {
 		return
 	}
 
 	s.mu.Lock()
-	now := time.Now()
-	s.speed.Start(now)
-	s.stream.Begin(now)
+	s.stream.Begin()
 	s.mu.Unlock()
 }
 
-// messageEnded records the speed of a finished assistant message and stops the stream prediction.
+// messageEnded stops the stream prediction of a finished assistant message.
 func (s *state) messageEnded(data map[string]any) {
-	role, output := messageUsage(data)
-	if role != stats.RoleAssistant {
+	if messageRole(data) != stats.RoleAssistant {
 		return
 	}
 
 	s.mu.Lock()
-	s.speed.End(time.Now(), output)
 	s.stream.End()
 	s.mu.Unlock()
 }
@@ -1463,7 +1428,7 @@ func (s *state) messageUpdated(data map[string]any, settings string) {
 
 	due := s.stream.Add(now, chars, counted)
 	live, path := s.last, s.path
-	live.Streaming = s.stream.File(now)
+	live.Streaming = s.stream.File()
 
 	if due && path != "" {
 		_ = s.publish(path, live) // the live file is best effort; the next change rewrites it
@@ -1577,19 +1542,15 @@ func noResult() (any, error) {
 	return nil, nil //nolint:nilnil // PiG's handler signature
 }
 
-// liveFile is what the frontend's sidebar reads (frontend/sidebar.Live); a field is added there before it is added
+// liveFile is what the frontend reads (frontend/livefile.Live); a field is added there before it is added
 // here. UpdatedAt is Unix nanoseconds.
 type liveFile struct {
 	UpdatedAt int64           `json:"updatedAt"`
 	Quota     json.RawMessage `json:"quota,omitempty"`
 	// Streaming is the message being streamed, written between updates by messageUpdated.
 	Streaming *stats.StreamingFile `json:"streaming,omitempty"`
-	MCPs      []mcpState           `json:"mcps,omitempty"`
-	LSPs      []lspState           `json:"lsps,omitempty"`
-	Skills    []skillRef           `json:"skills,omitempty"`
 	Todos     []todoItem           `json:"todos,omitempty"`
 	Git       *git.Status          `json:"git,omitempty"`
-	Stats     *stats.File          `json:"stats,omitempty"`
 	Models    *modelFile           `json:"models,omitempty"`
 	// Context is the window's split by category for the Context overlay.
 	Context *contextFile `json:"context,omitempty"`
@@ -1605,17 +1566,9 @@ type liveFile struct {
 	SettingsTabs []json.RawMessage `json:"settingsTabs,omitempty"`
 	// Agents is pig-agents' report, relayed as it came (see its report type for the keys).
 	Agents json.RawMessage `json:"agents,omitempty"`
-	// Goal is pig-goal's state, relayed as it came (see its report type for the keys).
-	Goal json.RawMessage `json:"goal,omitempty"`
 	// Commands are the names of the slash commands extensions registered, so ctrl+p can hide an entry whose extension
 	// is not installed; nil when PiG did not answer.
 	Commands []string `json:"commands,omitempty"`
-}
-
-// skillRef is a skill the frontend lists: its name and the SKILL.md it reads for the viewer.
-type skillRef struct {
-	Name string `json:"name"`
-	Path string `json:"path,omitempty"`
 }
 
 // todoItem is one entry of the to-do list; Status is pending, in_progress or completed.
@@ -1623,21 +1576,6 @@ type todoItem struct {
 	Content    string `json:"content"`
 	Status     string `json:"status"`
 	ActiveForm string `json:"activeForm,omitempty"`
-}
-
-// mcpState is an MCP server and how many of its tools are active.
-type mcpState struct {
-	Name  string `json:"name"`
-	Tools int    `json:"tools"`
-}
-
-// lspState is one language server as pig-lsp reports it; State is starting, ready, error or idle.
-type lspState struct {
-	Name     string `json:"name"`
-	State    string `json:"state"`
-	Error    string `json:"error,omitempty"`
-	Errors   int    `json:"errors"`
-	Warnings int    `json:"warnings"`
 }
 
 // toolEntry is one tool as the /tools screen lists it: its name, source, whether it is active, its declaration's
@@ -1668,7 +1606,7 @@ type costFile struct {
 const liveDirMode = 0o750
 
 // livePath is the live file of a session: <agentDir>/truffle/live/<hex of sha256(session file)[:8]>.json, the same
-// path frontend/sidebar.Path reads. It is "" when either input is unknown.
+// path frontend/livefile.Path reads. It is "" when either input is unknown.
 func livePath(agentDir, sessionFile string) string {
 	if agentDir == "" || sessionFile == "" {
 		return ""
@@ -1860,7 +1798,6 @@ func defaultModel(settings sdk.Settings) string {
 type prompt struct {
 	text        string
 	tools       []tool
-	skills      []skillRef
 	skillTokens int
 	memory      int // tokens of the context files
 
@@ -1876,24 +1813,17 @@ type tool struct {
 	Summary      string // the start of its description
 }
 
-// mcps counts the active tools of each MCP server, by name.
-func (p prompt) mcps() []mcpState {
-	counts := map[string]int{}
+// mcpServers is how many MCP servers give the session a tool.
+func (p prompt) mcpServers() int {
+	servers := map[string]bool{}
 
 	for _, t := range p.tools {
 		if t.MCP {
-			counts[mcpServer(t.Name, t.Source)]++
+			servers[mcpServer(t.Name, t.Source)] = true
 		}
 	}
 
-	out := make([]mcpState, 0, len(counts))
-	for name, n := range counts {
-		out = append(out, mcpState{Name: name, Tools: n})
-	}
-
-	slices.SortFunc(out, func(a, b mcpState) int { return strings.Compare(a.Name, b.Name) })
-
-	return out
+	return len(servers)
 }
 
 // readPrompt gathers the prompt parts from PiG; whatever PiG cannot give stays empty.
@@ -1905,7 +1835,6 @@ func readPrompt(ctx sdk.Context) prompt {
 	opts, err := ctx.GetSystemPromptOptions()
 	if err == nil {
 		for _, skill := range opts.Skills {
-			p.skills = append(p.skills, skillRef{Name: skill.Name, Path: skill.FilePath})
 			tokens := estimate(skill.Name + skill.Description + skill.FilePath)
 			p.skillTokens += tokens
 			p.skillItems = append(p.skillItems, item{title: skill.Name, text: skill.Description, tokens: tokens})
@@ -2176,13 +2105,14 @@ func promptSummaryRows(p rowtext.Paint, r report, width int) []string {
 		}
 	}
 
-	servers := rowtext.Plural(len(r.Prompt.mcps()), "server") + ", " + rowtext.Plural(mcpTools, "tool")
+	servers := rowtext.Plural(r.Prompt.mcpServers(), "server") + ", " + rowtext.Plural(mcpTools, "tool")
+	skills := strconv.Itoa(len(r.Prompt.skillItems))
 
 	return []string{
 		rowtext.Pair(p.Do(rowtext.TokenMuted, "Tools"),
 			p.Do(rowtext.TokenText, fmt.Sprintf("%d active, %s tokens", active, rowtext.Count(tokens))), width),
 		rowtext.Pair(p.Do(rowtext.TokenMuted, "MCP"), p.Do(rowtext.TokenText, servers), width),
-		rowtext.Pair(p.Do(rowtext.TokenMuted, "Skills"), p.Do(rowtext.TokenText, strconv.Itoa(len(r.Prompt.skills))), width),
+		rowtext.Pair(p.Do(rowtext.TokenMuted, "Skills"), p.Do(rowtext.TokenText, skills), width),
 	}
 }
 
@@ -2635,28 +2565,23 @@ func toolRows(p rowtext.Paint, r report, width int) []string {
 // settingsFile is truffle's settings file, <agentDir>/truffle/settings.json; the frontend reads it as
 // frontend/settings.Settings and applies a change within half a second. A missing key or a zero value is the default.
 type settingsFile struct {
-	ToolLines     int    `json:"toolLines,omitempty"`
-	ThinkingLines int    `json:"thinkingLines,omitempty"`
-	Sidebar       string `json:"sidebar,omitempty"`
-	SidebarWidth  int    `json:"sidebarWidth,omitempty"`
-	GitMarks      *bool  `json:"gitMarks,omitempty"`
-	HelpStatus    *bool  `json:"helpStatus,omitempty"`
-	ToastSeconds  int    `json:"toastSeconds,omitempty"`
-	GitSeconds    int    `json:"gitSeconds,omitempty"`
+	ToolLines     int   `json:"toolLines,omitempty"`
+	ThinkingLines int   `json:"thinkingLines,omitempty"`
+	GitMarks      *bool `json:"gitMarks,omitempty"`
+	HelpStatus    *bool `json:"helpStatus,omitempty"`
+	ToastSeconds  int   `json:"toastSeconds,omitempty"`
+	GitSeconds    int   `json:"gitSeconds,omitempty"`
 
 	WorkingAnimation string `json:"workingAnimation,omitempty"`
 	WorkingLabel     string `json:"workingLabel,omitempty"`
-
-	SidebarContrast string `json:"sidebarContrast,omitempty"`
-	UsageStyle      string `json:"usageStyle,omitempty"`
 
 	ThemeSwatches *bool  `json:"themeSwatches,omitempty"`
 	ImageBlocks   *bool  `json:"imageBlocks,omitempty"`
 	ToolBlocks    string `json:"toolBlocks,omitempty"`
 	ContextGrid   string `json:"contextGrid,omitempty"`
 
-	// The quota settings of the frontend's Truffle tab; the quota package reads QuotaFetch and QuotaMinutes, crush
-	// LiveUsage.
+	// The quota settings of the frontend's Truffle tab; the quota package reads QuotaFetch and QuotaMinutes, the
+	// live file LiveUsage.
 	QuotaOpenRouter *bool `json:"quotaOpenRouter,omitempty"`
 	QuotaAnthropic  *bool `json:"quotaAnthropic,omitempty"`
 
@@ -2742,15 +2667,12 @@ func (s settingsFile) gitInterval() time.Duration {
 }
 
 const (
-	defaultLines        = 10
-	defaultSidebarWidth = 40
-	defaultToast        = 5
-	defaultGit          = 3
-	sidebarAuto         = "auto"
-	sidebarNever        = "never"
-	boolOn              = "on"
-	boolOff             = "off"
-	styleCompact        = "compact"
+	defaultLines = 10
+	defaultToast = 5
+	defaultGit   = 3
+	boolOn       = "on"
+	boolOff      = "off"
+	styleCompact = "compact"
 )
 
 //nolint:gochecknoglobals // the values a setting cycles through
@@ -2758,7 +2680,6 @@ var (
 	lineChoices  = []int{5, 10, 15, 20, 30}
 	toastChoices = []int{2, 5, 10, 30}
 	gitChoices   = []int{1, 3, 5, 10, 30}
-	widthChoices = []int{24, 28, 32, 36, 40, 44, 50, 60}
 
 	// animationChoices are frontend/working's presets, shimmer (the default) first.
 	animationChoices = []string{"shimmer", "waves", "dna", "cylon", "snake", "dots", "pulse", "none"}
@@ -2821,26 +2742,6 @@ var settingRows = []setting{
 		func(s *settingsFile) { s.ThinkingLines = step(s.ThinkingLines, defaultLines, lineChoices) },
 	},
 	{
-		"Sidebar", func(s settingsFile) string {
-			if s.Sidebar == sidebarNever {
-				return sidebarNever
-			}
-
-			return sidebarAuto
-		},
-		func(s *settingsFile) {
-			if s.Sidebar == sidebarNever {
-				s.Sidebar = sidebarAuto
-			} else {
-				s.Sidebar = sidebarNever
-			}
-		},
-	},
-	{
-		"Sidebar width", func(s settingsFile) string { return orDefault(s.SidebarWidth, defaultSidebarWidth) },
-		func(s *settingsFile) { s.SidebarWidth = step(s.SidebarWidth, defaultSidebarWidth, widthChoices) },
-	},
-	{
 		"Git status marks", func(s settingsFile) string { return onOff(s.GitMarks) },
 		func(s *settingsFile) { toggle(&s.GitMarks) },
 	},
@@ -2859,18 +2760,6 @@ var settingRows = []setting{
 	{
 		"Git refresh seconds", func(s settingsFile) string { return orDefault(s.GitSeconds, defaultGit) },
 		func(s *settingsFile) { s.GitSeconds = step(s.GitSeconds, defaultGit, gitChoices) },
-	},
-	{
-		"Sidebar contrast", func(s settingsFile) string { return cmp.Or(s.SidebarContrast, "dim") },
-		func(s *settingsFile) {
-			s.SidebarContrast = nextChoice(cmp.Or(s.SidebarContrast, "dim"), []string{"dim", "normal"})
-		},
-	},
-	{
-		"Usage style", func(s settingsFile) string { return cmp.Or(s.UsageStyle, styleCompact) },
-		func(s *settingsFile) {
-			s.UsageStyle = nextChoice(cmp.Or(s.UsageStyle, styleCompact), []string{styleCompact, "card"})
-		},
 	},
 	{
 		"Image blocks", func(s settingsFile) string { return onOff(s.ImageBlocks) },
@@ -2917,14 +2806,11 @@ type state struct {
 	writeMu     sync.Mutex            // serializes host snapshots
 	mu          sync.Mutex            // guards every other field
 	quotas      map[string]quotaEntry // by provider, as published
-	lsps        []lspState
 	todos       []todoItem
 	prune       json.RawMessage
 	agents      json.RawMessage
-	goal        json.RawMessage
 	tabs        map[string]settingsTab // by id
 	git         *git.Status
-	speed       stats.SpeedLog
 	stream      stats.StreamLog
 	liveChecked time.Time     // when the liveUsage setting was last read
 	liveOff     bool          // the liveUsage setting was off at liveChecked
@@ -2980,14 +2866,14 @@ func (s *state) write(ctx sdk.Context) {
 
 	s.mu.Lock()
 	live := liveFile{
-		Prune: s.prune, Agents: s.agents, Goal: s.goal,
+		Prune: s.prune, Agents: s.agents,
 		SettingsTabs: s.settingsTabs(),
-		Quota:        s.quotaRaw(provider), LSPs: s.lsps, MCPs: prompt.mcps(), Skills: prompt.skills,
-		Todos: s.todos, Git: s.git,
-		Stats: s.speed.File(branchSum), Models: models, Context: contextReport, Tools: toolEntries(prompt, calls),
+		Quota:        s.quotaRaw(provider),
+		Todos:        s.todos, Git: s.git,
+		Models: models, Context: contextReport, Tools: toolEntries(prompt, calls),
 		Cost: costFileOf(r), SystemPrompt: prompt.text, Commands: extensionCommands(ctx),
 	}
-	live.Streaming = s.stream.File(time.Now())
+	live.Streaming = s.stream.File()
 	s.last = live
 	err = s.publish(path, live)
 	s.mu.Unlock()

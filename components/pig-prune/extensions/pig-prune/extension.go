@@ -986,7 +986,7 @@ const (
 )
 
 // Report is what the extension publishes on pruneChannel and truffle-core writes as the live file's "prune"
-// object (frontend/sidebar.Live reads it). Tokens are PiG's estimate, characters over four.
+// object (frontend/livefile.Live reads it). Tokens are PiG's estimate, characters over four.
 type Report struct {
 	Enabled bool `json:"enabled"` // pruning on in the settings
 	Paused  bool `json:"paused"`  // /prune off

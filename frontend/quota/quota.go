@@ -123,7 +123,12 @@ func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog
 
 // titleInfo is the provider and plan right of the title.
 func (v *View) titleInfo(palette style.Palette) string {
-	info := " " + palette.Fg(style.FgMostSubtle, Title(v.Data.Provider))
+	name := Title(v.Data.Provider)
+	if name == "" { // no data yet: the frame draws its rule to the corner
+		return ""
+	}
+
+	info := palette.Fg(style.FgMostSubtle, name)
 	if v.Data.Plan != "" {
 		info += " " + palette.Fg(style.Separator, style.DetailSeparator) + " " + palette.Fg(style.FgBase, v.Data.Plan)
 	}

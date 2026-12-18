@@ -2,8 +2,7 @@ package dialog
 
 // A question the agent waits on, drawn in the composer's place as Claude Code draws its permission prompt: the box
 // keeps its borders, the kind of call is the title on its top border, the rows are the question and its numbered
-// choices, and the keys go to the row under the box. A prototype of the box layout (TRUFFLE_LAYOUT=box), in the mixed
-// look only.
+// choices, and the keys go to the row under the box.
 
 import (
 	"regexp"
@@ -46,13 +45,25 @@ func ParseAsk(title string) (Ask, bool) {
 		return Ask{}, false
 	}
 
-	return Ask{Tool: m[1], Subject: strings.ReplaceAll(m[2], "\n", "^J")}, true
+	return Ask{Tool: m[1], Subject: callSubject(m[1], strings.ReplaceAll(m[2], "\n", "^J"))}, true
+}
+
+// noArguments is the subject pig-agents writes for a call it has nothing to show of.
+const noArguments = "(no arguments)"
+
+// callSubject is what a permission prompt names a call by: its subject, or the tool for a call with no arguments.
+func callSubject(tool, subject string) string {
+	if subject == noArguments {
+		return tool
+	}
+
+	return subject
 }
 
 // IsPermission reports whether sel is pig-agents' permission prompt, which the box layout draws in the composer's
 // place.
 func IsPermission(sel fe.Selector) bool {
-	return style.Mix && sel.Confirm == "" && permissionTitle.MatchString(sel.Title)
+	return sel.Confirm == "" && permissionTitle.MatchString(sel.Title)
 }
 
 // reasonTitle is the question pig-agents asks after "No, and tell the agent what to do instead".

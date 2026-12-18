@@ -1,7 +1,7 @@
 name: truffle
 description: >
-  PiG in the layout of Charm's Crush: chat and sidebar,
-  Crush tool cards, questions, to-do list and context screens.
+  PiG in Pi's theme: one chat column with tool cards on a rail, the composer
+  in a box that counts subagents, jobs and to-dos, and shared overlay frames.
 
 release:
   version: 0.1.0

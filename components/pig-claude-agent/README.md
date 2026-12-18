@@ -19,4 +19,4 @@ network use). PiG's tools are served to Claude Code, so every call runs under Pi
 `/claude fast|account|add|remove` toggles fast mode and manages the Claude accounts of the workspace. Its options are
 the "Claude Code" page of `/settings`, stored in `<agent dir>/pig-claude-agent/claude.json`; the old
 `claude-bridge.json` is read until that file exists. The plan's usage is published as the `truffle:quota` event for the
-provider `claude`, so the help row's quota chip and the Quota overlay show it.
+provider `claude`, so the Quota overlay shows it.

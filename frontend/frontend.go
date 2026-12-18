@@ -34,14 +34,13 @@ import (
 	"github.com/8-six/truffle/frontend/keybinds"
 	"github.com/8-six/truffle/frontend/keys"
 	"github.com/8-six/truffle/frontend/layout"
+	"github.com/8-six/truffle/frontend/livefile"
 	"github.com/8-six/truffle/frontend/modelpicker"
 	"github.com/8-six/truffle/frontend/prune"
 	"github.com/8-six/truffle/frontend/quota"
 	"github.com/8-six/truffle/frontend/report"
 	"github.com/8-six/truffle/frontend/sessions"
 	"github.com/8-six/truffle/frontend/settings"
-	"github.com/8-six/truffle/frontend/sidebar"
-	"github.com/8-six/truffle/frontend/skills"
 	"github.com/8-six/truffle/frontend/states"
 	"github.com/8-six/truffle/frontend/style"
 	"github.com/8-six/truffle/frontend/truncate"
@@ -81,13 +80,11 @@ type session struct {
 	dock, overlay     nodes
 	dockArea          layout.Rect // where the editor sits this frame, which a docked overlay takes over
 	chat              chat.Chat
-	bar               sidebar.Sidebar
 	hot               hotMap // every clickable run of the last frame
 	live              liveState
 	foot              fe.Footer // the last footer PiG sent; an extension overlay replaces the dock that carries it
 	mouse             mouseState
 	modal             dialog.Modal
-	skill             skills.View
 	keysView          keybinds.View
 	ctx               ctxwindow.View
 	quota             quota.View
@@ -97,8 +94,6 @@ type session struct {
 	sessions          sessionList
 	reportView        report.View
 	viewer            viewerKind // the full-screen viewer showing, one at a time
-	compact           bool       // the last frame had no sidebar
-	sidebarFocused    bool       // the sidebar's focus mode keeps its scrollbar visible
 	typedAt           time.Time  // when a key last went to PiG's editor, before any frame could show it
 	redo              redoState
 	sel               composerSel
@@ -111,7 +106,6 @@ type session struct {
 	skipNative        string     // PiG selector our overlay does not take over (nothing to list) or has just closed
 	hideNative        string     // PiG selector closed by our overlay, undrawn until its frame goes
 	editorRow         int        // the dock row where the editor starts, as of the last frame
-	md                style.Markdown
 	theme             *fe.Theme
 	pick              int // selects Crush's placeholder text; fixed for the run
 	palette           style.Palette
@@ -122,7 +116,7 @@ type session struct {
 	stopLive          func()
 	liveWake          chan struct{}        // wakes the live watcher after a session change
 	tick              int                  // frame counter of the working indicator
-	vgeo              variantGeo           // where the prototype layout put the composer
+	vgeo              boxGeo               // where the box put the composer
 	workOpen          bool                 // the box layout shows the work card in place of the composer
 	workPage          string               // the work page last open: pageAgents, pageJobs or pageTodos
 	workSel           int                  // the cursor on the work page's list
@@ -150,14 +144,6 @@ func newSession(env fe.Env) *session {
 	s.stopResize = s.watchResize()
 	s.stopLive = s.watchLive()
 
-	clock := time.NewTicker(clockInterval)
-
-	go func() {
-		defer clock.Stop()
-
-		s.runClock(clock.C)
-	}()
-
 	return s
 }
 
@@ -171,11 +157,7 @@ func (s *session) Columns() (main, dock int) {
 
 	geo, _, _ := s.frame()
 
-	if layoutVariant != "" {
-		return geo.Chat.W, s.vgeo.composer.W
-	}
-
-	return geo.Chat.W, dockRect(geo).W
+	return geo.Chat.W, s.vgeo.composer.W
 }
 
 func (s *session) Apply(frame fe.Frame) error {
@@ -198,7 +180,6 @@ func (s *session) Apply(frame fe.Frame) error {
 		s.palette = style.Resolve(frame.Theme)
 		s.chat.SetTheme(frame.Theme)
 		s.theme = frame.Theme
-		s.skill.Reset()
 	}
 
 	for _, op := range frame.Ops {
@@ -289,9 +270,6 @@ const nextModeCommand = "/agent"
 
 // backgroundCommand is pig-agents' command that moves the subagents the main session waits on to the background.
 const backgroundCommand = "/agent-bg"
-
-// agentsTarget names the hot target of the sidebar's agents rows.
-const agentsTarget = "agents"
 
 // syncAgents gives the overlay the live file's report and the clock its times are counted against.
 func (s *session) syncAgents() {
@@ -434,7 +412,7 @@ func (s *session) blockAt(p pane, at mousePoint) (editor.Block, bool) {
 
 	row := at.Row - p.area.Y - s.editorRow - editor.TextRow(ed.Text)
 
-	return editor.BlockAtCell(ed.Text, ed.Cursor, p.area.W, row, at.Col-p.area.X-editor.PromptWidth)
+	return editor.BlockAtCell(ed.Text, ed.Cursor, p.area.W, row, at.Col-p.area.X)
 }
 
 // hoverBlockAt sets the hovered block from the pointer and reports a change.
@@ -485,7 +463,7 @@ const (
 	starFrom  = 1 + dialog.RowGutter // cells from the overlay's left edge to the star: the border and the row's lead
 )
 
-// chooser is the overlay that lists the models or the thinking levels, opened from the sidebar.
+// chooser is the overlay that lists the models or the thinking levels, opened from the box's border.
 type chooser struct {
 	open     bool
 	kind     string // modelpicker.PickModel, modelpicker.PickThinking or palettePick
@@ -634,7 +612,7 @@ func (s *session) chooserBlock() dialog.Block {
 	}, s.dialogArea())
 }
 
-// overlayInput hands a key to the skill viewer or the model overlay, whichever is open.
+// overlayInput hands a key to the open viewer or the model overlay, whichever is open.
 func (s *session) overlayInput(input string) bool {
 	if s.viewerOpen() {
 		return s.viewerInput(input)
@@ -853,7 +831,7 @@ func chooserWheelCommand(delta int) dialog.Command {
 	return dialog.CmdDown
 }
 
-// overlayOpen reports an overlay the frontend owns: the skill viewer or the model overlay.
+// overlayOpen reports an overlay the frontend owns: a viewer or the model overlay.
 func (s *session) overlayOpen() bool { return s.viewerOpen() || s.choose.open }
 
 // The titles PiG gives the selectors that /model and /thinking open; a selector has no kind, so its title tells them
@@ -876,7 +854,7 @@ func nativeKind(n fe.Selector) string {
 }
 
 // adoptNative swaps PiG's model or thinking selector for our overlay, so a bare /model or /thinking looks and behaves
-// like the sidebar click and ctrl+l.
+// like a click on the model and ctrl+l.
 func (s *session) adoptNative() {
 	found := false
 
@@ -973,34 +951,6 @@ func clipboardHelper() (name string, args []string) {
 	}
 
 	return "", nil
-}
-
-// clockInterval is how often the clock repaints; the quota chip shows reset times to the minute, so half a minute keeps
-// them at most that late.
-const clockInterval = 30 * time.Second
-
-// runClock repaints on a slow beat while something on screen counts time on its own, such as the reset times of the
-// quota chip, which would otherwise move only when something else repaints. It ends when the session closes.
-func (s *session) runClock(beat <-chan time.Time) {
-	for {
-		select {
-		case <-s.animDone:
-			return
-		case <-beat:
-			s.mu.Lock()
-
-			if s.countsTime() {
-				_ = s.paint() // a failed repaint is retried by the next one
-			}
-
-			s.mu.Unlock()
-		}
-	}
-}
-
-// countsTime reports whether the screen shows a figure that changes with the clock alone. The caller holds the lock.
-func (s *session) countsTime() bool {
-	return !s.closed && s.live.cfg.ChipResets() && s.live.view().Quota.Usable()
 }
 
 // commandActions carries out the commands of the ctrl+p list that act in the frontend, by command ID.
@@ -1215,7 +1165,7 @@ func paletteSections(entries []modelpicker.Entry) []modelpicker.Entry {
 }
 
 // contextData is the breakdown the live file carries, empty before the extension wrote one.
-func contextData(live sidebar.Live) ctxwindow.Data {
+func contextData(live livefile.Live) ctxwindow.Data {
 	if live.Context == nil {
 		return ctxwindow.Data{}
 	}
@@ -1427,16 +1377,14 @@ func (s *session) dockView(width int) (rows, popup []string) {
 
 			if seenEditor {
 				popup = append(popup, n.Lines...)
-			} else if !variantHides(n.Lines) {
+			} else if !todoWidget(n.Lines) {
 				rows = append(rows, quietRows(n.Lines)...)
 			}
 		default:
 		}
 	}
 
-	if mixLayout() {
-		rows = s.trimBlankRows(rows)
-	}
+	rows = s.trimBlankRows(rows)
 
 	return rows, layout.ClipPopup(popup)
 }
@@ -1444,7 +1392,7 @@ func (s *session) dockView(width int) (rows, popup []string) {
 // quietRows are the dock's rows above the editor without PiG's status after ctrl+o or ctrl+t, "Tool output: expanded",
 // in the mixed look: the change itself shows in the chat.
 func quietRows(lines []string) []string {
-	if !style.Mix || !slices.ContainsFunc(lines, chat.ToggleNoticeRow) {
+	if !slices.ContainsFunc(lines, chat.ToggleNoticeRow) {
 		return lines
 	}
 
@@ -1612,37 +1560,6 @@ func footer(trees ...nodes) (fe.Footer, bool) {
 	return fe.Footer{}, false
 }
 
-// Spacing of the row, in cells.
-const (
-	helpInfoGap      = 2 // blank cells between the hints and the model on the right
-	helpMinModelName = 8 // the model name is cut down to this before the thinking level is dropped
-)
-
-// helpInfoSep separates the model, its provider and the thinking level.
-const helpInfoSep = " " + style.DetailSeparator + " "
-
-// helpQuotaSep separates the windows of the quota chip.
-const helpQuotaSep = " " + style.StatusDot + " "
-
-// helpFit shortens the model name, and drops the thinking level once the name would go under helpMinModelName, so that
-// "model · thinking" fits width cells.
-func helpFit(model, thinking string, width int) (fitted, level string) {
-	if model == "" {
-		return "", ""
-	}
-
-	if thinking != "" && width-ansi.StringWidth(helpInfoSep+thinking) < min(helpMinModelName, ansi.StringWidth(model)) {
-		thinking = ""
-	}
-
-	room := width
-	if thinking != "" {
-		room -= ansi.StringWidth(helpInfoSep + thinking)
-	}
-
-	return ansi.Truncate(model, max(0, room), style.Ellipsis), thinking
-}
-
 // helpModelLabel is the model id without its provider path: "moonshotai/kimi-k2.7-code:floor" shows as
 // "kimi-k2.7-code:floor".
 func helpModelLabel(id string) string {
@@ -1661,287 +1578,31 @@ func helpThinkingLabel(level string) string {
 	}
 }
 
-// helpQuotaWindows are the texts of the chip's windows, "5h 23%", followed by " ↻2h" when the window says when it
-// resets. A zero now leaves the reset times out. It is nil for data with no usable window.
-func helpQuotaWindows(q *quota.Data, now time.Time) []string {
-	if !q.Usable() {
-		return nil
-	}
-
-	parts := make([]string, 0, len(q.Windows))
-
-	for _, w := range q.Windows {
-		text := fmt.Sprintf("%s %d%%", w.Label, w.Percent())
-
-		if left, ok := w.Left(now); ok && !now.IsZero() {
-			text += " " + style.ResetIcon + helpResetIn(left)
-		}
-
-		parts = append(parts, text)
-	}
-
-	return parts
-}
-
-// helpResetIn is the time left in its largest unit, "now" under a minute.
-func helpResetIn(left time.Duration) string {
-	if short := quota.Short(left); short != "" {
-		return short
-	}
-
-	return "now"
-}
-
-// helpQuotaWindowsBrief is the chip's windows without their reset times, for a narrow help row.
-func helpQuotaWindowsBrief(q *quota.Data) []string {
-	if !q.Usable() {
-		return nil
-	}
-
-	parts := make([]string, 0, len(q.Windows))
-
-	for _, w := range q.Windows {
-		parts = append(parts, fmt.Sprintf("%s %d%%", w.Label, w.Percent()))
-	}
-
-	return parts
-}
-
-// helpNearest is the index of the window closest to its limit, the only one the chip colours.
-func helpNearest(q *quota.Data) int {
-	nearest := 0
-
-	for i := 1; i < len(q.Windows); i++ {
-		if q.Windows[i].Used > q.Windows[nearest].Used {
-			nearest = i
-		}
-	}
-
-	return nearest
-}
-
-// helpWarnToken is the colour of a window used percent: Error from critical, Warning from warn, the chip's dim colour
-// below.
-func helpWarnToken(used float64, warn, critical int) style.Token {
-	switch {
-	case used >= float64(critical):
-		return style.Error
-	case used >= float64(warn):
-		return style.Warning
-	default:
-		return style.FgMostSubtle
-	}
-}
-
-// helpContextChip is the context as "ctx 45k/200k", "" while the size or the window is unknown.
-func helpContextChip(u fe.ContextUsage) string {
-	if u.Unknown || u.ContextWindow <= 0 {
-		return ""
-	}
-
-	return "ctx " + style.Compact(u.Tokens) + "/" + style.Compact(u.ContextWindow)
-}
-
 // helpRow is the row under the editor: hints on the left, the model and thinking level right-aligned and clickable.
-//
-//nolint:funlen // one row per help entry
 func (s *session) helpRow(foot fe.Footer, area layout.Rect) string {
 	statuses := foot.ExtensionStatuses
 	if !s.live.cfg.ShowStatuses() {
 		statuses = nil
 	}
 
-	if mixLayout() {
-		statuses = mixStatuses(statuses)
-	}
+	statuses = mixStatuses(statuses)
 
-	if layoutVariant == variantBox { // the model sits on the box's bottom border
-		return s.boxHelpRow(foot, area, statuses)
-	}
-
-	model, provider := s.helpModel(foot.Model)
-	thinking := helpThinkingLabel(foot.ThinkingLevel)
-
-	if foot.Model == "" || foot.Model == modelUnknown {
-		model, thinking = "", ""
-	}
-
-	chips := s.helpChips(foot, area.W)
-
-	chipCells := 0
-	for _, c := range chips {
-		chipCells += ansi.StringWidth(c.text) + ansi.StringWidth(helpInfoSep)
-	}
-
-	room := max(0, area.W-helpInfoGap-chipCells)
-	if provider != "" && ansi.StringWidth(provider+helpInfoSep+model+helpInfoSep+thinking) <= room {
-		model = provider + helpInfoSep + model
-	}
-
-	model, thinking = helpFit(model, thinking, room)
-
-	right, modelCells, thinkingFrom := s.infoText(model, thinking)
-	rightWidth := ansi.StringWidth(ansi.Strip(right)) + chipCells
-	left := editor.HelpRow(s.palette, max(0, area.W-rightWidth-helpInfoGap), statuses, s.editorState())
-	pad := max(0, area.W-ansi.StringWidth(left)-rightWidth)
-	start := area.X + area.W - rightWidth
-
-	lead := make([]string, 0, len(chips)*chipParts)
-
-	for _, c := range chips {
-		cells := ansi.StringWidth(c.text)
-
-		s.hot.Add(hotTarget{ID: c.id, Row: area.Y, From: start, To: start + cells})
-
-		painted := s.hot.Paint(s.palette, c.id, c.token, c.text)
-		if c.id == hotID(kindQuota, quotaTarget) {
-			painted = s.paintQuotaChip(s.live.view().Quota, c.id, c.parts)
-		}
-
-		lead = append(lead, painted, s.palette.Fg(style.Separator, helpInfoSep))
-
-		start += cells + ansi.StringWidth(helpInfoSep)
-	}
-
-	right = strings.Join(lead, "") + right
-
-	s.hot.Add(hotTarget{ID: modelpicker.PickModel, Row: area.Y, From: start, To: start + modelCells})
-
-	if thinking != "" {
-		end := start + rightWidth - chipCells
-
-		s.hot.Add(hotTarget{ID: modelpicker.PickThinking, Row: area.Y, From: start + thinkingFrom, To: end})
-	}
-
-	return left + strings.Repeat(" ", pad) + right
+	return s.boxHelpRow(foot, area, statuses)
 }
 
-// helpModel is the display name of the model id and its provider's name, read from the model list; the bare id when the
-// list does not have it.
-func (s *session) helpModel(id string) (name, provider string) {
+// helpModel is the display name of the model id, read from the model list; the bare id when the list does not have
+// it.
+func (s *session) helpModel(id string) string {
 	model := helpModelLabel(id)
 
 	list := s.chooseList()
 	for _, m := range list.Available {
 		if m.Spec() == id || m.Spec() == list.Current && model == m.ID {
-			provider = m.ProviderName
-			if provider == "" {
-				provider = m.Provider
-			}
-
-			return m.Title(), provider
+			return m.Title()
 		}
 	}
 
-	return model, ""
-}
-
-// chipParts is the pieces a chip adds to the row: its text and the separator after it.
-const chipParts = 2
-
-// helpChip is one clickable run left of the model in the help row.
-type helpChip struct {
-	id, text string
-	token    style.Token
-	parts    []string // quota window texts, painted one by one by threshold
-}
-
-// helpChips are the runs the hidden sidebar would have shown: the plan usage, then the context. Both stay visible;
-// the quota chip drops reset times first when the row would take more than half its width.
-func (s *session) helpChips(foot fe.Footer, width int) []helpChip {
-	var chips []helpChip
-
-	if q := s.live.view().Quota; q.Usable() {
-		parts := helpQuotaWindows(q, s.chipClock(time.Now()))
-		chips = append(chips, helpChip{
-			id: hotID(kindQuota, quotaTarget), text: strings.Join(parts, helpQuotaSep),
-			token: style.FgMostSubtle, parts: parts,
-		})
-	}
-
-	chipped := s.compact && layoutVariant == "" || layoutVariant == variantMix
-	if text := helpContextChip(foot.ContextUsage); chipped && text != "" {
-		chips = append(chips, helpChip{id: hotID(kindContext, contextTarget), text: text, token: style.FgMostSubtle})
-	}
-
-	cells := func() (total int) {
-		for _, c := range chips {
-			total += ansi.StringWidth(c.text + helpInfoSep)
-		}
-
-		return total
-	}
-
-	if cells() <= width/2 {
-		return chips
-	}
-
-	for i := range chips {
-		if chips[i].id != hotID(kindQuota, quotaTarget) {
-			continue
-		}
-
-		parts := helpQuotaWindowsBrief(s.live.view().Quota)
-		chips[i].parts = parts
-		chips[i].text = strings.Join(parts, helpQuotaSep)
-	}
-
-	return chips
-}
-
-// infoText paints "model · thinking" in the help style, the hovered part in the base colour, and returns the width of
-// the model part and where the thinking part starts.
-func (s *session) infoText(model, thinking string) (text string, modelCells, thinkingFrom int) {
-	paint := func(id, label string) string {
-		if s.hot.Hovered(id) {
-			return s.palette.Fg(style.FgBase, label)
-		}
-
-		return s.palette.Fg(style.FgMostSubtle, label)
-	}
-
-	text = paint(modelpicker.PickModel, model)
-	modelCells = ansi.StringWidth(model)
-
-	if thinking == "" {
-		return text, modelCells, 0
-	}
-
-	sep := s.palette.Fg(style.Separator, strings.TrimSpace(helpInfoSep))
-	text += " " + sep + " " + paint(modelpicker.PickThinking, thinking)
-
-	return text, modelCells, modelCells + ansi.StringWidth(helpInfoSep)
-}
-
-// paintQuotaChip paints the quota chip's windows: every window dim, except the one nearest its limit, which takes the
-// warning colour of its threshold when the settings allow it. The whole chip is one hover target.
-func (s *session) paintQuotaChip(q *quota.Data, id string, windows []string) string {
-	if len(windows) == 0 || q == nil {
-		return ""
-	}
-
-	nearest := helpNearest(q)
-	parts := make([]string, 0, len(windows))
-
-	for i, text := range windows {
-		token := style.FgMostSubtle
-		if i == nearest && s.live.cfg.ChipColour() {
-			token = helpWarnToken(q.Windows[i].Used, s.live.cfg.WarnAt(), s.live.cfg.CriticalAt())
-		}
-
-		parts = append(parts, s.hot.Paint(s.palette, id, token, text))
-	}
-
-	return strings.Join(parts, s.hot.Paint(s.palette, id, style.FgMostSubtle, helpQuotaSep))
-}
-
-// chipClock is the clock the quota chip counts reset times against: zero when the settings turn them off.
-func (s *session) chipClock(now time.Time) time.Time {
-	if !s.live.cfg.ChipResets() {
-		return time.Time{}
-	}
-
-	return now
+	return model
 }
 
 // hotTarget is a clickable run of cells [From, To) on one screen row.
@@ -1958,7 +1619,7 @@ type hotMap struct {
 	hover   string
 }
 
-// hotID is the id of the target of a kind ("skill", "row", ...) and a name.
+// hotID is the id of the target of a kind ("row", "context", ...) and a name.
 func hotID(kind, name string) string { return kind + ":" + name }
 
 // hotSplit is the kind and the name of an id made by hotID; an id without a kind has the whole id as its kind.
@@ -2039,8 +1700,6 @@ func (m *hotMap) Paint(p style.Palette, id string, token style.Token, text strin
 
 // HandleInput takes mouse reports, the chat's scroll keys and a space that expands the focused card; every other key
 // stays with PiG's editor and selectors, which report the result in the next frame.
-//
-//nolint:cyclop // one branch per kind of input
 func (s *session) HandleInput(input string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -2073,10 +1732,6 @@ func (s *session) HandleInput(input string) bool {
 	}
 
 	if s.workKey(input) {
-		return true
-	}
-
-	if s.sidebarKey(input) {
 		return true
 	}
 
@@ -2616,7 +2271,7 @@ const (
 	livePoll = 500 * time.Millisecond
 
 	// liveBurstPoll, liveBurstFor and liveSettle cover the gap between the frame that changes the session file and the
-	// extension finishing its live file, so a switch and /new show their sidebar before the next regular poll.
+	// extension finishing its live file, so a switch and /new show their figures before the next regular poll.
 	liveBurstPoll = 10 * time.Millisecond
 	liveBurstFor  = time.Second
 	liveSettle    = 200 * time.Millisecond
@@ -2625,8 +2280,8 @@ const (
 // liveState follows the live file truffle-core writes for the session.
 type liveState struct {
 	sessionFile string
-	reader      sidebar.Reader
-	state       sidebar.Live
+	reader      livefile.Reader
+	state       livefile.Live
 
 	cfgReader settings.Reader
 	cfg       settings.Settings
@@ -2636,8 +2291,8 @@ type liveState struct {
 	themeIndex themeIndex
 }
 
-// view is the live state as the settings let the sidebar and header show it.
-func (l *liveState) view() sidebar.Live {
+// view is the live state as the settings let the box show it.
+func (l *liveState) view() livefile.Live {
 	live := l.state
 	if !l.cfg.ShowGit() {
 		live.Git = nil
@@ -2696,7 +2351,7 @@ func (s *session) applySettings() bool {
 
 // refresh rereads the file when it changed and reports whether it did.
 func (l *liveState) refresh(getenv func(string) string) bool {
-	path := os.Getenv(sidebar.OverrideEnv)
+	path := os.Getenv(livefile.OverrideEnv)
 
 	if path == "" {
 		dir, err := sdk.AgentDir()
@@ -2704,7 +2359,7 @@ func (l *liveState) refresh(getenv func(string) string) bool {
 			dir = getenv("PIG_CODING_AGENT_DIR")
 		}
 
-		path = sidebar.Path(dir, l.sessionFile)
+		path = livefile.Path(dir, l.sessionFile)
 	}
 
 	state, changed := l.reader.Read(path)
@@ -2721,7 +2376,7 @@ func (s *session) wakeLive() {
 	}
 }
 
-// watchLive polls the live file and repaints when it changed or the sidebar's scrollbar needs to hide.
+// watchLive polls the live file and repaints when it changed.
 func (s *session) watchLive() func() {
 	done := make(chan struct{})
 
@@ -2747,7 +2402,7 @@ func (s *session) serveLive(done <-chan struct{}) {
 
 			resetTimer(timer, liveBurstPoll)
 		case now := <-timer.C:
-			if s.pollLive(now) && now.Before(fastUntil) {
+			if s.pollLive() && now.Before(fastUntil) {
 				fastUntil = now.Add(liveSettle)
 			}
 
@@ -2758,7 +2413,7 @@ func (s *session) serveLive(done <-chan struct{}) {
 
 // pollLive refreshes the live file, settings and animation and repaints when they changed; it reports whether the live
 // file changed.
-func (s *session) pollLive(now time.Time) bool {
+func (s *session) pollLive() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
@@ -2766,7 +2421,7 @@ func (s *session) pollLive(now time.Time) bool {
 	changed := s.applySettings()
 	s.syncAnimation()
 
-	if changed || refreshed || s.bar.Animating(now) || s.pruneAging() {
+	if changed || refreshed || s.pruneAging() {
 		_ = s.paint() // a failed repaint is retried by the next one
 	}
 
@@ -2799,17 +2454,6 @@ func (s *session) pruneAging() bool {
 	d := s.live.state.Prune
 
 	return s.viewer == viewerContext && d != nil && d.Shown() && d.Cache.LastResponseAt > 0
-}
-
-// sidebarRows draws the sidebar pane from the footer and the live file.
-func (s *session) sidebarRows(area layout.Rect, foot fe.Footer) []string {
-	return s.bar.Render(s.palette, sidebar.Input{
-		Footer: foot, Live: s.live.view(), Version: s.env.Version, Now: time.Now(),
-		HoverSkill: s.hot.HoverOf(kindSkill), HoverSection: s.hot.HoverOf(kindSection),
-		HoverAgents: s.hot.HoverOf(kindAgents) != "",
-		Dim:         s.live.cfg.Contrast() == settings.ContrastDim,
-		Card:        s.live.cfg.Usage() == settings.UsageCard, Focused: s.sidebarFocused,
-	}, area.W, area.H)
 }
 
 // dialogArea is the column dialogs draw in: the chat pane's left cell and width, on the terminal's rows.
@@ -2893,15 +2537,12 @@ func (s *session) overlayBlocks() []dialog.Block {
 	return blocks
 }
 
-// dimBackground paints the chat, sidebar and dock behind a modal overlay in TextSubtle so they do not compete with it.
-// In the mix look the backgrounds stay, so the transcript keeps its panels and only its text steps back.
+// dimBackground paints the chat and the box behind a modal overlay in TextSubtle so they do not compete with it. The
+// backgrounds stay, so the transcript keeps its panels and only its text steps back.
 func (s *session) dimBackground(grid [][]segment) {
 	for r := range grid {
 		for i := range grid[r] {
-			text := ansi.Strip(grid[r][i].text)
-			if style.Mix {
-				text = style.KeepBackgrounds(grid[r][i].text)
-			}
+			text := style.KeepBackgrounds(grid[r][i].text)
 
 			grid[r][i].text = s.palette.Fg(style.TextSubtle, text)
 		}
@@ -2915,8 +2556,8 @@ func (s *session) putBlocks(grid [][]segment, blocks []dialog.Block) {
 	if len(blocks) > 0 {
 		s.hot.Mask()
 
-		if !mixLayout() || slices.ContainsFunc(blocks, func(b dialog.Block) bool { return !b.Docked }) {
-			s.dimBackground(grid) // the mixed look leaves the chat as it is under a dialog in the editor's place
+		if slices.ContainsFunc(blocks, func(b dialog.Block) bool { return !b.Docked }) {
+			s.dimBackground(grid) // a dialog in the editor's place leaves the chat as it is
 		}
 	}
 
@@ -2992,7 +2633,7 @@ const (
 	disableMouse = "\x1b[?1006l\x1b[?1003l\x1b[?1000l"
 
 	wheelWindow = 16 * time.Millisecond // wheel turns closer than this move the view once
-	wheelLines  = 3                     // rows one notch scrolls in the chat and the sidebar
+	wheelLines  = 3                     // rows one notch scrolls in the chat
 	doubleClick = 2
 )
 
@@ -3071,14 +2712,9 @@ func (s *session) mouseEvent(event mouseEvent) bool {
 // The kinds of hot target the frontend registers; see hotID.
 const (
 	kindCard    = "card"    // a chat entry
-	kindSkill   = "skill"   // a sidebar skill row
-	kindSection = "section" // a sidebar section header
 	kindRow     = "row"     // a dialog row
 	kindTab     = "tab"     // a dialog tab label
-	kindQuota   = "quota"   // the sidebar's plan usage rows, or the help row's quota chip
 	kindContext = "context" // the help row's context chip
-
-	kindAgents = "agents" // the sidebar's agents rows
 )
 
 // hotName is the name of the target under a cell when it is of the kind, "" otherwise.
@@ -3106,10 +2742,6 @@ func (s *session) clearHover() {
 // opener is what a click on the hot target opens: the Quota, Agents or Context overlay; nil for any other target.
 func (s *session) opener(id string) func() {
 	switch id {
-	case hotID(kindQuota, quotaTarget):
-		return s.openQuota
-	case hotID(kindAgents, agentsTarget):
-		return s.openAgents
 	case hotID(kindContext, contextTarget):
 		return s.openContext
 	default:
@@ -3121,14 +2753,12 @@ func (s *session) opener(id string) func() {
 	}
 }
 
-// hotClick acts on a click on a clickable run of the help row or the sidebar: the model or the thinking level opens its
-// overlay, and the chips and rows open theirs (see opener).
+// hotClick acts on a click on a clickable run of the help row or the box's border: the model or the thinking level
+// opens its overlay, and the chips and rows open theirs (see opener).
 func (s *session) hotClick(at mousePoint) bool {
 	id := s.hot.At(at.Row, at.Col)
 
 	if open := s.opener(id); open != nil && !s.viewerOpen() && !s.choose.open {
-		s.sidebarFocused = false
-
 		open()
 
 		return true
@@ -3158,13 +2788,6 @@ func (s *session) press(at mousePoint) bool {
 		}
 
 		return s.closeChooser() || changed
-	}
-
-	s.blurSidebarOutside(p)
-
-	// A header only toggles its section: no drag, and no word or line selection on a double or triple click.
-	if s.onHeader(p, at) {
-		return s.click(p, at, count) || changed
 	}
 
 	changed = s.click(p, at, count) || changed
@@ -3209,10 +2832,6 @@ func (s *session) click(p pane, at mousePoint, count int) bool {
 		return true
 	}
 
-	if p.id.kind == paneSidebar {
-		return s.sidebarClick(at, count)
-	}
-
 	if s.overlayClick(p, at, count) {
 		return false
 	}
@@ -3238,41 +2857,6 @@ func (s *session) click(p pane, at mousePoint, count int) bool {
 	s.act(fe.Action{Node: s.mouse.blocks[p.id.index].List.Node, Kind: kind, Item: id})
 
 	return false
-}
-
-// sidebarClick acts on a click in the sidebar: a section header folds and a skill opens its viewer.
-func (s *session) sidebarClick(at mousePoint, count int) bool {
-	kind, name := hotSplit(s.hot.At(at.Row, at.Col))
-
-	switch kind {
-	case kindSection:
-		if count != 1 {
-			return false
-		}
-
-		if name == sidebar.TitleContext {
-			s.sidebarFocused = false
-			s.openContext()
-
-			return true
-		}
-
-		s.bar.Toggle(name)
-
-		return true
-	case kindSkill:
-		skill, ok := s.bar.SkillNamed(name)
-		if !ok {
-			return false
-		}
-
-		s.sidebarFocused = false
-		s.openSkill(skill)
-
-		return true
-	default:
-		return false
-	}
 }
 
 // selectRun marks the run find picks on the row under at (a word, or the line), which the release copies.
@@ -3406,11 +2990,6 @@ func (s *session) clickCard(id string, count int) bool {
 	s.mouse.focusedCard = id
 
 	return true
-}
-
-// onHeader reports whether the press is on a sidebar section header.
-func (s *session) onHeader(p pane, at mousePoint) bool {
-	return p.id.kind == paneSidebar && s.hotName(at, kindSection) != ""
 }
 
 // overlayTarget is a cell of an extension overlay's lines, counted from the first cell of its first line.
@@ -3930,38 +3509,12 @@ func (n *nodes) apply(op fe.Op) {
 
 // frame is the geometry for the dock's current height, with the dock's lines.
 func (s *session) frame() (geo layout.Geometry, lines, popup []string) {
-	if layoutVariant != "" {
-		return s.variantFrame()
-	}
-
-	base := s.geometry(0)
-	lines, popup = s.dockView(base.Editor.W)
-	rows := max(len(lines), layout.EditorRows)
-
-	if o, ok := s.dockedOverlay(); ok {
-		lines = make([]string, len(dialog.Docked(s.palette, o, dockRect(base).W).Lines))
-		rows = max(len(lines), layout.EditorRows)
-
-		if base.Composer.W > 0 {
-			rows = max(0, len(lines)-layout.BorderRows) // the overlay takes the composer's place, borders included
-		}
-	}
-
-	geo = s.geometry(rows)
-	s.compact = geo.Compact
-	s.vgeo = variantGeo{composer: geo.Editor}
-
-	return geo, lines, popup
-}
-
-// variantFrame is [session.frame] for the prototype layouts.
-func (s *session) variantFrame() (geo layout.Geometry, lines, popup []string) {
-	width := layout.ComputeFor(s.columns, s.rows, 0, s.sidebarWidth()).Chat.W
+	width := layout.Compute(s.columns, s.rows, 0).Chat.W
 	o, docked := s.dockedOverlay()
 
 	dockW := width
 	if !docked {
-		dockW = variantDockWidth(width)
+		dockW = boxWidth(width)
 	}
 
 	lines, popup = s.dockView(dockW)
@@ -3979,17 +3532,12 @@ func (s *session) variantFrame() (geo layout.Geometry, lines, popup []string) {
 	foot := s.currentFooter()
 
 	rows := max(len(lines), layout.EditorRows)
-	if mixLayout() && !docked {
+	if !docked {
 		rows = max(len(lines), editor.MinTextRows)
 	}
 
-	if style.Pi {
-		rows = max(len(lines), 1)
-	}
-
-	geo = layout.ComputeFor(s.columns, s.rows, rows+s.variantExtra(foot, width, rows, docked), s.sidebarWidth())
-	s.compact = geo.Compact
-	geo, s.vgeo = s.variantGeometry(geo, foot, docked)
+	geo = layout.Compute(s.columns, s.rows, rows+s.boxExtra(foot, width, rows, docked))
+	geo, s.vgeo = s.boxGeometry(geo, foot, docked)
 
 	return geo, lines, popup
 }
@@ -4037,29 +3585,15 @@ func (s *session) paint() error {
 	return nil
 }
 
-// paneAreas are the chat's scrollable area, one cell wider than the chat for the scrollbar the geometry leaves room
-// for, and the part of the sidebar that selects, its gutter taken off.
-func paneAreas(geo layout.Geometry) (scrollable, barText layout.Rect) {
-	scrollable, barText = geo.Chat, geo.Sidebar
-	scrollable.W++
-	barText.W = max(0, barText.W-sidebarGutter)
+// scrollableArea is the chat's scrollable area, one cell wider than the chat for the scrollbar the geometry leaves
+// room for.
+func scrollableArea(geo layout.Geometry) layout.Rect {
+	area := geo.Chat
+	area.W++
 
-	return scrollable, barText
+	return area
 }
 
-// composerFrame is the composer layout's frame around the editor, or nil when the layout has none or a docked overlay
-// stands in the editor's place.
-func (s *session) composerFrame(geo layout.Geometry, foot fe.Footer) []string {
-	if _, docked := s.dockedOverlay(); geo.Composer.H == 0 || docked || s.waitingNow() {
-		return nil
-	}
-
-	width := max(0, geo.Composer.W-layout.ComposerChrome)
-
-	return layout.Composer(s.palette, geo.Composer, sidebar.HeaderDetails(s.palette, foot, s.live.view(), width))
-}
-
-//nolint:funlen,cyclop,gocognit // one branch per case it draws
 func (s *session) compose() []string {
 	geo, dockRows, popup := s.frame()
 	grid := make([][]segment, s.rows)
@@ -4094,23 +3628,9 @@ func (s *session) compose() []string {
 
 	s.prepareChat(foot)
 
-	if geo.Compact && geo.Header.H > 0 {
-		details := sidebar.HeaderDetails(s.palette, foot, s.live.view(), geo.Header.W)
-		if layoutVariant == variantDock {
-			details = s.variantHeader(foot, geo.Header.W)
-		}
-
-		put(geo.Header, []string{layout.Header(s.palette, geo.Header.W, details)}, false)
-	}
-
-	if frame := s.composerFrame(geo, foot); frame != nil {
-		put(geo.Composer, frame, false)
-	}
-
-	scrollable, barText := paneAreas(geo)
+	scrollable := scrollableArea(geo)
 
 	putPane(paneID{kind: paneChat}, scrollable, geo.Chat, s.chat.Render(geo.Chat.W, geo.Chat.H), false)
-	putPane(paneID{kind: paneSidebar}, geo.Sidebar, barText, s.sidebarRows(geo.Sidebar, foot), false)
 
 	if s.vgeo.card != nil {
 		put(s.vgeo.composer, s.vgeo.card, false)
@@ -4118,21 +3638,12 @@ func (s *session) compose() []string {
 		putPane(paneID{kind: paneEditor}, s.vgeo.composer, s.vgeo.composer, dockRows, true)
 	}
 
-	s.putVariant(geo, s.vgeo, foot, put)
-	s.registerHot(scrollable, geo.Sidebar)
+	s.putBox(s.vgeo, foot, put)
+	s.registerHot(scrollable)
 
-	if style.Pi && geo.Status.H > 1 {
-		//nolint:mnd // the two status rows inside the border
-		rows := layout.Rect{X: geo.Status.X + 1, Y: geo.Status.Bottom() - 2, W: max(0, geo.Status.W-2), H: 2}
-		put(rows, s.piFooter(foot, rows.W), false)
-	} else if geo.Status.H > 0 {
+	if geo.Status.H > 0 {
 		status := layout.Rect{X: geo.Status.X + 1, Y: geo.Status.Bottom() - 1, W: max(0, geo.Status.W-1), H: 1}
 		put(status, []string{s.helpRow(foot, status)}, false)
-
-		if layoutVariant == variantLine && geo.Status.H > 1 {
-			info := layout.Rect{X: status.X, Y: status.Y - 1, W: status.W, H: 1}
-			put(info, []string{s.variantStatus(foot, info.W)}, false)
-		}
 	}
 
 	s.putPopup(grid, layout.Popup(geo, len(popup)), popup)
@@ -4158,35 +3669,16 @@ func (s *session) prepareChat(foot fe.Footer) {
 
 	s.chat.SetSpinner(s.spinner())
 
-	if style.Mix {
-		s.chat.SetWork(runStatuses(s.live.view()), bgCommands(foot))
-	}
+	s.chat.SetWork(runStatuses(s.live.view()), bgCommands(foot))
 }
 
-// registerHot registers the clickable runs of the chat and the sidebar at their screen cells: a chat entry is clickable
-// on every row it covers.
-func (s *session) registerHot(column, bar layout.Rect) {
+// registerHot registers the clickable runs of the chat at their screen cells: a chat entry is clickable on every row it
+// covers.
+func (s *session) registerHot(column layout.Rect) {
 	for row := range column.H {
 		if id, ok := s.chat.Target(row); ok {
 			s.hot.Add(hotTarget{ID: hotID(kindCard, id), Row: column.Y + row, From: column.X, To: column.X + column.W})
 		}
-	}
-
-	for _, hit := range s.bar.Hits() {
-		id := hotID(kindSection, hit.Section)
-		if hit.Skill != "" {
-			id = hotID(kindSkill, hit.Skill)
-		}
-
-		if hit.Quota {
-			id = hotID(kindQuota, quotaTarget)
-		}
-
-		if hit.Agents {
-			id = hotID(kindAgents, agentsTarget)
-		}
-
-		s.hot.Add(hotTarget{ID: id, Row: bar.Y + hit.Row, From: bar.X + hit.From, To: bar.X + min(hit.To, bar.W)})
 	}
 }
 
@@ -4305,40 +3797,18 @@ func (s *session) currentFooter() fe.Footer {
 	return s.foot
 }
 
-// dockRect is where a docked overlay draws: the editor's place, or in the composer layout the whole composer, so the
-// overlay spans the column the chat reads in.
-func dockRect(geo layout.Geometry) layout.Rect {
-	if geo.Composer.W > 0 {
-		return geo.Composer
-	}
+// dockRect is where a docked overlay draws: the editor's place.
+func dockRect(geo layout.Geometry) layout.Rect { return geo.Editor }
 
-	return geo.Editor
-}
-
-// geometry is the frame's layout for an editor editorRows tall: the composer layout when the settings ask for it,
-// else the sidebar layout, which falls back to the compact one when the sidebar is off or does not fit.
+// geometry is the frame's layout for an editor editorRows tall.
 func (s *session) geometry(editorRows int) layout.Geometry {
-	if s.live.cfg.ComposerLayout() {
-		return layout.ComputeComposer(s.columns, s.rows, editorRows)
-	}
-
-	return layout.ComputeFor(s.columns, s.rows, editorRows, s.sidebarWidth())
-}
-
-// sidebarWidth is the configured width of the sidebar, 0 when the setting keeps it away.
-func (s *session) sidebarWidth() int {
-	if layoutVariant != "" || !s.live.cfg.SidebarAllowed() {
-		return 0
-	}
-
-	return s.live.cfg.SidebarCells()
+	return layout.Compute(s.columns, s.rows, editorRows)
 }
 
 type paneKind int
 
 const (
 	paneChat paneKind = iota + 1
-	paneSidebar
 	paneEditor
 	paneModal
 )
@@ -4356,9 +3826,6 @@ type pane struct {
 	text layout.Rect // the part that can be selected: no gutter, scrollbar or border
 	raw  []string    // the rows as drawn, before any highlight, one per row of area
 }
-
-// sidebarGutter is the right edge of the sidebar that holds the scrollbar and the gap.
-const sidebarGutter = 2
 
 // selection is the text a drag marked, in screen cells, in one pane.
 type selection struct {
@@ -5017,9 +4484,6 @@ func (s *session) bringBack() {
 		s.sendCommand("/prune restore " + id)
 	}
 }
-
-// quotaTarget names the hot target of the sidebar's plan usage rows and the help row's quota chip.
-const quotaTarget = "plan"
 
 // syncQuota gives the overlay the live file's quota, the clock and the sections the settings hide.
 func (s *session) syncQuota() {
@@ -6145,130 +5609,6 @@ func (s *session) rowModified(r setRow) bool {
 	return false
 }
 
-// sidebarKey handles the sidebar focus toggle and the focused sidebar's keys; it reports whether it took the key.
-func (s *session) sidebarKey(input string) bool {
-	if keybinds.TogglesSidebar(input) {
-		s.toggleSidebarFocus()
-
-		return true
-	}
-
-	return s.sidebarFocused && s.sidebarFocusKey(input)
-}
-
-// toggleSidebarFocus turns the sidebar's focus mode on or off when the sidebar shows.
-func (s *session) toggleSidebarFocus() {
-	if !s.sidebarShown() {
-		return
-	}
-
-	s.sidebarFocused = !s.sidebarFocused
-	_ = s.paint() // a failed repaint is retried by the next one
-}
-
-// sidebarShown reports whether the layout draws the sidebar.
-func (s *session) sidebarShown() bool {
-	return !s.geometry(0).Compact
-}
-
-// sidebarFocusKey handles a key while the sidebar has focus.
-func (s *session) sidebarFocusKey(input string) bool {
-	key, ok := keys.Parse(input)
-	if !ok {
-		return false
-	}
-
-	if key.Release {
-		return true
-	}
-
-	if key.Name == keys.Escape || (key.Plain() && key.Text == "q") {
-		s.leaveSidebarFocus()
-
-		return true
-	}
-
-	if !s.scrollSidebarKey(key) {
-		s.leaveSidebarFocus()
-
-		return false
-	}
-
-	s.mouse.clearSelection()
-	_ = s.paint() // a failed repaint is retried by the next one
-
-	return true
-}
-
-// sidebarScroll is what a key does to the focused sidebar.
-type sidebarScroll int
-
-const (
-	sidebarUp sidebarScroll = iota + 1
-	sidebarDown
-	sidebarPageUp
-	sidebarPageDown
-	sidebarTop
-	sidebarBottom
-)
-
-//nolint:gochecknoglobals // fixed key tables
-var (
-	sidebarNamedKeys = map[keys.Name]sidebarScroll{
-		keys.Up: sidebarUp, keys.Down: sidebarDown, keys.PageUp: sidebarPageUp, keys.PageDown: sidebarPageDown,
-		keys.Home: sidebarTop, keys.End: sidebarBottom,
-	}
-	sidebarTextKeys = map[string]sidebarScroll{
-		"k": sidebarUp, "j": sidebarDown, " ": sidebarPageDown, "g": sidebarTop, "G": sidebarBottom,
-	}
-)
-
-// scrollSidebarKey applies a scroll key to the sidebar and reports whether it was one.
-func (s *session) scrollSidebarKey(key keys.Key) bool {
-	action := sidebarNamedKeys[key.Name]
-	if key.Plain() {
-		action = sidebarTextKeys[key.Text]
-	}
-
-	now := time.Now()
-
-	switch action {
-	case sidebarUp:
-		s.bar.Scroll(-1, now)
-	case sidebarDown:
-		s.bar.Scroll(1, now)
-	case sidebarPageUp:
-		s.bar.Page(-1, now)
-	case sidebarPageDown:
-		s.bar.Page(1, now)
-	case sidebarTop:
-		s.bar.Top(now)
-	case sidebarBottom:
-		s.bar.Bottom(now)
-	default:
-		return false
-	}
-
-	return true
-}
-
-// leaveSidebarFocus leaves the sidebar's focus mode and repaints to hide its scrollbar.
-func (s *session) leaveSidebarFocus() {
-	if !s.sidebarFocused {
-		return
-	}
-
-	s.sidebarFocused = false
-	_ = s.paint() // a failed repaint is retried by the next one
-}
-
-// blurSidebarOutside leaves sidebar focus on a press outside the sidebar.
-func (s *session) blurSidebarOutside(p pane) {
-	if p.id.kind != paneSidebar {
-		s.leaveSidebarFocus()
-	}
-}
-
 // terminalSize reads the controlling terminal's size; ok is false when it has none.
 func terminalSize() (columns, rows int, ok bool) {
 	columns, rows, err := term.GetSize(uintptr(syscall.Stdout))
@@ -6519,7 +5859,7 @@ func (s *session) todoInput(input string) bool {
 type todoView struct {
 	dialog.Pane
 
-	Tasks []sidebar.Task
+	Tasks []livefile.Task
 }
 
 // Open starts at the top of the list.
@@ -6530,7 +5870,7 @@ func (v *todoView) Render(palette style.Palette, area dialog.Area) dialog.Block 
 	width, height := dialog.Size(area)
 	text := max(1, width-dialog.BorderCells-todoGutter*2-todoBarCells)
 
-	lines := sidebar.TodoRows(palette, v.Tasks, text)
+	lines := livefile.TodoRows(palette, v.Tasks, text)
 	if len(lines) == 0 {
 		lines = []string{palette.Fg(style.FgSubtle, todoEmptyList)}
 	}
@@ -6628,7 +5968,6 @@ type viewerKind int
 // The viewers, viewerNone while the chat shows.
 const (
 	viewerNone viewerKind = iota
-	viewerSkill
 	viewerKeys
 	viewerContext
 	viewerQuota
@@ -6660,10 +5999,6 @@ func (s *session) viewerOf(kind viewerKind) (viewer, bool) {
 	hot := s.hotIndex
 
 	switch kind { //nolint:exhaustive // viewerNone, the default, has no viewer
-	case viewerSkill:
-		return viewer{Scroll: &s.skill, Render: func() dialog.Block {
-			return s.skill.Render(s.palette, &s.md, s.theme, s.dialogArea())
-		}}, true
 	case viewerKeys:
 		return viewer{Scroll: &s.keysView, Render: func() dialog.Block {
 			return s.keysView.Render(s.palette, s.dialogArea())
@@ -6719,22 +6054,6 @@ func (s *session) takesClicks() bool {
 	return ok && v.Click != nil
 }
 
-// openSkill reads the skill's SKILL.md and shows it in the viewer; it reports whether the screen changed.
-func (s *session) openSkill(skill sidebar.Skill) {
-	src, err := skills.Read(skill.Path)
-	if err != nil {
-		s.showLevelToast(fmt.Sprintf("Cannot open skill %s: %v", skill.Name, err), fe.ToastError)
-
-		return
-	}
-
-	fields, body := skills.Parse(src)
-	s.skill.Open(skill.Name, fields, body)
-	s.viewer = viewerSkill
-	s.clearHover()
-	s.mouse.clearSelection()
-}
-
 // openKeybinds shows the keybinds overlay.
 func (s *session) openKeybinds() {
 	s.keysView.Open()
@@ -6754,36 +6073,44 @@ func (s *session) closeViewer() bool {
 	return was
 }
 
-// viewerInput handles a key while a viewer is open and reports whether it took it.
+// viewerInput handles a key while a viewer is open and reports whether it took it: the viewer's own keys, or the
+// overlays' keymap plus j, k, space, g, G and q for reading.
 func (s *session) viewerInput(input string) bool {
 	if v, ok := s.viewerOf(s.viewer); ok && v.Keys != nil {
 		return v.Keys(input)
 	}
 
-	key, taken := skills.KeyOf(input)
-	if taken {
-		s.skillKey(key)
+	k, ok := keys.Parse(input)
+	if !ok || k.Char("c") {
+		return false
 	}
 
-	return taken
+	cmd := dialog.Bind(k)
+	if k.Plain() {
+		cmd = readingKeys[k.Text]
+	}
+
+	s.viewerCommand(cmd)
+
+	return true
 }
 
-// skillKey acts on a key while the viewer is open.
-func (s *session) skillKey(key skills.Key) {
-	switch key { //nolint:exhaustive // KeyNone does nothing
-	case skills.KeyClose:
+// viewerCommand closes or scrolls the open viewer; any other command, a release or an unknown key, does nothing.
+func (s *session) viewerCommand(cmd dialog.Command) {
+	switch cmd { //nolint:exhaustive // the other commands do nothing in a viewer
+	case dialog.CmdClose:
 		s.closeViewer()
-	case skills.KeyUp:
+	case dialog.CmdUp:
 		s.scroller().Scroll(-1)
-	case skills.KeyDown:
+	case dialog.CmdDown:
 		s.scroller().Scroll(1)
-	case skills.KeyPageUp:
+	case dialog.CmdPageUp:
 		s.scroller().Page(-1)
-	case skills.KeyPageDown:
+	case dialog.CmdPageDown:
 		s.scroller().Page(1)
-	case skills.KeyTop:
+	case dialog.CmdTop:
 		s.scroller().Top()
-	case skills.KeyBottom:
+	case dialog.CmdBottom:
 		s.scroller().Bottom()
 	default:
 		return
@@ -6793,14 +6120,31 @@ func (s *session) skillKey(key skills.Key) {
 	_ = s.paint() // a failed repaint is retried by the next one
 }
 
-// scroller is the open viewer, which scrolls the same way whichever it is; the skill viewer while none is open.
+// readingKeys are the letters a viewer takes for reading.
+//
+//nolint:gochecknoglobals // key table
+var readingKeys = map[string]dialog.Command{
+	"q": dialog.CmdClose, "k": dialog.CmdUp, "j": dialog.CmdDown, " ": dialog.CmdPageDown,
+	"g": dialog.CmdTop, "G": dialog.CmdBottom,
+}
+
+// scroller is the open viewer, which scrolls the same way whichever it is; a viewer that does not scroll while none
+// is open.
 func (s *session) scroller() scroller {
-	if v, ok := s.viewerOf(s.viewer); ok {
+	if v, ok := s.viewerOf(s.viewer); ok && v.Scroll != nil {
 		return v.Scroll
 	}
 
-	return &s.skill
+	return stillView{}
 }
+
+// stillView is a viewer that does not scroll.
+type stillView struct{}
+
+func (stillView) Scroll(int) {}
+func (stillView) Page(int)   {}
+func (stillView) Top()       {}
+func (stillView) Bottom()    {}
 
 // putViewer draws the open full-size viewer over the grid, and reports whether there was one.
 func (s *session) putViewer(grid [][]segment) bool {
@@ -6868,9 +6212,6 @@ func (s *session) flushWheel() {
 	switch p.id.kind {
 	case paneChat:
 		s.chat.Scroll(delta * wheelLines)
-	case paneSidebar:
-		s.mouse.clearSelection()
-		s.bar.Scroll(delta*wheelLines, time.Now())
 	case paneModal:
 		s.modalWheel(p, delta)
 	case paneEditor:

@@ -1,7 +1,6 @@
 package chat
 
-// Tool cards in the mixed look (TRUFFLE_STYLE=mix): the header and a body processed for each tool instead of its raw
-// text, framed in the design of mixcard.go. A prototype, not part of the shipped frontend.
+// Tool cards: the header and a body processed for each tool instead of its raw text, behind the rail of mixcard.go.
 
 import (
 	"cmp"
@@ -24,49 +23,31 @@ var (
 	startedJob   = regexp.MustCompile(`^Started background job (\S+?)\.? Log: (\S+)`)
 )
 
-// mixTool draws a tool card in the design TRUFFLE_CARDS picks: the header, then the processed body lined up under the
-// header's text. An edit's diff keeps its own coloured rows.
+// mixTool draws a tool card behind its rail: the header, then the processed body lined up under the header's text.
+// An edit's diff keeps its own coloured rows.
 func (c *Chat) mixTool(id string, card fe.ToolCard, width int) []string {
 	fg := c.fgFor(id)
-	f := cardFrame{p: c.palette, design: style.Cards, state: c.mixState(card), width: width}
+	f := cardFrame{p: c.palette, state: c.mixState(card), width: width}
 	inner := f.inner()
 
-	var out []string
-	if f.design == style.CardsPi { // Pi pads a tool's box above and below
-		out = append(out, f.blank())
-	}
+	out := []string{f.row(c.mixHeader(card, inner, fg, f.state))}
 
-	out = append(out, f.row(c.mixHeader(card, inner, fg, f.state)))
-
-	diff := c.mixDiff(id, card, inner, fg)
-	body := c.mixBody(id, card, inner, fg)
-
-	if f.design == style.CardsZen && (diff != nil || len(body) > 0) {
-		out = append(out, f.blank())
-	}
-
-	for _, row := range diff {
-		if f.design == style.CardsZen {
-			out = append(out, f.own(row.paint(c.palette, f.design, f.bg(), inner)))
-		} else {
-			out = append(out, f.row(row.paint(c.palette, f.design, f.bg(), inner)))
+	if diff := c.mixDiff(id, card, inner, fg); diff != nil {
+		for _, row := range diff {
+			out = append(out, f.row(row.paint(c.palette)))
 		}
+
+		return out
 	}
 
-	if diff == nil {
-		for _, row := range body {
-			out = append(out, f.row(row))
-		}
-	}
-
-	if f.design == style.CardsPi {
-		out = append(out, f.blank())
+	for _, row := range c.mixBody(id, card, inner, fg) {
+		out = append(out, f.row(row))
 	}
 
 	return out
 }
 
-// previewRows is how many rows of a command's output or a file a closed card shows.
+// previewRows is how many rows of a command's output a closed card shows.
 const previewRows = 5
 
 // pathTools name a file or folder after their name, which the header paints as a link.
@@ -210,12 +191,16 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 	}
 
 	full := c.expanded[id] || card.Expanded
+	keep := limit(c.toolRows)
+
 	if c.isCompact(card) {
 		switch c.level(id, card) {
 		case levelHeader:
 			if card.Name != toolBash { // a command's output is the point of the call: it shows cut until opened
 				return nil
 			}
+
+			keep = min(keep, previewRows) // a preview, as Claude Code keeps output short until opened
 		case levelFull:
 			full = true
 		default:
@@ -225,12 +210,7 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 	hidden := 0
 
 	if !full {
-		rows := limit(c.toolRows)
-		if card.Name == toolBash || card.Name == toolRead { // a preview: Claude Code keeps output short until opened
-			rows = min(rows, previewRows)
-		}
-
-		body, hidden = collapse(body, rows)
+		body, hidden = collapse(body, keep)
 		body = slices.Clone(body)
 	}
 
@@ -342,7 +322,7 @@ func shortID(id string) string {
 	return id
 }
 
-// mixWelcome is the mixed look's empty chat, drawn on top of the composer: the name, then what to type. The folder,
+// mixWelcome is the empty chat, drawn on top of the composer: the name, then what to type. The folder,
 // the model and the context are on the box already, so the welcome does not repeat them.
 func (c *Chat) mixWelcome(width int) []string {
 	p := c.palette

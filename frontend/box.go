@@ -1,8 +1,7 @@
 package frontend
 
-// Boxed composers for the mixed look, after the reference the user sent: TRUFFLE_STYLE=mix with TRUFFLE_LAYOUT=box
-// (the work strip inside the box), boxc (a centred column, the strip above the box) or open (no sides, the prompt
-// glyphs kept). A prototype, not part of the shipped frontend.
+// The composer in a box: the work counts on its top border, the mode and the model on its bottom one, and the work
+// card in the composer's place while it is open.
 
 import (
 	"strings"
@@ -11,150 +10,103 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/truffle/frontend/editor"
 	"github.com/8-six/truffle/frontend/layout"
-	"github.com/8-six/truffle/frontend/sidebar"
+	"github.com/8-six/truffle/frontend/livefile"
 	"github.com/8-six/truffle/frontend/style"
 )
 
-// centredMax is the widest the centred column grows.
-const centredMax = 112
+// The to-do statuses and the footer values the frontend compares against.
+const (
+	todoCompleted  = "completed"
+	todoInProgress = "in_progress"
+	todoDone       = "done"
+	thinkingOff    = "off"
+	modelUnknown   = "unknown"
+)
 
-//nolint:gochecknoinits // prototype switch
-func init() {
-	if layoutVariant == variantBox || layoutVariant == variantBoxC {
-		editor.Bare = true
-		editor.PromptWidth = 0
-	}
+// boxGeo is where the box puts the composer and the work card inside geo.Editor.
+type boxGeo struct {
+	composer layout.Rect
+	area     layout.Rect // the editor area minus the gap above it
+	frame    bool        // false while a docked dialog has the editor's place
+	card     []string    // the work card the box shows in the composer's place
 }
 
-// mixLayout reports whether a layout of the mixed look is on.
-func mixLayout() bool {
-	switch layoutVariant {
-	case variantMix, variantBox, variantBoxC, variantOpen:
-		return true
-	default:
-		return false
-	}
-}
+// boxWidth is the width the composer's text gets inside a chat column width cells wide.
+func boxWidth(width int) int { return max(0, width-4) } //nolint:mnd // "│ " and " │"
 
-// centre narrows r to at most centredMax cells around its middle.
-func centre(r layout.Rect) layout.Rect {
-	if r.W <= centredMax {
-		return r
+// boxExtra is how many rows the box adds to the editor area for a composer of rows lines: the gap above, the two
+// borders and, while it is open, the part of the work card taller than the composer.
+func (s *session) boxExtra(foot fe.Footer, chatW, rows int, docked bool) int { //nolint:revive // docked or floating
+	if docked {
+		return 0
 	}
 
-	return layout.Rect{X: r.X + (r.W-centredMax)/2, Y: r.Y, W: centredMax, H: r.H}
+	extra := 3
+	if s.workOpen {
+		extra += max(0, len(s.workCard(foot, boxWidth(chatW)))+1-rows) // a blank row above the bottom border
+	}
+
+	return extra
 }
 
-// boxGeometry places the strip, the box or the rule, and the composer inside the editor area.
-func (s *session) boxGeometry(geo layout.Geometry, foot fe.Footer) (layout.Geometry, variantGeo) {
+// boxGeometry places the composer inside the box.
+func (s *session) boxGeometry(geo layout.Geometry, foot fe.Footer, docked bool) (layout.Geometry, boxGeo) { //nolint:revive,lll // docked or floating
+	geo = boxChat(geo)
+
+	if docked {
+		return geo, boxGeo{composer: geo.Editor, area: geo.Editor} // the docked dialog's box, for the row under it
+	}
+
 	e := geo.Editor
 	e = layout.Rect{X: e.X, Y: e.Y + 1, W: e.W, H: e.H - 1}
+	v := boxGeo{area: e, frame: true}
+	v.composer = layout.Rect{X: e.X + 2, Y: e.Y + 1, W: e.W - 4, H: e.H - 2} //nolint:mnd // "│ " and the borders
 
-	if layoutVariant == variantBoxC {
-		geo.Chat = centre(geo.Chat)
-		e = centre(e)
-	}
+	// A job's time counts from when it first shows, card open or not.
+	s.bgJobs(foot, time.Now())
 
-	v := variantGeo{area: e, frame: true}
-
-	switch layoutVariant {
-	case variantBox:
-		v.composer = layout.Rect{X: e.X + 2, Y: e.Y + 1, W: e.W - 4, H: e.H - 2} //nolint:mnd // "│ " and the borders
-		// A job's time counts from when it first shows, card open or not.
-		s.bgJobs(foot, time.Now())
-
-		if s.workOpen {
-			v.card = s.workCard(foot, v.composer.W-1) // right-aligned figures end under the border's labels
-		}
-	case variantBoxC:
-		v.activity = s.mixStrip(foot, e.W-2) //nolint:mnd // lined up with the box's text
-		top := e.Y + len(v.activity) + 1
-		v.composer = layout.Rect{X: e.X + 2, Y: top, W: e.W - 4, H: e.Bottom() - 1 - top} //nolint:mnd // "│ "
-	default: // open
-		v.activity = s.mixStrip(foot, e.W)
-		top := e.Y + len(v.activity) + 1
-		v.composer = layout.Rect{X: e.X, Y: top, W: e.W, H: e.Bottom() - top}
+	if s.workOpen {
+		v.card = s.workCard(foot, v.composer.W-1) // right-aligned figures end under the border's labels
 	}
 
 	return geo, v
 }
 
-// putBox draws the strip, then the box's borders or the open layout's rule.
-func (s *session) putBox(v variantGeo, foot fe.Footer, put func(layout.Rect, []string, bool)) {
+// putBox draws the box's borders: the work counts on the top border, the mode and the model on the bottom one.
+func (s *session) putBox(v boxGeo, foot fe.Footer, put func(layout.Rect, []string, bool)) {
 	if !v.frame { // a docked dialog has the editor's place
 		return
 	}
 
 	p := s.palette
 	e := v.area
-	c := v.composer
-	n := len(v.activity)
-	edge := func(text string) string { return p.Fg(style.Separator, text) }
-
 	title := s.boxTitle(foot)
 
-	switch layoutVariant {
-	case variantBox:
-		chips := workChips(s.live.view(), foot, false)
-		if ansi.StringWidth(workChipText(chips)) > (e.W-6)/2 { //nolint:mnd // half the border, past the corners
-			chips = workChips(s.live.view(), foot, true)
-		}
-
-		counts := s.workCounts(chips, e)
-		put(layout.Rect{X: e.X, Y: e.Y, W: e.W, H: 1}, []string{boxBorder(p, e.W, "╭", "╮", "", counts)}, false)
-		s.sides(e.Y+1, e.Bottom()-1, e, put)
-		put(layout.Rect{X: e.X, Y: e.Bottom() - 1, W: e.W, H: 1},
-			[]string{boxBorder(p, e.W, "╰", "╯", title.mode, title.model)}, false)
-		s.hotBoxModel(foot, title.model, e, e.Bottom()-1)
-	case variantBoxC:
-		if n > 0 {
-			put(layout.Rect{X: e.X + 2, Y: e.Y, W: e.W - 2, H: n}, v.activity, false) //nolint:mnd // under the box's text
-		}
-
-		top := e.Y + n
-		put(layout.Rect{X: e.X, Y: top, W: e.W, H: 1}, []string{boxBorder(p, e.W, "╭", "╮", title.left, title.right)}, false)
-
-		for y := top + 1; y < e.Bottom()-1; y++ {
-			put(layout.Rect{X: e.X, Y: y, W: 1, H: 1}, []string{edge("│")}, false)
-			put(layout.Rect{X: e.Right() - 1, Y: y, W: 1, H: 1}, []string{edge("│")}, false)
-		}
-
-		put(layout.Rect{X: e.X, Y: e.Bottom() - 1, W: e.W, H: 1},
-			[]string{boxBorder(p, e.W, "╰", "╯", title.mode, "")}, false)
-	default: // open
-		if n > 0 {
-			put(layout.Rect{X: e.X, Y: e.Y, W: e.W, H: n}, v.activity, false)
-		}
-
-		right := title.right
-		if title.mode != "" {
-			right = title.mode + p.Fg(style.FgMoreSubtle, " • ") + right
-		}
-
-		put(layout.Rect{X: e.X, Y: c.Y - 1, W: e.W, H: 1}, []string{boxBorder(p, e.W, "─", "─", title.left, right)}, false)
+	chips := workChips(s.live.view(), foot, false)
+	if ansi.StringWidth(workChipText(chips)) > (e.W-6)/2 { //nolint:mnd // half the border, past the corners
+		chips = workChips(s.live.view(), foot, true)
 	}
+
+	counts := s.workCounts(chips, e)
+	put(layout.Rect{X: e.X, Y: e.Y, W: e.W, H: 1}, []string{boxBorder(p, e.W, "╭", "╮", "", counts)}, false)
+	s.sides(e.Y+1, e.Bottom()-1, e, put)
+	put(layout.Rect{X: e.X, Y: e.Bottom() - 1, W: e.W, H: 1},
+		[]string{boxBorder(p, e.W, "╰", "╯", title.mode, title.model)}, false)
+	s.hotBoxModel(foot, title.model, e, e.Bottom()-1)
 }
 
-type boxTitles struct{ left, right, mode, counts, model string }
+type boxTitles struct{ mode, counts, model string }
 
-// boxTitle is the box's labels: "TRUFFLE ╱╱╱" on the left of the top border, the folder and the context on its right,
-// the mode and what runs on the bottom border.
+// boxTitle is the box's labels: the mode and the model on the bottom border, and the long form of what runs, which
+// the waiting question and the docked dialogs put on their top border.
 func (s *session) boxTitle(foot fe.Footer) boxTitles {
 	p := s.palette
 	live := s.live.view()
 
 	var t boxTitles
 
-	t.left = p.Bold(style.Primary, "TRUFFLE")
-	t.right = sidebar.Where(p, foot, live, 40) //nolint:mnd // a folder's share of the border
-
-	if m := sidebar.Meter(p, foot, live, 0, false); m != "" {
-		t.right += p.Fg(style.FgMoreSubtle, " • ") + m
-	}
-
-	t.mode = p.Fg(style.TextMuted, "mode ") + p.Fg(style.Accent, sidebar.Mode(live))
+	t.mode = p.Fg(style.TextMuted, "mode ") + p.Fg(style.Accent, livefile.Mode(live))
 	t.counts = workTitle(live, foot)
 	t.model = s.boxModel(foot)
 
@@ -178,4 +130,15 @@ func boxBorder(p style.Palette, width int, open, end, left, right string) string
 	fill := max(0, room-ansi.StringWidth(left)-ansi.StringWidth(right))
 
 	return edge(open+"─") + left + edge(strings.Repeat("─", fill)) + right + edge("─"+end)
+}
+
+// todoWidget reports whether PiG's lines are the to-do widget over the composer, which the box's work card replaces.
+func todoWidget(lines []string) bool {
+	for _, line := range lines {
+		if strings.HasPrefix(strings.TrimSpace(ansi.Strip(line)), "To-Do") {
+			return true
+		}
+	}
+
+	return false
 }
