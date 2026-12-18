@@ -127,7 +127,7 @@ type session struct {
 	workPage          string               // the work page last open: pageAgents, pageJobs or pageTodos
 	workSel           int                  // the cursor on the work page's list
 	workDetail        bool                 // the work page shows the details of the item under the cursor
-	lastAsk           dialog.Ask           // the call the last permission prompt asked about, for the reason asked after it
+	lastAsk           dialog.Ask           // the call the last permission prompt asked about, for the reason after it
 	jobSeen           map[string]time.Time // when each running background job was first seen
 	dockHints         string               // the box layout's docked component's key row, shown under the box
 	waitHints         []dialog.Hint        // the keys of the question in the composer's place, fitted under the box
@@ -1654,7 +1654,7 @@ func helpThinkingLabel(level string) string {
 	switch level {
 	case "":
 		return ""
-	case "off":
+	case thinkingOff:
 		return "Thinking Off"
 	default:
 		return modelpicker.Capitalise(level)
@@ -1743,6 +1743,8 @@ func helpContextChip(u fe.ContextUsage) string {
 }
 
 // helpRow is the row under the editor: hints on the left, the model and thinking level right-aligned and clickable.
+//
+//nolint:funlen // one row per help entry
 func (s *session) helpRow(foot fe.Footer, area layout.Rect) string {
 	statuses := foot.ExtensionStatuses
 	if !s.live.cfg.ShowStatuses() {
@@ -1753,14 +1755,14 @@ func (s *session) helpRow(foot fe.Footer, area layout.Rect) string {
 		statuses = mixStatuses(statuses)
 	}
 
-	if layoutVariant == "box" { // the model sits on the box's bottom border
+	if layoutVariant == variantBox { // the model sits on the box's bottom border
 		return s.boxHelpRow(foot, area, statuses)
 	}
 
 	model, provider := s.helpModel(foot.Model)
 	thinking := helpThinkingLabel(foot.ThinkingLevel)
 
-	if foot.Model == "" || foot.Model == "unknown" {
+	if foot.Model == "" || foot.Model == modelUnknown {
 		model, thinking = "", ""
 	}
 
@@ -1857,7 +1859,8 @@ func (s *session) helpChips(foot fe.Footer, width int) []helpChip {
 		})
 	}
 
-	if text := helpContextChip(foot.ContextUsage); (s.compact && layoutVariant == "" || layoutVariant == "mix") && text != "" {
+	chipped := s.compact && layoutVariant == "" || layoutVariant == variantMix
+	if text := helpContextChip(foot.ContextUsage); chipped && text != "" {
 		chips = append(chips, helpChip{id: hotID(kindContext, contextTarget), text: text, token: style.FgMostSubtle})
 	}
 
@@ -2036,6 +2039,8 @@ func (m *hotMap) Paint(p style.Palette, id string, token style.Token, text strin
 
 // HandleInput takes mouse reports, the chat's scroll keys and a space that expands the focused card; every other key
 // stays with PiG's editor and selectors, which report the result in the next frame.
+//
+//nolint:cyclop // one branch per kind of input
 func (s *session) HandleInput(input string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -3972,6 +3977,7 @@ func (s *session) variantFrame() (geo layout.Geometry, lines, popup []string) {
 	}
 
 	foot := s.currentFooter()
+
 	rows := max(len(lines), layout.EditorRows)
 	if mixLayout() && !docked {
 		rows = max(len(lines), editor.MinTextRows)
@@ -3980,6 +3986,7 @@ func (s *session) variantFrame() (geo layout.Geometry, lines, popup []string) {
 	if style.Pi {
 		rows = max(len(lines), 1)
 	}
+
 	geo = layout.ComputeFor(s.columns, s.rows, rows+s.variantExtra(foot, width, rows, docked), s.sidebarWidth())
 	s.compact = geo.Compact
 	geo, s.vgeo = s.variantGeometry(geo, foot, docked)
@@ -4052,6 +4059,7 @@ func (s *session) composerFrame(geo layout.Geometry, foot fe.Footer) []string {
 	return layout.Composer(s.palette, geo.Composer, sidebar.HeaderDetails(s.palette, foot, s.live.view(), width))
 }
 
+//nolint:funlen,cyclop,gocognit // one branch per case it draws
 func (s *session) compose() []string {
 	geo, dockRows, popup := s.frame()
 	grid := make([][]segment, s.rows)
@@ -4088,7 +4096,7 @@ func (s *session) compose() []string {
 
 	if geo.Compact && geo.Header.H > 0 {
 		details := sidebar.HeaderDetails(s.palette, foot, s.live.view(), geo.Header.W)
-		if layoutVariant == "dock" {
+		if layoutVariant == variantDock {
 			details = s.variantHeader(foot, geo.Header.W)
 		}
 
@@ -4103,6 +4111,7 @@ func (s *session) compose() []string {
 
 	putPane(paneID{kind: paneChat}, scrollable, geo.Chat, s.chat.Render(geo.Chat.W, geo.Chat.H), false)
 	putPane(paneID{kind: paneSidebar}, geo.Sidebar, barText, s.sidebarRows(geo.Sidebar, foot), false)
+
 	if s.vgeo.card != nil {
 		put(s.vgeo.composer, s.vgeo.card, false)
 	} else {
@@ -4113,13 +4122,14 @@ func (s *session) compose() []string {
 	s.registerHot(scrollable, geo.Sidebar)
 
 	if style.Pi && geo.Status.H > 1 {
+		//nolint:mnd // the two status rows inside the border
 		rows := layout.Rect{X: geo.Status.X + 1, Y: geo.Status.Bottom() - 2, W: max(0, geo.Status.W-2), H: 2}
 		put(rows, s.piFooter(foot, rows.W), false)
 	} else if geo.Status.H > 0 {
 		status := layout.Rect{X: geo.Status.X + 1, Y: geo.Status.Bottom() - 1, W: max(0, geo.Status.W-1), H: 1}
 		put(status, []string{s.helpRow(foot, status)}, false)
 
-		if layoutVariant == "line" && geo.Status.H > 1 {
+		if layoutVariant == variantLine && geo.Status.H > 1 {
 			info := layout.Rect{X: status.X, Y: status.Y - 1, W: status.W, H: 1}
 			put(info, []string{s.variantStatus(foot, info.W)}, false)
 		}
@@ -4145,6 +4155,7 @@ func (s *session) prepareChat(foot fe.Footer) {
 	} else {
 		s.chat.SetWorking(s.workingRow())
 	}
+
 	s.chat.SetSpinner(s.spinner())
 
 	if style.Mix {
@@ -4797,6 +4808,8 @@ func (s *session) filterKey(node string, key keys.Key) bool {
 }
 
 // selectorKey drives a PiG selector.
+//
+//nolint:cyclop // one branch per key of the selector
 func (s *session) selectorKey(id string, n fe.Selector, key keys.Key) bool {
 	s.syncFilter(id+"/selector", n.Query)
 
@@ -6069,7 +6082,7 @@ func normalizeSettingValue(value string) string {
 	case "true":
 		return "on"
 	case "false":
-		return "off"
+		return thinkingOff
 	}
 
 	if lower == "" {
@@ -6597,7 +6610,7 @@ func (v *todoView) progress(palette style.Palette) string {
 	done := 0
 
 	for _, task := range v.Tasks {
-		if task.Status == "completed" {
+		if task.Status == todoCompleted {
 			done++
 		}
 	}

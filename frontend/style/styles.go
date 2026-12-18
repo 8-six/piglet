@@ -77,6 +77,9 @@ const (
 	errorLight   = "#b3261e"
 )
 
+// piMuted is the muted grey of Pi's dark and light themes.
+var piMuted = [2]string{"#9da5a9", "#677176"} //nolint:gochecknoglobals // a fallback pair
+
 // tokenDefaults maps each token to its fallback colour for a dark appearance and for a light appearance.
 var tokenDefaults = map[Token][2]string{ //nolint:gochecknoglobals // the one fallback table
 	Text:              {"#e2e0e8", "#2c2a27"},
@@ -113,16 +116,16 @@ var tokenDefaults = map[Token][2]string{ //nolint:gochecknoglobals // the one fa
 	ToolSuccessBg:     {"#254131", "#dee9e1"},
 	ToolErrorBg:       {"#5b282a", "#eee2e1"},
 	ToolTitle:         {"#dee0e1", "#3b3f41"},
-	ToolOutput:        {"#9da5a9", "#677176"},
+	ToolOutput:        piMuted,
 	MdHeading:         {"#cd9a22", "#8f6802"},
 	MdLink:            {"#69add0", "#2f7899"},
-	MdLinkURL:         {"#9da5a9", "#677176"},
+	MdLinkURL:         piMuted,
 	MdCode:            {"#a798d7", "#7459b4"},
 	MdCodeBlock:       {"#68b78d", "#337e58"},
-	MdCodeBlockBorder: {"#9da5a9", "#677176"},
-	MdQuote:           {"#9da5a9", "#677176"},
-	MdQuoteBorder:     {"#9da5a9", "#677176"},
-	MdHr:              {"#9da5a9", "#677176"},
+	MdCodeBlockBorder: piMuted,
+	MdQuote:           piMuted,
+	MdQuoteBorder:     piMuted,
+	MdHr:              piMuted,
 	MdListBullet:      {"#a798d7", "#7459b4"},
 }
 

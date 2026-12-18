@@ -87,7 +87,8 @@ func (s *session) mixRuns(runs []agents.Run, now time.Time, room int) string {
 			took += " bg"
 		}
 
-		desc := ansi.Truncate(r.Description, max(4, each-ansi.StringWidth(r.Mode+took)-1), style.Ellipsis) //nolint:mnd // a few letters at least
+		room := max(4, each-ansi.StringWidth(r.Mode+took)-1) //nolint:mnd // a few letters at least
+		desc := ansi.Truncate(r.Description, room, style.Ellipsis)
 		part := p.Fg(style.Primary, r.Mode) + " " + p.Fg(style.Text, desc) + p.Fg(style.FgMoreSubtle, took)
 		cells := ansi.StringWidth(part) + 3 //nolint:mnd // the separator
 
@@ -126,9 +127,9 @@ func (s *session) mixTodo(live sidebar.Live) string {
 
 	for _, t := range live.Tasks {
 		switch t.Status {
-		case "completed", "done":
+		case todoCompleted, todoDone:
 			done++
-		case "in_progress":
+		case todoInProgress:
 			if current == "" {
 				current = cmp.Or(t.ActiveForm, t.Content)
 			}
@@ -153,17 +154,17 @@ func todoSpec(live sidebar.Live) style.StatusSpec {
 	all := true
 
 	for _, t := range live.Tasks {
-		if t.Status == "in_progress" {
-			return style.Status("in_progress")
+		if t.Status == todoInProgress {
+			return style.Status(todoInProgress)
 		}
 
-		if t.Status != "completed" && t.Status != "done" {
+		if t.Status != todoCompleted && t.Status != todoDone {
 			all = false
 		}
 	}
 
 	if all {
-		return style.Status("done")
+		return style.Status(todoDone)
 	}
 
 	return style.Status("pending")
@@ -260,7 +261,7 @@ func (s *session) spinner() string {
 		at = 2*steps - at //nolint:mnd // the way back
 	}
 
-	return s.palette.Mix(spec.Token, style.FgSubtle, at*100/steps, spec.Glyph) //nolint:mnd // percent
+	return s.palette.Mix(spec.Token, style.FgSubtle, at*100/steps, spec.Glyph)
 }
 
 // groupGap is the blank row the mixed look keeps before a list's section label, as the keys dialog does; none before

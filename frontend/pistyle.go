@@ -16,6 +16,8 @@ import (
 
 // piFooter is Pi's two footer rows: the folder and branch over the usage and context, with the model on the right.
 // Truffle's own state, the mode and what runs, sits on the right of the first row.
+//
+//nolint:funlen,cyclop,gocognit // one branch per case it draws
 func (s *session) piFooter(foot fe.Footer, width int) []string {
 	p := s.palette
 	live := s.live.view()
@@ -35,7 +37,8 @@ func (s *session) piFooter(foot fe.Footer, width int) []string {
 		right1 = p.Fg(style.TextSubtle, "mode ") + p.Fg(style.Accent, sidebar.Mode(live))
 	}
 
-	row1 := sidebar.Pad(dim(ansi.Truncate(where, max(0, width-ansi.StringWidth(ansi.Strip(right1))-2), "…")), right1, width)
+	room1 := max(0, width-ansi.StringWidth(ansi.Strip(right1))-2) //nolint:mnd // the gap before the right side
+	row1 := sidebar.Pad(dim(ansi.Truncate(where, room1, "…")), right1, width)
 
 	f, _ := live.Streaming.Apply(foot, nil)
 	u := f.UsageTotals
@@ -78,7 +81,7 @@ func (s *session) piFooter(foot fe.Footer, width int) []string {
 		model = "(" + foot.Provider + ") " + model
 	}
 
-	if foot.ThinkingLevel != "" && foot.ThinkingLevel != "off" {
+	if foot.ThinkingLevel != "" && foot.ThinkingLevel != thinkingOff {
 		model += " • " + foot.ThinkingLevel
 	}
 

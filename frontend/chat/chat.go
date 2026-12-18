@@ -189,7 +189,7 @@ func (c *Chat) SetWaiting(tool string) {
 	c.waitingFor = tool
 
 	for i := range c.entries {
-		if card, ok := c.entries[i].node.(fe.ToolCard); ok && (card.Status == fe.ToolPending || card.Status == fe.ToolRunning) {
+		if card, ok := c.entries[i].node.(fe.ToolCard); ok && running(card) {
 			c.entries[i].lines = nil
 		}
 	}
@@ -430,7 +430,7 @@ func argumentKeyCompare(tool, a, b string) int {
 	var order []string
 
 	switch tool {
-	case "ask":
+	case toolAsk:
 		order = []string{"questions", "header", "question", "options", "label", "description", "preview"}
 	case toolTodo:
 		order = []string{"todos", "content", "activeForm", "status"}
@@ -593,6 +593,7 @@ func (c *Chat) railed(card fe.ToolCard, lines []string, width int) []string {
 
 	bg := style.BgLessVisible
 
+	//exhaustive:ignore // a status maps to a few of the colours
 	switch style.Status(toolStatus(card)).Token {
 	case style.Success:
 		bg = style.SuccessMostSubtle
@@ -606,6 +607,7 @@ func (c *Chat) railed(card fe.ToolCard, lines []string, width int) []string {
 
 // statusBg is Pi's background for a tool result in the card's status: green when it worked, red when it failed.
 func statusBg(card fe.ToolCard) style.Token {
+	//exhaustive:ignore // a status maps to a few of the colours
 	switch style.Status(toolStatus(card)).Token {
 	case style.Success:
 		return style.SuccessMostSubtle
@@ -982,7 +984,7 @@ func (c *Chat) Render(width, height int) []string {
 
 	if c.total <= height {
 		if style.Mix && c.welcoming { // the welcome sits on the composer, one blank row above it
-			pad := make([]string, max(0, height-len(visible)-1))
+			pad := make([]string, max(0, height-len(visible)-1), height)
 
 			return append(pad, visible...)
 		}
@@ -995,7 +997,7 @@ func (c *Chat) Render(width, height int) []string {
 
 // rows is every row of the list, one blank row between items, and the entry each row toggles.
 //
-//nolint:gocognit // one walk builds the visible rows and their click targets
+//nolint:cyclop,gocognit // one walk builds the visible rows and their click targets
 func (c *Chat) rows(width int) (rows, targets []string) {
 	add := func(block []string, id string, clicks []int) {
 		if len(block) == 0 {
@@ -1601,6 +1603,8 @@ const clickMarker = "to expand"
 
 const (
 	toolBash        = "bash"
+	toolAsk         = "ask"
+	todoCompleted   = "completed"
 	toolTodo        = "todo"
 	toolAgent       = "agent"
 	toolLegacyAgent = "crush_agent"
@@ -1778,7 +1782,7 @@ func toolStatus(card fe.ToolCard) string {
 	if card.Status == fe.ToolDone {
 		body := strings.TrimSpace(ansi.Strip(strings.Join(toolBody(card), "\n")))
 
-		if card.Name == "ask" && strings.HasPrefix(body, askDismissed) {
+		if card.Name == toolAsk && strings.HasPrefix(body, askDismissed) {
 			return "dismissed"
 		}
 
@@ -1910,7 +1914,7 @@ func todoParams(todos []any) string {
 		fields, _ := raw.(map[string]any)
 
 		switch fields["status"] {
-		case "completed":
+		case todoCompleted:
 			done++
 		case "in_progress":
 			current = cmp.Or(scalar(fields["activeForm"]), scalar(fields["content"]))
@@ -2111,3 +2115,8 @@ func turnFigures(u *fe.TurnUsage) []string {
 }
 
 const percentOf = 100
+
+// running reports whether the call has not finished yet.
+func running(card fe.ToolCard) bool {
+	return card.Status == fe.ToolPending || card.Status == fe.ToolRunning
+}

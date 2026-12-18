@@ -17,6 +17,22 @@ import (
 	"github.com/8-six/truffle/frontend/style"
 )
 
+// The prototype layouts, the to-do statuses and the footer values the frontend compares against.
+const (
+	variantBox     = "box"
+	variantBoxC    = "boxc"
+	variantDock    = "dock"
+	variantLine    = "line"
+	variantOpen    = "open"
+	variantFrame   = "frame"
+	variantMix     = "mix"
+	todoCompleted  = "completed"
+	todoInProgress = "in_progress"
+	todoDone       = "done"
+	thinkingOff    = "off"
+	modelUnknown   = "unknown"
+)
+
 // layoutVariant is the prototype layout: "" (the sidebar), "line", "frame", "dock" or "mix". The mixed look picks
 // "mix" unless TRUFFLE_LAYOUT=sidebar keeps the sidebar.
 var layoutVariant = pickVariant() //nolint:gochecknoglobals // prototype switch
@@ -29,7 +45,7 @@ func pickVariant() string {
 
 	switch v {
 	case "":
-		return "mix"
+		return variantMix
 	case "sidebar":
 		return ""
 	default:
@@ -38,9 +54,10 @@ func pickVariant() string {
 }
 
 // piFrame is the frame variant in the Pi look: labelled rules above and below the composer, no side borders.
-var piFrame = style.Pi && layoutVariant == "frame" //nolint:gochecknoglobals // prototype switch
+var piFrame = style.Pi && layoutVariant == variantFrame //nolint:gochecknoglobals // prototype switch
 
-func init() { //nolint:gochecknoinits // prototype switch
+//nolint:gochecknoinits // prototype switch
+func init() {
 	if piFrame {
 		editor.Rules = false
 	}
@@ -65,17 +82,17 @@ type variantGeo struct {
 // variantDockWidth is the width the composer gets inside a chat column width cells wide.
 func variantDockWidth(width int) int {
 	switch layoutVariant {
-	case "frame":
+	case variantFrame:
 		if piFrame {
 			return width
 		}
 
 		return max(0, width-4) //nolint:mnd // "│ " and " │"
-	case "dock":
+	case variantDock:
 		return max(0, width-panelWidth(width)-3) //nolint:mnd // " │ " between composer and panel
-	case "box":
+	case variantBox:
 		return max(0, width-4) //nolint:mnd // "│ " and " │"
-	case "boxc":
+	case variantBoxC:
 		return max(0, min(width, centredMax)-4) //nolint:mnd // "│ " and " │"
 	default:
 		return width
@@ -132,6 +149,8 @@ func chipText(chips []sidebar.Chip) string {
 }
 
 // variantExtra is how many rows the variant adds to the editor area for a composer of rows lines.
+//
+//nolint:cyclop,revive // one branch per variant; docked or floating
 func (s *session) variantExtra(foot fe.Footer, chatW, rows int, docked bool) int {
 	if docked {
 		return 0
@@ -140,31 +159,31 @@ func (s *session) variantExtra(foot fe.Footer, chatW, rows int, docked bool) int
 	inner := variantDockWidth(chatW)
 
 	switch layoutVariant {
-	case "line":
+	case variantLine:
 		if a := s.variantActivity(inner - 2); len(a) > 0 { //nolint:mnd // the indent
 			return len(a) + 3 //nolint:mnd // a gap, the rule, the rows and a gap
 		}
-	case "frame":
-		extra := 3 //nolint:mnd // a gap, the top and bottom borders
+	case variantFrame:
+		extra := 3
 		if a := s.variantActivity(inner); len(a) > 0 {
 			extra += len(a) + 1
 		}
 
 		return extra
-	case "dock":
+	case variantDock:
 		return max(0, len(s.panelLines(foot, panelWidth(chatW)))-rows) + 1 // a gap above
-	case "mix":
+	case variantMix:
 		return len(s.mixStrip(foot, inner)) + 3 //nolint:mnd // a gap and the two rules
-	case "box":
-		extra := 3 //nolint:mnd // a gap and the two borders
+	case variantBox:
+		extra := 3
 		if s.workOpen {
 			extra += max(0, len(s.workCard(foot, inner))+1-rows) // a blank row above the bottom border
 		}
 
 		return extra
-	case "boxc":
+	case variantBoxC:
 		return len(s.mixStrip(foot, inner+4)) + 3 //nolint:mnd // a gap and the two borders; the strip sits above
-	case "open":
+	case variantOpen:
 		return len(s.mixStrip(foot, inner)) + 2 //nolint:mnd // a gap and the rule
 	default:
 	}
@@ -173,6 +192,8 @@ func (s *session) variantExtra(foot fe.Footer, chatW, rows int, docked bool) int
 }
 
 // variantGeometry moves the chat to the top when the variant drops the header, and splits the editor area.
+//
+//nolint:cyclop,funlen,revive // one branch per variant; docked or floating
 func (s *session) variantGeometry(geo layout.Geometry, foot fe.Footer, docked bool) (layout.Geometry, variantGeo) {
 	v := variantGeo{composer: geo.Editor}
 
@@ -180,19 +201,19 @@ func (s *session) variantGeometry(geo layout.Geometry, foot fe.Footer, docked bo
 		return geo, v
 	}
 
-	if layoutVariant != "dock" && geo.Header.H > 0 {
+	if layoutVariant != variantDock && geo.Header.H > 0 {
 		top := geo.Header.Y
 		geo.Chat.H += geo.Chat.Y - top
 		geo.Chat.Y = top
 		geo.Header = layout.Rect{}
 	}
 
-	if layoutVariant == "box" {
+	if layoutVariant == variantBox {
 		geo = boxChat(geo)
 	}
 
 	if docked {
-		if layoutVariant == "box" {
+		if layoutVariant == variantBox {
 			v.area = geo.Editor // the docked dialog's box, for the row under it
 		}
 
@@ -203,14 +224,14 @@ func (s *session) variantGeometry(geo layout.Geometry, foot fe.Footer, docked bo
 	v.area = e
 
 	switch layoutVariant {
-	case "line":
+	case variantLine:
 		v.activity = s.variantActivity(e.W - 2) //nolint:mnd // the indent
 		if n := len(v.activity); n > 0 {
 			e = layout.Rect{X: e.X, Y: e.Y + 1, W: e.W, H: e.H - 1}
 			v.area = e
 			v.composer = layout.Rect{X: e.X, Y: e.Y + n + 2, W: e.W, H: e.H - n - 2} //nolint:mnd // rule and gap
 		}
-	case "frame":
+	case variantFrame:
 		e = layout.Rect{X: e.X, Y: e.Y + 1, W: e.W, H: e.H - 1}
 		v.area = e
 		inner := variantDockWidth(e.W)
@@ -226,15 +247,15 @@ func (s *session) variantGeometry(geo layout.Geometry, foot fe.Footer, docked bo
 		if piFrame {
 			v.composer.X = e.X
 		}
-	case "box", "boxc", "open":
+	case variantBox, variantBoxC, variantOpen:
 		geo, v = s.boxGeometry(geo, foot)
-	case "mix":
+	case variantMix:
 		e = layout.Rect{X: e.X, Y: e.Y + 1, W: e.W, H: e.H - 1}
 		v.area = e
 		v.activity = s.mixStrip(foot, e.W)
 		n := len(v.activity)
 		v.composer = layout.Rect{X: e.X, Y: e.Y + n + 1, W: e.W, H: e.H - n - 2} //nolint:mnd // the two rules
-	case "dock":
+	case variantDock:
 		e = layout.Rect{X: e.X, Y: e.Y + 1, W: e.W, H: e.H - 1}
 		v.area = e
 		pw := panelWidth(e.W)
@@ -247,21 +268,25 @@ func (s *session) variantGeometry(geo layout.Geometry, foot fe.Footer, docked bo
 }
 
 // putVariant draws what the variant adds around the composer, through put.
-func (s *session) putVariant(geo layout.Geometry, v variantGeo, foot fe.Footer, put func(layout.Rect, []string, bool)) {
+//
+//nolint:cyclop,funlen,gocognit // one branch per case it draws
+func (s *session) putVariant(_ layout.Geometry, v variantGeo, foot fe.Footer, put func(layout.Rect, []string, bool)) {
 	p := s.palette
 	live := s.live.view()
 	e := v.area
 
 	switch layoutVariant {
-	case "line":
+	case variantLine:
 		if n := len(v.activity); n > 0 && style.Pi {
 			put(layout.Rect{X: e.X, Y: e.Y, W: e.W, H: 1}, []string{p.Fg(style.Accent, activityTitle(live))}, false)
 			put(layout.Rect{X: e.X, Y: e.Y + 1, W: e.W, H: n}, v.activity, false)
 		} else if n > 0 {
+			//nolint:mnd // the indent under the border
 			put(layout.Rect{X: e.X + 2, Y: e.Y, W: e.W - 2, H: 1}, []string{s.rule(e.W-2, activityTitle(live))}, false)
+			//nolint:mnd // the indent under the border
 			put(layout.Rect{X: e.X + 2, Y: e.Y + 1, W: e.W - 2, H: n}, v.activity, false)
 		}
-	case "frame":
+	case variantFrame:
 		if !v.frame {
 			return
 		}
@@ -279,7 +304,8 @@ func (s *session) putVariant(geo layout.Geometry, v variantGeo, foot fe.Footer, 
 		topRight := p.Fg(style.FgMoreSubtle, activityTitle(live))
 		put(layout.Rect{X: e.X, Y: e.Y, W: e.W, H: 1}, []string{borderRow(p, e.W, "╭", "╮", topLeft, topRight)}, false)
 
-		bottomLeft := sidebar.Where(p, foot, live, e.W/2)     //nolint:mnd // half the row
+		bottomLeft := sidebar.Where(p, foot, live, e.W/2) //nolint:mnd // half the row
+
 		bottomRight := sidebar.Meter(p, foot, live, 10, true) //nolint:mnd // a short bar
 		if c := chipText(sidebar.Figures(foot, live)); c != "" {
 			bottomRight += p.Fg(style.FgMoreSubtle, " · ") + p.Fg(style.TextMuted, c)
@@ -294,20 +320,23 @@ func (s *session) putVariant(geo layout.Geometry, v variantGeo, foot fe.Footer, 
 		}
 
 		if n := len(v.activity); n > 0 {
+			//nolint:mnd // the indent under the border
 			put(layout.Rect{X: e.X + 2, Y: e.Y + 1, W: v.composer.W, H: n}, v.activity, false)
+			//nolint:mnd // the indent under the border
 			put(layout.Rect{X: e.X + 2, Y: e.Y + 1 + n, W: v.composer.W, H: 1},
 				[]string{p.Fg(style.Separator, strings.Repeat("┄", v.composer.W))}, false)
 		}
-	case "mix":
+	case variantMix:
 		s.putMix(v, foot, put)
-	case "box", "boxc", "open":
+	case variantBox, variantBoxC, variantOpen:
 		s.putBox(v, foot, put)
-	case "dock":
+	case variantDock:
 		if v.panel.W == 0 {
 			return
 		}
 
 		for y := v.panel.Y; y < v.panel.Bottom(); y++ {
+			//nolint:mnd // the gap before the panel
 			put(layout.Rect{X: v.panel.X - 2, Y: y, W: 1, H: 1}, []string{p.Fg(style.Separator, "│")}, false)
 		}
 
@@ -320,8 +349,9 @@ func (s *session) putVariant(geo layout.Geometry, v variantGeo, foot fe.Footer, 
 func (s *session) variantStatus(foot fe.Footer, width int) string {
 	p := s.palette
 	live := s.live.view()
+	//nolint:mnd // half the row
 	left := p.Bold(style.Primary, "TRUFFLE") + "  " + sidebar.Where(p, foot, live, width/2) +
-		p.Fg(style.FgMoreSubtle, "  ·  ") + //nolint:mnd // half the row
+		p.Fg(style.FgMoreSubtle, "  ·  ") +
 		p.Fg(style.TextMuted, "mode ") + p.Fg(style.Primary, sidebar.Mode(live))
 	right := sidebar.Meter(p, foot, live, 12, true) //nolint:mnd // a short bar
 
@@ -335,7 +365,8 @@ func (s *session) variantStatus(foot fe.Footer, width int) string {
 // variantHeader is the dock variant's header details: where, then the LSP, MCP and skill counts.
 func (s *session) variantHeader(foot fe.Footer, width int) []string {
 	live := s.live.view()
-	details := []string{sidebar.Where(s.palette, foot, live, width/2)} //nolint:mnd // half the header
+	//nolint:mnd,prealloc // half the header; a few details, appended in turn
+	details := []string{sidebar.Where(s.palette, foot, live, width/2)}
 
 	for _, svc := range sidebar.Services(s.palette, live) {
 		details = append(details, s.palette.Fg(style.FgSubtle, svc))
@@ -386,6 +417,7 @@ func borderRow(p style.Palette, width int, open, end, left, right string) string
 		return edge(open+"─ ") + left + " " + edge(strings.Repeat("─", fill+1)+end)
 	}
 
+	//nolint:mnd // the blanks around the fill
 	return edge(open+"─ ") + left + " " + edge(strings.Repeat("─", max(0, fill-2))) + " " + right + edge(" ─"+end)
 }
 
@@ -406,7 +438,7 @@ func variantHides(lines []string) bool {
 
 // putPiFrame draws the frame variant in the Pi look: the activity as plain rows, then the composer between a rule that
 // names the mode and what runs and a rule that gives the folder and the context.
-func (s *session) putPiFrame(v variantGeo, foot fe.Footer, put func(layout.Rect, []string, bool)) {
+func (s *session) putPiFrame(v variantGeo, _ fe.Footer, put func(layout.Rect, []string, bool)) {
 	p := s.palette
 	live := s.live.view()
 	e := v.area
@@ -431,12 +463,14 @@ func piRule(p style.Palette, token style.Token, width int, left, right string) s
 	room := width - 6 //nolint:mnd // "── " and " ──"
 
 	right = ansi.Truncate(right, max(0, room/2), style.Ellipsis) //nolint:mnd // half for each side
+	//nolint:mnd // a blank each side
 	left = ansi.Truncate(left, max(0, room-ansi.StringWidth(right)-2), style.Ellipsis)
 	fill := room - ansi.StringWidth(left) - ansi.StringWidth(right)
 
 	if right == "" {
+		//nolint:mnd // a blank each side
 		return edge(2) + " " + left + " " + edge(fill+2)
 	}
 
-	return edge(2) + " " + left + " " + edge(fill-2) + " " + right + " " + edge(2)
+	return edge(2) + " " + left + " " + edge(fill-2) + " " + right + " " + edge(2) //nolint:mnd // a blank each side
 }

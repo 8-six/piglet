@@ -21,7 +21,6 @@ const (
 	codePad   = "  " // the cells before the code inside its panel, where Glamour's margin was
 )
 
-//nolint:gochecknoglobals // compiled once
 var (
 	fenceLine = regexp.MustCompile("^( {0,3})(```+|~~~+)")
 	codeLang  = regexp.MustCompile(`^[a-z0-9+#-]{1,20}$`) // a fence's language as the code panel names it
@@ -55,6 +54,7 @@ func markCode(src string) string {
 			fence = ""
 
 			continue
+		default:
 		}
 
 		out = append(out, line)
@@ -93,6 +93,7 @@ func (c *Chat) mixMarkdown(width int, src string) (rows []string, code []bool) {
 			code = append(code, true)
 
 			continue
+		default:
 		}
 
 		if in {

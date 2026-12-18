@@ -10,11 +10,13 @@ import (
 	"github.com/8-six/truffle/frontend/style"
 )
 
+const allowSession = "Allow for this session"
+
 func TestParseAsk(t *testing.T) {
 	t.Parallel()
 
 	got, ok := ParseAsk("Allow bash? git push origin main (rule bash git push *)")
-	if !ok || got != (Ask{Tool: "bash", Subject: "git push origin main"}) {
+	if !ok || got != (Ask{Tool: toolBash, Subject: "git push origin main"}) {
 		t.Errorf("ParseAsk = %+v, %v, want bash and the command", got, ok)
 	}
 
@@ -29,7 +31,7 @@ func TestReasonField(t *testing.T) {
 	lines := []string{"", "─────", "", " Why deny this bash call?", "", "> open a pull request   ", "", " enter submit"}
 
 	tool, text, ok := ReasonField(lines)
-	if !ok || tool != "bash" || text != "open a pull request" {
+	if !ok || tool != toolBash || text != "open a pull request" {
 		t.Errorf("ReasonField = %q, %q, %v, want bash and the typed text", tool, text, ok)
 	}
 
@@ -41,7 +43,7 @@ func TestReasonField(t *testing.T) {
 func TestPermissionChoices(t *testing.T) {
 	t.Parallel()
 
-	ask := Ask{Tool: "bash", Subject: "git push origin main"}
+	ask := Ask{Tool: toolBash, Subject: "git push origin main"}
 	tests := []struct {
 		name  string
 		width int
@@ -56,7 +58,7 @@ func TestPermissionChoices(t *testing.T) {
 		t.Run(tt.name, func(t *testing.T) {
 			t.Parallel()
 
-			if got := permissionChoices(ask, "Allow for this session", tt.width); got != tt.want {
+			if got := permissionChoices(ask, allowSession, tt.width); got != tt.want {
 				t.Errorf("permissionChoices(%d) = %q, want %q", tt.width, got, tt.want)
 			}
 		})
@@ -65,13 +67,16 @@ func TestPermissionChoices(t *testing.T) {
 
 func TestPermissionPromptRows(t *testing.T) {
 	style.Mix = true
+
 	t.Cleanup(func() { style.Mix = false })
 
 	sel := fe.Selector{
 		Title: "Allow bash? git push origin main (rule bash git push *)", Selected: "0",
 		Items: []fe.SelectorItem{
-			{ID: "0", Label: "Allow"}, {ID: "1", Label: "Allow for this session"},
-			{ID: "2", Label: "Deny"}, {ID: "3", Label: "Deny with a reason"},
+			{ID: "0", Label: "Allow"},
+			{ID: "1", Label: allowSession},
+			{ID: "2", Label: "Deny"},
+			{ID: "3", Label: "Deny with a reason"},
 		},
 	}
 

@@ -1,8 +1,9 @@
 package dialog
 
-// A question the agent waits on, drawn in the composer's place as Claude Code draws its permission prompt: the box keeps
-// its borders, the kind of call is the title on its top border, the rows are the question and its numbered choices, and
-// the keys go to the row under the box. A prototype of the box layout (TRUFFLE_LAYOUT=box), in the mixed look only.
+// A question the agent waits on, drawn in the composer's place as Claude Code draws its permission prompt: the box
+// keeps its borders, the kind of call is the title on its top border, the rows are the question and its numbered
+// choices, and the keys go to the row under the box. A prototype of the box layout (TRUFFLE_LAYOUT=box), in the mixed
+// look only.
 
 import (
 	"regexp"
@@ -13,6 +14,13 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/truffle/frontend/style"
+)
+
+// The tool and the hint the permission prompts name.
+const (
+	toolBash   = "bash"
+	hintAnswer = "answer"
+	hintSelect = "select"
 )
 
 // Waiting is a question drawn in the composer's place.
@@ -41,7 +49,8 @@ func ParseAsk(title string) (Ask, bool) {
 	return Ask{Tool: m[1], Subject: strings.ReplaceAll(m[2], "\n", "^J")}, true
 }
 
-// IsPermission reports whether sel is pig-agents' permission prompt, which the box layout draws in the composer's place.
+// IsPermission reports whether sel is pig-agents' permission prompt, which the box layout draws in the composer's
+// place.
 func IsPermission(sel fe.Selector) bool {
 	return style.Mix && sel.Confirm == "" && permissionTitle.MatchString(sel.Title)
 }
@@ -80,7 +89,7 @@ func permissionChoices(ask Ask, label string, width int) string {
 		return "Yes"
 	case "Allow for this session": // the gate remembers the exact call, not the rule that asked
 		what := "this command"
-		if ask.Tool != "bash" {
+		if ask.Tool != toolBash {
 			what = "this " + strings.ToLower(strings.TrimSuffix(permissionKind(ask.Tool), " call"))
 		}
 
@@ -89,7 +98,8 @@ func permissionChoices(ask Ask, label string, width int) string {
 			return named
 		}
 
-		if general := "Yes, and don't ask again for " + what + " this session"; ansi.StringWidth(general) <= width-choiceLead {
+		general := "Yes, and don't ask again for " + what + " this session"
+		if ansi.StringWidth(general) <= width-choiceLead {
 			return general
 		}
 
@@ -114,7 +124,7 @@ const choiceLead = 5
 // runs in code style, then "Do you want to proceed?" over the numbered choices, the cursor's row marked with →.
 func PermissionPrompt(palette style.Palette, id string, sel fe.Selector, width int, hover string) Waiting {
 	ask, _ := ParseAsk(sel.Title)
-	rows := []string{
+	rows := []string{ //nolint:prealloc // a few rows, appended in turn
 		subjectRow(palette, ask, width), "",
 		palette.Fg(style.FgBase, "Do you want to proceed?"),
 	}
@@ -129,6 +139,7 @@ func PermissionPrompt(palette style.Palette, id string, sel fe.Selector, width i
 	}
 
 	selected := -1
+
 	for i, item := range sel.Items {
 		if item.ID == sel.Selected {
 			selected = i
@@ -140,7 +151,7 @@ func PermissionPrompt(palette style.Palette, id string, sel fe.Selector, width i
 
 	return Waiting{
 		Title: permissionKind(ask.Tool), Rows: rows, Node: id, Ask: ask,
-		Hints: []Hint{{"1-" + strconv.Itoa(len(list)), "answer"}, HintChoose, {KeyEnter, "select"}, {keyEsc, "no"}},
+		Hints: []Hint{{"1-" + strconv.Itoa(len(list)), hintAnswer}, HintChoose, {KeyEnter, hintSelect}, {keyEsc, "no"}},
 		List:  &ListHit{Node: id, Top: top, Items: ids, Selected: selected, Rows: ids},
 	}
 }
@@ -148,7 +159,7 @@ func PermissionPrompt(palette style.Palette, id string, sel fe.Selector, width i
 // ReasonPrompt is the same prompt once "No, and tell the agent what to do instead" is chosen: that choice stays marked
 // and a text field under it takes what the agent should do instead.
 func ReasonPrompt(palette style.Palette, ask Ask, field Input, width int) Waiting {
-	rows := []string{
+	rows := []string{ //nolint:prealloc // a few rows, appended in turn
 		subjectRow(palette, ask, width), "",
 		palette.Fg(style.FgBase, "Do you want to proceed?"),
 	}
@@ -181,7 +192,7 @@ func ReasonPrompt(palette style.Palette, ask Ask, field Input, width int) Waitin
 // command, the path for a file.
 func subjectRow(palette style.Palette, ask Ask, width int) string {
 	text := ask.Subject
-	if ask.Tool == "bash" {
+	if ask.Tool == toolBash {
 		text = "$ " + text
 	}
 

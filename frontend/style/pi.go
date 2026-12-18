@@ -43,8 +43,10 @@ func cardsFromEnv() string {
 
 var sgrSeq = regexp.MustCompile(`\x1b\[[0-9;:]*m`)
 
-// keepBackground rewrites one SGR sequence so it never changes the background: a reset turns the block's background back
-// on, and a background colour is dropped.
+// keepBackground rewrites one SGR sequence so it never changes the background: a reset turns the block's background
+// back on, and a background colour is dropped.
+//
+//nolint:cyclop // one branch per SGR parameter kind
 func keepBackground(seq, on string) string {
 	params := strings.Split(seq[2:len(seq)-1], ";")
 	kept := make([]string, 0, len(params))
@@ -62,10 +64,10 @@ func keepBackground(seq, on string) string {
 		case p == "48" && i+1 < len(params) && params[i+1] == "2":
 			i += 4
 		case p == "38" && i+1 < len(params) && params[i+1] == "5":
-			kept = append(kept, params[i:min(i+3, len(params))]...)
+			kept = append(kept, params[i:min(i+3, len(params))]...) //nolint:mnd // a fixed layout size
 			i += 2
 		case p == "38" && i+1 < len(params) && params[i+1] == "2":
-			kept = append(kept, params[i:min(i+5, len(params))]...)
+			kept = append(kept, params[i:min(i+5, len(params))]...) //nolint:mnd // a fixed layout size
 			i += 4
 		default:
 			kept = append(kept, p)
@@ -188,10 +190,12 @@ func (p Palette) Panel(token Token, row string, width int) string {
 }
 
 // sgr matches one Select Graphic Rendition escape.
-var sgr = regexp.MustCompile("\x1b\\[([0-9;:]*)m") //nolint:gochecknoglobals // compiled once
+var sgr = regexp.MustCompile("\x1b\\[([0-9;:]*)m")
 
 // KeepBackgrounds is s with every style dropped but its background colours, so the caller can repaint the text in one
 // colour while panels and tints stay where they were.
+//
+//nolint:cyclop // one branch per SGR parameter kind
 func KeepBackgrounds(s string) string {
 	return sgr.ReplaceAllStringFunc(s, func(seq string) string {
 		params := strings.Split(sgr.FindStringSubmatch(seq)[1], ";")
@@ -214,6 +218,7 @@ func KeepBackgrounds(s string) string {
 				i += 2
 			case len(n) == 2 && n[0] == '4' || len(n) == 3 && strings.HasPrefix(n, "10"):
 				kept = append(kept, n)
+			default:
 			}
 		}
 

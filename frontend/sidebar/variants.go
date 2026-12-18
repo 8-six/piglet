@@ -53,6 +53,8 @@ func shortCwd(path, home string, width int) string {
 }
 
 // Meter is "ctx ━━━━──── 12% 15k/128k" with a bar barCells wide; "" while the size is unknown.
+//
+//nolint:revive // with or without its label
 func Meter(p style.Palette, f fe.Footer, live Live, barCells int, label bool) string {
 	f, _ = live.Streaming.Apply(f, nil)
 
@@ -98,7 +100,7 @@ func Figures(f fe.Footer, live Live) []Chip {
 
 // Services are the counts of language servers, MCP servers and skills, with LSP errors in the error colour.
 func Services(p style.Palette, live Live) []string {
-	var out []string
+	var out []string //nolint:prealloc // a few rows, appended in turn
 
 	lsp := strconv.Itoa(len(live.LSPs)) + " LSP"
 	if errs := lspErrors(live.LSPs); errs > 0 {
@@ -148,6 +150,8 @@ func RunningCount(live Live) string {
 
 // Activity is what is going on right now: the live subagent runs, then the to-dos, at most rows lines, the newest
 // subagents and the to-dos around the one in progress first.
+//
+//nolint:gocognit // one branch per case it draws
 func Activity(p style.Palette, live Live, now time.Time, width, rows int) []string {
 	var out []string
 
