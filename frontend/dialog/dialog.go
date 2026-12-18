@@ -3,6 +3,7 @@
 package dialog
 
 import (
+	"cmp"
 	"math"
 	"regexp"
 	"slices"
@@ -118,8 +119,6 @@ const (
 
 	// BorderCells is the cells the frame's border takes across or down: one on each side.
 	BorderCells = 2
-	// FrameTop is the rows above a titled frame's body: the top border, the title and a blank row.
-	FrameTop = 3
 
 	frameInset = 4 // cells a dialog keeps free on both sides of its area
 
@@ -155,7 +154,7 @@ func titleLineWithToken(palette style.Palette, title string, width int, token st
 	}
 
 	fill := width - ansi.StringWidth(title) - 1
-	if fill <= 0 {
+	if fill <= 0 || style.PiTouch {
 		return title
 	}
 
@@ -168,7 +167,9 @@ func Render(palette style.Palette, width int, f Frame) []string {
 
 	var body []string
 
-	if f.Title != "" {
+	inTitle := f.Title != "" && !style.Mix // the mixed look puts the title in the top border
+
+	if inTitle {
 		body = append(body, titleRow(palette, f, inner), "")
 	}
 
@@ -189,6 +190,23 @@ func Render(palette style.Palette, width int, f Frame) []string {
 		}
 
 		body = append(body, f.Help)
+	}
+
+	if style.Mix {
+		return mixFrame(palette, f, body, inner)
+	}
+
+	if style.PiTouch {
+		// Pi frames a selector with rules in the border colour above and below it, and no sides.
+		rule := palette.Rule(style.Border, width)
+		out := make([]string, 0, len(body)+BorderCells)
+		out = append(out, rule)
+
+		for _, row := range body {
+			out = append(out, " "+PadTo(row, inner)+" ")
+		}
+
+		return append(out, rule)
 	}
 
 	edge := func(s string) string { return palette.Fg(style.Primary, s) }
@@ -285,6 +303,8 @@ type Block struct {
 	// Source maps each body row of an extension overlay to the row of the component's own lines it came from, when
 	// Fit wrapped some of them; nil when every row is the component's own.
 	Source []int
+	// Docked marks a block that takes the editor's place rather than floating over the chat.
+	Docked bool
 }
 
 // ListHit tells where a dialog's rows are and which item each one is.
@@ -300,10 +320,16 @@ const (
 	// MaxViewerWidth is the widest a viewer overlay (skill, keybinds) gets, border included.
 	MaxViewerWidth = 100
 
-	viewerShare  = 80           // percent of the screen a viewer takes
-	viewerChrome = FrameTop + 2 // help line and bottom border follow the body
-	percent      = 100
+	viewerShare = 80 // percent of the screen a viewer takes
+	percent     = 100
 )
+
+// FrameTop is the rows above a titled frame's body: the top border, the title and a blank row; in the mixed look the
+// title sits in the top border, so only it and the blank row.
+var FrameTop = map[bool]int{false: 3, true: 2}[style.Mix] //nolint:gochecknoglobals,mnd // prototype switch
+
+// viewerChrome is the rows around a viewer's body: the frame's top, then the help line and bottom border.
+var viewerChrome = FrameTop + 2 //nolint:gochecknoglobals,mnd // follows FrameTop
 
 // Size is a viewer overlay's width and height in area: 80% of it, at most MaxViewerWidth wide and never wider than the
 // area's column.
@@ -633,8 +659,7 @@ func Overlay(palette style.Palette, o fe.Overlay, area Area) Block {
 	}
 
 	width := min(frameWidth(area), max(o.Width, widest(o.Lines))+BorderCells)
-	parts, source := Fit(o.Lines, width-BorderCells)
-	lines := Render(palette, width, Frame{Parts: parts})
+	lines, source := framed(palette, o.Lines, width)
 	x, y := Place(o.Anchor, area, width, len(lines))
 
 	return Block{Lines: lines, X: x, Y: y, Source: source}
@@ -644,9 +669,61 @@ func Overlay(palette style.Palette, o fe.Overlay, area Area) Block {
 // than the standard dialog's MaxWidth, so it spans the column the composer spans. Its top-left is the dock's.
 func Docked(palette style.Palette, o fe.Overlay, width int) Block {
 	width = max(BorderCells, width)
-	parts, source := Fit(o.Lines, width-BorderCells)
+	lines, source := framed(palette, o.Lines, width)
 
-	return Block{Lines: Render(palette, width, Frame{Parts: parts}), Source: source}
+	return Block{Lines: lines, Source: source}
+}
+
+// framed puts an extension's lines in a frame width cells wide. In the mix look a component that opens on a short
+// title over a blank row has that title lifted into the top border, as Truffle's own dialogs draw theirs, and source
+// still maps each body row back to the component's row, so a click lands where the component drew it.
+func framed(palette style.Palette, lines []string, width int) ([]string, []int) {
+	title, body, lifted := liftTitle(lines)
+	parts, source := Fit(body, width-BorderCells)
+
+	if !lifted {
+		return Render(palette, width, Frame{Parts: parts}), source
+	}
+
+	shifted := make([]int, 0, len(parts)+1)
+	shifted = append(shifted, 1) // the blank row under the border stands for the component's own blank row
+
+	for i := range parts {
+		row := i
+		if source != nil {
+			row = source[i]
+		}
+
+		shifted = append(shifted, row+liftedRows)
+	}
+
+	return Render(palette, width, Frame{Title: title, Parts: parts}), shifted
+}
+
+// LiftedTitle is the title Docked lifts into a component's top border, if it lifts one.
+func LiftedTitle(lines []string) (string, bool) {
+	title, _, ok := liftTitle(lines)
+
+	return title, ok
+}
+
+// liftedRows is the title row and the blank row under it that liftTitle takes from a component.
+const liftedRows = 2
+
+// maxLiftedTitle is the widest first row liftTitle reads as a title rather than content.
+const maxLiftedTitle = 24
+
+func liftTitle(lines []string) (title string, body []string, lifted bool) {
+	if !style.Mix || len(lines) < liftedRows {
+		return "", lines, false
+	}
+
+	head := strings.TrimSpace(ansi.Strip(lines[0]))
+	if head == "" || ansi.StringWidth(head) > maxLiftedTitle || strings.TrimSpace(ansi.Strip(lines[1])) != "" {
+		return "", lines, false
+	}
+
+	return head, lines[liftedRows:], true
 }
 
 // Fit fits an extension component's lines into a frame room cells wide. PiG renders a component's lines at a width
@@ -925,6 +1002,57 @@ func ItemID(item int) string {
 // permissionTitle is the selector title the pig-agents gate asks with, "Allow bash? git push (rule bash git *)".
 var permissionTitle = regexp.MustCompile(`(?s)^Allow (\S+)\? (.*) \(rule (.*)\)$`)
 
+// mixChoices are the permission gate's choices as Claude Code words them.
+//
+//nolint:gochecknoglobals // fixed labels
+var mixChoices = map[string]string{
+	"Allow":                  "Yes",
+	"Allow for this session": "Yes, and don't ask again this session",
+	"Deny":                   "No",
+	"Deny with a reason":     "No, and tell the agent what to do instead",
+}
+
+// maxNumbered is the most choices a numbered selector has: one digit key each.
+const maxNumbered = 9
+
+// Numbered reports whether the selector's choices are numbered and answered with a digit key, as Claude Code's
+// prompts are: in the mixed look, for a short list with no filter.
+func Numbered(sel fe.Selector) bool {
+	return style.Mix && !sel.Searchable && sel.Confirm == "" && len(sel.Tabs) < minTabs &&
+		len(sel.Items) > 1 && len(sel.Items) <= maxNumbered
+}
+
+// mixPermission is the permission prompt as Claude Code draws it: the kind of call as the title, what it runs and the
+// rule that asked under it, then "Do you want to proceed?" over the numbered choices.
+func mixPermission(palette style.Palette, p picker, tool, subject, rule string) picker {
+	p.title = permissionKind(tool)
+	p.heading = append([]string{
+		"  " + palette.Fg(style.FgBase, strings.ReplaceAll(subject, "\n", "^J")),
+		"  " + palette.Fg(style.FgSubtle, "rule "+rule),
+		"",
+		" " + palette.Fg(style.FgBase, "Do you want to proceed?"),
+	}, p.heading...)
+	p.hints = []Hint{{"1-" + strconv.Itoa(len(p.rows)), "answer"}, HintChoose, {KeyEnter, "select"}, {keyEsc, "no"}}
+
+	return p
+}
+
+// permissionKind is the prompt's title for a tool: "Bash command", "Edit file", or "Agent call" for any other.
+func permissionKind(tool string) string {
+	switch tool {
+	case "bash":
+		return "Bash command"
+	case "edit", "multiedit":
+		return "Edit file"
+	case "write":
+		return "Write file"
+	case "read":
+		return "Read file"
+	default:
+		return strings.ToUpper(tool[:1]) + tool[1:] + " call"
+	}
+}
+
 // permission redraws an approval selector of pig-agents' permission gate as Crush's permission dialog: a "Permission
 // Required" title and the tool, subject and rule as labelled rows above the choices.
 func permission(palette style.Palette, p picker) picker {
@@ -935,6 +1063,10 @@ func permission(palette style.Palette, p picker) picker {
 
 	label := func(name, value string) string { // a newline would break the row; it shows as ^J, as the gate writes it
 		return " " + palette.Fg(style.FgSubtle, name) + "  " + palette.Fg(style.FgBase, strings.ReplaceAll(value, "\n", "^J"))
+	}
+
+	if style.Mix {
+		return mixPermission(palette, p, m[1], m[2], m[3])
 	}
 
 	p.title = "Permission Required"
@@ -984,9 +1116,21 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area
 	list := make([]Row, 0, len(sel.Items))
 	ids := make([]string, 0, len(sel.Items))
 
-	for _, item := range sel.Items {
+	numbered := Numbered(sel)
+	asks := style.Mix && permissionTitle.MatchString(sel.Title)
+
+	for i, item := range sel.Items {
+		label := item.Label
+		if asks {
+			label = cmp.Or(mixChoices[label], label)
+		}
+
+		if numbered {
+			label = strconv.Itoa(i+1) + ". " + label
+		}
+
 		list = append(list, Row{
-			Title: strings.Repeat("  ", item.Depth) + item.Label, Note: mark(item), Info: providerLast(item.Detail),
+			Title: strings.Repeat("  ", item.Depth) + label, Note: mark(item), Info: providerLast(item.Detail),
 			Swatch: m.Swatches[item.ID], Match: Matches(item.Label, sel.Query),
 		})
 		ids = append(ids, item.ID)
@@ -995,6 +1139,9 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area
 	selected := slices.IndexFunc(sel.Items, func(item fe.SelectorItem) bool { return item.ID == sel.Selected })
 
 	helpHints := []Hint{HintChoose, {KeyEnter, "select"}}
+	if numbered {
+		helpHints = []Hint{{"1-" + strconv.Itoa(len(sel.Items)), "pick"}, HintChoose, {KeyEnter, "select"}}
+	}
 	if len(sel.Tabs) >= minTabs {
 		helpHints = append(helpHints, Hint{"tab", "switch"})
 	}
@@ -1403,6 +1550,10 @@ const (
 
 // paint draws a row exactly width cells wide; the selected one is primary with onPrimary text.
 func (r Row) paint(palette style.Palette, width int, state rowState) string {
+	if r.Header && r.Title == "" { // a blank row between sections
+		return strings.Repeat(" ", width)
+	}
+
 	if r.Header {
 		title := ansi.Truncate(r.Title, max(0, width-padCells-1), style.Ellipsis)
 
@@ -1945,4 +2096,42 @@ func PaneText(width, gutter int) int {
 	const scrollCells = 1 // the scroll bar's column
 
 	return max(1, width-BorderCells-gutter*2-scrollCells)
+}
+
+// mixFrame is the mixed look's dialog: rounded sides in the separator colour like the composer's box, the title and
+// its meta in the top border and, under a title, a blank row.
+func mixFrame(palette style.Palette, f Frame, body []string, inner int) []string {
+	edge := func(s string) string { return palette.Fg(style.Separator, s) }
+
+	meta := cmp.Or(f.Meta, f.TitleInfo)
+	token := cmp.Or(f.TitleToken, style.Primary)
+	top := edge(style.FrameTopLeft + style.FrameHorizontal)
+
+	used := 1
+	if f.Title != "" {
+		title := " " + ansi.Truncate(f.Title, max(0, inner-4), style.Ellipsis) + " " //nolint:mnd // room for the ends
+		top += palette.Bold(token, title)
+		used += ansi.StringWidth(title)
+	}
+
+	tail := ""
+	if meta != "" && used+ansi.StringWidth(meta)+3 <= inner { //nolint:mnd // spaces and a dash
+		tail = " " + meta + " " + edge(style.FrameHorizontal)
+	}
+
+	top += edge(strings.Repeat(style.FrameHorizontal, max(0, inner-used-ansi.StringWidth(tail)))) + tail +
+		edge(style.FrameTopRight)
+
+	out := make([]string, 0, len(body)+3) //nolint:mnd // the borders and the blank row
+	out = append(out, top)
+
+	if f.Title != "" { // the blank row a titled frame keeps under its title, as FrameTop counts
+		out = append(out, edge(style.FrameVertical)+strings.Repeat(" ", inner)+edge(style.FrameVertical))
+	}
+
+	for _, row := range body {
+		out = append(out, edge(style.FrameVertical)+PadTo(row, inner)+edge(style.FrameVertical))
+	}
+
+	return append(out, edge(style.FrameBottomLeft+strings.Repeat(style.FrameHorizontal, inner)+style.FrameBottomRight))
 }

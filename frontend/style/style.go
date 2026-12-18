@@ -113,8 +113,54 @@ func config(theme *fe.Theme) gansi.StyleConfig {
 	cfg.H5 = cfg.Heading
 	cfg.H6 = cfg.Heading
 
+	if Mix {
+		piMarkdown(&cfg, palette, fg)
+	}
+
 	return cfg
 }
+
+// piMarkdown gives Markdown Pi's own roles, as Pi draws it: headings in mdHeading, the first one underlined; bullets,
+// numbers and task boxes in mdListBullet; inline code in mdCode; links in mdLink with their address after them in
+// mdLinkUrl; quotes behind an mdQuoteBorder bar; tables and rules in mdHr, the rule across the whole text.
+func piMarkdown(cfg *gansi.StyleConfig, palette Palette, fg func(Token) gansi.StylePrimitive) {
+	bullet := fg(MdListBullet)
+
+	cfg.Heading = gansi.StyleBlock{StylePrimitive: bold(fg(MdHeading))}
+	cfg.H1 = gansi.StyleBlock{StylePrimitive: gansi.StylePrimitive{
+		Color: hexOf(palette.Color(MdHeading)), Bold: new(true), Underline: new(true),
+	}}
+	cfg.H2 = cfg.Heading
+	cfg.H3 = cfg.Heading
+	cfg.H4 = gansi.StyleBlock{StylePrimitive: fg(MdHeading)}
+	cfg.H5 = cfg.H4
+	cfg.H6 = cfg.H4
+	// Glamour paints a list's marker in the text's colour; the marker carries its own, as Pi paints it.
+	cfg.Item = gansi.StylePrimitive{BlockPrefix: palette.Fg(MdListBullet, "-") + " "}
+	cfg.Enumeration = gansi.StylePrimitive{BlockPrefix: ". "}
+	cfg.Task = gansi.StyleTask{
+		StylePrimitive: bullet, Ticked: palette.Fg(MdListBullet, "[x]") + " ", Unticked: palette.Fg(MdListBullet, "[ ]") + " ",
+	}
+	rule := func(s string) *string { return new(palette.Fg(MdHr, s)) }
+	cfg.Table.ColumnSeparator = rule(FrameVertical)
+	cfg.Table.RowSeparator = rule(FrameHorizontal)
+	cfg.Table.CenterSeparator = rule("┼")
+	cfg.Code = gansi.StyleBlock{StylePrimitive: fg(MdCode)}
+	cfg.Link = gansi.StylePrimitive{Color: hexOf(palette.Color(MdLinkURL)), Format: "({{.text}})"}
+	cfg.LinkText = gansi.StylePrimitive{Color: hexOf(palette.Color(MdLink)), Underline: new(true)}
+	cfg.BlockQuote = gansi.StyleBlock{
+		StylePrimitive: gansi.StylePrimitive{Color: hexOf(palette.Color(MdQuote)), Italic: new(true)},
+		Indent:         new(uint(1)), IndentToken: new(BorderThin + " "),
+	}
+	cfg.HorizontalRule = gansi.StylePrimitive{
+		Color: hexOf(palette.Color(MdHr)), Format: "\n" + MixRule + "\n",
+	}
+	cfg.CodeBlock.Color = hexOf(palette.Color(MdCodeBlock))
+}
+
+// MixRule is the horizontal rule Markdown draws in the mixed look; the chat stretches a row that holds only it across
+// the text.
+var MixRule = strings.Repeat(SectionSeparator, ruleWidth) //nolint:gochecknoglobals // a constant string
 
 // chromaTheme registers the syntax colours of the theme with chroma and returns the style's name.
 func chromaTheme(theme *fe.Theme, palette Palette) string {
@@ -198,10 +244,12 @@ func hexOf(hex string) *string {
 	return &hex
 }
 
+// ListCursor marks the selected row of a list: Crush's "▸", or Pi's "→" in the Pi look.
+var ListCursor = map[bool]string{false: "▸", true: "→"}[PiTouch] //nolint:gochecknoglobals // prototype switch
+
 // Glyphs Crush draws with: the single-purpose marker runes of the frontend, each named for the kind of thing it marks.
 const (
 	FocusMarker    = "›"
-	ListCursor     = "▸"
 	FoldOpen       = "▾" // a section header's fold state: open
 	FoldClosed     = "▸" // a section header's fold state: folded
 	PreviousMarker = "‹"
@@ -428,6 +476,11 @@ func (p Palette) Bold(token Token, s string) string {
 // Strong is s in bold, whatever colours it already carries; the one place the bold escape is written.
 func Strong(s string) string {
 	return "\x1b[1m" + s + "\x1b[22m"
+}
+
+// Struck is s with a line through it, for finished items; the one place the strike escape is written.
+func Struck(s string) string {
+	return "\x1b[9m" + s + "\x1b[29m"
 }
 
 func (p Palette) rgb(token Token) ([3]int, bool) {
@@ -744,6 +797,8 @@ const (
 	SelBg       Token = "selBg"
 	SelFg       Token = "selFg"
 	Chip        Token = "chip"
+	// UserBg is the background of a user message in the Pi look.
+	UserBg Token = "userBg"
 
 	Primary              = Accent
 	Secondary            = Border
@@ -771,6 +826,23 @@ const (
 	DiffAdded   Token = "diffAdded"
 	DiffRemoved Token = "diffRemoved"
 	DiffContext Token = "diffContext"
+
+	// Pi's own roles, used as Pi uses them in the mixed look: the tool cards' backgrounds and text, and Markdown.
+	ToolPendingBg     Token = "toolPendingBg"
+	ToolSuccessBg     Token = "toolSuccessBg"
+	ToolErrorBg       Token = "toolErrorBg"
+	ToolTitle         Token = "toolTitle"
+	ToolOutput        Token = "toolOutput"
+	MdHeading         Token = "mdHeading"
+	MdLink            Token = "mdLink"
+	MdLinkURL         Token = "mdLinkUrl"
+	MdCode            Token = "mdCode"
+	MdCodeBlock       Token = "mdCodeBlock"
+	MdCodeBlockBorder Token = "mdCodeBlockBorder"
+	MdQuote           Token = "mdQuote"
+	MdQuoteBorder     Token = "mdQuoteBorder"
+	MdHr              Token = "mdHr"
+	MdListBullet      Token = "mdListBullet"
 )
 
 // roles is the one place Crush tokens meet PiG theme tokens.
@@ -783,7 +855,12 @@ var roles = map[Token]string{ //nolint:gochecknoglobals // the one token table
 	SuccessMoreSubtle: "toolDiffAdded", SuccessMostSubtle: "toolSuccessBg",
 	DestructiveSubtle: "toolErrorBg", WarningSubtle: "searchMatchBg",
 	InfoMoreSubtle: "thinkingLow", InfoMostSubtle: "infoBg",
+	UserBg:    "userMessageBg",
 	DiffAdded: "toolDiffAdded", DiffRemoved: "toolDiffRemoved", DiffContext: "toolDiffContext",
+	ToolPendingBg: "toolPendingBg", ToolSuccessBg: "toolSuccessBg", ToolErrorBg: "toolErrorBg",
+	ToolTitle: "toolTitle", ToolOutput: "toolOutput", MdHeading: "mdHeading", MdLink: "mdLink", MdLinkURL: "mdLinkUrl",
+	MdCode: "mdCode", MdCodeBlock: "mdCodeBlock", MdCodeBlockBorder: "mdCodeBlockBorder", MdQuote: "mdQuote",
+	MdQuoteBorder: "mdQuoteBorder", MdHr: "mdHr", MdListBullet: "mdListBullet",
 }
 
 // Palette holds each Crush token as "#rrggbb". A token the theme leaves at the terminal's colour is absent.

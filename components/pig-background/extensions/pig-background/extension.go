@@ -149,6 +149,7 @@ func promote(r *jobs.Registry) (text, level string) {
 func notifyPromotion(ctx sdk.Context, r *jobs.Registry) {
 	text, level := promote(r)
 	ctx.Notify(text, level)
+	publishJobs(ctx, r)
 }
 
 // promoteShortcut is the key that does what /bg does without arguments.
@@ -235,6 +236,8 @@ func completionReport(s jobs.Snapshot, output string) string {
 func watchCompletion(ctx sdk.Context, job *jobs.Job) {
 	go func() {
 		<-job.Done()
+
+		publishJobs(ctx, nil)
 
 		s := job.Snapshot()
 		if !s.Background {
@@ -487,9 +490,12 @@ func runBash(ctx sdk.Context, params map[string]any, r *jobs.Registry) (any, err
 		return nil, fmt.Errorf("start bash: %w", err)
 	}
 
+	remember(job, command)
 	watchCompletion(ctx, job)
 
 	if background {
+		publishJobs(ctx, r)
+
 		return started(job), nil
 	}
 

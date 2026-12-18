@@ -38,6 +38,9 @@ type entry struct {
 // Chat is the transcript list. The zero value is ready; it is not safe for concurrent use, so the session's lock guards
 // it.
 type Chat struct {
+	bodyBg                 style.Token // the mixed look's card body background, by the card's status
+	welcoming              bool        // the last render drew the welcome, nothing else
+	work                   liveWork    // the mixed look's background work, for the cards that started it
 	entries                []entry
 	expanded               map[string]bool
 	startupOver            bool            // FinishStartup ran; notices mounted from now on draw
@@ -47,6 +50,7 @@ type Chat struct {
 	md                     style.Markdown
 	footer                 fe.Footer
 	working                string // the indicator row under the last message while PiG works, "" when idle
+	waitingFor             string // the tool whose running call waits on the user's answer, "" when none does
 	view                   viewport
 	hover                  string // id of the entry under the pointer
 	toolRows, thinkingRows int    // rows a card and a thinking box show collapsed; 0 is the default
@@ -175,6 +179,22 @@ func (c *Chat) Footer() (fe.Footer, bool) {
 // SetWorking sets the indicator row drawn under the last message; "" removes it.
 func (c *Chat) SetWorking(row string) { c.working = row }
 
+// SetWaiting names the tool whose running call waits on the user's answer to a permission prompt, "" for none; its
+// card says so instead of spinning.
+func (c *Chat) SetWaiting(tool string) {
+	if tool == c.waitingFor {
+		return
+	}
+
+	c.waitingFor = tool
+
+	for i := range c.entries {
+		if card, ok := c.entries[i].node.(fe.ToolCard); ok && (card.Status == fe.ToolPending || card.Status == fe.ToolRunning) {
+			c.entries[i].lines = nil
+		}
+	}
+}
+
 // SetSpinner sets the glyph of running tool calls; cards that show it are drawn again when it changes.
 func (c *Chat) SetSpinner(glyph string) {
 	if glyph == c.spinner {
@@ -184,8 +204,10 @@ func (c *Chat) SetSpinner(glyph string) {
 	c.spinner = glyph
 
 	for i := range c.entries {
-		if card, ok := c.entries[i].node.(fe.ToolCard); ok && c.isCompact(card) &&
-			(card.Status == fe.ToolPending || card.Status == fe.ToolRunning) {
+		card, ok := c.entries[i].node.(fe.ToolCard)
+		running := ok && (card.Status == fe.ToolPending || card.Status == fe.ToolRunning)
+
+		if ok && (running && (c.isCompact(card) || style.Mix) || c.backgroundStatus(card) == statusRunning) {
 			c.entries[i].lines = nil
 		}
 	}
@@ -209,6 +231,10 @@ func (c *Chat) Started() bool {
 // hidden reports whether e stays out of the list: PiG's startup lines (before FinishStartup and the ones recorded
 // then), blank lines before anything has drawn, and toasts until the transcript has something else drawing.
 func (c *Chat) hidden(e entry, drawing bool) bool {
+	if style.Mix && toggleNotice(e.node) { // the change itself shows; the notice would only push the chat up
+		return true
+	}
+
 	switch n := e.node.(type) {
 	case fe.Lines:
 		return !c.startupOver || c.banners[e.id] || (blankLines(n) && !drawing)
@@ -217,6 +243,33 @@ func (c *Chat) hidden(e entry, drawing bool) bool {
 	default:
 		return false
 	}
+}
+
+// spacesNotice reports whether the entry at i is the blank row PiG mounts above a toggle notice, which goes with it.
+func (c *Chat) spacesNotice(i int) bool {
+	n, ok := c.entries[i].node.(fe.Lines)
+
+	return ok && style.Mix && blankLines(n) && i+1 < len(c.entries) && toggleNotice(c.entries[i+1].node)
+}
+
+// toggleNotices are PiG's notices after a key that shows or hides part of every card, "Tool output: expanded".
+var toggleNotices = regexp.MustCompile(`^(Tool output|Thinking blocks): \S+$`)
+
+// toggleNotice reports whether node is one of toggleNotices.
+func toggleNotice(node fe.Node) bool {
+	switch n := node.(type) {
+	case fe.Lines:
+		return ToggleNoticeRow(strings.Join(n.Lines, " "))
+	case fe.Toast:
+		return ToggleNoticeRow(n.Text) || ToggleNoticeRow(strings.Join(n.Lines, " "))
+	default:
+		return false
+	}
+}
+
+// ToggleNoticeRow reports whether a row of the dock is one of toggleNotices, which PiG shows as its status line.
+func ToggleNoticeRow(row string) bool {
+	return toggleNotices.MatchString(strings.TrimSpace(ansi.Strip(row)))
 }
 
 // blankLines reports whether a notice draws nothing but blank rows; PiG mounts one as a spacer before a message.
@@ -431,7 +484,12 @@ func (c *Chat) box(foreground style.Token, line string, width int) string {
 	painted := c.palette.Fg(foreground, line)
 	filler := strings.Repeat(" ", max(0, width-ansi.StringWidth(line)))
 
-	return c.palette.Bg(style.Surface, painted+filler)
+	bg := style.Surface
+	if style.Mix && c.bodyBg != "" {
+		bg = c.bodyBg
+	}
+
+	return c.palette.Bg(bg, painted+filler)
 }
 
 // Levels of a compact tool card: the header alone, the body cut to the row limit, the whole body.
@@ -506,7 +564,6 @@ const hintRows = 2
 // compactLines draws a compact card: the header, and below it the body at the card's level, behind the status bar.
 func (c *Chat) compactLines(id string, card fe.ToolCard, width int) []string {
 	inner := max(1, width-messagePad)
-	rail := c.toolBar(card)
 	header := make([]string, 1, 1+len(toolBody(card))+hintRows)
 	header[0] = c.compactHeader(id, card, inner)
 
@@ -514,7 +571,7 @@ func (c *Chat) compactLines(id string, card fe.ToolCard, width int) []string {
 	level := c.level(id, card)
 
 	if len(body) == 0 || level == levelHeader {
-		return prefixed(header, rail+" ")
+		return c.railed(card, header, width)
 	}
 
 	if level == levelCut {
@@ -525,7 +582,38 @@ func (c *Chat) compactLines(id string, card fe.ToolCard, width int) []string {
 
 	number := level == levelFull && card.Name == toolRead
 
-	return prefixed(append(header, c.bodyRowsNumbered(id, body, inner, number)...), rail+" ")
+	return c.railed(card, append(header, c.bodyRowsNumbered(id, body, inner, number)...), width)
+}
+
+// railed puts a card's rows behind its status bar, or, in the Pi look, on a block in its status background.
+func (c *Chat) railed(card fe.ToolCard, lines []string, width int) []string {
+	if !style.Pi {
+		return prefixed(lines, c.toolBar(card)+" ")
+	}
+
+	bg := style.BgLessVisible
+
+	switch style.Status(toolStatus(card)).Token {
+	case style.Success:
+		bg = style.SuccessMostSubtle
+	case style.Error:
+		bg = style.DestructiveSubtle
+	default:
+	}
+
+	return c.palette.Block(bg, lines, width)
+}
+
+// statusBg is Pi's background for a tool result in the card's status: green when it worked, red when it failed.
+func statusBg(card fe.ToolCard) style.Token {
+	switch style.Status(toolStatus(card)).Token {
+	case style.Success:
+		return style.SuccessMostSubtle
+	case style.Error:
+		return style.DestructiveSubtle
+	default:
+		return style.BgLessVisible
+	}
 }
 
 // toolBar is the left transcript bar of a tool card in its status colour.
@@ -753,8 +841,18 @@ func (c *Chat) markdown(width int, src string) []string {
 
 // userLines draws the message as a block: a `│ User` header, then the text behind the same Accent `│`.
 func (c *Chat) userLines(text string, width int) []string {
+	if style.Pi {
+		body := c.markdown(max(1, textWidth(width)), strings.TrimSpace(c.chipText(text)))
+
+		return c.palette.Block(style.UserBg, c.chipLines(body), width)
+	}
+
 	bar := c.palette.Fg(style.Accent, style.BorderThin)
 	header := bar + " " + c.palette.Bold(style.Accent, labelUser)
+
+	if style.Mix {
+		return c.mixUser(text, width)
+	}
 
 	body := c.markdown(max(1, textWidth(width)-messagePad), strings.TrimSpace(c.chipText(text)))
 
@@ -766,11 +864,27 @@ func (c *Chat) assistantBar() string { return c.palette.Fg(style.TextMuted, styl
 
 // assistantHeader is the `│ Assistant` header row of an assistant block.
 func (c *Chat) assistantHeader() string {
+	if style.Pi {
+		return ""
+	}
+
+	if style.Mix { // the Surface panel tells the reply apart; it needs no label
+		return ""
+	}
+
 	return c.assistantBar() + " " + c.palette.Fg(style.TextMuted, labelAssistant)
 }
 
 // assistantBody is the text of an assistant block, under the label of its header.
 func (c *Chat) assistantBody(text string, width int) []string {
+	if style.Pi {
+		return prefixed(c.markdown(max(1, textWidth(width)), text), " ")
+	}
+
+	if style.Mix {
+		return c.mixAssistant(text, width)
+	}
+
 	return prefixed(c.markdown(max(1, textWidth(width)-messagePad), text), c.assistantBar()+" ")
 }
 
@@ -867,6 +981,12 @@ func (c *Chat) Render(width, height int) []string {
 	visible := all[top:min(len(all), top+height)]
 
 	if c.total <= height {
+		if style.Mix && c.welcoming { // the welcome sits on the composer, one blank row above it
+			pad := make([]string, max(0, height-len(visible)-1))
+
+			return append(pad, visible...)
+		}
+
 		return visible
 	}
 
@@ -899,11 +1019,21 @@ func (c *Chat) rows(width int) (rows, targets []string) {
 	drawing := false
 
 	for i := range c.entries {
-		if c.hidden(c.entries[i], drawing) {
+		if c.hidden(c.entries[i], drawing) || c.spacesNotice(i) {
 			continue // Crush has no startup banner: PiG's logo, help, resource lists and warnings stay out
 		}
 
 		block := c.cached(&c.entries[i], width)
+
+		if n, ok := c.entries[i].node.(fe.Lines); ok && style.Mix && blankLines(n) {
+			if len(rows) > 0 { // PiG's spacer before a message: one blank row, so turns stand two rows apart
+				rows = append(rows, "")
+				targets = append(targets, "")
+			}
+
+			continue
+		}
+
 		add(block, c.entries[i].id, c.entries[i].clicks)
 
 		if len(block) > 0 {
@@ -918,6 +1048,8 @@ func (c *Chat) rows(width int) (rows, targets []string) {
 	if c.working != "" {
 		add([]string{strings.Repeat(" ", messagePad) + c.working}, "", nil)
 	}
+
+	c.welcoming = len(rows) == 0
 
 	if len(rows) == 0 {
 		rows = c.welcome(width)
@@ -937,6 +1069,10 @@ const (
 
 // welcome is the empty-chat block: PiG, the short working directory and the first keys.
 func (c *Chat) welcome(width int) []string {
+	if style.Mix {
+		return c.mixWelcome(width)
+	}
+
 	cwd := c.footer.Cwd
 	if cwd == "" {
 		cwd = "~"
@@ -1168,10 +1304,19 @@ func (c *Chat) Top() int { return c.top }
 // withScrollbar pads rows to width and appends the scrollbar cell of each row.
 func (c *Chat) withScrollbar(rows []string, width, top int) []string {
 	cells := style.Scrollbar{Total: c.total, View: c.height, Offset: top, Track: len(rows)}.Cells(c.palette, false)
+	if style.Mix && top+c.height >= c.total { // the mixed look shows the bar only once the view leaves the bottom
+		cells = nil
+	}
+
 	out := make([]string, len(rows))
 
 	for i, row := range rows {
-		out[i] = style.Scrollbar{}.Append(ansi.Truncate(row, width, ""), width, cells[i])
+		cell := " "
+		if i < len(cells) {
+			cell = cells[i]
+		}
+
+		out[i] = style.Scrollbar{}.Append(ansi.Truncate(row, width, ""), width, cell)
 	}
 
 	return out
@@ -1452,7 +1597,7 @@ func (c *Chat) plainMarkdown(width int, src string) []string {
 const hintMark = "\x00"
 
 // clickMarker is the text every expand hint carries.
-const clickMarker = "space to expand"
+const clickMarker = "to expand"
 
 const (
 	toolBash        = "bash"
@@ -1464,6 +1609,12 @@ const (
 
 // toolLines draws a header, its arguments in full mode, and the output on a faint block.
 func (c *Chat) toolLines(id string, card fe.ToolCard, width int) []string {
+	c.bodyBg = statusBg(card)
+
+	if style.Mix {
+		return c.mixTool(id, card, width)
+	}
+
 	if c.isCompact(card) {
 		return c.compactLines(id, card, width)
 	}
@@ -1478,7 +1629,7 @@ func (c *Chat) toolLines(id string, card fe.ToolCard, width int) []string {
 
 	body := toolBody(card)
 	if len(body) == 0 {
-		return prefixed(lines, c.toolBar(card)+" ")
+		return c.railed(card, lines, width)
 	}
 
 	if !c.expanded[id] && !card.Expanded {
@@ -1498,7 +1649,7 @@ func (c *Chat) toolLines(id string, card fe.ToolCard, width int) []string {
 		lines = append(lines, c.bodyLines(body, blockWidth, fg)...)
 	}
 
-	return prefixed(lines, c.toolBar(card)+" ")
+	return c.railed(card, lines, width)
 }
 
 // bodyLines draws a card's body rows wrapped inside the card on the Surface band.
@@ -1587,6 +1738,14 @@ func clickRows(node fe.Node, lines []string) []int {
 	var rows []int
 
 	card, isCard := node.(fe.ToolCard)
+	if isCard && style.Mix { // the whole panel toggles a mixed-look card
+		for i := range lines {
+			rows = append(rows, i)
+		}
+
+		return rows
+	}
+
 	if isCard && len(toolBody(card)) > 0 {
 		rows = append(rows, 0)
 	}
@@ -1812,7 +1971,8 @@ func titleCase(name string) string {
 const (
 	collapsedLines = 10 // Crush's responseContextHeight
 
-	hiddenFormat = style.Ellipsis + " %d more lines " + style.DetailSeparator + " space to expand"
+	hiddenFormat    = style.Ellipsis + " %d more lines " + style.DetailSeparator + " space to expand"
+	mixHiddenFormat = "+%d lines · ctrl+o to expand"
 )
 
 // collapse keeps the first limit lines of a block that is longer than limit+1; hiding a single line would save no room.
@@ -1834,6 +1994,10 @@ func collapseTail(lines []string, limit int) (kept []string, hidden int) {
 }
 
 func hiddenHint(hidden int) string {
+	if style.Mix { // space expands only a card that was clicked, with the composer empty; a click always does
+		return fmt.Sprintf(mixHiddenFormat, hidden)
+	}
+
 	return fmt.Sprintf(hiddenFormat, hidden)
 }
 
@@ -1902,6 +2066,10 @@ func (c *Chat) turnText(text fe.MarkdownText, width int, header string) []string
 func (c *Chat) turnFooter(usage *fe.TurnUsage, width int) []string {
 	if usage == nil || c.footer.Model == "" {
 		return nil
+	}
+
+	if style.Mix {
+		return c.mixTurnFooter(usage, width)
 	}
 
 	text := c.palette.Fg(style.FgSubtle, style.ModelIcon) + " " + c.palette.Fg(style.FgMoreSubtle, c.footer.Model)
