@@ -170,11 +170,13 @@ describe('sidebar', () => {
     assert.ok(sidebarRows(140).some((row) => /trunk \?2/.test(row)), screen());
   });
 
-  it('shows None for sections without data and works without a live file', async () => {
+  it('says what an empty section is missing and works without a live file', async () => {
     start(140, 50);
     await until('the skills section', () => screen().includes('Skills'), 60_000);
     assert.ok(!screen().includes('Plan usage'), screen());
-    assert.ok(screen().split('none').length >= 4, screen());
+    assert.ok(screen().split('no servers').length >= 3, screen());
+    assert.ok(screen().includes('no skills'), screen());
+    assert.ok(!/^\s*none\s*$/m.test(screen()), screen());
   });
 
   it('keeps the sidebar within 40 columns of the right edge', async () => {

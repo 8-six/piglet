@@ -56,7 +56,7 @@ extensions:
 
   - name: pig-prune
     origins: [package:pig-prune]
-    tools: [compressor]
+    tools: [compress]
 
   - name: pig-goal
     origins: [package:pig-goal]

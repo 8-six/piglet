@@ -13,7 +13,7 @@ import (
 )
 
 // CompressTool is the optional tool that replaces earlier outputs with the model's summary.
-const CompressTool = "compressor"
+const CompressTool = "compress"
 
 // ErrCompressArgs reports missing compression IDs or summary.
 var ErrCompressArgs = errors.New("tool_call_ids and summary are required")
@@ -51,7 +51,7 @@ type Ignored struct {
 	Reason string
 }
 
-// CompressResult is the outcome of one compressor call.
+// CompressResult is the outcome of one compress call.
 type CompressResult struct {
 	Applied  int
 	Queued   int

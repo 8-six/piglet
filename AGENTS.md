@@ -30,6 +30,8 @@ A task is done when every item holds:
   units in `providers/<name>`.
 - Glyphs are tokens in `frontend/style/glyphs.go` and colours are theme tokens; no literal glyph or colour lives
   elsewhere.
+- Screen layout, widths, glyph choice, empty states and the review checklist for a screen change are in
+  `frontend/DESIGN.md`.
 
 ## Files
 

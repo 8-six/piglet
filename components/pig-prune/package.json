@@ -1,7 +1,7 @@
 {
   "name": "@8-six/pig-prune",
   "version": "0.1.0",
-  "description": "Replaces stale tool output only when that costs no prompt-cache rebuild, plus the optional compressor tool.",
+  "description": "Replaces stale tool output only when that costs no prompt-cache rebuild, plus the optional compress tool.",
   "keywords": [
     "pig-package",
     "truffle",

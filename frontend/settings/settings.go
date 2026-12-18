@@ -33,6 +33,9 @@ const (
 
 	// SidebarNever keeps the compact header at any size; any other value is the automatic layout.
 	SidebarNever = "never"
+	// SidebarComposer is the composer layout: no sidebar and no header, the chat in a centred column, and the editor
+	// in a framed composer that carries the header's details on its top border.
+	SidebarComposer = "composer"
 )
 
 // Settings is the file's content. A pointer marks a flag that is on unless the file turns it off.
@@ -41,7 +44,8 @@ type Settings struct {
 	ToolLines int `json:"toolLines,omitempty"`
 	// ThinkingLines is how many rows of a thinking box show before it collapses.
 	ThinkingLines int `json:"thinkingLines,omitempty"`
-	// Sidebar is "auto" (the sidebar when the terminal is large enough) or "never".
+	// Sidebar is "auto" (the sidebar when the terminal is large enough), "never", or "composer" (the layout built
+	// around the editor, without the sidebar).
 	Sidebar string `json:"sidebar,omitempty"`
 	// SidebarWidth is the sidebar's width in cells, padding included.
 	SidebarWidth int `json:"sidebarWidth,omitempty"`
@@ -946,8 +950,9 @@ func Specs() []Spec {
 //nolint:gochecknoglobals // descriptions for the settings table
 var specHelp = map[string]string{
 	"toolLines": "Maximum visible lines in a tool card.", "thinkingLines": "Maximum visible lines in the thinking box.",
-	"sidebar": "Show the sidebar automatically or never.", "sidebarWidth": "Width of the sidebar in terminal cells.",
-	"gitMarks": "Show Git status marks in the sidebar.", "helpStatus": "Show status indicators in the help row.",
+	"sidebar":      "Show the sidebar automatically, never, or use the composer layout without it.",
+	"sidebarWidth": "Width of the sidebar in terminal cells.",
+	"gitMarks":     "Show Git status marks in the sidebar.", "helpStatus": "Show status indicators in the help row.",
 	"toastSeconds":     "Time notices stay visible, in seconds.",
 	"gitSeconds":       "Interval between Git status refreshes, in seconds.",
 	"workingAnimation": "Choose the animation shown while working.",
@@ -983,18 +988,22 @@ func baseSpecs() []Spec {
 		numberSpec("thinkingLines", "Thinking box lines", " lines", DefaultThinkingLines, maxLines, lineSteps,
 			func(s Settings) int { return s.ThinkingRows() }, func(s *Settings, n int) { s.ThinkingLines = n }),
 		{
-			ID: "sidebar", Label: "Sidebar", Kind: Enum, Choices: []string{sidebarAuto, SidebarNever}, Default: sidebarAuto,
+			ID: "sidebar", Label: "Sidebar", Kind: Enum, Choices: []string{sidebarAuto, SidebarNever, SidebarComposer},
+			Default: sidebarAuto,
 			get: func(s Settings) string {
-				if s.SidebarAllowed() {
+				switch {
+				case s.ComposerLayout():
+					return SidebarComposer
+				case s.SidebarAllowed():
 					return sidebarAuto
+				default:
+					return SidebarNever
 				}
-
-				return SidebarNever
 			},
 			set: func(s *Settings, v string) {
 				s.Sidebar = ""
-				if v == SidebarNever {
-					s.Sidebar = SidebarNever
+				if v == SidebarNever || v == SidebarComposer {
+					s.Sidebar = v
 				}
 			},
 		},
@@ -1209,7 +1218,12 @@ func (s Settings) ToolRows() int { return rows(s.ToolLines, DefaultToolLines) }
 func (s Settings) ThinkingRows() int { return rows(s.ThinkingLines, DefaultThinkingLines) }
 
 // SidebarAllowed reports whether the sidebar may show.
-func (s Settings) SidebarAllowed() bool { return s.Sidebar != SidebarNever }
+func (s Settings) SidebarAllowed() bool {
+	return s.Sidebar != SidebarNever && s.Sidebar != SidebarComposer
+}
+
+// ComposerLayout reports whether the frame is the composer layout instead of the sidebar or compact one.
+func (s Settings) ComposerLayout() bool { return s.Sidebar == SidebarComposer }
 
 // SidebarCells is SidebarWidth within its bounds, or the default.
 func (s Settings) SidebarCells() int {

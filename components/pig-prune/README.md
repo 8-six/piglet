@@ -1,6 +1,6 @@
 # pig-prune
 
-Replaces stale tool output only when that costs no prompt-cache rebuild, plus the optional compressor tool.
+Replaces stale tool output only when that costs no prompt-cache rebuild, plus the optional compress tool.
 
 It is one Package of the [truffle Piglet](../../README.md) and installs on its own too:
 
@@ -28,7 +28,7 @@ minus PiG's `compaction.reserveTokens` (including an exact `provider/modelId` `c
 fails closed when PiG compaction is disabled or its settings cannot be read. `Context.CompactWithOptions` is confirmed
 in the SDK. When idle with no pending messages above 200k, pre-expiry compaction is scheduled six minutes before the
 cache TTL expires unless PiG's `cacheWarming` is `idle` (PiG's default, which keeps the cache warm itself); the timer
-starts at session start, stops at shutdown and cancels on any activity. The optional `compressor` tool lets the model
+starts at session start, stops at shutdown and cancels on any activity. The optional `compress` tool lets the model
 replace finished explorations with its own summary; it is off until `compress.enabled`, accepts or queues compressions
 by the cache-aware formula, persists the queue in a session custom entry, flushes it when the agent settles and nudges
 at 150k tokens and every +75k with a next-turn message that never starts a turn. Rebuild cost and net savings come from

@@ -21,7 +21,7 @@ folder; this repository has one Piglet, so `piglet.yaml` stays at the root and n
 | [`pig-question`](components/pig-question/README.md)         | `ask`        | structured questions in a docked panel                                                               |
 | [`pig-base24`](components/pig-base24/README.md)             | none         | the Base24 themes                                                                                    |
 | [`pig-background`](components/pig-background/README.md)     | `bash`       | background bash jobs and `/bg`                                                                       |
-| [`pig-prune`](components/pig-prune/README.md)               | `compressor` | cache-aware pruning of stale tool output                                                             |
+| [`pig-prune`](components/pig-prune/README.md)               | `compress`   | cache-aware pruning of stale tool output                                                             |
 | [`pig-goal`](components/pig-goal/README.md)                 | `goal`       | `/goal` with turn and token budgets                                                                  |
 | [`pig-claude-agent`](components/pig-claude-agent/README.md) | none         | the `claude` provider through Claude Code                                                            |
 | [`truffle-quota`](components/truffle-quota/README.md)       | none         | plan usage from the providers' usage endpoints                                                       |

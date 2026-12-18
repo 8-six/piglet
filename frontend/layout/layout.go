@@ -73,6 +73,8 @@ type Geometry struct {
 	Sidebar Rect
 	// Editor sits under the chat column only.
 	Editor Rect
+	// Composer is the frame around the editor in the composer layout; zero in the others.
+	Composer Rect
 	// Status holds the blank row and the help row, as wide as the chat column.
 	Status Rect
 }
@@ -118,18 +120,87 @@ func ComputeFor(width, height, editorRows, sidebarWidth int) Geometry {
 	return geo
 }
 
+const (
+	// ComposerMaxWidth is the widest the composer layout's column grows; a wider terminal centres it, so lines of the
+	// chat stay short enough to read.
+	ComposerMaxWidth = 100
+	// ComposerInset is the cells between the composer's outer edge and the editor's text: the border and one blank.
+	ComposerInset = 2
+	// ComposerChrome is the cells of the composer's top border around the details: "╭─ " and " ─╮".
+	ComposerChrome = 6
+
+	BorderRows = 2 // a frame's top and bottom borders
+)
+
+// ComputeComposer is the composer layout: no sidebar and no header row. The chat and the composer share one column,
+// at most ComposerMaxWidth wide and centred; the composer is the editor in a rounded frame whose top border carries
+// the details the compact header would show. One blank row parts the chat from the composer.
+func ComputeComposer(width, height, editorRows int) Geometry {
+	width, height, editorRows = max(0, width), max(0, height), max(0, editorRows)
+
+	geo := Geometry{Compact: true}
+
+	statusY := max(0, height-statusRows)
+	geo.Status = Rect{X: 0, Y: statusY, W: width, H: height - statusY}
+
+	app := Rect{X: 1, Y: 1, W: max(0, width-margins), H: max(0, height-chrome)}
+	column := min(app.W, ComposerMaxWidth)
+	left := app.X + (app.W-column)/2 //nolint:mnd // centring halves the free room
+
+	frame := min(editorRows+BorderRows, app.H)
+	geo.Composer = Rect{X: left, Y: app.Bottom() - frame, W: column, H: frame}
+	geo.Editor = Rect{
+		X: left + ComposerInset, Y: geo.Composer.Y + 1,
+		W: max(0, column-ComposerInset-ComposerInset), H: max(0, frame-BorderRows),
+	}
+
+	gap := min(1, max(0, geo.Composer.Y-app.Y))
+	geo.Chat = Rect{X: left, Y: app.Y, W: max(0, column-1), H: max(0, geo.Composer.Y-app.Y-gap)}
+
+	return geo
+}
+
+// Composer draws the composer's frame in r: the top border with the header's details, the side borders, and the
+// bottom border. The rows between the borders are blank; the editor is drawn over them.
+func Composer(palette style.Palette, r Rect, details []string) []string {
+	if r.W < ComposerChrome+len(wordmark) || r.H < BorderRows {
+		return nil
+	}
+
+	edge := func(s string) string { return palette.Fg(style.Separator, s) }
+	head := Header(palette, r.W-ComposerChrome, details)
+	head += strings.Repeat(" ", max(0, r.W-ComposerChrome-ansi.StringWidth(head)))
+
+	rows := make([]string, 0, r.H)
+	rows = append(rows, edge(style.FrameTopLeft+style.FrameHorizontal)+" "+head+" "+
+		edge(style.FrameHorizontal+style.FrameTopRight))
+
+	side := edge(style.FrameVertical) + strings.Repeat(" ", r.W-BorderRows) + edge(style.FrameVertical)
+	for range r.H - BorderRows {
+		rows = append(rows, side)
+	}
+
+	return append(rows, edge(style.FrameBottomLeft+strings.Repeat(style.FrameHorizontal, r.W-BorderRows)+
+		style.FrameBottomRight))
+}
+
 // PopupRows is the tallest the autocomplete list over the chat grows.
 const PopupRows = 8
 
 // Popup places a list of rows lines right above the editor, over the bottom of the chat and the gap, as wide as the
 // editor and at most PopupRows tall; it never reaches above the top of the chat.
 func Popup(geo Geometry, rows int) Rect {
-	height := min(rows, PopupRows, geo.Editor.Y-geo.Chat.Y)
+	top := geo.Editor.Y
+	if geo.Composer.H > 0 {
+		top = geo.Composer.Y // above the composer's border, not over it
+	}
+
+	height := min(rows, PopupRows, top-geo.Chat.Y)
 	if geo.Editor.W <= 0 || height <= 0 {
 		return Rect{}
 	}
 
-	return Rect{X: geo.Editor.X, Y: geo.Editor.Y - height, W: geo.Editor.W, H: height}
+	return Rect{X: geo.Editor.X, Y: top - height, W: geo.Editor.W, H: height}
 }
 
 // ClipPopup keeps at most PopupRows lines of an autocomplete list; when it is cut, the last line (the position counter)

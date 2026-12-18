@@ -161,9 +161,8 @@ func (s *session) Columns() (main, dock int) {
 	s.refreshSize()
 
 	geo, _, _ := s.frame()
-	width := geo.Chat.W
 
-	return width, width
+	return geo.Chat.W, dockRect(geo).W
 }
 
 func (s *session) Apply(frame fe.Frame) error {
@@ -1051,6 +1050,7 @@ const palettePick = "commands"
 // paletteCommand is one line of the commands overlay.
 type paletteCommand struct {
 	ID, Title string
+	Group     string // the section the row sits under while the filter is empty
 	Bind      string // the keybinds.Bindings ID whose keys the row shows
 	Send      string
 }
@@ -1072,30 +1072,49 @@ const (
 	paletteKeybinds      = "keybinds"
 )
 
-// paletteList is the commands overlay, in the order it shows them.
+// The sections of the commands overlay, in the order they show.
+const (
+	groupModel    = "Model"
+	groupContext  = "Context & pruning"
+	groupAgents   = "Agents"
+	groupSession  = "Session"
+	groupSettings = "Settings"
+)
+
+// paletteList is the commands overlay, in the order it shows them; each section's rows sit together.
 func paletteList() []paletteCommand {
 	return []paletteCommand{
-		{ID: paletteModel, Title: "Switch Model", Bind: keybinds.BindModel},
-		{ID: paletteThinking, Title: "Reasoning Effort"},
-		{ID: paletteNextModel, Title: "Next Model"},
-		{ID: palettePreviousModel, Title: "Previous Model"},
-		{ID: paletteContext, Title: "Context", Bind: keybinds.BindContext},
-		{ID: palettePruning, Title: "Pruning"},
-		{ID: "prune-now", Title: "Prune Now", Send: "/prune now"},
-		{ID: "prune-on", Title: "Prune On", Send: "/prune on"},
-		{ID: "prune-off", Title: "Prune Off", Send: "/prune off"},
-		{ID: palettePruned, Title: "Pruned Results", Bind: keybinds.BindPruned},
-		{ID: paletteQuota, Title: "Quota", Bind: keybinds.BindQuota},
-		{ID: paletteAgents, Title: "Agents", Bind: keybinds.BindAgents},
-		{ID: "switch-mode", Title: "Switch Mode", Send: "/agent"},
-		{ID: paletteSessions, Title: "Sessions", Bind: keybinds.BindSessions},
-		{ID: paletteSettings, Title: "Settings", Bind: keybinds.BindSettings},
-		{ID: paletteKeybinds, Title: "Keybinds", Bind: keybinds.BindKeybinds},
-		{ID: paletteTodo, Title: "To-Do List", Bind: keybinds.BindTodo},
-		{ID: "tools", Title: "Tools", Send: "/tools"},
-		{ID: "cost", Title: "Cost", Send: "/cost"},
-		{ID: "prompts", Title: "System Prompt", Send: "/prompts"},
+		{ID: paletteModel, Title: "Switch Model", Group: groupModel, Bind: keybinds.BindModel},
+		{ID: paletteThinking, Title: "Reasoning Effort", Group: groupModel},
+		{ID: paletteNextModel, Title: "Next Model", Group: groupModel},
+		{ID: palettePreviousModel, Title: "Previous Model", Group: groupModel},
+		{ID: paletteContext, Title: "Context", Group: groupContext, Bind: keybinds.BindContext},
+		{ID: palettePruning, Title: "Pruning", Group: groupContext},
+		{ID: "prune-now", Title: "Prune Now", Group: groupContext, Send: "/prune now"},
+		{ID: "prune-on", Title: "Prune On", Group: groupContext, Send: "/prune on"},
+		{ID: "prune-off", Title: "Prune Off", Group: groupContext, Send: "/prune off"},
+		{ID: palettePruned, Title: "Pruned Results", Group: groupContext, Bind: keybinds.BindPruned},
+		{ID: paletteAgents, Title: "Agents", Group: groupAgents, Bind: keybinds.BindAgents},
+		{ID: "switch-mode", Title: "Switch Mode", Group: groupAgents, Send: "/agent"},
+		{ID: paletteSessions, Title: "Sessions", Group: groupSession, Bind: keybinds.BindSessions},
+		{ID: paletteTodo, Title: "To-Do List", Group: groupSession, Bind: keybinds.BindTodo},
+		{ID: "cost", Title: "Cost", Group: groupSession, Send: "/cost"},
+		{ID: paletteQuota, Title: "Quota", Group: groupSession, Bind: keybinds.BindQuota},
+		{ID: "tools", Title: "Tools", Group: groupSession, Send: "/tools"},
+		{ID: "prompts", Title: "System Prompt", Group: groupSession, Send: "/prompts"},
+		{ID: paletteSettings, Title: "Settings", Group: groupSettings, Bind: keybinds.BindSettings},
+		{ID: paletteKeybinds, Title: "Keybinds", Group: groupSettings, Bind: keybinds.BindKeybinds},
 	}
+}
+
+// detail is what the row shows on the right: the keys of its binding, or else the slash command it sends, so every
+// row says how to reach it without the overlay.
+func (c paletteCommand) detail() string {
+	if bound := keybinds.KeysOf(c.Bind); bound != "" {
+		return bound
+	}
+
+	return c.Send
 }
 
 // available reports whether the slash command c sends is registered, or c sends none.
@@ -1137,7 +1156,7 @@ func paletteEntries(query string, registered []string) []modelpicker.Entry {
 		}
 
 		if score, _, ok := dialog.Fuzzy(c.Title, query); ok {
-			entry := modelpicker.Entry{Value: c.ID, Title: c.Title, Detail: keybinds.KeysOf(c.Bind)}
+			entry := modelpicker.Entry{Value: c.ID, Title: c.Title, Detail: c.detail(), Info: c.Group}
 			found = append(found, scored{entry, score})
 		}
 	}
@@ -1149,7 +1168,29 @@ func paletteEntries(query string, registered []string) []modelpicker.Entry {
 		entries[i] = f.entry
 	}
 
-	return entries
+	if query != "" {
+		return entries
+	}
+
+	return paletteSections(entries)
+}
+
+// paletteSections puts a section label before each run of commands of one group, as the model overlay does with
+// providers; a filtered list is ranked by score, so it shows no sections.
+func paletteSections(entries []modelpicker.Entry) []modelpicker.Entry {
+	rows := make([]modelpicker.Entry, 0, len(entries)+len(entries)/2) //nolint:mnd // room for the labels
+	group := ""
+
+	for _, entry := range entries {
+		if entry.Info != group {
+			rows = append(rows, modelpicker.Entry{Title: entry.Info, Header: true})
+			group = entry.Info
+		}
+
+		rows = append(rows, entry)
+	}
+
+	return rows
 }
 
 // contextData is the breakdown the live file carries, empty before the extension wrote one.
@@ -1379,10 +1420,15 @@ func (s *session) dockView(width int) (rows, popup []string) {
 // floating over the chat. While one shows, the composer is hidden and every key goes to the overlay through PiG.
 const dockedAnchor = "bottom-center"
 
+// isDocked reports whether o takes the editor's place, framed at the editor's width, rather than floating.
+func isDocked(o fe.Overlay) bool {
+	return o.Anchor == dockedAnchor && !o.NonCapturing && !o.Fullscreen
+}
+
 // dockedOverlay is the overlay that replaces the editor, if one shows.
 func (s *session) dockedOverlay() (fe.Overlay, bool) {
 	for _, e := range s.overlay {
-		if o, ok := e.node.(fe.Overlay); ok && o.Anchor == dockedAnchor && !o.NonCapturing && !o.Fullscreen {
+		if o, ok := e.node.(fe.Overlay); ok && isDocked(o) {
 			return o, true
 		}
 	}
@@ -2703,7 +2749,7 @@ func (s *session) sidebarRows(area layout.Rect, foot fe.Footer) []string {
 
 // dialogArea is the column dialogs draw in: the chat pane's left cell and width, on the terminal's rows.
 func (s *session) dialogArea() dialog.Area {
-	chatArea := layout.ComputeFor(s.columns, s.rows, 0, s.sidebarWidth()).Chat
+	chatArea := s.geometry(0).Chat
 
 	return dialog.Area{X: chatArea.X, W: chatArea.W, Rows: s.rows}
 }
@@ -2757,7 +2803,8 @@ func (s *session) overlayBlocks() []dialog.Block {
 	for _, e := range s.overlay {
 		if o, ok := e.node.(fe.Overlay); ok && !s.hidesReport(e.id) {
 			block := dialog.Overlay(s.palette, o, s.dialogArea())
-			if o.Anchor == dockedAnchor {
+			if isDocked(o) {
+				block = dialog.Docked(s.palette, o, s.dockArea.W)
 				block.X, block.Y = s.dockArea.X, s.dockArea.Y
 				block.Lines = block.Lines[:min(len(block.Lines), s.dockArea.H)]
 			}
@@ -3790,14 +3837,20 @@ func (n *nodes) apply(op fe.Op) {
 
 // frame is the geometry for the dock's current height, with the dock's lines.
 func (s *session) frame() (geo layout.Geometry, lines, popup []string) {
-	width := layout.ComputeFor(s.columns, s.rows, 0, s.sidebarWidth()).Chat.W
-	lines, popup = s.dockView(width)
+	base := s.geometry(0)
+	lines, popup = s.dockView(base.Editor.W)
+	rows := max(len(lines), layout.EditorRows)
 
 	if o, ok := s.dockedOverlay(); ok {
-		lines = make([]string, len(dialog.Overlay(s.palette, o, s.dialogArea()).Lines))
+		lines = make([]string, len(dialog.Docked(s.palette, o, dockRect(base).W).Lines))
+		rows = max(len(lines), layout.EditorRows)
+
+		if base.Composer.W > 0 {
+			rows = max(0, len(lines)-layout.BorderRows) // the overlay takes the composer's place, borders included
+		}
 	}
 
-	geo = layout.ComputeFor(s.columns, s.rows, max(len(lines), layout.EditorRows), s.sidebarWidth())
+	geo = s.geometry(rows)
 	s.compact = geo.Compact
 
 	return geo, lines, popup
@@ -3849,7 +3902,7 @@ func (s *session) paint() error {
 func (s *session) compose() []string {
 	geo, dockRows, popup := s.frame()
 	grid := make([][]segment, s.rows)
-	s.dockArea = geo.Editor
+	s.dockArea = dockRect(geo)
 
 	put := func(r layout.Rect, lines []string, tail bool) {
 		shown := fit(r, lines)
@@ -3880,9 +3933,15 @@ func (s *session) compose() []string {
 
 	s.prepareChat(foot)
 
-	if geo.Compact {
+	if geo.Compact && geo.Header.H > 0 {
 		details := sidebar.HeaderDetails(s.palette, foot, s.live.view(), geo.Header.W)
 		put(geo.Header, []string{layout.Header(s.palette, geo.Header.W, details)}, false)
+	}
+
+	if _, docked := s.dockedOverlay(); geo.Composer.H > 0 && !docked {
+		width := max(0, geo.Composer.W-layout.ComposerChrome)
+		details := sidebar.HeaderDetails(s.palette, foot, s.live.view(), width)
+		put(geo.Composer, layout.Composer(s.palette, geo.Composer, details), false)
 	}
 
 	scrollable := geo.Chat
@@ -4059,6 +4118,26 @@ func (s *session) currentFooter() fe.Footer {
 	}
 
 	return s.foot
+}
+
+// dockRect is where a docked overlay draws: the editor's place, or in the composer layout the whole composer, so the
+// overlay spans the column the chat reads in.
+func dockRect(geo layout.Geometry) layout.Rect {
+	if geo.Composer.W > 0 {
+		return geo.Composer
+	}
+
+	return geo.Editor
+}
+
+// geometry is the frame's layout for an editor editorRows tall: the composer layout when the settings ask for it,
+// else the sidebar layout, which falls back to the compact one when the sidebar is off or does not fit.
+func (s *session) geometry(editorRows int) layout.Geometry {
+	if s.live.cfg.ComposerLayout() {
+		return layout.ComputeComposer(s.columns, s.rows, editorRows)
+	}
+
+	return layout.ComputeFor(s.columns, s.rows, editorRows, s.sidebarWidth())
 }
 
 // sidebarWidth is the configured width of the sidebar, 0 when the setting keeps it away.
@@ -5899,7 +5978,7 @@ func (s *session) toggleSidebarFocus() {
 
 // sidebarShown reports whether the layout draws the sidebar.
 func (s *session) sidebarShown() bool {
-	return !layout.ComputeFor(s.columns, s.rows, 0, s.sidebarWidth()).Compact
+	return !s.geometry(0).Compact
 }
 
 // sidebarFocusKey handles a key while the sidebar has focus.

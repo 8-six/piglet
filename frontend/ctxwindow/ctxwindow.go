@@ -147,8 +147,9 @@ func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog
 	}
 
 	lines := dialog.Render(palette, width, dialog.Frame{
-		Title: "Context", Parts: v.Visible(palette, layout.lines, text, pad),
-		Help: dialog.HelpLine(palette, hints, width-dialog.BorderCells),
+		Title: "Context", Meta: palette.Fg(style.FgSubtle, v.Data.Model),
+		Parts: v.Visible(palette, layout.lines, text, pad),
+		Help:  dialog.HelpLine(palette, hints, width-dialog.BorderCells),
 	})
 	x, y := dialog.Place("", area, width, len(lines))
 
@@ -557,7 +558,9 @@ func (v *View) back() (closed bool) {
 	return false
 }
 
-// listLines is the list page: the grid, the map, the category table and the footer.
+// listLines is the list page: the headline figure, the grid with the size of one cell, the usage table with its
+// column labels, and the Pruning section. The grid carries no legend of its own: every colour it draws has a row in
+// the table, with the same swatch, so the table is the legend.
 func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 	var layout pageLayout
 
@@ -570,14 +573,13 @@ func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 		return layout
 	}
 
+	layout.lines = append(layout.lines, v.headline(palette, text))
+
 	if v.Grid != "off" {
 		layout.lines = append(layout.lines, v.gridLines(palette, text)...)
-		layout.lines = append(layout.lines, "")
 	}
 
-	layout.lines = append(layout.lines, dialog.SectionHeader(palette, "Usage", text))
-	layout.lines = append(layout.lines,
-		dialog.ValueLines(palette, "Model "+v.Data.Model, v.Data.Summary(), text, style.FgBase)...)
+	layout.lines = append(layout.lines, "", v.usageHeader(palette, text))
 	layout.tableFrom = len(layout.lines)
 
 	v.table(palette, text, hover, &layout)
@@ -589,6 +591,44 @@ func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 	v.addPruning(palette, text, &layout)
 
 	return layout
+}
+
+// headline is the one figure the overlay is opened for: "1k of 128k tokens used" on the left and the share of the
+// window on the right, in the same column as the table's percentages.
+func (v *View) headline(palette style.Palette, text int) string {
+	prefix := ""
+	if v.Data.Estimated {
+		prefix = "~"
+	}
+
+	left := palette.Bold(style.FgBase, prefix+style.Short(v.Data.Used)) + palette.Fg(style.FgSubtle, " tokens used")
+	right := ""
+
+	if v.Data.Window > 0 {
+		left = palette.Bold(style.FgBase, prefix+style.Short(v.Data.Used)) +
+			palette.Fg(style.FgSubtle, " of "+style.Short(v.Data.Window)+" tokens used")
+		right = palette.Bold(style.FgBase, style.Percent(v.Data.Percent(v.Data.Used, OfWindow)))
+	}
+
+	gap := max(text-ansi.StringWidth(left)-ansi.StringWidth(right), 1)
+
+	return ansi.Truncate(left+strings.Repeat(" ", gap)+right, text, style.Ellipsis)
+}
+
+// usageHeader is the Usage section's rule with the column labels at its right end, each over its column; the
+// percentages are of the window or of the used tokens, as the w key toggles and the help row says.
+func (v *View) usageHeader(palette style.Palette, text int) string {
+	labels := fmt.Sprintf("%*s%*s", tokenWidth, "tokens", percentWidth, "%")
+	title := "Usage"
+
+	room := text - ansi.StringWidth(title) - 1 - ansi.StringWidth(labels) - 1
+	if room < 1 {
+		return dialog.SectionHeader(palette, title, text)
+	}
+
+	rule := palette.Fg(style.Separator, strings.Repeat(style.SectionSeparator, room))
+
+	return palette.Bold(style.TextMuted, title+" ") + rule + " " + palette.Fg(style.FgMostSubtle, labels)
 }
 
 // shade is a category's colour: one theme token, or halfway between two.
@@ -650,7 +690,7 @@ func (v *View) gridLines(palette style.Palette, text int) []string {
 		return nil
 	}
 
-	out := make([]string, 0, rows+previewExcerptLines)
+	out := make([]string, 0, rows+1)
 
 	for r := range rows {
 		glyphs := make([]string, 0, cols)
@@ -669,55 +709,20 @@ func (v *View) gridLines(palette style.Palette, text int) []string {
 		return out
 	}
 
-	out = append(out, "", dialog.SectionHeader(palette, "Map", text))
-
-	return append(out, v.legendLines(palette, text, cols*rows)...)
+	return append(out, v.cellCaption(palette, cols*rows))
 }
 
-// legendLines name each glyph, wrapped, and say what one cell stands for.
-func (v *View) legendLines(palette style.Palette, text, cells int) []string {
-	var out []string
-
-	line := ""
-
-	for _, row := range v.Data.ChartRows() {
-		chip := categoryCell(palette, row.ID) + " " + palette.Fg(style.FgSubtle, row.Label)
-		if line != "" && ansi.StringWidth(line)+2+ansi.StringWidth(chip) > text {
-			out = append(out, line)
-			line = ""
-		}
-
-		if line != "" {
-			line += "  "
-		}
-
-		line += chip
-	}
-
-	if line != "" {
-		out = append(out, line)
-	}
-
+// cellCaption says what one cell of the grid stands for; the table below names the colours.
+func (v *View) cellCaption(palette style.Palette, cells int) string {
 	size := v.Data.CellTokens(cells)
-	base := v.Data.Window
 
-	if base <= 0 {
-		base = v.Data.Used
-	}
-
-	share := 0.0
-	if base > 0 {
-		share = float64(size) * 100 / float64(base) //nolint:mnd // percent
-	}
-
-	return append(out, palette.Fg(style.FgMostSubtle,
-		fmt.Sprintf("One cell is about %s tokens (%s)", style.Short(size), style.Percent(share))))
+	return palette.Fg(style.FgMostSubtle, "One cell is about "+style.Short(size)+" tokens")
 }
 
 const (
 	previewExcerptLines = 6
 	previewIndent       = 2
-	childIndent         = 8
+	childIndent         = 4 // under the parent's label, two cells in from it
 )
 
 // previewLines is the preview page: the category's sub-rows, then its biggest items with the start of each.
@@ -1005,20 +1010,26 @@ const (
 	markHover
 )
 
-// itemLine draws a category with the same selection colours as other lists.
+// itemLine draws a category with the same selection colours as other lists. The swatch keeps its colour on the
+// focused row too, so the row still matches its cells in the grid.
 func (v *View) itemLine(palette style.Palette, it entry, text int, mark rowMark) string {
-	left := categoryCell(palette, it.row.ID) + " " + palette.Fg(style.FgBase, it.row.Label)
+	return v.swatchLine(palette, it.row.ID, it.row.Label, it.row.Tokens, text, mark)
+}
 
-	line := v.leader(palette, left, it.row.Tokens, text, style.FgSubtle)
-	if mark == markFocus {
-		return palette.Fill(style.SelBg, style.SelFg, ansi.Strip(line))
+// swatchLine is a swatch, a space and a leader line for label in the remaining cells.
+func (v *View) swatchLine(palette style.Palette, id, label string, tokens, text int, mark rowMark) string {
+	swatch := categoryCell(palette, id) + " "
+	rest := max(text-cellWidth-1, 1)
+	line := v.leader(palette, palette.Fg(style.FgBase, label), tokens, rest, style.FgSubtle)
+
+	switch mark {
+	case markFocus:
+		return swatch + palette.Fill(style.SelBg, style.SelFg, ansi.Strip(line))
+	case markHover:
+		return swatch + palette.FgHover(style.FgBase, ansi.Strip(line))
+	default:
+		return swatch + line
 	}
-
-	if mark == markHover {
-		return palette.FgHover(style.FgBase, ansi.Strip(line))
-	}
-
-	return line
 }
 
 func (v *View) childLine(palette style.Palette, child Child, text int) string {
@@ -1038,7 +1049,8 @@ func (v *View) leader(palette style.Palette, left string, tokens, text int, figu
 
 	dots := max(room-ansi.StringWidth(left)-1, 1)
 
-	return left + " " + palette.Fg(style.Separator, strings.Repeat(style.DetailSeparator, dots-1)) + right
+	// left, a space and the dots fill room exactly, so every row ends in the column the headline's figure ends in.
+	return left + " " + palette.Fg(style.Separator, strings.Repeat(style.DetailSeparator, dots)) + right
 }
 
 // table appends one line per visible item and per child of an open row, noting where each item's line is.
@@ -1052,6 +1064,12 @@ func (v *View) table(palette style.Palette, text, hover int, layout *pageLayout)
 			layout.lines = append(layout.lines, v.childLine(palette, child, text))
 			layout.rowAt = append(layout.rowAt, "")
 		}
+	}
+
+	// Free space has no preview, so it takes no focus, but it has cells in the grid and so a row here.
+	if v.Data.Window > 0 {
+		layout.lines = append(layout.lines, v.swatchLine(palette, IDFree, "Free space", v.Data.Free(), text, markNone))
+		layout.rowAt = append(layout.rowAt, "")
 	}
 }
 

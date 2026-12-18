@@ -996,33 +996,63 @@ func agentSummaryRow(p style.Palette, d *agents.Data, width int, hot bool) strin
 }
 
 const (
-	none     = "none"
 	minRoom  = 2 // a description or extra shorter than this is dropped
 	thousand = 1_000
 	million  = 1_000_000
 	day      = 24 * time.Hour
 )
 
-// section draws a header, `▾ Title ───…` to width, then a blank row and the rows; folded sections show `▸ Title` only
-// and no rows read None.
+// emptyNotes say what an empty section is waiting for, in the words of what it lists, instead of a bare "none".
+var emptyNotes = map[string]string{ //nolint:gochecknoglobals // fixed wording
+	titleLSPs: "no servers", titleMCPs: "no servers", titleSkills: "no skills", titleAgents: "no agents",
+	titleTodo: "no tasks", titleGoal: "no goal", titlePlan: "no data",
+}
+
+// emptyNote is the note an empty section shows at the end of its rule.
+func emptyNote(title string) string {
+	if note, ok := emptyNotes[title]; ok {
+		return note
+	}
+
+	return "empty"
+}
+
+// section draws a header, `▾ Title ───…` to width, then a blank row and the rows; folded sections show `▸ Title` only.
+// An empty section is one row, `▸ Title ─── no servers`, its note ending the rule in place of a row that only says
+// "none", so it takes a line instead of three and still names what is missing.
 func section(p, lit style.Palette, title string, width int, rows []string, state sectionState) []string {
-	label := foldGlyph(state.collapsed) + " " + title
+	empty := len(rows) == 0 && !state.collapsed
+	label := foldGlyph(state.collapsed || empty) + " " + title
 
 	head := p.Fg(style.FgSubtle, ansi.Truncate(label, width, style.Ellipsis))
 	if state.hover {
 		head = lit.FgHover(style.FgSubtle, ansi.Truncate(label, width, style.Ellipsis))
 	}
 
-	if rest := width - ansi.StringWidth(label) - 1; rest > 0 {
+	note := ""
+	if empty {
+		note = emptyNote(title)
+	}
+
+	rest := width - ansi.StringWidth(label) - 1
+	if note != "" && rest-ansi.StringWidth(note)-1 < 1 {
+		note = ""
+	}
+
+	if note != "" {
+		rest -= ansi.StringWidth(note) + 1
+	}
+
+	if rest > 0 {
 		head += " " + p.Fg(style.Separator, strings.Repeat(style.SectionSeparator, rest))
 	}
 
-	if state.collapsed {
-		return []string{head}
+	if note != "" {
+		head += " " + p.Fg(style.FgMostSubtle, note)
 	}
 
-	if len(rows) == 0 {
-		rows = []string{p.Fg(style.TextMuted, none)}
+	if state.collapsed || empty {
+		return []string{head}
 	}
 
 	return append([]string{head, ""}, rows...)
