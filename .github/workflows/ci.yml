@@ -56,8 +56,12 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      - name: Install tmux
-        run: sudo apt-get install --yes --no-install-recommends tmux
+      # fd and ripgrep on PATH keep PiG from downloading them at every test's startup, which can hold the editor
+      # past a test's first command.
+      - name: Install tmux, fd and ripgrep
+        run: |
+          sudo apt-get install --yes --no-install-recommends tmux fd-find ripgrep
+          sudo ln -sf "$(command -v fdfind)" /usr/local/bin/fd
 
       - name: Test
         run: just test-e2e

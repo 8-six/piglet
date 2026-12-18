@@ -20,6 +20,19 @@ import (
 type app struct {
 	mu   sync.Mutex // guards list
 	list list
+	once sync.Once // subscribes to list requests once
+}
+
+// listen answers truffle-core's request for the list, which it sends once it listens: whichever extension starts
+// first, the sidebar gets the list restored from the session.
+func (a *app) listen(ctx sdk.Context) {
+	a.once.Do(func() {
+		_, _ = ctx.Events().On(request, func(ctx sdk.Context, _ any) error {
+			_ = ctx.Events().Emit(channel, a.get()) // events are best effort; without the bus the panel stays empty
+
+			return nil
+		})
+	})
 }
 
 func (a *app) get() list {
@@ -123,6 +136,8 @@ func mark(p rowtext.Paint, token, glyph, text string) string {
 func onEvents(e *sdk.Extension, a *app) {
 	for _, event := range []string{sdk.EventSessionStart, sdk.EventSessionTree, sdk.EventSessionCompact} {
 		e.OnEvent(event, func(ctx sdk.Context, _ map[string]any) (any, error) {
+			a.listen(ctx)
+
 			entries, err := ctx.SessionManager().GetBranch(nil)
 			if err == nil {
 				a.set(fromEntries(entries))
@@ -159,6 +174,8 @@ const (
 	widgetKey = "pig-todo"
 	// channel carries the list to truffle-core, which writes it into the live file the sidebar reads.
 	channel = "truffle:todos"
+	// request asks for the list again; truffle-core sends it once it listens on channel.
+	request = "truffle:todos:request"
 )
 
 // Statuses of an item.

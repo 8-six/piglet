@@ -1,4 +1,4 @@
-// Package layout places Crush's panes: chat, sidebar, editor and status rows, in full and compact form.
+// Package layout places Truffle's panes: chat, sidebar, editor and status rows, in full and compact form.
 package layout
 
 import (
@@ -9,10 +9,13 @@ import (
 	"github.com/8-six/truffle/frontend/style"
 )
 
-const (
-	wordmark = "PIG"
-	spacing  = 3 // the spaces around the fill and before the details
-)
+// Wordmark is the product name the compact header starts with.
+const Wordmark = "TRUFFLE"
+
+const spacing = 3 // the spaces around the fill and before the details
+
+// HeaderChrome is the cells of the compact header that are not details: the wordmark and the spaces around the fill.
+const HeaderChrome = len(Wordmark) + spacing
 
 // Header draws the compact header in width cells: the wordmark, a fill of diagonals, then the details joined by
 // bullets. The details give way before the wordmark does.
@@ -21,17 +24,17 @@ func Header(palette style.Palette, width int, details []string) string {
 		return ""
 	}
 
-	mark := palette.Bold(style.Primary, wordmark)
-	if width <= len(wordmark)+1 {
+	mark := palette.Bold(style.Primary, Wordmark)
+	if width <= len(Wordmark)+1 {
 		return ansi.Truncate(mark, width, "")
 	}
 
 	sep := " " + palette.Fg(style.FgMoreSubtle, style.Bullet) + " "
-	text := ansi.Truncate(strings.Join(details, sep), max(0, width-len(wordmark)-spacing), style.Ellipsis)
-	fill := width - len(wordmark) - spacing + 1 - ansi.StringWidth(text)
+	text := ansi.Truncate(strings.Join(details, sep), max(0, width-len(Wordmark)-spacing), style.Ellipsis)
+	fill := width - len(Wordmark) - spacing + 1 - ansi.StringWidth(text)
 
 	if text == "" {
-		return mark + " " + palette.Fg(style.Separator, strings.Repeat(style.Diagonal, max(0, width-len(wordmark)-1)))
+		return mark + " " + palette.Fg(style.Separator, strings.Repeat(style.Diagonal, max(0, width-len(Wordmark)-1)))
 	}
 
 	return mark + " " + palette.Fg(style.Separator, strings.Repeat(style.Diagonal, max(0, fill))) + " " + text
@@ -129,7 +132,8 @@ const (
 	// ComposerChrome is the cells of the composer's top border around the details: "╭─ " and " ─╮".
 	ComposerChrome = 6
 
-	BorderRows = 2 // a frame's top and bottom borders
+	// BorderRows is a frame's top and bottom borders.
+	BorderRows = 2
 )
 
 // ComputeComposer is the composer layout: no sidebar and no header row. The chat and the composer share one column,
@@ -163,7 +167,7 @@ func ComputeComposer(width, height, editorRows int) Geometry {
 // Composer draws the composer's frame in r: the top border with the header's details, the side borders, and the
 // bottom border. The rows between the borders are blank; the editor is drawn over them.
 func Composer(palette style.Palette, r Rect, details []string) []string {
-	if r.W < ComposerChrome+len(wordmark) || r.H < BorderRows {
+	if r.W < ComposerChrome+len(Wordmark) || r.H < BorderRows {
 		return nil
 	}
 

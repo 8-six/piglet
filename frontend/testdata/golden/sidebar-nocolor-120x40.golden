@@ -1,4 +1,4 @@
-[1mPIG[22m
+[1mTRUFFLE[22m
 
 main
 /tmp/project
@@ -11,14 +11,8 @@ main
 
 $0.00
 
-▾ LSPs ─────────────────────────────
+▸ LSPs ────────────────── no servers
 
-none
+▸ MCPs ────────────────── no servers
 
-▾ MCPs ─────────────────────────────
-
-none
-
-▾ Skills ───────────────────────────
-
-none
+▸ Skills ───────────────── no skills

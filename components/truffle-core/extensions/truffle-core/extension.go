@@ -1210,6 +1210,7 @@ func decode(data, out any) bool {
 const (
 	lspChannel  = "pig-lsp:status"
 	todoChannel = "truffle:todos" // the todo package publishes its list here
+	todoRequest = "truffle:todos:request"
 	// quotaChannel is where the quota package publishes a provider's quota; docs/ref/quota.md has the payload.
 	quotaChannel = "truffle:quota"
 
@@ -1258,6 +1259,7 @@ func (s *state) listenRelayed(ctx sdk.Context) {
 	_ = ctx.Events().Emit(pruneRequest, nil)    // events are best effort; without the bus the panel stays empty
 	_ = ctx.Events().Emit(agentsRequest, nil)   // events are best effort; without the bus the panel stays empty
 	_ = ctx.Events().Emit(goalRequest, nil)     // events are best effort; without the bus the panel stays empty
+	_ = ctx.Events().Emit(todoRequest, nil)     // events are best effort; without the bus the panel stays empty
 }
 
 // on listens on channel; store keeps the payload and the live file is republished after it.

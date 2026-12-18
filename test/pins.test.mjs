@@ -102,7 +102,7 @@ describe('compact mode ctx chip', () => {
 
   it('opens the Context overlay from the help row and lists it in ctrl+p', async () => {
     start(100, 28, usage);
-    await until('the compact header', () => rows().slice(0, 3).some((row) => row.includes('PIG')), 60_000);
+    await until('the compact header', () => rows().slice(0, 3).some((row) => row.includes('TRUFFLE')), 60_000);
     await until('the chip', () => /ctx \S+\/\S+/.test(screen()));
     const chip = screen().match(/ctx \S+\/\S+/)[0];
     assert.ok(rows().every((row) => row.length <= 100), 'no overflow');

@@ -86,6 +86,9 @@ type Settings struct {
 	// CycleKey switches to the next primary mode.
 	CycleKey string `yaml:"cycleKey"`
 
+	// BackgroundKey moves the subagents the main session waits on to the background.
+	BackgroundKey string `yaml:"backgroundKey"`
+
 	Subagents Subagents `yaml:"subagents"`
 	Worktrees Worktrees `yaml:"worktrees"`
 }

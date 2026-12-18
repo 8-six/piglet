@@ -520,6 +520,12 @@ func (d *Data) Active() int {
 	return n
 }
 
+// Foreground reports whether a run the main session waits on is queued or running, which ctrl+b can move to the
+// background.
+func (d *Data) Foreground() bool {
+	return d != nil && slices.ContainsFunc(d.Runs, func(r Run) bool { return r.Live() && !r.Background })
+}
+
 // Summary is the sidebar's first line: "mode plan · 1 running", "mode default · 3 runs" or "no runs".
 func (d *Data) Summary() string {
 	line := "mode " + d.Mode

@@ -6,10 +6,10 @@ wins and this file is fixed. Read it with `AGENTS.md`, which owns naming, files 
 
 ## Measure in cells
 
-- Measure every width with `ansi.StringWidth`, never `len`, and cut with `ansi.Truncate(s, w, style.Ellipsis)`. A
-  string that holds colour, a glyph or a wide rune is never as wide as its bytes.
-- A row is exactly as wide as the area it is drawn in: pad with `dialog.PadTo` or `dialog.PadRight`. A short row
-  leaves the previous frame's cells on screen, a long one pushes the next segment. Tests assert widths (see
+- Measure every width with `ansi.StringWidth`, never `len`, and cut with `ansi.Truncate(s, w, style.Ellipsis)`. A string
+  that holds colour, a glyph or a wide rune is never as wide as its bytes.
+- A row is exactly as wide as the area it is drawn in: pad with `dialog.PadTo` or `dialog.PadRight`. A short row leaves
+  the previous frame's cells on screen, a long one pushes the next segment. Tests assert widths (see
   `TestComposerFrameRows`, `TestValueLinesSpaceTheLeader`).
 - Rows of the frame are segments placed by column (`joinRows`); a later segment overwrites an earlier one. Draw
   backgrounds first and the thing on top last.
@@ -20,8 +20,8 @@ wins and this file is fixed. Read it with `AGENTS.md`, which owns naming, files 
 - Use glyphs every common monospace font draws at one cell: box drawing (`─│╭╮╰╯`), block elements (`▁▂▃▄▅▆▇█`),
   `▸ ▾ ● • … ╱`. Braille (`⠋⠙…`) draws as an empty box in many fonts, so nothing on by default uses it; the `dots`
   working preset is opt-in.
-- Avoid East Asian ambiguous-width glyphs (`○ ◆ ★ ※` and most arrows outside `→ ←`). Some terminals draw them two
-  cells wide, which shifts every cell after them and makes a highlighted row look short.
+- Avoid East Asian ambiguous-width glyphs (`○ ◆ ★ ※` and most arrows outside `→ ←`). Some terminals draw them two cells
+  wide, which shifts every cell after them and makes a highlighted row look short.
 
 ## Colour
 
@@ -35,7 +35,8 @@ wins and this file is fixed. Read it with `AGENTS.md`, which owns naming, files 
 ## Frames and overlays
 
 - An overlay is a `dialog.Frame` drawn by `dialog.Render`: a rounded border, the title on the top border with a hatch
-  fill (`╱`) and the meta right-aligned after one blank cell. When title, hatch and meta do not fit, the meta goes first.
+  fill (`╱`) and the meta right-aligned after one blank cell. When title, hatch and meta do not fit, the meta goes
+  first.
 - A floating overlay is at most `dialog.MaxWidth` (76) cells wide and `dialog.MaxHeight` rows tall, centred on the chat
   column. A docked overlay (anchor `bottom-center`, see `isDocked`) takes the editor's place and is framed at the
   editor's full width by `dialog.Docked`, like the composer it replaces. In the composer layout it takes the whole
@@ -47,23 +48,23 @@ wins and this file is fixed. Read it with `AGENTS.md`, which owns naming, files 
 
 ## Lists and rows
 
-- Every selectable row starts with the same gutter, `dialog.RowGutter` (3) cells: a space, the cursor (`▸` when
-  focused, a space when not), a space. The text never moves when focus moves.
-- When any row in a list is the current one (the active model, the current session), every row reserves a second
-  column for `●`, so current and plain rows keep their titles in one line (`Row.dotColumn`).
+- Every selectable row starts with the same gutter, `dialog.RowGutter` (3) cells: a space, the cursor (`▸` when focused,
+  a space when not), a space. The text never moves when focus moves.
+- When any row in a list is the current one (the active model, the current session), every row reserves a second column
+  for `●`, so current and plain rows keep their titles in one line (`Row.dotColumn`).
 - Columns are measured from the content, not fixed: the widest value, capped at a share of the room (Agents uses a
   quarter for the id, name and role columns) and floored at a minimum. A long name is cut with `…` in its column; it
   never pushes the columns after it. Right-hand figures (time, tokens, status) have fixed cells and right-align.
-- Label and value rows use a dot leader with one space on each side: `Label ····· value`. The value right-aligns to
-  the row's edge.
+- Label and value rows use a dot leader with one space on each side: `Label ····· value`. The value right-aligns to the
+  row's edge.
 - Group long lists under headers (`modelpicker.Entry.Header`) while the filter is empty; the cursor steps over headers.
   A filtered list is flat. The Commands overlay shows each command's keys, or its slash command, on the right.
 
 ## Empty, loading and error states
 
 - An empty overlay says what is missing and how to get it (`states.Empty`), not a bare "none".
-- An empty sidebar section is one row: `▸ Title ─── no servers`, its note at the end of the rule in a muted colour,
-  in the words of what the section lists (`emptyNotes`). It folds like any other section.
+- An empty sidebar section is one row: `▸ Title ─── no servers`, its note at the end of the rule in a muted colour, in
+  the words of what the section lists (`emptyNotes`). It folds like any other section.
 - A running tool shows the block-bar spinner (`working.Spinner`); a still preset shows `●`.
 
 ## Layouts

@@ -28,7 +28,7 @@ A task is done when every item holds:
   `internal/<concept>` package never repeats the extension's name. An extension's root package holds `Extension()` and
   files by SDK surface; SDK-free logic lives in `internal/<concept>`, shared types in one `schema.go`, and provider
   units in `providers/<name>`.
-- Glyphs are tokens in `frontend/style/glyphs.go` and colours are theme tokens; no literal glyph or colour lives
+- Glyphs are tokens in `frontend/style/style.go` and colours are theme tokens; no literal glyph or colour lives
   elsewhere.
 - Screen layout, widths, glyph choice, empty states and the review checklist for a screen change are in
   `frontend/DESIGN.md`.

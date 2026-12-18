@@ -383,6 +383,7 @@ const (
 	labelWidth = 10
 	indent     = 2
 	minCapBar  = 8
+	barGaps    = 2 // the blanks before and after the cap bar
 )
 
 // Lines is the Pruning section of the Context overlay, width cells wide: what pruning saved by kind, what waits, the
@@ -396,7 +397,7 @@ func Lines(palette style.Palette, d Data, now time.Time, width int) []string {
 
 	lines := []string{dialog.SectionHeader(palette, "Pruning", width)}
 	row := func(label, value string) {
-		lines = append(lines, dialog.ValueLines(palette, label, value, width, style.FgBase)...)
+		lines = append(lines, dialog.Fields(palette, label, value, labelWidth, width, style.FgBase)...)
 	}
 
 	row("Status", d.Status())
@@ -406,7 +407,7 @@ func Lines(palette style.Palette, d Data, now time.Time, width int) []string {
 		if tokens := d.Saved(kind.ID); tokens > 0 {
 			value := style.Short(tokens) + " tokens"
 
-			for _, line := range dialog.ValueLines(palette, kind.Label, value, width-indent, style.FgMostSubtle) {
+			for _, line := range dialog.Fields(palette, kind.Label, value, labelWidth-indent, width-indent, style.FgSubtle) {
 				lines = append(lines, strings.Repeat(" ", indent)+line)
 			}
 		}
@@ -522,13 +523,15 @@ func capLines(palette style.Palette, d Data, width int) []string {
 	default:
 	}
 
-	room := max(width-labelWidth-ansi.StringWidth(style.Percent(c.Percent))-1, 0)
-	lines := dialog.ValueLines(palette, "Cap", figures, width, style.FgBase)
+	room := max(width-labelWidth-ansi.StringWidth(style.Percent(c.Percent))-barGaps, 0)
+	lines := dialog.Fields(palette, "Cap", figures, labelWidth, width, style.FgBase)
 
 	if room < minCapBar {
 		return lines
 	}
 
-	return append(lines, strings.Repeat(" ", labelWidth)+style.Bar(palette, c.Percent, room, style.LimitToken(c.Percent))+
+	bar := style.Bar(palette, c.Percent, room, style.LimitToken(c.Percent))
+
+	return append(lines, strings.Repeat(" ", labelWidth+1)+bar+
 		" "+palette.Bold(style.FgBase, style.Percent(c.Percent)))
 }

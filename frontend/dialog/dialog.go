@@ -282,6 +282,9 @@ type Block struct {
 	// Node is the id of the extension overlay this block draws, whose component takes clicks and the wheel through
 	// Env.Click and Env.Wheel; "" for every other block.
 	Node string
+	// Source maps each body row of an extension overlay to the row of the component's own lines it came from, when
+	// Fit wrapped some of them; nil when every row is the component's own.
+	Source []int
 }
 
 // ListHit tells where a dialog's rows are and which item each one is.
@@ -630,16 +633,54 @@ func Overlay(palette style.Palette, o fe.Overlay, area Area) Block {
 	}
 
 	width := min(frameWidth(area), max(o.Width, widest(o.Lines))+BorderCells)
-	lines := Render(palette, width, Frame{Parts: o.Lines})
+	parts, source := Fit(o.Lines, width-BorderCells)
+	lines := Render(palette, width, Frame{Parts: parts})
 	x, y := Place(o.Anchor, area, width, len(lines))
 
-	return Block{Lines: lines, X: x, Y: y}
+	return Block{Lines: lines, X: x, Y: y, Source: source}
 }
 
 // Docked draws an extension's component that takes the editor's place, framed at the editor's full width rather
 // than the standard dialog's MaxWidth, so it spans the column the composer spans. Its top-left is the dock's.
 func Docked(palette style.Palette, o fe.Overlay, width int) Block {
-	return Block{Lines: Render(palette, max(BorderCells, width), Frame{Parts: o.Lines})}
+	width = max(BorderCells, width)
+	parts, source := Fit(o.Lines, width-BorderCells)
+
+	return Block{Lines: Render(palette, width, Frame{Parts: parts}), Source: source}
+}
+
+// Fit fits an extension component's lines into a frame room cells wide. PiG renders a component's lines at a width
+// it works out from the terminal, which is wider than the room the sidebar leaves, so a row that does not fit would
+// lose its end. When any row is too wide, every row keeps one blank cell before the border, a title row's rule of
+// diagonals is cut short, and any other row wraps under its own indent. source maps each row to the component's row
+// it came from, so a click still lands where the component drew it; it is nil when nothing had to change.
+func Fit(lines []string, room int) (fitted []string, source []int) {
+	if room < 1 || widest(lines) <= room {
+		return lines, nil
+	}
+
+	room = max(1, room-1)
+
+	for i, line := range lines {
+		plain := strings.TrimRight(ansi.Strip(line), " ")
+
+		switch {
+		case ansi.StringWidth(plain) <= room:
+			fitted, source = append(fitted, ansi.Truncate(line, room, "")), append(source, i)
+		case strings.HasSuffix(plain, style.Diagonal):
+			fitted, source = append(fitted, ansi.Truncate(line, room, "")), append(source, i)
+		default:
+			indent := len(plain) - len(strings.TrimLeft(plain, " "))
+			lead := strings.Repeat(" ", indent)
+			body := ansi.TruncateLeft(line, indent, "")
+
+			for row := range strings.SplitSeq(ansi.Wrap(body, max(1, room-indent), " "), "\n") {
+				fitted, source = append(fitted, lead+strings.TrimRight(row, " ")), append(source, i)
+			}
+		}
+	}
+
+	return fitted, source
 }
 
 func widest(lines []string) int {
@@ -711,7 +752,7 @@ func ValueLines(palette style.Palette, label, value string, width int, color sty
 
 	// A space on both sides of the dots keeps the leader from running into the label or the value.
 	if labelWidth+leaderCells+valueWidth <= width {
-		dots := max(width-labelWidth-valueWidth-2, 1)
+		dots := max(width-labelWidth-valueWidth-len("  "), 1) // the space on each side of the dots
 
 		return []string{palette.Fg(style.FgMoreSubtle, label) + " " +
 			palette.Fg(style.Separator, strings.Repeat(style.DetailSeparator, dots)) + " " + palette.Fg(color, value)}
@@ -1876,4 +1917,32 @@ func Wrap(palette style.Palette, token style.Token, s string, width int) []strin
 	}
 
 	return rows
+}
+
+// Fields lays a label and a plain-text value as a detail row: the label dim in a column of labelWidth cells, the value
+// after it, wrapped at spaces under its own first character so long values never push into the label column.
+func Fields(palette style.Palette, label, value string, labelWidth, width int, color style.Token) []string {
+	room := max(width-labelWidth-1, 1)
+	lines := strings.Split(ansi.Wordwrap(value, room, ""), "\n")
+	out := make([]string, 0, len(lines))
+
+	for i, line := range lines {
+		key := ""
+		if i == 0 {
+			key = label
+		}
+
+		out = append(out, palette.Fg(style.TextMuted, PadRight(key, labelWidth))+" "+
+			palette.Fg(color, ansi.Truncate(line, room, style.Ellipsis)))
+	}
+
+	return out
+}
+
+// PaneText is the width a [Pane]'s lines are laid out at in a frame width cells wide: the frame's border, a gutter of
+// blanks on both sides and the scroll bar's column taken off, so the bar sits in the same column everywhere.
+func PaneText(width, gutter int) int {
+	const scrollCells = 1 // the scroll bar's column
+
+	return max(1, width-BorderCells-gutter*2-scrollCells)
 }

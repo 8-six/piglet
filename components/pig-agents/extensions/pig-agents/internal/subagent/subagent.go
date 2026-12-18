@@ -240,6 +240,7 @@ func (m *Manager) startRun(
 		Background: pick(req.Background, md.Background, cfg.BackgroundByDefault()),
 		Policy:     req.ParentPolicy.Intersect(md.Permission).Intersect(md.ToolPolicy), status: Queued,
 		maxTurns: first0(md.MaxTurns, cfg.Subagents.DefaultMaxTurns), done: make(chan struct{}),
+		moved: make(chan struct{}),
 	}
 
 	cwd := ctx.Cwd()
@@ -389,7 +390,7 @@ func (m *Manager) resume(req Request) (*Run, error) {
 	run.status, run.result, run.err = Queued, "", nil
 	run.turns, run.wrapUpSent, run.stopRequest, run.woken = 0, false, false, false
 	run.started, run.ended = time.Time{}, time.Time{}
-	run.done = make(chan struct{})
+	run.done, run.moved = make(chan struct{}), make(chan struct{})
 
 	if req.Background != nil {
 		run.Background = *req.Background
@@ -1224,7 +1225,8 @@ type Run struct {
 	Model string
 	// Thinking is the thinking level; empty inherits.
 	Thinking string
-	// Background runs report by message instead of to the waiting tool call.
+	// Background runs report by message instead of to the waiting tool call. Promote sets it on a running foreground
+	// run, so read it under mu (Snapshot does).
 	Background bool
 	// Depth is 1 for a subagent of the main session, more for nested ones.
 	Depth int
@@ -1278,6 +1280,8 @@ type Run struct {
 	woken bool
 	// done is closed when the run finishes.
 	done chan struct{}
+	// moved is closed when Promote moves the run to the background, so the waiting tool call returns.
+	moved chan struct{}
 	// stopRequest is set when a stop was asked for.
 	stopRequest bool
 }
@@ -1342,6 +1346,50 @@ func (s Snapshot) Elapsed(now time.Time) time.Duration {
 	default:
 		return now.Sub(s.Started)
 	}
+}
+
+// Moved returns a channel closed when Promote moves the run to the background.
+func (r *Run) Moved() <-chan struct{} {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return r.moved
+}
+
+// Promote moves a running foreground run to the background: the tool call waiting on it returns, and the report
+// arrives as a message when the run finishes. It reports whether the run was moved.
+func (r *Run) Promote() bool {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.Background || r.status.Finished() {
+		return false
+	}
+
+	r.Background = true
+	if r.moved != nil {
+		closeDone(r.moved)
+	}
+
+	return true
+}
+
+// Promote moves every foreground subagent of the main session to the background, oldest first, and returns their IDs.
+func (m *Manager) Promote() []string {
+	var moved []string
+
+	for _, snap := range m.Registry.Snapshots() {
+		run, ok := m.Registry.Get(snap.ID)
+		if ok && run.Depth == 1 && run.Promote() {
+			moved = append(moved, run.ID)
+		}
+	}
+
+	if len(moved) > 0 {
+		m.Registry.changed()
+	}
+
+	return moved
 }
 
 // Wait returns a channel closed when the current prompt of the run finishes.

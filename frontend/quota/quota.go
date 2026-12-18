@@ -56,7 +56,6 @@ const (
 	kindSeries = "series"
 
 	gutter       = 1
-	barCells     = 1
 	labelMax     = 14
 	minBar       = 6
 	percentWidth = 4 // "100%"
@@ -87,7 +86,7 @@ func (v *View) Text() string { return strings.Join(v.text, "\n") }
 // Render draws the overlay centred in area; hover is the index of the item under the pointer, -1 for none.
 func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog.Block {
 	width, height := dialog.Size(area)
-	text := max(1, width-dialog.BorderCells-gutter*2-barCells)
+	text := dialog.PaneText(width, gutter)
 
 	var layout pageLayout
 	if v.Detailed() {
@@ -495,6 +494,11 @@ func (v *View) windowRows(
 		resets = max(resets, ansi.StringWidth(v.resetText(w)))
 	}
 
+	resetCells := 0 // the reset column and the two blanks before it, when any window has one
+	if resets > 0 {
+		resetCells = resets + 2 //nolint:mnd // the gap
+	}
+
 	rows := make([]pageRow, 0, len(windows))
 
 	for _, w := range windows {
@@ -502,7 +506,9 @@ func (v *View) windowRows(
 		percent := palette.Bold(style.LimitToken(w.Used), dialog.PadLeft(strconv.Itoa(w.Percent())+"%", percentWidth))
 		reset := palette.Fg(style.FgMoreSubtle, v.resetText(w))
 
-		room := text - focusMarkWidth - indent - labelWidth - 2 - percentWidth - 2 - resets //nolint:mnd // the gaps
+		// The bar takes what the label, the percent and the reset column leave, with a blank on each side of it, so the
+		// percent ends at the right edge when no window resets.
+		room := text - focusMarkWidth - indent - labelWidth - 2 - percentWidth - resetCells
 
 		line := label + " " + percent
 		if room >= minBar {

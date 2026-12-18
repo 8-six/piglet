@@ -67,6 +67,26 @@ describe('agent tool and /agent', () => {
     assert.ok(rows().some((row) => /\bplan\s+Plans without changing files/.test(row)), screen());
   });
 
+  it('moves a foreground run to the background on ctrl+b', async () => {
+    await open();
+    await ask('Run: ext tool agent {"action":"run","run_in_background":false,"prompt":"R\\u0075n: ext tool bash {\\"command\\":\\"sleep 30\\"}"}');
+    await until('the running card', hasRow(/\(general\) running/), 30_000);
+    tmux('send-keys', '-t', session, 'C-b');
+    await until('the moved result', has('Moved to the background: general-'), 30_000);
+    assert.ok(/to the background\. Its report arrives/.test(screen()), screen());
+  });
+
+  it('leaves ctrl+b to the editor when no subagent runs, with no shortcut conflict at startup', async () => {
+    await open();
+    assert.ok(!screen().includes('shortcut conflict'), screen());
+    type('abc');
+    await until('the typed text', hasRow(/> abc/));
+    tmux('send-keys', '-t', session, 'C-b');
+    type('X');
+    await until('the cursor moved left', hasRow(/> abXc/), 5_000);
+    assert.ok(!screen().includes('No subagent is running'), screen());
+  });
+
   it('switches the mode with /agent plan on the first Enter', async () => {
     await open();
     type('/agent plan');
