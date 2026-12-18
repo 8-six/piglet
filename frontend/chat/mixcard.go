@@ -38,7 +38,8 @@ func (c *Chat) mixState(card fe.ToolCard) cardState {
 		return stateDenied
 	}
 
-	//exhaustive:ignore // a status maps to a few of the colours
+	// A status maps to a few of the colours.
+	//exhaustive:ignore
 	switch style.Status(c.mixCardStatus(card)).Token {
 	case style.Success:
 		return stateDone
@@ -53,7 +54,8 @@ func (c *Chat) mixState(card fe.ToolCard) cardState {
 
 // stateWord is the word a card's header ends with, and its colour; "" for a call that worked, which needs none.
 func (c *Chat) stateWord(card fe.ToolCard, state cardState) (word string, token style.Token) {
-	//exhaustive:ignore // a call that worked needs no word
+	// A call that worked needs no word.
+	//exhaustive:ignore
 	switch state {
 	case stateRunning:
 		return "running", style.Accent
@@ -91,7 +93,8 @@ func (f cardFrame) inner() int {
 // bg is the panel's background: Pi's tool backgrounds by status, or the pending one for every card.
 func (f cardFrame) bg() style.Token {
 	if f.design == style.CardsPi {
-		//exhaustive:ignore // the rest stay on the pending background
+		// The rest stay on the pending background.
+		//exhaustive:ignore
 		switch f.state {
 		case stateDone:
 			return style.ToolSuccessBg
@@ -106,7 +109,8 @@ func (f cardFrame) bg() style.Token {
 
 // rail is the rail's colour: the status of the call.
 func (f cardFrame) rail() style.Token {
-	//exhaustive:ignore // a running call takes the accent
+	// A running call takes the accent.
+	//exhaustive:ignore
 	switch f.state {
 	case stateDone:
 		return style.Success

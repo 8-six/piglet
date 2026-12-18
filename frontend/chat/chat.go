@@ -593,7 +593,8 @@ func (c *Chat) railed(card fe.ToolCard, lines []string, width int) []string {
 
 	bg := style.BgLessVisible
 
-	//exhaustive:ignore // a status maps to a few of the colours
+	// A status maps to a few of the colours.
+	//exhaustive:ignore
 	switch style.Status(toolStatus(card)).Token {
 	case style.Success:
 		bg = style.SuccessMostSubtle
@@ -607,7 +608,8 @@ func (c *Chat) railed(card fe.ToolCard, lines []string, width int) []string {
 
 // statusBg is Pi's background for a tool result in the card's status: green when it worked, red when it failed.
 func statusBg(card fe.ToolCard) style.Token {
-	//exhaustive:ignore // a status maps to a few of the colours
+	// A status maps to a few of the colours.
+	//exhaustive:ignore
 	switch style.Status(toolStatus(card)).Token {
 	case style.Success:
 		return style.SuccessMostSubtle
