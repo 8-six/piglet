@@ -219,11 +219,16 @@ func ChipRow(palette style.Palette, labels []string, width int) string {
 
 // TextRow is how many rows above the first text row the editor draws: one for the attachment chip row.
 func TextRow(text string) int {
-	if len(Chips(text)) > 0 {
-		return 1
+	n := 0
+	if style.Pi && Rules {
+		n = 1 // the Pi look's rule above the text
 	}
 
-	return 0
+	if len(Chips(text)) > 0 {
+		return n + 1
+	}
+
+	return n
 }
 
 // Field is a text with a cursor and a selection, edited by key presses.
@@ -950,14 +955,32 @@ func ViewWith(palette style.Palette, ed fe.Editor, width, pick int, state State,
 		lines = append(lines, promptAt(palette, len(lines)-first))
 	}
 
+	if style.Pi && Rules {
+		rule := palette.Rule(style.Separator, width)
+
+		return append(append([]string{rule}, lines...), rule)
+	}
+
+	if style.Pi {
+		return lines
+	}
+
 	return append(lines, "")
 }
 
 func promptFirst(palette style.Palette) string {
+	if style.Pi || Bare {
+		return ""
+	}
+
 	return palette.Bold(style.Success, " "+style.PromptFirst)
 }
 
 func promptAt(palette style.Palette, row int) string {
+	if style.Pi || Bare {
+		return ""
+	}
+
 	if row == 0 {
 		return promptFirst(palette)
 	}
@@ -1129,14 +1152,28 @@ func WordEnd(text []rune, offset int) int {
 	return i
 }
 
-const (
-	// PromptWidth is the cells of the prompt glyph; the text starts after it.
-	PromptWidth = 4
-	// MinTextRows and MaxTextRows bound the text area's height.
-	MinTextRows = 3
-	// MaxTextRows is the tallest the text area grows before it scrolls.
-	MaxTextRows = 15
-)
+// PromptWidth is the cells of the prompt glyph; the text starts after it. The Pi look has no glyph.
+var PromptWidth = piOr(0, 4) //nolint:gochecknoglobals // prototype switch
+
+// MinTextRows bounds the text area's height from below; the Pi look starts at one row and grows.
+var MinTextRows = piOr(1, 3) //nolint:gochecknoglobals // prototype switch
+
+// Bare drops the prompt glyphs: a layout that boxes the editor shows the text alone, as Pi does.
+var Bare = false //nolint:gochecknoglobals // prototype switch
+
+// Rules draws the Pi look's rules above and below the text; a layout that frames the editor itself turns them off.
+var Rules = true //nolint:gochecknoglobals // prototype switch
+
+// MaxTextRows is the tallest the text area grows before it scrolls.
+const MaxTextRows = 15
+
+func piOr(pi, crush int) int {
+	if style.Pi {
+		return pi
+	}
+
+	return crush
+}
 
 // Layout is the text soft-wrapped to a width, with the cursor's place in it.
 type Layout struct {

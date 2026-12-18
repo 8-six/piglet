@@ -116,7 +116,7 @@ export async function startMock({
   const env = {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), TERM: 'xterm-256color', COLORTERM: 'truecolor',
-    PATH: `${dirname(process.execPath)}:${process.env.PATH}`, ...goCaches(),
+    PATH: `${dirname(process.execPath)}:${process.env.PATH}`, ...goCaches(), TRUFFLE_LAYOUT: process.env.TRUFFLE_LAYOUT ?? '',
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);

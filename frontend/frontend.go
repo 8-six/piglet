@@ -120,10 +120,19 @@ type session struct {
 	suspended, closed bool
 	stopResize        func()
 	stopLive          func()
-	liveWake          chan struct{} // wakes the live watcher after a session change
-	tick              int           // frame counter of the working indicator
-	animating         bool          // the frame ticker runs
-	animDone          chan struct{} // closed on Close to end the ticker
+	liveWake          chan struct{}        // wakes the live watcher after a session change
+	tick              int                  // frame counter of the working indicator
+	vgeo              variantGeo           // where the prototype layout put the composer
+	workOpen          bool                 // the box layout shows the work card in place of the composer
+	workPage          string               // the work page last open: pageAgents, pageJobs or pageTodos
+	workSel           int                  // the cursor on the work page's list
+	workDetail        bool                 // the work page shows the details of the item under the cursor
+	lastAsk           dialog.Ask           // the call the last permission prompt asked about, for the reason asked after it
+	jobSeen           map[string]time.Time // when each running background job was first seen
+	dockHints         string               // the box layout's docked component's key row, shown under the box
+	waitHints         []dialog.Hint        // the keys of the question in the composer's place, fitted under the box
+	animating         bool                 // the frame ticker runs
+	animDone          chan struct{}        // closed on Close to end the ticker
 }
 
 func newSession(env fe.Env) *session {
@@ -161,6 +170,10 @@ func (s *session) Columns() (main, dock int) {
 	s.refreshSize()
 
 	geo, _, _ := s.frame()
+
+	if layoutVariant != "" {
+		return geo.Chat.W, s.vgeo.composer.W
+	}
 
 	return geo.Chat.W, dockRect(geo).W
 }
@@ -508,6 +521,7 @@ func modelRows(entries []modelpicker.Entry) []modelpicker.Entry {
 		}
 
 		if next != group {
+			rows = append(rows, groupGap(rows)...)
 			rows = append(rows, modelpicker.Entry{Title: next, Header: true})
 			group = next
 		}
@@ -1189,6 +1203,7 @@ func paletteSections(entries []modelpicker.Entry) []modelpicker.Entry {
 
 	for _, entry := range entries {
 		if entry.Info != group {
+			rows = append(rows, groupGap(rows)...)
 			rows = append(rows, modelpicker.Entry{Title: entry.Info, Header: true})
 			group = entry.Info
 		}
@@ -1412,14 +1427,28 @@ func (s *session) dockView(width int) (rows, popup []string) {
 
 			if seenEditor {
 				popup = append(popup, n.Lines...)
-			} else {
-				rows = append(rows, n.Lines...)
+			} else if !variantHides(n.Lines) {
+				rows = append(rows, quietRows(n.Lines)...)
 			}
 		default:
 		}
 	}
 
+	if mixLayout() {
+		rows = s.trimBlankRows(rows)
+	}
+
 	return rows, layout.ClipPopup(popup)
+}
+
+// quietRows are the dock's rows above the editor without PiG's status after ctrl+o or ctrl+t, "Tool output: expanded",
+// in the mixed look: the change itself shows in the chat.
+func quietRows(lines []string) []string {
+	if !style.Mix || !slices.ContainsFunc(lines, chat.ToggleNoticeRow) {
+		return lines
+	}
+
+	return slices.DeleteFunc(slices.Clone(lines), chat.ToggleNoticeRow)
 }
 
 // dockedAnchor is the anchor of an extension overlay that takes the editor's place, as the ask dialog does, instead of
@@ -1720,6 +1749,14 @@ func (s *session) helpRow(foot fe.Footer, area layout.Rect) string {
 		statuses = nil
 	}
 
+	if mixLayout() {
+		statuses = mixStatuses(statuses)
+	}
+
+	if layoutVariant == "box" { // the model sits on the box's bottom border
+		return s.boxHelpRow(foot, area, statuses)
+	}
+
 	model, provider := s.helpModel(foot.Model)
 	thinking := helpThinkingLabel(foot.ThinkingLevel)
 
@@ -1820,7 +1857,7 @@ func (s *session) helpChips(foot fe.Footer, width int) []helpChip {
 		})
 	}
 
-	if text := helpContextChip(foot.ContextUsage); s.compact && text != "" {
+	if text := helpContextChip(foot.ContextUsage); (s.compact && layoutVariant == "" || layoutVariant == "mix") && text != "" {
 		chips = append(chips, helpChip{id: hotID(kindContext, contextTarget), text: text, token: style.FgMostSubtle})
 	}
 
@@ -2028,6 +2065,10 @@ func (s *session) HandleInput(input string) bool {
 		}
 
 		return taken
+	}
+
+	if s.workKey(input) {
+		return true
 	}
 
 	if s.sidebarKey(input) {
@@ -2792,7 +2833,7 @@ func (s *session) putModals(grid [][]segment) {
 	for _, e := range s.dock {
 		switch n := e.node.(type) {
 		case fe.Selector:
-			if s.drawsNative(e.id) {
+			if s.drawsNative(e.id) || waitsInBox() && dialog.IsPermission(n) { // the box draws a permission in its place
 				continue
 			}
 
@@ -2823,9 +2864,12 @@ func (s *session) overlayBlocks() []dialog.Block {
 		if o, ok := e.node.(fe.Overlay); ok && !s.hidesReport(e.id) {
 			block := dialog.Overlay(s.palette, o, s.dialogArea())
 			if isDocked(o) {
-				block = dialog.Docked(s.palette, o, s.dockArea.W)
-				block.X, block.Y = s.dockArea.X, s.dockArea.Y
-				block.Lines = block.Lines[:min(len(block.Lines), s.dockArea.H)]
+				o = s.boxDocked(o)
+				gap := boxDockGap()
+				block = s.boxDockLines(o, s.dockArea.W)
+				block.X, block.Y = s.dockArea.X, s.dockArea.Y+gap
+				block.Lines = block.Lines[:min(len(block.Lines), max(0, s.dockArea.H-gap))]
+				block.Docked = true
 			}
 
 			block.Node = e.id
@@ -2833,14 +2877,27 @@ func (s *session) overlayBlocks() []dialog.Block {
 		}
 	}
 
+	if w, ok := s.waiting(s.dockArea.W - waitingFrame); ok {
+		gap := boxDockGap()
+		block := s.waitingBlock(w, s.dockArea.W)
+		block.X, block.Y = s.dockArea.X, s.dockArea.Y+gap
+		block.Lines = block.Lines[:min(len(block.Lines), max(0, s.dockArea.H-gap))]
+		blocks = append(blocks, block)
+	}
+
 	return blocks
 }
 
 // dimBackground paints the chat, sidebar and dock behind a modal overlay in TextSubtle so they do not compete with it.
+// In the mix look the backgrounds stay, so the transcript keeps its panels and only its text steps back.
 func (s *session) dimBackground(grid [][]segment) {
 	for r := range grid {
 		for i := range grid[r] {
 			text := ansi.Strip(grid[r][i].text)
+			if style.Mix {
+				text = style.KeepBackgrounds(grid[r][i].text)
+			}
+
 			grid[r][i].text = s.palette.Fg(style.TextSubtle, text)
 		}
 	}
@@ -2852,7 +2909,10 @@ func (s *session) putBlocks(grid [][]segment, blocks []dialog.Block) {
 
 	if len(blocks) > 0 {
 		s.hot.Mask()
-		s.dimBackground(grid)
+
+		if !mixLayout() || slices.ContainsFunc(blocks, func(b dialog.Block) bool { return !b.Docked }) {
+			s.dimBackground(grid) // the mixed look leaves the chat as it is under a dialog in the editor's place
+		}
 	}
 
 	for n := range blocks {
@@ -3048,6 +3108,10 @@ func (s *session) opener(id string) func() {
 	case hotID(kindContext, contextTarget):
 		return s.openContext
 	default:
+		if kind, name := hotSplit(id); kind == kindWork {
+			return func() { s.workClick(name) }
+		}
+
 		return nil
 	}
 }
@@ -3861,6 +3925,10 @@ func (n *nodes) apply(op fe.Op) {
 
 // frame is the geometry for the dock's current height, with the dock's lines.
 func (s *session) frame() (geo layout.Geometry, lines, popup []string) {
+	if layoutVariant != "" {
+		return s.variantFrame()
+	}
+
 	base := s.geometry(0)
 	lines, popup = s.dockView(base.Editor.W)
 	rows := max(len(lines), layout.EditorRows)
@@ -3876,6 +3944,45 @@ func (s *session) frame() (geo layout.Geometry, lines, popup []string) {
 
 	geo = s.geometry(rows)
 	s.compact = geo.Compact
+	s.vgeo = variantGeo{composer: geo.Editor}
+
+	return geo, lines, popup
+}
+
+// variantFrame is [session.frame] for the prototype layouts.
+func (s *session) variantFrame() (geo layout.Geometry, lines, popup []string) {
+	width := layout.ComputeFor(s.columns, s.rows, 0, s.sidebarWidth()).Chat.W
+	o, docked := s.dockedOverlay()
+
+	dockW := width
+	if !docked {
+		dockW = variantDockWidth(width)
+	}
+
+	lines, popup = s.dockView(dockW)
+
+	s.dockHints, s.waitHints = "", nil
+
+	if docked {
+		lines = make([]string, len(s.boxDockLines(s.boxDocked(o), width).Lines)+boxDockGap())
+	} else if w, waits := s.waiting(width - waitingFrame); waits {
+		lines = make([]string, len(s.waitingBlock(w, width).Lines)+boxDockGap())
+		s.waitHints = w.Hints
+		docked = true
+	}
+
+	foot := s.currentFooter()
+	rows := max(len(lines), layout.EditorRows)
+	if mixLayout() && !docked {
+		rows = max(len(lines), editor.MinTextRows)
+	}
+
+	if style.Pi {
+		rows = max(len(lines), 1)
+	}
+	geo = layout.ComputeFor(s.columns, s.rows, rows+s.variantExtra(foot, width, rows, docked), s.sidebarWidth())
+	s.compact = geo.Compact
+	geo, s.vgeo = s.variantGeometry(geo, foot, docked)
 
 	return geo, lines, popup
 }
@@ -3936,7 +4043,7 @@ func paneAreas(geo layout.Geometry) (scrollable, barText layout.Rect) {
 // composerFrame is the composer layout's frame around the editor, or nil when the layout has none or a docked overlay
 // stands in the editor's place.
 func (s *session) composerFrame(geo layout.Geometry, foot fe.Footer) []string {
-	if _, docked := s.dockedOverlay(); geo.Composer.H == 0 || docked {
+	if _, docked := s.dockedOverlay(); geo.Composer.H == 0 || docked || s.waitingNow() {
 		return nil
 	}
 
@@ -3981,6 +4088,10 @@ func (s *session) compose() []string {
 
 	if geo.Compact && geo.Header.H > 0 {
 		details := sidebar.HeaderDetails(s.palette, foot, s.live.view(), geo.Header.W)
+		if layoutVariant == "dock" {
+			details = s.variantHeader(foot, geo.Header.W)
+		}
+
 		put(geo.Header, []string{layout.Header(s.palette, geo.Header.W, details)}, false)
 	}
 
@@ -3992,12 +4103,26 @@ func (s *session) compose() []string {
 
 	putPane(paneID{kind: paneChat}, scrollable, geo.Chat, s.chat.Render(geo.Chat.W, geo.Chat.H), false)
 	putPane(paneID{kind: paneSidebar}, geo.Sidebar, barText, s.sidebarRows(geo.Sidebar, foot), false)
-	putPane(paneID{kind: paneEditor}, geo.Editor, geo.Editor, dockRows, true)
+	if s.vgeo.card != nil {
+		put(s.vgeo.composer, s.vgeo.card, false)
+	} else {
+		putPane(paneID{kind: paneEditor}, s.vgeo.composer, s.vgeo.composer, dockRows, true)
+	}
+
+	s.putVariant(geo, s.vgeo, foot, put)
 	s.registerHot(scrollable, geo.Sidebar)
 
-	if geo.Status.H > 0 {
+	if style.Pi && geo.Status.H > 1 {
+		rows := layout.Rect{X: geo.Status.X + 1, Y: geo.Status.Bottom() - 2, W: max(0, geo.Status.W-2), H: 2}
+		put(rows, s.piFooter(foot, rows.W), false)
+	} else if geo.Status.H > 0 {
 		status := layout.Rect{X: geo.Status.X + 1, Y: geo.Status.Bottom() - 1, W: max(0, geo.Status.W-1), H: 1}
 		put(status, []string{s.helpRow(foot, status)}, false)
+
+		if layoutVariant == "line" && geo.Status.H > 1 {
+			info := layout.Rect{X: status.X, Y: status.Y - 1, W: status.W, H: 1}
+			put(info, []string{s.variantStatus(foot, info.W)}, false)
+		}
 	}
 
 	s.putPopup(grid, layout.Popup(geo, len(popup)), popup)
@@ -4013,8 +4138,18 @@ func (s *session) compose() []string {
 func (s *session) prepareChat(foot fe.Footer) {
 	s.chat.SetHover(s.hot.HoverOf(kindCard))
 	s.chat.SetFooter(foot)
-	s.chat.SetWorking(s.workingRow())
-	s.chat.SetSpinner(working.Spinner(s.palette, s.live.cfg.Animation(), s.tick))
+	s.chat.SetWaiting(s.waitingTool())
+
+	if s.waitingNow() { // the agent waits for the user, it does not work
+		s.chat.SetWorking("")
+	} else {
+		s.chat.SetWorking(s.workingRow())
+	}
+	s.chat.SetSpinner(s.spinner())
+
+	if style.Mix {
+		s.chat.SetWork(runStatuses(s.live.view()), bgCommands(foot))
+	}
 }
 
 // registerHot registers the clickable runs of the chat and the sidebar at their screen cells: a chat entry is clickable
@@ -4181,7 +4316,7 @@ func (s *session) geometry(editorRows int) layout.Geometry {
 
 // sidebarWidth is the configured width of the sidebar, 0 when the setting keeps it away.
 func (s *session) sidebarWidth() int {
-	if !s.live.cfg.SidebarAllowed() {
+	if layoutVariant != "" || !s.live.cfg.SidebarAllowed() {
 		return 0
 	}
 
@@ -4668,6 +4803,9 @@ func (s *session) selectorKey(id string, n fe.Selector, key keys.Key) bool {
 	switch {
 	case n.Confirm != "":
 		return s.confirmKey(id, key)
+	case dialog.Numbered(n) && key.Name == keys.Text && !key.Ctrl && !key.Alt && len(key.Text) == 1 &&
+		key.Text >= "1" && int(key.Text[0]-'0') <= len(n.Items):
+		s.act(fe.Action{Node: id, Kind: fe.Choose, Item: n.Items[key.Text[0]-'1'].ID}) // a digit answers at once
 	case key.Char("c"):
 		return s.picker.filter.HasSelection() && s.filterKey(id, key)
 	case s.selectorCommand(id, n, key):

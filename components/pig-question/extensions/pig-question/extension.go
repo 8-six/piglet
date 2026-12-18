@@ -4,6 +4,7 @@ package pigquestion
 import (
 	"errors"
 	"fmt"
+	"os"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -95,6 +96,11 @@ func (m *model) view(p paint, width int) []string {
 	rows := []string{title(p, "Questions", inner), "", tabs, ""}
 	m.tabSpans = spans
 
+	if piLook && len(m.questions) == 1 { // one question needs no tab: its header only repeats the question
+		rows = []string{title(p, "Question", inner), ""}
+		m.tabSpans = nil
+	}
+
 	if m.review() {
 		rows = append(rows, m.reviewRows(p, inner)...)
 
@@ -155,8 +161,23 @@ func (m *model) hints() []hint {
 	}
 }
 
+// piLook is Truffle's prototype Pi look (TRUFFLE_STYLE=pi): no diagonal fill and Pi's "→" focus. Not shipped.
+var piLook = os.Getenv("TRUFFLE_STYLE") == "pi" || os.Getenv("TRUFFLE_STYLE") == "mix" //nolint:gochecknoglobals // prototype switch
+
+func focusGlyph() string {
+	if piLook {
+		return "→"
+	}
+
+	return rowtext.GlyphFocus
+}
+
 // title is Crush's dialog title: the words, then diagonals up to width.
 func title(p paint, text string, width int) string {
+	if piLook {
+		return p.fg(tokenAccent, text)
+	}
+
 	fill := strings.Repeat(rowtext.GlyphDiagonal, max(width-len([]rune(text))-1, 0))
 
 	return p.fg(tokenAccent, text) + " " + p.fg(tokenBorder, fill)
@@ -341,7 +362,7 @@ func (m *model) optionRows(p paint, i, width int) []string {
 	line := "  " + p.fg(glyphToken, glyph) + " " + p.fg(tokenText, labels[0])
 
 	if focused {
-		line = p.fg(tokenAccent, rowtext.GlyphFocus) + " " + p.fg(glyphToken, glyph) + " " + p.bold(tokenAccent, labels[0])
+		line = p.fg(tokenAccent, focusGlyph()) + " " + p.fg(glyphToken, glyph) + " " + p.bold(tokenAccent, labels[0])
 	}
 
 	described := wrap(desc, width-indentCells)

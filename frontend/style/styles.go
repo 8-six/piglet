@@ -91,6 +91,7 @@ var tokenDefaults = map[Token][2]string{ //nolint:gochecknoglobals // the one fa
 	Border:            {"#8b87a1", "#8f8a7e"},
 	BorderFocus:       {accentDark, accentLight},
 	Surface:           {"#30303d", "#f0eee8"},
+	UserBg:            {"#213b49", "#e3edf3"},
 	SelBg:             {"#3b3750", "#d9d2ee"},
 	SelFg:             {"#ffffff", "#1d1b18"},
 	Chip:              {accentDark, accentLight},
@@ -107,6 +108,22 @@ var tokenDefaults = map[Token][2]string{ //nolint:gochecknoglobals // the one fa
 	DiffAdded:         {successDark, successLight},
 	DiffRemoved:       {errorDark, errorLight},
 	DiffContext:       {"#b9b7c4", "#59554f"},
+	// Pi's own roles, the values of its dark and light themes.
+	ToolPendingBg:     {"#34383a", "#e4e5e6"},
+	ToolSuccessBg:     {"#254131", "#dee9e1"},
+	ToolErrorBg:       {"#5b282a", "#eee2e1"},
+	ToolTitle:         {"#dee0e1", "#3b3f41"},
+	ToolOutput:        {"#9da5a9", "#677176"},
+	MdHeading:         {"#cd9a22", "#8f6802"},
+	MdLink:            {"#69add0", "#2f7899"},
+	MdLinkURL:         {"#9da5a9", "#677176"},
+	MdCode:            {"#a798d7", "#7459b4"},
+	MdCodeBlock:       {"#68b78d", "#337e58"},
+	MdCodeBlockBorder: {"#9da5a9", "#677176"},
+	MdQuote:           {"#9da5a9", "#677176"},
+	MdQuoteBorder:     {"#9da5a9", "#677176"},
+	MdHr:              {"#9da5a9", "#677176"},
+	MdListBullet:      {"#a798d7", "#7459b4"},
 }
 
 func hexColor(c color.Color) string {
