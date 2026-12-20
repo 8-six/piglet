@@ -1,8 +1,7 @@
 package frontend
 
-// The box's work pages, after Claude Code's background-tasks dialog: each count on the box's top border opens its own
-// page in the composer's place. The subagents and the background jobs are lists with a cursor, and enter opens one
-// item's details; the to-dos are a checklist.
+// Each count on the bottom border opens a work page in the composer's place. Enter opens details for a subagent or
+// background job; to-dos are a checklist.
 
 import (
 	"cmp"
@@ -18,7 +17,6 @@ import (
 	"github.com/8-six/truffle/frontend/dialog"
 	"github.com/8-six/truffle/frontend/format"
 	"github.com/8-six/truffle/frontend/keys"
-	"github.com/8-six/truffle/frontend/layout"
 	"github.com/8-six/truffle/frontend/livefile"
 	"github.com/8-six/truffle/frontend/style"
 )
@@ -36,7 +34,7 @@ const (
 	fieldCells   = 9 // the label column of a details page
 )
 
-// workChip is one count on the box's top border and the page it opens.
+// workChip is one count on the box's bottom border and the page it opens.
 type workChip struct{ page, text string }
 
 // bgJob is a running background job: its command and when the frontend first saw it run.
@@ -90,16 +88,6 @@ func workChipText(chips []workChip) string {
 	return strings.Join(parts, " · ")
 }
 
-// workTitle is the counts in their long form, or "" when nothing runs and there are no to-dos.
-func workTitle(live livefile.Live, foot fe.Footer) string {
-	return workChipText(workChips(live, foot, false))
-}
-
-// shortWorkTitle is the counts for a narrow box: "2 agents · 1 bg · 1/4 todos".
-func shortWorkTitle(live livefile.Live, foot fe.Footer) string {
-	return workChipText(workChips(live, foot, true))
-}
-
 // workPages are the pages that have something to show, in the border's order.
 func (s *session) workPages() []string {
 	chips := workChips(s.live.view(), s.foot, false)
@@ -128,54 +116,43 @@ func (s *session) page() string {
 	return ""
 }
 
-// workCounts paints the counts on the top border of the box e, each its own click target: muted while the composer
+// boxWork paints the counts on the bottom border, each its own click target: muted while the composer
 // shows, the open page's count in the accent while the card does, brighter under the pointer. The ▸ in front toggles
 // the card.
-func (s *session) workCounts(chips []workChip, e layout.Rect) string {
+func (s *session) boxWork(chips []workChip) []boxChip {
 	if len(chips) == 0 {
-		return ""
+		return nil
 	}
 
 	p := s.palette
-	glyph := "▸"
+	glyph := style.DisclosureClosed
 	open := ""
 
 	if s.workOpen {
-		glyph, open = "▾", s.page()
+		glyph, open = style.DisclosureOpen, s.page()
 	}
 
-	sep := " · "
-	cells := ansi.StringWidth(glyph) + 1 + ansi.StringWidth(workChipText(chips))
-	x := e.X + e.W - 3 - cells //nolint:mnd // " ─╮" after the text
-
 	toggle := hotID(kindWork, workTarget)
-	s.hot.Add(hotTarget{ID: toggle, Row: e.Y, From: x, To: x + 1})
+	out := []boxChip{{id: toggle, text: s.hot.Paint(p, toggle, style.TextMuted, glyph), gap: boxChipSep}}
 
-	var out strings.Builder
-
-	_, _ = out.WriteString(s.hot.Paint(p, toggle, style.TextMuted, glyph) + " ")
-	x += ansi.StringWidth(glyph) + 1
+	gap := " "
 
 	for i, c := range chips {
 		if i > 0 {
-			_, _ = out.WriteString(p.Fg(style.FgMoreSubtle, sep))
-			x += ansi.StringWidth(sep)
+			gap = boxChipSep
 		}
 
 		id := hotID(kindWork, c.page)
-		w := ansi.StringWidth(c.text)
-		s.hot.Add(hotTarget{ID: id, Row: e.Y, From: x, To: x + w})
+		text := s.hot.Paint(p, id, style.TextMuted, c.text)
 
 		if c.page == open {
-			_, _ = out.WriteString(style.Strong(s.hot.Paint(p, id, style.Accent, c.text)))
-		} else {
-			_, _ = out.WriteString(s.hot.Paint(p, id, style.TextMuted, c.text))
+			text = style.Strong(s.hot.Paint(p, id, style.Accent, c.text))
 		}
 
-		x += w
+		out = append(out, boxChip{id: id, text: text, gap: gap})
 	}
 
-	return out.String()
+	return out
 }
 
 // workClick acts on a click on the border: the ▸ toggles the card, a count opens its page or, when that page is the
@@ -288,7 +265,7 @@ func (s *session) workKey(input string) bool {
 	return true
 }
 
-// workHints are the keys of the page that shows, for the row under the box.
+// workHints are the keys of the active page, shown on the top border.
 func (s *session) workHints() []dialog.Hint {
 	turn := dialog.Hint{Key: "←→", Desc: "page"}
 	if len(s.workPages()) < 2 { //nolint:mnd // one page has nowhere to turn

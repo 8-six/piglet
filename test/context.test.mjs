@@ -58,7 +58,7 @@ const fixture = {
 const openContext = async () => {
   await until('the editor', () => screen().includes('│ Ready'), 60_000);
   await sleep(1500); // the live file is read every 500 ms
-  const foot = rows().findLast((row) => row.trimStart().startsWith('╰─')) ?? '';
+  const foot = rows().findLast((row) => row.trimStart().startsWith('╰─ mode ')) ?? '';
   click(foot.match(/\d+% \S+\/\S+/)[0]);
 };
 
@@ -71,7 +71,7 @@ describe('context overlay (live file fixture)', () => {
     await until('the overlay', () => screen().includes('127.1k of 272k tokens used'));
     const shown = screen();
     for (const want of ['System Prompt', 'Instruction files', 'Tool output', 'read', 'bash', 'User messages',
-      'Auto-compact buffer', '█', 'One cell is about', 'Free space', 'faux-1', 'tokens', '47%']) {
+      'Auto-compact buffer', '█', 'tokens per cell', 'Free space', 'faux-1', 'tokens', '47%']) {
       assert.ok(shown.includes(want), `${want} missing\n${shown}`);
     }
     for (const old of ['Token counts are approximate', 'space fold']) {
@@ -90,7 +90,7 @@ describe('context overlay (live file fixture)', () => {
     type('w');
     await until('content percentages', () => /System Prompt[\s·]+12k\s+9%/.test(screen()));
     type('z');
-    await until('zoom grows the map', () => rows().filter((row) => /█{20,}/.test(row)).length >= 6);
+    await until('zoom grows the map', () => rows().filter((row) => /[█░]{20,}/.test(row)).length >= 6);
     type('z');
     key('Escape');
     await until('the overlay closes', () => !screen().includes('Auto-compact buffer'));
@@ -196,7 +196,7 @@ describe('context overlay (live file fixture)', () => {
     });
     await openContext();
     await until('the overlay', () => screen().includes('Auto-compact buffer'));
-    assert.ok(!screen().includes('Each cell ≈'), screen());
+    assert.ok(!screen().includes('tokens per cell'), screen());
   });
 });
 
@@ -284,7 +284,7 @@ describe('context overlay (real extension data)', () => {
     type('/context');
     await sleep(500);
     enter();
-    await until('the overlay', () => screen().includes('Built-in tools') && screen().includes('Usage'), 30_000);
+    await until('the overlay', () => screen().includes('Built-in tools') && screen().includes('Window usage'), 30_000);
     type('\x1b[<0;2;2M');
     type('\x1b[<0;2;2m');
     await until('the overlay and its report to close', () => !screen().includes('Built-in tools') && !screen().includes('esc close'), 10_000);
@@ -297,7 +297,7 @@ describe('context overlay (real extension data)', () => {
     type('/context');
     await sleep(500);
     enter();
-    await until('the overlay', () => screen().includes('Built-in tools') && screen().includes('Usage'), 30_000);
+    await until('the overlay', () => screen().includes('Built-in tools') && screen().includes('Window usage'), 30_000);
     key('Escape');
     await until('the overlay to close', () => !screen().includes('Auto-compact buffer'));
     type('typed after');

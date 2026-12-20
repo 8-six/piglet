@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, stop, overlayOpen } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, stop, overlayOpen, composerTop } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -90,9 +90,8 @@ describe('dialogs', () => {
     start(140, 40);
     await until('the editor', () => screen().includes('│ Ready'), 60_000);
     await sleep(1000);
-    const boxTop = (lines) => lines.findLastIndex((row) => row.trimStart().startsWith('╭─') && !/╭─ \S/.test(row));
     const baseline = rows();
-    const box = boxTop(baseline);
+    const box = composerTop(baseline);
     const boxEnd = baseline.findIndex((row, i) => i > box && row.trimStart().startsWith('╰'));
     const dialogs = [
       ['Commands', async () => { key('C-p'); }],
@@ -117,7 +116,8 @@ describe('dialogs', () => {
       const right = lines[top].indexOf('╮');
       assert.ok(lines[top].indexOf('╭') >= 0 && right > 0 && right < 140, `no box borders for ${title}\n${screen()}`);
       assert.ok(bottom < box, `${title} ends on row ${bottom}, over the box at ${box}\n${screen()}`);
-      assert.deepEqual(lines.slice(box, boxEnd + 1), baseline.slice(box, boxEnd + 1), `${title}: the box changed\n${screen()}`);
+      assert.deepEqual(lines.slice(box, boxEnd + 1), baseline.slice(box, boxEnd + 1),
+        `${title}: the composer moved\n${screen()}`);
 
       key('Escape');
       await until(`the ${title} dialog closes`, () => !overlayOpen());

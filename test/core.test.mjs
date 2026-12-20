@@ -56,7 +56,7 @@ const command = async (text) => {
 };
 
 // boxFoot is the box's bottom border, where the model and the context figures sit.
-const boxFoot = () => rows().findLast((row) => row.trimStart().startsWith('╰─')) ?? '';
+const boxFoot = () => rows().findLast((row) => row.trimStart().startsWith('╰─ mode ')) ?? '';
 
 describe('truffle-core extension', () => {
   before(async () => {

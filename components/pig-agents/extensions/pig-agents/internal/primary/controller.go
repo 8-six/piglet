@@ -191,7 +191,7 @@ func Cycle(primaries []mode.Mode, current string) string {
 	}
 
 	for _, m := range primaries {
-		if mode.Key(m.Name) != Plan {
+		if key := mode.Key(m.Name); key != Plan && key != Default {
 			order = append(order, m.Name)
 		}
 	}

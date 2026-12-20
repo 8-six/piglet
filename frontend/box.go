@@ -1,7 +1,6 @@
 package frontend
 
-// The composer in a box: the work counts on its top border, the mode and the model on its bottom one, and the work
-// card in the composer's place while it is open.
+// The composer in a box: location on top, controls on the bottom and the work card inside.
 
 import (
 	"strings"
@@ -73,63 +72,145 @@ func (s *session) boxGeometry(geo layout.Geometry, foot fe.Footer, docked bool) 
 	return geo, v
 }
 
-// putBox draws the box's borders: the work counts on the top border, the mode and the model on the bottom one.
+// putBox draws the composer's frame.
 func (s *session) putBox(v boxGeo, foot fe.Footer, put func(layout.Rect, []string, bool)) {
 	if !v.frame { // a docked dialog has the editor's place
 		return
 	}
 
-	p := s.palette
 	e := v.area
-	title := s.boxTitle(foot)
 
-	chips := workChips(s.live.view(), foot, false)
-	if ansi.StringWidth(workChipText(chips)) > (e.W-6)/2 { //nolint:mnd // half the border, past the corners
-		chips = workChips(s.live.view(), foot, true)
-	}
-
-	counts := s.workCounts(chips, e)
-	put(layout.Rect{X: e.X, Y: e.Y, W: e.W, H: 1}, []string{boxBorder(p, e.W, "╭", "╮", "", counts)}, false)
+	put(layout.Rect{X: e.X, Y: e.Y, W: e.W, H: 1}, []string{s.boxHeading(foot, e.W, "")}, false)
 	s.sides(e.Y+1, e.Bottom()-1, e, put)
-	put(layout.Rect{X: e.X, Y: e.Bottom() - 1, W: e.W, H: 1},
-		[]string{boxBorder(p, e.W, "╰", "╯", title.mode, title.model)}, false)
-	s.hotBoxModel(foot, title.model, e, e.Bottom()-1)
+	bottom := layout.Rect{X: e.X, Y: e.Bottom() - 1, W: e.W, H: 1}
+	put(bottom, []string{s.boxControls(foot, bottom, true)}, false)
 }
 
-type boxTitles struct{ mode, counts, model string }
+const (
+	boxInset     = 3 // a corner, a dash and a space before each label
+	boxLabelRoom = 9 // two corners, four label spaces and at least three dashes
+	boxChipSep   = " " + style.DetailSeparator + " "
+)
 
-// boxTitle is the box's labels: the mode and the model on the bottom border, and the long form of what runs, which
-// the waiting question and the docked dialogs put on their top border.
-func (s *session) boxTitle(foot fe.Footer) boxTitles {
+type boxChip struct{ id, text, gap string }
+
+// boxControls fits the mode and work counts on the left and the model controls on the right.
+func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string {
 	p := s.palette
 	live := s.live.view()
+	mode := boxChip{id: modePick, text: p.Fg(style.TextMuted, "mode ") + p.Fg(style.Accent, livefile.Mode(live))}
 
-	var t boxTitles
+	if s.hot.Hovered(modePick) {
+		mode.text = p.FgHover(style.TextMuted, ansi.Strip(mode.text))
+	}
 
-	t.mode = p.Fg(style.TextMuted, "mode ") + p.Fg(style.Accent, livefile.Mode(live))
-	t.counts = workTitle(live, foot)
-	t.model = s.boxModel(foot)
+	room := max(0, e.W-boxLabelRoom)
+	right := s.boxModel(foot)
+	rightWidth := min(ansi.StringWidth(chipText(right)), room*2/3) //nolint:mnd // reserve space for the left labels
+	leftRoom := room - rightWidth
 
-	return t
+	const leftCapacity = 5 // mode, toggle and up to three work counts
+
+	left := make([]boxChip, 0, leftCapacity)
+	left = append(left, mode)
+
+	const workOverhead = 5 // the toggle, space and separator
+
+	counts := workChips(live, foot, false)
+	if ansi.StringWidth(workChipText(counts))+ansi.StringWidth(chipText(left))+workOverhead > leftRoom {
+		counts = workChips(live, foot, true)
+	}
+
+	left = append(left, s.boxWork(counts)...)
+	start := e.X + boxInset
+	end := e.Right() - boxInset
+
+	return boxBorder(p, e.W, style.RoundBottomLeft, style.RoundBottomRight,
+		s.fitBoxChips(left, e.Y, start, start+leftRoom, false, active),
+		s.fitBoxChips(right, e.Y, end-rightWidth, end, true, active))
+}
+
+// chipText joins the painted chips with room for the separator.
+func chipText(chips []boxChip) string {
+	var out strings.Builder
+
+	for _, chip := range chips {
+		_, _ = out.WriteString(chip.gap + chip.text) // a strings.Builder write cannot fail
+	}
+
+	return out.String()
+}
+
+// fitBoxChips clips only the exposed edge of the group and registers the cells that remain on screen.
+func (s *session) fitBoxChips(chips []boxChip, y, left, right int, alignRight, active bool) string { //nolint:revive,lll // alignment and input
+	col := left
+	room := right - left
+
+	if alignRight {
+		chips = fitRightChips(chips, room)
+		col = right - ansi.StringWidth(chipText(chips))
+	}
+
+	if active {
+		for _, chip := range chips {
+			n := ansi.StringWidth(chip.text)
+			col += ansi.StringWidth(chip.gap)
+
+			if chip.id != "" {
+				s.hot.Add(hotTarget{ID: chip.id, Row: y, From: max(col, left), To: min(col+n, right)})
+			}
+
+			col += n
+		}
+	}
+
+	return ansi.Truncate(chipText(chips), room, style.Ellipsis)
+}
+
+// fitRightChips gives the rightmost control room first, shortening the first visible label if needed.
+func fitRightChips(chips []boxChip, room int) []boxChip {
+	for i := len(chips) - 1; i >= 0; i-- {
+		n := ansi.StringWidth(chips[i].text)
+		if n > room {
+			chips[i].text = ansi.Truncate(chips[i].text, max(0, room), style.Ellipsis)
+			chips = chips[i:]
+
+			if chips[0].text == "" {
+				chips = chips[1:]
+			}
+
+			break
+		}
+
+		room -= n + ansi.StringWidth(chips[i].gap)
+	}
+
+	if len(chips) > 0 {
+		chips[0].gap = ""
+	}
+
+	return chips
 }
 
 // boxBorder is "╭─ left ──────── right ─╮", the same plain line on every border. An empty label takes no room, so the
-// right label ends three cells before the corner either way.
+// right label ends three cells before the edge. Callers budget both labels before drawing the border.
 func boxBorder(p style.Palette, width int, open, end, left, right string) string {
 	edge := func(text string) string { return p.Fg(style.Separator, text) }
 	room := max(0, width-4) //nolint:mnd // the corner and a dash at each end
 
 	if right != "" {
-		right = " " + ansi.Truncate(right, max(0, room*2/3-2), style.Ellipsis) + " " //nolint:mnd // two thirds at most
+		right = " " + right + " "
 	}
 
 	if left != "" {
-		left = " " + ansi.Truncate(left, max(0, room-ansi.StringWidth(right)-2), style.Ellipsis) + " " //nolint:mnd // spaces
+		left = " " + left + " "
 	}
 
 	fill := max(0, room-ansi.StringWidth(left)-ansi.StringWidth(right))
 
-	return edge(open+"─") + left + edge(strings.Repeat("─", fill)) + right + edge("─"+end)
+	rule := style.SectionSeparator
+
+	return ansi.Truncate(edge(open+rule)+left+edge(strings.Repeat(rule, fill))+right+edge(rule+end), width, "")
 }
 
 // todoWidget reports whether PiG's lines are the to-do widget over the composer, which the box's work card replaces.

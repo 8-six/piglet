@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, primary, liveDir, liveFiles, liveState, until, goCaches, stopSession, stop, overlayOpen } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, primary, liveDir, liveFiles, liveState, until, goCaches, stopSession, stop, overlayOpen, composerBottom } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -47,8 +47,11 @@ const plan = [
   item('Ship it', 'pending', 'Shipping it'),
 ];
 
-// boxTop is the box's top border, where the to-dos are counted.
-const boxTop = () => rows().findLast((row) => row.trimStart().startsWith('╭─') && !/╭─ \S/.test(row)) ?? '';
+// boxFoot is the box's bottom border, where the to-dos are counted.
+const boxFoot = () => {
+  const lines = rows();
+  return lines[composerBottom(lines)] ?? '';
+};
 const click = (text) => {
   const row = rows().findIndex((line) => line.includes(text)) + 1;
   const column = rows()[row - 1].indexOf(text) + 1;
@@ -65,12 +68,12 @@ describe('todo', () => {
   after(stop);
 
   it('shows no count and no list before any list', () => {
-    assert.ok(!boxTop().includes('to-dos') && !screen().includes('to-do'), screen());
+    assert.ok(!boxFoot().includes('to-dos') && !screen().includes('to-do'), screen());
   });
 
   it('counts the list on the box and draws the call as a card with its boxes', async () => {
     await submit(todos(...plan));
-    await until('the count and the card', () => boxTop().includes('▸ 1/3 to-dos') &&
+    await until('the count and the card', () => boxFoot().includes('▸ 1/3 to-dos') &&
       screen().includes('│ to-do  1 of 3 done'), 30_000);
     assert.ok(!screen().includes('todos=['), 'the raw argument line is gone');
     for (const want of ['│ [x] Plan the work', '│ [~] Writing the tests', '│ [ ] Ship it']) {
@@ -108,13 +111,13 @@ describe('todo', () => {
   it('rejects two items in progress and keeps the list', async () => {
     await submit(todos(item('a', 'in_progress', 'A'), item('b', 'in_progress', 'B')));
     await until('the error', () => screen().includes('2 items are in_progress'), 30_000);
-    assert.ok(boxTop().includes('1/3 to-dos'), 'the previous list is kept');
+    assert.ok(boxFoot().includes('1/3 to-dos'), 'the previous list is kept');
   });
 
   it('survives a session reload', async () => {
     stopSession();
     start(140, 50, '--continue');
-    await until('the count after reload', () => boxTop().includes('1/3 to-dos'), 60_000);
+    await until('the count after reload', () => boxFoot().includes('1/3 to-dos'), 60_000);
   });
 
   it('checks every item once everything is done', async () => {
@@ -125,6 +128,6 @@ describe('todo', () => {
 
   it('clears the list', async () => {
     await submit(todos());
-    await until('the count gone', () => !boxTop().includes('to-dos'), 30_000);
+    await until('the count gone', () => !boxFoot().includes('to-dos'), 30_000);
   });
 });

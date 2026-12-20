@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, stop, overlayOpen } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, stop, overlayOpen, composerBottom } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -67,7 +67,7 @@ describe('mouse', () => {
   });
   after(stop);
 
-  it('drags to select and highlight chat text, and toasts the copy', async () => {
+  it('drags to select and highlight chat text without a copy notice or a row below the box', async () => {
     await submit('reply with exactly: hello-top');
     await until('the answer', () => rows().filter((row) => row.includes('hello-top')).length >= 2);
     const row = rows().findLastIndex((line) => line.includes('hello-top')) + 1;
@@ -75,8 +75,9 @@ describe('mouse', () => {
     await drag(column, row, 'hello-top'.length);
     await until('the highlight', () => highlightedText() !== '');
     assert.equal(highlightedText(), 'hello-top');
-    await until('the toast', has('Copied to clipboard'));
-    assert.ok(screen().includes('✓ Copied to clipboard'), 'the toast carries the success icon');
+    const frame = rows();
+    assert.ok(!frame.some((line) => line.includes('Copied to clipboard')), screen());
+    assert.equal(composerBottom(frame), 39, screen());
   });
 
   it('highlights a word on double click', async () => {
@@ -126,16 +127,21 @@ describe('mouse', () => {
     assert.ok(rows().some((line) => /^\s*│ 30\s*$/.test(line)), `line 30 is visible\n${screen()}`);
   });
 
-  it('shifts the colour of the model on the box on hover', async () => {
-    await until('the help row, after the copy notice', () => rowOf('ctrl+d quit') > 0, 30_000);
-    const row = rows().findLastIndex((line) => line.trimStart().startsWith('╰─')) + 1;
-    const column = rows()[row - 1].lastIndexOf('test-faux/faux-1');
-    assert.ok(column > 0, screen());
-    const before = colored()[row - 1];
-    sgr(35, column + 3, row);
-    await until('the hover colour', () => colored()[row - 1] !== before);
-    sgr(35, 2, 2);
-    await until('the colour to go back', () => colored()[row - 1] === before);
+  it('shifts the colour of the mode, model and context figures on hover', async () => {
+    const row = composerBottom() + 1;
+    const line = rows()[row - 1];
+    // Ignore counts that can be refreshed between motion reports.
+    const paint = () => colored()[row - 1].replace(/\d+%|\d+(?:\.\d+)?k?(?=\/128k)/g, '').replace(/─+/g, '─');
+    const before = paint();
+
+    for (const [label, pattern] of [['mode', /mode default/], ['model', / \/ /], ['context', /\d+% \S+\/\S+/]]) {
+      const column = line.search(pattern);
+      assert.ok(column > 0, `${label} missing\n${screen()}`);
+      sgr(35, column + 2, row);
+      await until(`the ${label} hover colour`, () => paint() !== before);
+      sgr(35, 2, 2);
+      await until('the colour to go back', () => paint() === before);
+    }
   });
 
   it('scrolls the chat with the wheel', async () => {

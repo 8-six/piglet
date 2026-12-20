@@ -9,13 +9,13 @@ import (
 	"github.com/8-six/truffle/frontend/style"
 )
 
-func TestHelpRowStatusChipUsesChipToken(t *testing.T) {
+func TestStatusRowChipUsesChipToken(t *testing.T) {
 	palette := style.Palette{
 		style.Chip: "#a798d7", style.OnPrimary: "#1c1b22",
 		style.TextMuted: "#b9b7c4", style.TextSubtle: "#9693a3", style.Separator: "#56546a",
 	}
 
-	row := HelpRow(palette, 100, []string{"pruned 4.5k"}, Ready)
+	row := StatusRow(palette, 100, []string{"pruned 4.5k"})
 
 	plain := ansi.Strip(row)
 	if !strings.Contains(plain, " pruned 4.5k ") {

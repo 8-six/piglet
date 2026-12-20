@@ -1,9 +1,8 @@
 // Package editor paints Crush's prompt: glyphs, placeholders, a height that grows with the text, the cursor, attachment
-// chips and the help row under it.
+// chips and extension status chips.
 package editor
 
 import (
-	"cmp"
 	"regexp"
 	"slices"
 	"strconv"
@@ -573,7 +572,7 @@ func runeIndex(runes []rune, offset int) int {
 	return at
 }
 
-// State is what the agent is doing and whether the composer holds text, which changes the placeholder and the hints.
+// State is what the agent is doing and whether the composer holds text, which changes the placeholder.
 type State int
 
 // The states of the editor: Drafting adds text to the idle or working state, where ctrl+d does not quit.
@@ -583,68 +582,6 @@ const (
 	Drafting
 	WorkingDrafting
 )
-
-// hasText reports whether the composer holds text.
-func (s State) hasText() bool { return s == Drafting || s == WorkingDrafting }
-
-// working reports whether the agent is working.
-func (s State) working() bool { return s == Working || s == WorkingDrafting }
-
-// Hint is one key and what it does. Rank orders what is kept when the row is narrow: lower ranks stay longest.
-type Hint struct {
-	Key, Desc string
-	Rank      int
-}
-
-// Hints are the keys the help row lists, in the order it shows them; a narrow row keeps them by Rank.
-func Hints(state State) []Hint {
-	row := []Hint{
-		{"enter", "send", 0}, {"ctrl+j", "newline", 3}, {"ctrl+p", "commands", 2}, {"?", "keys", 1},
-	}
-	if state.hasText() {
-		row = append(row, Hint{"ctrl+c", "clear", 4})
-	}
-
-	if state == Ready {
-		row = append(row, Hint{"ctrl+d", "quit", 5})
-	}
-
-	if state.working() {
-		row = append([]Hint{{"esc", "cancel", 0}}, row...)
-	}
-
-	return row
-}
-
-// fitHints marks which hints fit in room cells next to the parts already shown, keeping lower ranks first and
-// dropping every lower-ranked hint once one does not fit.
-func fitHints(list []Hint, room int, shown int, sepWidth int) []bool {
-	order := make([]int, len(list))
-	for i := range order {
-		order[i] = i
-	}
-
-	slices.SortStableFunc(order, func(a, b int) int { return cmp.Compare(list[a].Rank, list[b].Rank) })
-
-	keep := make([]bool, len(list))
-	used := 0
-
-	for _, i := range order {
-		need := ansi.StringWidth(list[i].Key + " " + list[i].Desc)
-		if shown > 0 || used > 0 {
-			need += sepWidth
-		}
-
-		if used+need > room {
-			break
-		}
-
-		keep[i] = true
-		used += need
-	}
-
-	return keep
-}
 
 // Item is a status split into a bold key and a dim value.
 type Item struct{ Key, Value string }
@@ -679,13 +616,10 @@ func StatusItems(statuses []string) []Item {
 	return items
 }
 
-// HelpRow paints the row under the editor: fact status items as Chips joined by ` · `, then key hints from help.Model
-// joined by ` • `; only the hints that fit are shown.
-func HelpRow(palette style.Palette, width int, statuses []string, state State) string {
-	bullet := " " + palette.Fg(style.TextSubtle, style.Bullet) + " "
+// StatusRow paints extension status chips as long as they fit in width cells.
+func StatusRow(palette style.Palette, width int, statuses []string) string {
 	dot := hints.Separator(palette)
 	dotWidth := ansi.StringWidth(" " + style.DetailSeparator + " ")
-	bulletWidth := ansi.StringWidth(" " + style.Bullet + " ")
 
 	var statusParts []string
 
@@ -714,31 +648,7 @@ func HelpRow(palette style.Palette, width int, statuses []string, state State) s
 		used += need
 	}
 
-	statusText := strings.Join(statusParts, dot)
-	if len(statusParts) > 0 {
-		used += bulletWidth
-	}
-
-	all := Hints(state)
-	keep := fitHints(all, width-used, len(statusParts), bulletWidth)
-	list := make([]hints.Item, 0, len(all))
-
-	for i, hint := range all {
-		if keep[i] {
-			list = append(list, hints.Item{Key: hint.Key, Desc: hint.Desc})
-		}
-	}
-
-	hintText := hints.Render(palette, list)
-	if statusText == "" {
-		return hintText
-	}
-
-	if hintText == "" {
-		return statusText
-	}
-
-	return statusText + bullet + hintText
+	return strings.Join(statusParts, dot)
 }
 
 // imageIcon is the glyph of an image block, next to the text attachment's icon.

@@ -62,8 +62,7 @@ const openAgents = async () => {
 const agentsFile = () => join(dir, 'agents.json');
 const stored = () => JSON.parse(readFileSync(agentsFile(), 'utf8'));
 const ago = (ms) => Date.now() - ms;
-// foot is the box's bottom border, where the mode is.
-const foot = () => rows().findLast((row) => row.trimStart().startsWith('╰─')) ?? '';
+const foot = () => rows().findLast((row) => row.trimStart().startsWith('╰─ mode ')) ?? '';
 
 const live = (at, extra = 0) => ({
   updatedAt: 1,
@@ -97,7 +96,7 @@ const live = (at, extra = 0) => ({
 describe('agents (live file fixture)', () => {
   afterEach(stop);
 
-  it('counts the running subagent on the box and shows the mode under it', async () => {
+  it('shows the running subagent count and current mode on the bottom border', async () => {
     start(140, 50, { makeLive: live });
     await until('the count', () => screen().includes('▸ 1 subagent running'), 60_000);
     assert.ok(foot().includes('mode plan'), screen());
@@ -187,7 +186,8 @@ describe('agents (the extension)', () => {
     await until('the report', () => liveFiles().length === 1 && liveState().agents?.modes?.length >= 3, 60_000);
     const report = liveState().agents;
     assert.equal(report.mode, 'default');
-    assert.deepEqual(report.modes.map((mode) => mode.name).sort(), ['explore', 'general', 'investigate', 'orchestrate', 'plan', 'research', 'review']);
+    assert.deepEqual(report.modes.map((mode) => [mode.name, mode.role]).sort(),
+      [['default', 'all'], ['explore', 'all'], ['plan', 'all']]);
     assert.equal(report.maxConcurrent, 4);
     const tabs = liveState().settingsTabs ?? [];
     const permissions = tabs.find((tab) => tab.id === 'pig-agents-permissions');
@@ -212,7 +212,21 @@ describe('agents (the extension)', () => {
     tmux('send-keys', '-t', session, 'BTab');
     await until('plan', () => foot().includes('mode plan'), 30_000);
     tmux('send-keys', '-t', session, '-l', '\x1b[9;2u'); // shift+tab in the kitty form
-    await until('investigate', () => foot().includes('mode investigate'), 30_000);
+    await until('explore', () => foot().includes('mode explore'), 30_000);
     assert.ok(rows().some((row) => row.includes('│ draft')), `the draft is kept\n${screen()}`);
+  });
+
+  it('opens the mode picker from the bottom border and switches to the chosen primary mode', async () => {
+    start(140, 50);
+    await until('the mode report', () => liveFiles().length === 1 && liveState().agents?.modes?.length > 0, 60_000);
+    await until('the bottom border', () => foot().includes('mode default'));
+    click('mode default');
+    await until('the picker', has('Switch Mode'));
+    assert.match(screen(), /Default\s+✓/);
+    assert.ok(screen().includes('explore'), screen());
+    type('plan');
+    await until('the filtered plan choice', () => rows().some((row) => /→\s+plan/.test(row)));
+    key('Enter');
+    await until('the selected mode', () => foot().includes('mode plan') && !overlayOpen(), 30_000);
   });
 });

@@ -865,13 +865,35 @@ func (b *bucket) category(id string, factor float64) contextCategory {
 	items := slices.Clone(b.items)
 	slices.SortStableFunc(items, func(a, c item) int { return cmp.Compare(c.tokens, a.tokens) })
 
-	for _, it := range items[:min(len(items), previewItems)] {
-		cat.Preview = append(cat.Preview, contextItem{
-			Title: it.title, Tokens: scaled(it.tokens), Excerpt: excerpt(it.text), text: it.text,
-		})
+	cat.Preview = contextPreview(items, "", scaled)
+
+	for i := range cat.Children {
+		child := &cat.Children[i]
+		child.Preview = contextPreview(items, child.Label, scaled)
 	}
 
 	return cat
+}
+
+// contextPreview takes the biggest items overall or only those of one tool, from largest to smallest.
+func contextPreview(items []item, label string, scaled func(int) int) []contextItem {
+	var result []contextItem
+
+	for _, it := range items {
+		if label != "" && it.title != label {
+			continue
+		}
+
+		result = append(result, contextItem{
+			Title: it.title, Tokens: scaled(it.tokens), Excerpt: excerpt(it.text), text: it.text,
+		})
+
+		if len(result) == previewItems {
+			break
+		}
+	}
+
+	return result
 }
 
 // excerpt is the start of text, cut on a character boundary.
@@ -1018,8 +1040,9 @@ type contextCategory struct {
 }
 
 type contextChild struct {
-	Label  string `json:"label"`
-	Tokens int    `json:"tokens"`
+	Label   string        `json:"label"`
+	Tokens  int           `json:"tokens"`
+	Preview []contextItem `json:"preview,omitempty"`
 }
 
 // contextItem is one of a category's biggest items. text is its whole text, kept out of the file: storeItemTexts saves
@@ -1123,9 +1146,9 @@ func storeItemTexts(dir string, c *contextFile) error {
 
 	keep := map[string]bool{}
 
-	for ci := range c.Categories {
-		for ii := range c.Categories[ci].Preview {
-			item := &c.Categories[ci].Preview[ii]
+	store := func(preview []contextItem) error {
+		for i := range preview {
+			item := &preview[i]
 			if item.text == "" {
 				continue
 			}
@@ -1134,8 +1157,21 @@ func storeItemTexts(dir string, c *contextFile) error {
 			keep[name] = true
 			item.Path = filepath.Join(dir, name)
 
-			err = writeItem(item.Path, item.text)
-			if err != nil {
+			if err := writeItem(item.Path, item.text); err != nil {
+				return err
+			}
+		}
+
+		return nil
+	}
+
+	for _, cat := range c.Categories {
+		if err := store(cat.Preview); err != nil {
+			return err
+		}
+
+		for _, child := range cat.Children {
+			if err := store(child.Preview); err != nil {
 				return err
 			}
 		}

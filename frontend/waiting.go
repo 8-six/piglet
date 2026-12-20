@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/truffle/frontend/dialog"
+	"github.com/8-six/truffle/frontend/layout"
 	"github.com/8-six/truffle/frontend/style"
 )
 
@@ -89,23 +90,10 @@ func (s *session) waitingNow() bool {
 	return ok
 }
 
-// waitingBlock draws the question in the box: the composer's borders with the kind of call on the left of the top
-// border and the counts on its right, the mode and the model on the bottom border, the question's rows between them
-// over a blank row, and its keys moved to the row under the box. The block's list is where its choices are, for clicks.
+// waitingBlock draws the question with its title and keys on the top border.
 func (s *session) waitingBlock(w dialog.Waiting, width int) dialog.Block {
 	p := s.palette
 	foot := s.currentFooter()
-	title := s.boxTitle(foot)
-
-	counts := title.counts
-	if ansi.StringWidth(counts) > (width-6)/2 { //nolint:mnd // half the border, past the corners
-		counts = shortWorkTitle(s.live.view(), foot)
-	}
-
-	if counts != "" {
-		counts = p.Fg(style.TextMuted, "▸ "+counts)
-	}
-
 	edge := p.Fg(style.Separator, "│")
 	inner := max(0, width-waitingFrame) // the text column, inside "│ " and " │" as on the work pages
 	row := func(text string) string {
@@ -113,13 +101,13 @@ func (s *session) waitingBlock(w dialog.Waiting, width int) dialog.Block {
 	}
 
 	lines := make([]string, 0, len(w.Rows)+4) //nolint:mnd // the borders and the blank rows
-	lines = append(lines, boxBorder(p, width, "╭", "╮", p.Bold(style.Primary, w.Title), counts), row(""))
+	lines = append(lines, s.boxHeading(foot, width, p.Bold(style.Primary, w.Title)), row(""))
 
 	for _, text := range w.Rows {
 		lines = append(lines, row(text))
 	}
 
-	lines = append(lines, row(""), boxBorder(p, width, "╰", "╯", title.mode, title.model))
+	lines = append(lines, row(""), s.boxControls(foot, layout.Rect{W: width}, false))
 
 	block := dialog.Block{Lines: lines, Docked: true}
 

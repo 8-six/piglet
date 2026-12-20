@@ -1,13 +1,11 @@
-// Package layout places Truffle's panes: the chat, the box around the editor and the help row under it.
+// Package layout places the chat and the editor box at the bottom of the terminal.
 package layout
 
 const (
 	// EditorRows is the editor's default height: three text rows and the blank row below them.
 	EditorRows = 4
 
-	statusRows = 2
-	margins    = 2 // one cell on each side
-	chrome     = 3 // top margin, bottom margin and the help row
+	margins = 2 // one cell on each side
 )
 
 // Rect is a block of cells; X and Y count from the top-left corner of the terminal.
@@ -26,21 +24,15 @@ type Geometry struct {
 	Chat Rect
 	// Editor is the area under the chat that the box and the editor inside it share.
 	Editor Rect
-	// Status holds the blank row and the help row.
-	Status Rect
 }
 
-// Compute places the chat above an editor area editorRows tall, with the help row under it, in a terminal width by
-// height cells.
+// Compute places the chat above an editor area at the bottom of a terminal width by height cells.
 func Compute(width, height, editorRows int) Geometry {
 	width, height, editorRows = max(0, width), max(0, height), max(0, editorRows)
 
 	var geo Geometry
 
-	statusY := max(0, height-statusRows)
-	geo.Status = Rect{X: 0, Y: statusY, W: width, H: height - statusY}
-
-	body := Rect{X: 1, Y: 1, W: max(0, width-margins-1), H: max(0, height-chrome)}
+	body := Rect{X: 1, Y: 1, W: max(0, width-margins-1), H: max(0, height-1)}
 	editor := min(editorRows, body.H)
 	geo.Editor = Rect{X: body.X, Y: body.Bottom() - editor, W: body.W, H: editor}
 	geo.Chat = Rect{X: body.X, Y: body.Y, W: body.W, H: body.H - editor}

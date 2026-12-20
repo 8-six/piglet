@@ -13,6 +13,7 @@ import (
 	"github.com/8-six/truffle/frontend/dialog"
 	"github.com/8-six/truffle/frontend/keys"
 	"github.com/8-six/truffle/frontend/prune"
+	"github.com/8-six/truffle/frontend/quota"
 	"github.com/8-six/truffle/frontend/states"
 	"github.com/8-six/truffle/frontend/style"
 )
@@ -41,18 +42,21 @@ type View struct {
 	Grid   string      // "blocks", "compact" or "off"
 	Cursor int         // index into the visible items of the list
 	Prune  *prune.Data // the pig-prune report; the Pruning section shows when it has something
-	Now    time.Time   // the clock the cache's age is counted against
+	Quota  quota.View
+	Now    time.Time // the clock the cache's age is counted against
 
-	depth   dialog.Depth // the preview page is one level down, an item's reading page two
-	focus   int          // index into Data.Categories of the preview page
-	item    int          // index into the focused category's Preview of the item the keys are on
-	reading *reading     // the item's full text while its reading page shows
-	jump    bool         // the next Render scrolls the Pruning section to the top
+	depth       dialog.Depth // the preview page is one level down, an item's reading page two
+	focus       int          // index into Data.Categories of the preview page
+	child       string       // a tool name limits the preview to that sub-row
+	item        int          // index into the focused category's Preview of the item the keys are on
+	reading     *reading     // the item's full text while its reading page shows
+	jump        bool         // the next Render scrolls the Pruning section to the top
+	pruningOpen bool
 }
 
 // Open starts on the list page with the first item focused.
 func (v *View) Open() {
-	*v = View{Data: v.Data, Grid: v.Grid, Prune: v.Prune, Now: v.Now}
+	*v = View{Data: v.Data, Grid: v.Grid, Prune: v.Prune, Quota: v.Quota, Now: v.Now}
 	v.Restart()
 }
 
@@ -337,11 +341,31 @@ func (v *View) ClickItem(index int) bool {
 
 // preview is the focused category's items.
 func (v *View) preview() []Item {
+	return v.previewCategory().Preview
+}
+
+// previewCategory projects a tool's sub-row onto the same preview page used by its parent category.
+func (v *View) previewCategory() Category {
 	if v.focus < 0 || v.focus >= len(v.Data.Categories) {
-		return nil
+		return Category{}
 	}
 
-	return v.Data.Categories[v.focus].Preview
+	cat := v.Data.Categories[v.focus]
+
+	for _, child := range cat.Children {
+		if child.Label != v.child {
+			continue
+		}
+
+		items := child.Preview
+		if items == nil {
+			items = slices.DeleteFunc(slices.Clone(cat.Preview), func(it Item) bool { return it.Title != child.Label })
+		}
+
+		return Category{Label: child.Label, Tokens: child.Tokens, Preview: items}
+	}
+
+	return cat
 }
 
 func (v *View) focusedItem() (Item, bool) {
@@ -388,7 +412,7 @@ func (v *View) Choose(index int) {
 		v.Cursor = at
 	}
 
-	v.focus, v.item = index, 0
+	v.focus, v.item, v.child = index, 0, ""
 	v.Rewind()
 	v.depth.Push()
 }
@@ -533,8 +557,27 @@ func (v *View) previewOrBack() {
 }
 
 func (v *View) activate() {
-	if it, ok := v.current(); ok && it.row.Index >= 0 {
-		v.Choose(it.row.Index)
+	it, ok := v.current()
+	if !ok {
+		return
+	}
+
+	if it.pruning {
+		v.pruningOpen = !v.pruningOpen
+
+		return
+	}
+
+	if it.row.Index < 0 {
+		return
+	}
+
+	cursor := v.Cursor
+	v.Choose(it.row.Index)
+	v.Cursor = cursor
+
+	if it.child != nil {
+		v.child = it.child.Label
 	}
 }
 
@@ -568,7 +611,8 @@ func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 		layout.lines = states.Empty(palette, "No context data yet",
 			"The truffle-core extension writes it after the first turn.", text)
 
-		v.addPruning(palette, text, &layout)
+		v.addPruning(palette, text, hover, &layout)
+		v.addQuota(palette, text, &layout)
 
 		return layout
 	}
@@ -583,12 +627,13 @@ func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 	layout.tableFrom = len(layout.lines)
 
 	v.table(palette, text, hover, &layout)
+	v.addPruning(palette, text, hover, &layout)
 
 	v.Cursor = min(max(v.Cursor, 0), max(len(layout.itemLine)-1, 0))
 
-	layout.tableTo = len(layout.lines)
+	layout.tableTo = layout.tableFrom + len(layout.rowAt)
 
-	v.addPruning(palette, text, &layout)
+	v.addQuota(palette, text, &layout)
 
 	return layout
 }
@@ -619,7 +664,11 @@ func (v *View) headline(palette style.Palette, text int) string {
 // percentages are of the window or of the used tokens, as the w key toggles and the help row says.
 func (v *View) usageHeader(palette style.Palette, text int) string {
 	labels := fmt.Sprintf("%*s%*s", tokenWidth, "tokens", percentWidth, "%")
-	title := "Usage"
+	title := "Window usage"
+
+	if v.Basis == OfContent {
+		title = "Content usage"
+	}
 
 	room := text - ansi.StringWidth(title) - 1 - ansi.StringWidth(labels) - 1
 	if room < 1 {
@@ -639,11 +688,15 @@ var categoryShades = map[string]shade{ //nolint:gochecknoglobals // fixed colour
 	"system": {style.Primary, ""}, "instructions": {style.Secondary, ""}, "skills": {style.Info, ""},
 	"builtin": {style.Success, ""}, IDCustom: {style.Warning, ""}, "calls": {style.Success, style.Info},
 	"output": {style.Warning, style.Error}, "user": {style.FgBase, ""}, "assistant": {style.Primary, style.FgBase},
-	IDCompacted: {style.Info, style.FgBase}, IDBuffer: {style.FgSubtle, ""}, IDFree: {style.FgMostSubtle, ""},
+	IDCompacted: {style.Info, style.FgBase}, IDBuffer: {style.FgSubtle, ""},
 }
 
-// categoryCell is the one glyph in a category's colour, from theme tokens only.
+// categoryCell draws used space and the buffer as blocks over a quiet free-space track.
 func categoryCell(palette style.Palette, id string) string {
+	if id == IDFree {
+		return palette.Track(style.BarTrack)
+	}
+
 	text := style.Cell
 
 	sh, ok := categoryShades[id]
@@ -716,13 +769,13 @@ func (v *View) gridLines(palette style.Palette, text int) []string {
 func (v *View) cellCaption(palette style.Palette, cells int) string {
 	size := v.Data.CellTokens(cells)
 
-	return palette.Fg(style.FgMostSubtle, "One cell is about "+style.Short(size)+" tokens")
+	return palette.Fg(style.FgMostSubtle, "~"+style.Short(size)+" tokens per cell")
 }
 
 const (
 	previewExcerptLines = 6
 	previewIndent       = 2
-	childIndent         = 4 // under the parent's label, two cells in from it
+	childIndent         = 4 // two cells in from the parent's label
 )
 
 // previewLines is the preview page: the category's sub-rows, then its biggest items with the start of each.
@@ -733,7 +786,7 @@ func (v *View) previewLines(palette style.Palette, text, hover int) pageLayout {
 		return layout
 	}
 
-	cat := v.Data.Categories[v.focus]
+	cat := v.previewCategory()
 
 	layout.lines = append(layout.lines, dialog.SectionHeader(palette, cat.Label, text),
 		palette.Fg(style.FgSubtle, fmt.Sprintf("%s tokens (%s of the %s)", style.Short(cat.Tokens),
@@ -805,22 +858,50 @@ func wrapRunes(s string, width int) []string {
 }
 
 // ShowPruning scrolls the next Render to the Pruning section, which the Pruning command of ctrl+p asks for.
-func (v *View) ShowPruning() { v.jump = true }
+func (v *View) ShowPruning() { v.pruningOpen, v.jump = true, true }
 
 // addPruning ends the page with the Pruning section, after a blank line, and notes where it starts.
-func (v *View) addPruning(palette style.Palette, text int, layout *pageLayout) {
-	if v.Prune == nil {
+func (v *View) addPruning(palette style.Palette, text, hover int, layout *pageLayout) {
+	if v.Prune == nil || !v.Prune.Shown() {
 		return
 	}
 
-	lines := prune.Lines(palette, *v.Prune, v.Now, text)
-	if len(lines) == 0 {
-		return
+	if len(layout.lines) > 0 {
+		layout.lines = append(layout.lines, "")
+		if layout.tableFrom > 0 {
+			layout.rowAt = append(layout.rowAt, "")
+		}
 	}
 
-	layout.lines = append(layout.lines, "")
+	if layout.tableFrom == 0 {
+		layout.tableFrom = len(layout.lines)
+	}
+
+	glyph := style.DisclosureClosed
+	if v.pruningOpen {
+		glyph = style.DisclosureOpen
+	}
+
 	layout.pruneAt = len(layout.lines)
-	layout.lines = append(layout.lines, lines...)
+	at := len(layout.itemLine)
+	header := dialog.SectionHeader(palette, glyph+" Pruning", text)
+
+	layout.itemLine = append(layout.itemLine, len(layout.lines))
+	layout.rowAt = append(layout.rowAt, strconv.Itoa(at))
+	layout.lines = append(layout.lines, v.markLine(palette, header, v.markOf(at, hover)))
+	layout.tableTo = len(layout.lines)
+
+	if v.pruningOpen {
+		lines := prune.Lines(palette, *v.Prune, v.Now, text)
+		layout.lines = append(layout.lines, lines[1:]...)
+	}
+}
+
+func (v *View) addQuota(palette style.Palette, text int, layout *pageLayout) {
+	if lines := v.Quota.SummaryLines(palette, text); len(lines) > 0 {
+		layout.lines = append(layout.lines, "")
+		layout.lines = append(layout.lines, lines...)
+	}
 }
 
 // Data is the window split into categories. Free space is what the window keeps beyond Used and Buffer.
@@ -845,8 +926,9 @@ type Category struct {
 
 // Child is a sub-row, such as one tool of the tool output.
 type Child struct {
-	Label  string `json:"label"`
-	Tokens int    `json:"tokens"`
+	Label   string `json:"label"`
+	Tokens  int    `json:"tokens"`
+	Preview []Item `json:"preview,omitempty"`
 }
 
 // Item is one of the biggest things of a category: a message, a file, a tool output.
@@ -979,7 +1061,11 @@ func (d Data) Text(b Basis) string {
 	return out.String()
 }
 
-type entry struct{ row Row }
+type entry struct {
+	row     Row
+	child   *Child
+	pruning bool
+}
 
 func (v *View) items() []entry {
 	rows := v.Data.Rows()
@@ -987,6 +1073,14 @@ func (v *View) items() []entry {
 
 	for _, row := range rows {
 		items = append(items, entry{row: row})
+
+		for i := range row.Children {
+			items = append(items, entry{row: row, child: &row.Children[i]})
+		}
+	}
+
+	if v.Prune != nil && v.Prune.Shown() {
+		items = append(items, entry{pruning: true})
 	}
 
 	return items
@@ -1016,54 +1110,60 @@ func (v *View) itemLine(palette style.Palette, it entry, text int, mark rowMark)
 	return v.swatchLine(palette, it.row.ID, it.row.Label, it.row.Tokens, text, mark)
 }
 
-// swatchLine is a swatch, a space and a leader line for label in the remaining cells.
+// swatchLine is a focus gutter, a swatch and the label with figures aligned to the column headings.
 func (v *View) swatchLine(palette style.Palette, id, label string, tokens, text int, mark rowMark) string {
 	swatch := categoryCell(palette, id) + " "
-	rest := max(text-cellWidth-1, 1)
-	line := v.leader(palette, palette.Fg(style.FgBase, label), tokens, rest, style.FgSubtle)
+	rest := max(text-ansi.StringWidth(swatch), 1)
+	line := v.figures(palette, palette.Fg(style.FgBase, label), tokens, rest, style.FgSubtle)
 
+	return swatch + v.markLine(palette, line, mark)
+}
+
+func (v *View) markLine(palette style.Palette, line string, mark rowMark) string {
 	if mark == markFocus {
-		return swatch + palette.Fill(style.SelBg, style.SelFg, ansi.Strip(line))
+		return palette.Fill(style.SelBg, style.SelFg, ansi.Strip(line))
 	}
 
 	if mark == markHover {
-		return swatch + palette.FgHover(style.FgBase, ansi.Strip(line))
+		return palette.FgHover(style.FgBase, ansi.Strip(line))
 	}
 
-	return swatch + line
+	return line
 }
 
-func (v *View) childLine(palette style.Palette, child Child, text int) string {
+func (v *View) childLine(palette style.Palette, child Child, text int, mark rowMark) string {
 	left := strings.Repeat(" ", childIndent) + palette.Fg(style.FgMostSubtle, child.Label)
 
-	return v.leader(palette, left, child.Tokens, text, style.FgMostSubtle)
+	return v.markLine(palette, v.figures(palette, left, child.Tokens, text, style.FgMostSubtle), mark)
 }
 
-// leader pads left with dots up to the tokens and the percentage, right-aligned in text cells.
-func (v *View) leader(palette style.Palette, left string, tokens, text int, figures style.Token) string {
+// figures separates the label from the token and percentage columns with whitespace.
+func (v *View) figures(palette style.Palette, left string, tokens, text int, figures style.Token) string {
 	percent := style.Percent(v.Data.Percent(tokens, v.Basis))
 	right := palette.Fg(figures, fmt.Sprintf("%*s", tokenWidth, style.Short(tokens))) +
 		palette.Fg(style.FgMostSubtle, fmt.Sprintf("%*s", percentWidth, percent))
 
-	room := text - ansi.StringWidth(right)
-	left = ansi.Truncate(left, max(room-2, 0), style.Ellipsis) //nolint:mnd // a dot and a space at least
+	room := max(text-ansi.StringWidth(right), 0)
+	left = ansi.Truncate(left, max(room-1, 0), style.Ellipsis)
 
-	dots := max(room-ansi.StringWidth(left)-1, 1)
-
-	// left, a space and the dots fill room exactly, so every row ends in the column the headline's figure ends in.
-	return left + " " + palette.Fg(style.Separator, strings.Repeat(style.DetailSeparator, dots)) + right
+	return dialog.PadTo(left, room) + right
 }
 
 // table appends one line per visible item and per child of an open row, noting where each item's line is.
 func (v *View) table(palette style.Palette, text, hover int, layout *pageLayout) {
 	for i, it := range v.items() {
+		if it.pruning {
+			break
+		}
+
 		layout.itemLine = append(layout.itemLine, len(layout.lines))
-		layout.lines = append(layout.lines, v.itemLine(palette, it, text, v.markOf(i, hover)))
 		layout.rowAt = append(layout.rowAt, strconv.Itoa(i))
 
-		for _, child := range it.row.Children {
-			layout.lines = append(layout.lines, v.childLine(palette, child, text))
-			layout.rowAt = append(layout.rowAt, "")
+		mark := v.markOf(i, hover)
+		if it.child == nil {
+			layout.lines = append(layout.lines, v.itemLine(palette, it, text, mark))
+		} else {
+			layout.lines = append(layout.lines, v.childLine(palette, *it.child, text, mark))
 		}
 	}
 

@@ -121,6 +121,31 @@ func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog
 	return dialog.Block{Lines: lines, X: x, Y: y, List: v.hits(layout)}
 }
 
+// SummaryLines renders quota graphs and figures without focus targets for the Context overlay.
+func (v *View) SummaryLines(palette style.Palette, width int) []string {
+	if !v.Data.Usable() || len(v.sections()) == 0 {
+		return nil
+	}
+
+	title := "Quota"
+	if provider := Title(v.Data.Provider); provider != "" {
+		title += " " + style.DetailSeparator + " " + provider
+	}
+
+	lines := []string{dialog.SectionHeader(palette, title, width)}
+	labelWidth := v.labelWidth()
+
+	for _, section := range v.sections() {
+		lines = append(lines, palette.Fg(style.FgSubtle, sectionTitle(section)))
+
+		for _, row := range v.sectionRows(palette, section, width, labelWidth) {
+			lines = append(lines, "  "+row.text)
+		}
+	}
+
+	return lines
+}
+
 // titleInfo is the provider and plan right of the title.
 func (v *View) titleInfo(palette style.Palette) string {
 	name := Title(v.Data.Provider)

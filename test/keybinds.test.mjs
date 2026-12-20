@@ -44,7 +44,6 @@ describe('keybinds overlay', () => {
 
   it('opens on ? with an empty composer, lists categories as a key and description table, and closes on esc', async () => {
     await open();
-    assert.ok(screen().includes('? keys'), `help row lacks the hint\n${screen()}`);
     type('?');
     await until('the overlay', has('Keybinds'));
     const body = screen();
@@ -125,25 +124,15 @@ describe('commands overlay', () => {
     await sleep(600);
     assert.ok(!screen().includes('truffle-model') && !screen().includes('truffle-thinking'), screen());
   });
-  it('lists what ctrl+c and ctrl+d really do in the help row', async () => {
-    await open(200, 40);
-    assert.ok(!screen().includes('ctrl+c clear'), `ctrl+c clear shows with an empty composer\n${screen()}`);
-    assert.ok(screen().includes('ctrl+d quit'), `ctrl+d quit missing with an empty composer\n${screen()}`);
-    assert.ok(!screen().includes('ctrl+c quit'), screen());
-    type('draft');
-    await until('ctrl+d quit to leave while text is typed', () => !screen().includes('ctrl+d quit'));
-    assert.ok(screen().includes('ctrl+c clear'), screen());
-  });
-
-  it('keeps ctrl+p commands at 100 columns with a long model label', async () => {
+  it('keeps ctrl+p working at 100 columns with a long model label', async () => {
     const name = 'very-long-model-name-for-test';
     await open(100, 28, { updatedAt: 1, models: {
       current: 'test-faux/faux-1', thinking: '', levels: [],
       available: [{ provider: 'test-faux', id: 'faux-1', name }],
     } });
-    await until('the model on the box', () => screen().includes('test-faux/faux-1'), 30_000);
-    assert.ok(rows().some((row) => row.includes('ctrl+p commands')), `ctrl+p commands missing\n${screen()}`);
-    assert.ok(!screen().includes('ctrl+c clear'), `ctrl+c clear shows with an empty composer\n${screen()}`);
+    await until('the model on the box', () => screen().includes(name), 30_000);
+    key('C-p');
+    await until('the Commands overlay', has('Switch Model'));
   });
 
   it('opens the tabbed settings on the Truffle tab from ctrl+, and from the commands overlay, and closes on esc', async () => {

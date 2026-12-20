@@ -1,9 +1,10 @@
 package frontend
 
-// The box's chat column and its work card: the counts on the box's top border open a card that lists the subagents,
+// The box's chat column and its work card: the counts on the box's bottom border open a card that lists the subagents,
 // the background jobs and the to-dos in the composer's place, as OpenCode does.
 
 import (
+	"cmp"
 	"strconv"
 	"strings"
 
@@ -15,11 +16,12 @@ import (
 	"github.com/8-six/truffle/frontend/layout"
 	"github.com/8-six/truffle/frontend/livefile"
 	"github.com/8-six/truffle/frontend/modelpicker"
+	"github.com/8-six/truffle/frontend/states"
 	"github.com/8-six/truffle/frontend/style"
 )
 
 const (
-	kindWork   = "work" // the counts on the box's top border
+	kindWork   = "work" // the counts on the box's bottom border
 	workTarget = "card"
 )
 
@@ -41,81 +43,75 @@ func (s *session) sides(top, bottom int, r layout.Rect, put func(layout.Rect, []
 	}
 }
 
-// boxModel is "faux/faux-1 · high · 7% 9.7k/128k" for the box's bottom border: the model and the thinking level open
-// their pickers, the context its overlay.
-func (s *session) boxModel(foot fe.Footer) string {
+// boxModel paints the model, reasoning effort and context controls on the bottom border.
+func (s *session) boxModel(foot fe.Footer) []boxChip {
 	p := s.palette
-	sep := p.Fg(style.FgMoreSubtle, " · ")
-	model := s.helpModel(foot.Model)
 
-	if foot.Model == "" || foot.Model == modelUnknown {
-		model = ""
-	}
+	var parts []boxChip
 
-	parts := []string{}
+	if foot.Model != "" && foot.Model != modelUnknown {
+		provider, model := s.boxModelNames(foot)
+		label := model
 
-	switch provider, id, found := strings.Cut(s.modelSpec(foot), "/"); {
-	case model == "":
-	case found: // "provider/model", so the box says where the model comes from
-		parts = append(parts, s.hot.Paint(p, modelpicker.PickModel, style.TextMuted, provider+"/")+
-			s.hot.Paint(p, modelpicker.PickModel, style.Text, id))
-	default:
-		parts = append(parts, s.hot.Paint(p, modelpicker.PickModel, style.Text, model))
-	}
+		if provider != "" {
+			label = provider + " / " + model
+		}
 
-	if thinking := helpThinkingLabel(foot.ThinkingLevel); thinking != "" && model != "" {
-		parts = append(parts, s.hot.Paint(p, modelpicker.PickThinking, style.TextMuted, thinking))
+		parts = append(parts, boxChip{
+			id:   modelpicker.PickModel,
+			text: s.hot.Paint(p, modelpicker.PickModel, style.TextMuted, label),
+		})
+
+		if thinking := helpThinkingLabel(foot.ThinkingLevel); thinking != "" {
+			parts = append(parts, boxChip{
+				id: modelpicker.PickThinking, gap: boxChipSep,
+				text: s.hot.Paint(p, modelpicker.PickThinking, style.TextMuted, thinking),
+			})
+		}
 	}
 
 	if m := livefile.Meter(p, foot, s.live.view(), 0, false); m != "" {
-		parts = append(parts, m)
+		id := hotID(kindContext, contextTarget)
+		if s.hot.Hovered(id) {
+			m = p.FgHover(style.TextMuted, ansi.Strip(m))
+		}
+
+		chip := boxChip{id: id, text: m}
+		if len(parts) > 0 {
+			chip.gap = boxChipSep
+		}
+
+		parts = append(parts, chip)
 	}
 
-	return strings.Join(parts, sep)
+	return parts
 }
 
-// modelSpec is the selected model as "provider/model", the way the model picker spells it: the list's current model
-// when it is this one, else the footer's provider and id, else the bare id.
-func (s *session) modelSpec(foot fe.Footer) string {
-	if current := s.chooseList().Current; strings.HasSuffix(current, "/"+foot.Model) {
-		return current
+// boxModelNames resolves display names by qualified ID so a stale report cannot name another provider's model.
+func (s *session) boxModelNames(foot fe.Footer) (provider, model string) {
+	list := s.chooseList()
+	provider, model = foot.Provider, foot.Model
+
+	if provider == "" {
+		spec := model
+		if strings.HasSuffix(list.Current, "/"+model) {
+			spec = list.Current
+		}
+
+		if p, id, ok := strings.Cut(spec, "/"); ok {
+			provider, model = p, id
+		}
+	} else {
+		model = strings.TrimPrefix(model, provider+"/")
 	}
 
-	if foot.Provider != "" {
-		return foot.Provider + "/" + foot.Model
-	}
-
-	return foot.Model
-}
-
-// hotBoxModel registers the parts of boxModel's text, which ends three cells before the right edge of e on row y.
-func (s *session) hotBoxModel(foot fe.Footer, text string, e layout.Rect, y int) {
-	plain := ansi.Strip(text)
-	start := e.X + e.W - 3 - ansi.StringWidth(plain) //nolint:mnd // " ─╯" after the text
-
-	parts := strings.Split(plain, " · ")
-	model := s.helpModel(foot.Model)
-	ids := []string{}
-
-	if foot.Model != "" && foot.Model != modelUnknown && model != "" {
-		ids = append(ids, modelpicker.PickModel)
-
-		if helpThinkingLabel(foot.ThinkingLevel) != "" {
-			ids = append(ids, modelpicker.PickThinking)
+	for _, m := range list.Available {
+		if m.Provider == provider && m.ID == model {
+			return cmp.Or(m.ProviderName, provider), m.Title()
 		}
 	}
 
-	ids = append(ids, hotID(kindContext, contextTarget))
-
-	for i, part := range parts {
-		if i >= len(ids) {
-			break
-		}
-
-		w := ansi.StringWidth(part)
-		s.hot.Add(hotTarget{ID: ids[i], Row: y, From: start, To: start + w})
-		start += w + 3 //nolint:mnd // " · "
-	}
+	return provider, model
 }
 
 // todoDone is "1 of 4".
@@ -146,31 +142,52 @@ func bgCommands(foot fe.Footer) []string {
 	return strings.Split(list, ", ")
 }
 
-// boxHelpRow is the row under the box: the branch and folder on the left, the keys on the right.
-func (s *session) boxHelpRow(foot fe.Footer, area layout.Rect, statuses []string) string {
-	e := s.vgeo.area
-	lead := max(0, e.X+2-area.X)
-	width := max(0, min(area.W, e.Right()-2-area.X)-lead)
-	where := livefile.Where(s.palette, foot, s.live.view(), width*2/5) //nolint:mnd // two fifths of the row
-	room := max(0, width-ansi.StringWidth(where)-2)                    //nolint:mnd // a gap
-	hints := editor.HelpRow(s.palette, room, statuses, s.editorState())
+// boxHeading puts the location on the top border, beside any docked title, notice or contextual actions.
+func (s *session) boxHeading(foot fe.Footer, width int, title string) string {
+	room := max(0, width-boxLabelRoom)
+	detailRoom := room - room/2 //nolint:mnd // reserve at least half for the location
+	right := ansi.Truncate(s.boxDetail(foot, detailRoom), detailRoom, style.Ellipsis)
+	room -= ansi.StringWidth(right)
 
-	switch {
-	case s.floatingOpen(): // the dialog has its own key row; one row of keys at a time
-		hints = ""
-	case s.workOpen:
-		hints = s.workHintRow(room)
-	case len(s.waitHints) > 0:
-		hints = s.fitHints(s.waitHints, room, "choose", "select")
-	case s.dockHints != "":
-		hints = s.dockHints
-	default:
+	left := title
+
+	if title != "" {
+		left += boxChipSep
 	}
 
-	return strings.Repeat(" ", lead) + livefile.Pad(where, hints, width)
+	where := livefile.Where(s.palette, foot, s.live.view(), max(0, room-ansi.StringWidth(left)))
+	if where != "" {
+		left += where
+	} else {
+		left = title
+	}
+
+	left = ansi.Truncate(left, room, style.Ellipsis)
+
+	return boxBorder(s.palette, width, style.RoundTopLeft, style.RoundTopRight, left, right)
 }
 
-// liftHints takes a docked component's key row off its bottom, so the row under the box shows the keys: the last row
+// boxDetail gives notices and actions for the open page room before extension statuses.
+func (s *session) boxDetail(foot fe.Footer, room int) string {
+	switch {
+	case s.mouse.toast != "":
+		return states.Toast(s.palette, s.mouse.toast, toastKind(s.mouse.toastLevel), room)
+	case s.floatingOpen(): // the dialog has its own key row; one row of keys at a time
+		return ""
+	case len(s.waitHints) > 0:
+		return s.fitHints(s.waitHints, room, "choose", "select")
+	case s.dockHints != "":
+		return s.dockHints
+	case s.workOpen:
+		return s.workHintRow(room)
+	case s.live.cfg.ShowStatuses():
+		return editor.StatusRow(s.palette, room, mixStatuses(foot.ExtensionStatuses))
+	default:
+		return ""
+	}
+}
+
+// liftHints takes a docked component's key row off its bottom, so the top border shows the keys: the last row
 // when it reads as hints ("move • choose") under a blank row. It returns the lines unchanged otherwise.
 func liftHints(lines []string) (body []string, hints string) {
 	n := len(lines)
@@ -189,7 +206,7 @@ func liftHints(lines []string) (body []string, hints string) {
 	return lines[:n-2], ansi.Truncate(text, ansi.StringWidth(strings.TrimSpace(last)), "")
 }
 
-// boxDocked is a docked component as the box layout draws it: its key row moves under the box.
+// boxDocked is a docked component as the box layout draws it: its keys move to the top border.
 func (s *session) boxDocked(o fe.Overlay) fe.Overlay {
 	o.Lines, s.dockHints = liftHints(o.Lines)
 
@@ -229,9 +246,7 @@ func boxDockGap() int {
 	return 1
 }
 
-// boxDockLines draws a docked component in the box: the same borders as the composer's, the component's title on the
-// left of the top border and the counts on its right, the mode and the model on the bottom border, and a blank row
-// above the bottom border. Source maps body rows to the component's rows, as dialog.Docked's does.
+// boxDockLines frames a docked component with its title on top and a blank row above the bottom border.
 func (s *session) boxDockLines(o fe.Overlay, width int) dialog.Block {
 	block := dialog.Docked(s.palette, o, width)
 	if len(block.Lines) < 2 { //nolint:mnd // a top and a bottom border at least
@@ -240,20 +255,10 @@ func (s *session) boxDockLines(o fe.Overlay, width int) dialog.Block {
 
 	p := s.palette
 	foot := s.currentFooter()
-	title := s.boxTitle(foot)
 
 	left := ""
 	if t, ok := dialog.LiftedTitle(o.Lines); ok {
 		left = p.Bold(style.Primary, t)
-	}
-
-	counts := title.counts
-	if ansi.StringWidth(counts) > (width-6)/2 { //nolint:mnd // half the border, past the corners
-		counts = shortWorkTitle(s.live.view(), foot)
-	}
-
-	if counts != "" {
-		counts = p.Fg(style.TextMuted, "▸ "+counts)
 	}
 
 	body := block.Lines[1 : len(block.Lines)-1]
@@ -263,10 +268,10 @@ func (s *session) boxDockLines(o fe.Overlay, width int) dialog.Block {
 
 	edge := p.Fg(style.Separator, "│")
 	lines := make([]string, 0, len(body)+3) //nolint:mnd // the borders and the blank row
-	lines = append(lines, boxBorder(p, width, "╭", "╮", left, counts))
+	lines = append(lines, s.boxHeading(foot, width, left))
 	lines = append(lines, body...)
 	lines = append(lines, edge+strings.Repeat(" ", max(0, width-2))+edge) //nolint:mnd // the two sides
-	lines = append(lines, boxBorder(p, width, "╰", "╯", title.mode, title.model))
+	lines = append(lines, s.boxControls(foot, layout.Rect{W: width}, false))
 	block.Lines = lines
 
 	return block

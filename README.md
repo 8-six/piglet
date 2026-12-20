@@ -2,8 +2,9 @@
 
 [PiG](https://github.com/Pi-in-Go/PiG) with one chat column and the composer in a box, in Pi's theme: tool cards with a
 rail on the left, the agent's messages on a surface, the running subagents, background jobs and to-dos counted on the
-box's top border, the mode and the model on its bottom border, and dialogs, a question dialog and context screens that
-share one frame. It is a Piglet: the frontend in `frontend/` plus the Packages in `components/`, built into one binary.
+box's bottom border alongside the mode and model, and the path followed by Git info on the top border. Dialogs and
+context screens share one frame style. It is a Piglet: the frontend in `frontend/` plus the Packages in `components/`,
+built into one binary.
 
 ## Layout
 
@@ -67,32 +68,27 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
   every key and mouse gesture from one table, as an accent-coloured key column and a description column under category
   headers (Overlays, Editing, Chat, Dialogs, Mouse, Session), scrolled with the same keys and wheel as the other
   overlays. A `?` typed after other text types a question mark. A legacy `ctrl+/` is byte `0x1f`, which PiG reads as
-  undo (`ctrl+-`), so only the kitty form opens it. The help row lists `? keys` and drops its hints by rank, lowest
-  first, when narrow: `ctrl+d quit`, `ctrl+c clear`, `ctrl+j newline`, `ctrl+p commands` and `? keys`, keeping
-  `enter send` (and `esc cancel` while working) longest; `ctrl+c clear` shows only while the composer has text and
-  `ctrl+d quit` only while it is empty and idle.
-- A click on the counts on the box's top border opens the page of what was clicked: the subagents, the background jobs
-  or the to-dos, each on its own page in the composer's place, as in Claude Code. `esc` goes back to the composer.
+  undo (`ctrl+-`), so only the kitty form opens it.
+- A click on the counts on the box's bottom border opens the page of what was clicked: the subagents, the background
+  jobs or the to-dos, each on its own page in the composer's place, as in Claude Code. `esc` goes back to the composer.
 - The slash autocomplete list opens above the editor, over the bottom of the chat, at most eight rows tall.
 - A click on a tool card header expands its output; `space` does it for the clicked card while the editor is empty.
 - Extra shortcuts, which need the kitty keyboard protocol (a terminal without it has the slash commands): `ctrl+,` opens
-  the tabbed settings dialog on its Truffle tab and `ctrl+shift+j` the frontend's session list (not `/resume`). They are
-  not listed in the help row. PiG's own overlays (its settings, tree, thinking and model selectors) cannot be opened by
-  an extension, and `Env.Send` leaves such an overlay without input, so they have no extra key; `ctrl+l` opens the model
-  selector. `ctrl+k` stays with PiG and deletes to the end of the line; a legacy `ctrl+h` is PiG's backspace, and the
-  kitty form of `ctrl+h` has no binding.
+  the tabbed settings dialog on its Truffle tab and `ctrl+shift+j` the frontend's session list (not `/resume`). PiG's
+  own overlays (its settings, tree, thinking and model selectors) cannot be opened by an extension, and `Env.Send`
+  leaves such an overlay without input, so they have no extra key; `ctrl+l` opens the model selector. `ctrl+k` stays
+  with PiG and deletes to the end of the line; a legacy `ctrl+h` is PiG's backspace, and the kitty form of `ctrl+h` has
+  no binding.
 - A click on the context figures on the box's bottom border (or `ctrl+shift+c` with the kitty keyboard protocol) opens
-  the Context overlay, titled `Context`: a Usage line with the model and `127.1k/272k (47%)` (or `~` before it when PiG
-  gave no count), then, unless `contextGrid` is `off`, a grid of `█` cells for the window (one glyph per cell, one theme
-  colour per category, the auto-compact buffer and free space in the two greys; one cell is about window/cells tokens)
-  and a Map of coloured `█` swatches naming each category, Free space included, with the size of one cell. The fixed
-  list below has dotted leaders, tokens and percentages: System Prompt, Instruction files, Skills, Built-in tools,
-  Extension tools, Tool calls, Tool output (with a sub-row per tool), User messages, Assistant messages, Compacted data
-  and Auto-compact buffer. `up`/`down` moves the selected row; `enter`, `p` or a click opens the preview page of the
-  biggest items of a category (file paths, skills, messages, tool outputs, with sizes and the start of each), and
-  `enter` or a click on an item opens its full text in a reading page; `esc` or `backspace` goes back one page. `w`
-  switches percentages between window and content; `c` copies the table as text; `z` zooms the grid to six rows and
-  hides the map and legend; `r` asks the extension for fresh figures; the wheel scrolls. Figures are estimates (4
+  the Context overlay. It shows tokens used, the window size and the percentage, with `~` before an estimated count.
+  Unless `contextGrid` is `off`, it shows a grid with coloured blocks for usage and the auto-compact buffer, and a faint
+  track for free space. The table below labels the colours and aligns tokens and percentages in columns: System Prompt,
+  Instruction files, Skills, Built-in tools, Extension tools, Tool calls, Tool output (with a sub-row per tool), User
+  messages, Assistant messages, Compacted data and Auto-compact buffer. `up`/`down` moves the selected row; `enter`, `p`
+  or a click opens the preview page of the biggest items of a category (file paths, skills, messages, tool outputs, with
+  sizes and the start of each), and `enter` or a click on an item opens its full text in a reading page; `esc` or
+  `backspace` goes back one page. `w` switches percentages between window and content; `c` copies the table as text; `z`
+  zooms the grid to six rows; `r` asks the extension for fresh figures; the wheel scrolls. Figures are estimates (4
   characters per token) scaled to PiG's own total when it has one.
 - Slash commands from the extensions: `/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, `/quota`, `/agents`,
   `/todo`, `/pruned`, `/prune` (`now`, `on`, `off`, `reload`, `set`, `hand`, `restore`, `status` or `stats`),
@@ -108,9 +104,9 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
   the input of a number or text, and `ctrl+r` resets a row; changed rows show `*` and each change is written to that
   tab's file at once (`settings.json` for the Truffle tab). On PiG's rows `enter` opens a submenu or changes the value.
 - `shift+tab` (or `alt+a`) switches the main session to the next agent mode: default, `plan`, `investigate`,
-  `orchestrate`, as in Claude Code; the thinking level stays on the box's bottom border and in `/thinking`. `ctrl+b`
-  moves a subagent the session waits on to the background (and moves the cursor left when none runs), and `ctrl+shift+b`
-  a running bash command.
+  `orchestrate`, as in Claude Code. Click the current mode on the bottom border to pick a mode directly. `ctrl+b` moves
+  a subagent the session waits on to the background (and moves the cursor left when none runs), and `ctrl+shift+b` a
+  running bash command.
 - In the composer `shift+arrows`, `shift+home`/`end` and `ctrl+shift+arrows` select; typing replaces the selection,
   `ctrl+c` copies and `ctrl+x` cuts it.
 - The question dialog (`ask`) takes `up` and `down` to move, `enter` to choose, `tab` for the next question, `esc` to
@@ -120,11 +116,11 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
 
 Mouse capture is on. Wheel scrolls the pane under the pointer. Drag selects text in the chat and dialogs; a double click
 selects a word, a triple click a line. Releasing the button copies the selection (OSC 52, and `wl-copy` or `xclip` when
-present) and shows `✓ Copied to clipboard` over the help row; one notice shows at a time and a new one replaces it. Tool
-cards and dialog rows change colour under the pointer, and a click on a card toggles it. A click on an image block in
-the composer selects it. A click on the model or the thinking level on the box's bottom border opens an overlay to
-switch the model or the reasoning effort (filter, `up`/`down`, `enter`, `esc`, clicks and the wheel); the choice is sent
-as PiG's own `/model provider/id` or `/thinking level`, so it applies only while the composer takes input.
+present). Tool cards and dialog rows change colour under the pointer, and a click on a card toggles it. A click on an
+image block in the composer selects it. A click on the model or the thinking level on the box's bottom border opens an
+overlay to switch the model or the reasoning effort (filter, `up`/`down`, `enter`, `esc`, clicks and the wheel); the
+choice is sent as PiG's own `/model provider/id` or `/thinking level`, so it applies only while the composer takes
+input.
 
 ## Settings and live file
 
@@ -137,10 +133,9 @@ value is the default, which is how truffle looked before the file existed.
 
 - `toolLines`: rows of a tool card shown before it collapses. Default 10; the picker steps 5, 10, 15, 20, 30.
 - `thinkingLines`: rows of a thinking box shown before it collapses. Default 10; same steps.
-- `gitMarks`: the git status after the branch in the help row. Default `true`.
-- `helpStatus`: extension statuses (plan usage) in the help row. Default `true`.
-- `toastSeconds`: how long a notice such as `✓ Copied to clipboard` stays over the help row. Default 3; steps 2, 3, 5,
-  10, 30.
+- `gitMarks`: the Git status after the branch on the top border. Default `true`.
+- `helpStatus`: extension statuses (plan usage) on the top border. Default `true`.
+- `toastSeconds`: seconds a notice stays on the top border. Default 3; steps 2, 3, 5, 10, 30.
 - `gitSeconds`: how often the `truffle-core` extension looks at the working tree. Default 3; steps 1, 3, 5, 10, 30.
 - `workingAnimation`: the indicator under the last chat message while PiG works. One of `shimmer` (default), `waves`,
   `dna`, `cylon`, `snake`, `dots`, `pulse` or `none`; the picker steps through them. It runs only while PiG works.

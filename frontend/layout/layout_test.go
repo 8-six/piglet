@@ -2,7 +2,7 @@ package layout
 
 import "testing"
 
-// TestComputeStacksThePanes checks that the chat sits above the editor area and the help row under both.
+// TestComputeStacksThePanes checks that the chat sits above the editor and the editor ends on the last row.
 func TestComputeStacksThePanes(t *testing.T) {
 	geo := Compute(120, 40, EditorRows)
 
@@ -10,8 +10,8 @@ func TestComputeStacksThePanes(t *testing.T) {
 		t.Fatalf("chat ends at %d, editor starts at %d", geo.Chat.Bottom(), geo.Editor.Y)
 	}
 
-	if geo.Editor.H != EditorRows || geo.Editor.Bottom() > geo.Status.Y {
-		t.Fatalf("editor %+v overlaps the status %+v", geo.Editor, geo.Status)
+	if geo.Editor.H != EditorRows || geo.Editor.Bottom() != 40 {
+		t.Fatalf("editor %+v does not reach the terminal bottom", geo.Editor)
 	}
 
 	if geo.Chat.W != geo.Editor.W || geo.Chat.W != 120-3 {
@@ -23,7 +23,7 @@ func TestComputeStacksThePanes(t *testing.T) {
 func TestComputeNeverGoesNegative(t *testing.T) {
 	geo := Compute(2, 1, EditorRows)
 
-	for _, r := range []Rect{geo.Chat, geo.Editor, geo.Status} {
+	for _, r := range []Rect{geo.Chat, geo.Editor} {
 		if r.W < 0 || r.H < 0 {
 			t.Fatalf("negative rect %+v in %+v", r, geo)
 		}

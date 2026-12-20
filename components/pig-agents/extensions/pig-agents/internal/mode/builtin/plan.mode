@@ -1,7 +1,7 @@
 ---
 name: plan
 description: Plans without changing files. Edits are denied and shell commands need approval.
-mode: primary
+mode: all
 
 permission:
   "@(edit|write|multiedit|apply_patch)": deny

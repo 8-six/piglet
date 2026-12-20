@@ -44,7 +44,7 @@ describe('layout', () => {
   };
 
   it('frames the composer in a box across the chat column at 140x40, with no sidebar', async () => {
-    await until('the box', () => box().line.includes('mode default') && box().line.includes('test-faux/faux-1'));
+    await until('the box', () => box().line.includes('mode default') && /\bfaux\b/i.test(box().line));
     const { top, bottom, width } = box();
     assert.ok(top >= 0 && bottom - top >= 4, `the box is not around the editor\n${screen()}`);
     assert.ok(width >= 136, `the box is ${width} cells wide at 140 columns\n${screen()}`);

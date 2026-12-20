@@ -35,9 +35,9 @@ type Settings struct {
 	ThinkingLines int `json:"thinkingLines,omitempty"`
 	// GitMarks shows the git status after the branch.
 	GitMarks *bool `json:"gitMarks,omitempty"`
-	// HelpStatus shows extension statuses, such as plan usage, in the help row.
+	// HelpStatus shows extension statuses, such as plan usage, on the top border.
 	HelpStatus *bool `json:"helpStatus,omitempty"`
-	// ToastSeconds is how long a notice stays over the help row.
+	// ToastSeconds is how long a notice stays on the top border.
 	ToastSeconds int `json:"toastSeconds,omitempty"`
 	// GitSeconds is how often truffle-core looks at the working tree; only the extension reads it.
 	GitSeconds int `json:"gitSeconds,omitempty"`
@@ -911,7 +911,7 @@ func Specs() []Spec {
 //nolint:gochecknoglobals // descriptions for the settings table
 var specHelp = map[string]string{
 	"toolLines": "Maximum visible lines in a tool card.", "thinkingLines": "Maximum visible lines in the thinking box.",
-	"gitMarks": "Show Git status marks after the branch.", "helpStatus": "Show status indicators in the help row.",
+	"gitMarks": "Show Git status marks after the branch.", "helpStatus": "Show extension statuses on the top border.",
 	"toastSeconds":     "Time notices stay visible, in seconds.",
 	"gitSeconds":       "Interval between Git status refreshes, in seconds.",
 	"workingAnimation": "Choose the animation shown while working.",
@@ -944,7 +944,7 @@ func baseSpecs() []Spec {
 		numberSpec("thinkingLines", "Thinking box lines", " lines", DefaultThinkingLines, maxLines, lineSteps,
 			func(s Settings) int { return s.ThinkingRows() }, func(s *Settings, n int) { s.ThinkingLines = n }),
 		boolSpec("gitMarks", "Git status marks", Settings.ShowGit, func(s *Settings, v *bool) { s.GitMarks = v }),
-		boolSpec("helpStatus", "Statuses in the help row", Settings.ShowStatuses,
+		boolSpec("helpStatus", "Extension statuses", Settings.ShowStatuses,
 			func(s *Settings, v *bool) { s.HelpStatus = v }),
 		numberSpec("toastSeconds", "Notice seconds", "s", DefaultToastSeconds, maxSeconds, []int{2, 3, 5, 10, 30},
 			func(s Settings) int { return int(s.ToastLife().Seconds()) }, func(s *Settings, n int) { s.ToastSeconds = n }),
@@ -1107,7 +1107,7 @@ func (s Settings) ThinkingRows() int { return rows(s.ThinkingLines, DefaultThink
 // ShowGit reports whether git marks show.
 func (s Settings) ShowGit() bool { return s.GitMarks == nil || *s.GitMarks }
 
-// ShowStatuses reports whether extension statuses show in the help row.
+// ShowStatuses reports whether extension statuses show on the top border.
 func (s Settings) ShowStatuses() bool { return s.HelpStatus == nil || *s.HelpStatus }
 
 // Animation is the working indicator's preset, never empty.

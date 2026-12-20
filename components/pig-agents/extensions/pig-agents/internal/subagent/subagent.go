@@ -153,7 +153,7 @@ func NewManager(
 
 // defaultMode runs when the call names no subagent_type.
 const (
-	defaultMode       = "general"
+	defaultMode       = "default"
 	notificationLimit = 40000
 	summaryWords      = 6
 )
@@ -1485,7 +1485,7 @@ func AgentSchema(worktrees bool) map[string]any { //nolint:revive // the flag re
 		schemaMessage:       prop("string", "Message to send when steering."),
 		"prompt":            prop("string", "The complete task for the subagent."),
 		schemaDescription:   prop("string", "A 3-6 word summary shown to the user."),
-		"subagent_type":     prop("string", "Mode to use; general when omitted."),
+		"subagent_type":     prop("string", "Mode to use; default when omitted."),
 		"model":             prop("string", "Model override, provider/id. Omit to use the mode's or this session's model."),
 		"run_in_background": prop("boolean", "false waits for the result instead of returning at once."),
 		"resume":            prop("string", "ID of a finished subagent to continue with this prompt, keeping its context."),

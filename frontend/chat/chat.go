@@ -217,7 +217,7 @@ func (c *Chat) Started() bool {
 	return slices.ContainsFunc(c.entries, func(e entry) bool {
 		switch n := e.node.(type) {
 		case fe.Lines:
-			return c.startupOver && !c.banners[e.id] && !blankLines(n)
+			return c.startupOver && !c.banners[e.id] && !blankLines(n) && !resourceListing(n)
 		case fe.Toast:
 			return false
 		default:
@@ -235,9 +235,26 @@ func (c *Chat) hidden(e entry, drawing bool) bool {
 
 	switch n := e.node.(type) {
 	case fe.Lines:
-		return !c.startupOver || c.banners[e.id] || (blankLines(n) && !drawing)
+		return !c.startupOver || c.banners[e.id] || resourceListing(n) || (blankLines(n) && !drawing)
 	case fe.Toast:
 		return !c.Started() || c.banners[e.id]
+	default:
+		return false
+	}
+}
+
+// resourceListing identifies PiG's resource sections, which may mount after the input loop starts.
+func resourceListing(n fe.Lines) bool {
+	const needed = 2 // a header and at least one indented line
+
+	if len(n.Lines) < needed {
+		return false
+	}
+
+	switch strings.TrimSpace(ansi.Strip(n.Lines[0])) {
+	case "[Context]", "[Skills]", "[Prompts]", "[Extensions]", "[Skill warnings]", "[Prompt conflicts]",
+		"[Extension issues]", "[Theme conflicts]":
+		return strings.HasPrefix(ansi.Strip(n.Lines[1]), "  ")
 	default:
 		return false
 	}

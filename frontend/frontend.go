@@ -41,7 +41,6 @@ import (
 	"github.com/8-six/truffle/frontend/report"
 	"github.com/8-six/truffle/frontend/sessions"
 	"github.com/8-six/truffle/frontend/settings"
-	"github.com/8-six/truffle/frontend/states"
 	"github.com/8-six/truffle/frontend/style"
 	"github.com/8-six/truffle/frontend/truncate"
 	"github.com/8-six/truffle/frontend/working"
@@ -123,8 +122,8 @@ type session struct {
 	workDetail        bool                 // the work page shows the details of the item under the cursor
 	lastAsk           dialog.Ask           // the call the last permission prompt asked about, for the reason after it
 	jobSeen           map[string]time.Time // when each running background job was first seen
-	dockHints         string               // the box layout's docked component's key row, shown under the box
-	waitHints         []dialog.Hint        // the keys of the question in the composer's place, fitted under the box
+	dockHints         string               // the keys of a docked component, shown on the top border
+	waitHints         []dialog.Hint        // the question's keys, fitted to the top border
 	animating         bool                 // the frame ticker runs
 	animDone          chan struct{}        // closed on Close to end the ticker
 }
@@ -367,15 +366,20 @@ func (s *session) workingRow() string {
 	return working.Frame(s.palette, s.live.cfg.Animation(), label, s.tick)
 }
 
-// syncAnimation starts the frame ticker while PiG works with an animated preset.
+// syncAnimation starts the frame ticker for the working indicator or model picker.
 func (s *session) syncAnimation() {
-	if s.animating || s.closed || !isWorking(s.dock) || !working.Animated(s.live.cfg.Animation()) {
+	if s.animating || s.closed || !s.needsAnimation() {
 		return
 	}
 
 	s.animating = true
 
 	go s.runAnimation()
+}
+
+func (s *session) needsAnimation() bool {
+	return !s.suspended && (s.choose.open && s.choose.kind == modelpicker.PickModel ||
+		isWorking(s.dock) && working.Animated(s.live.cfg.Animation()))
 }
 
 func (s *session) runAnimation() {
@@ -389,7 +393,7 @@ func (s *session) runAnimation() {
 		case <-ticker.C:
 			s.mu.Lock()
 
-			if s.closed || !isWorking(s.dock) || !working.Animated(s.live.cfg.Animation()) {
+			if s.closed || !s.needsAnimation() {
 				s.animating = false
 				s.mu.Unlock()
 
@@ -470,6 +474,8 @@ type chooser struct {
 	filter   editor.Field
 	selected int    // index into the filtered entries
 	native   string // id of PiG's own selector this overlay stands in for, or ""
+	slideID  string // model whose name and ID are scrolling
+	slideAt  int    // frame when that row first took focus
 }
 
 // entries are the rows of the open overlay for the filter text.
@@ -479,6 +485,8 @@ func (s *session) entries() []modelpicker.Entry {
 	switch s.choose.kind {
 	case modelpicker.PickThinking:
 		return list.LevelEntries(query)
+	case modePick:
+		return s.modeEntries(query)
 	case palettePick:
 		return paletteEntries(query, s.live.view().Commands)
 	default:
@@ -522,7 +530,40 @@ func (s *session) chooseList() modelpicker.List {
 	return list
 }
 
-// openChooser opens the overlay for the model or the thinking level; without the extension's data it says so.
+const (
+	modePick    = "mode"
+	modeCommand = "/agent "
+)
+
+// modeEntries lists the session default and the modes that can run as the primary agent.
+func (s *session) modeEntries(query string) []modelpicker.Entry {
+	live := s.live.view()
+	if live.Agents == nil {
+		return nil
+	}
+
+	current := livefile.Mode(live)
+	choices := []modelpicker.Entry{{
+		Value: livefile.DefaultMode, Title: "Default", Current: current == livefile.DefaultMode,
+	}}
+
+	for _, m := range live.Agents.Modes {
+		if m.Primary() && !strings.EqualFold(m.Name, livefile.DefaultMode) {
+			choices = append(choices, modelpicker.Entry{
+				Value: m.Name, Title: m.Name,
+				Current: strings.EqualFold(m.Name, current),
+			})
+		}
+	}
+
+	return slices.DeleteFunc(choices, func(e modelpicker.Entry) bool {
+		_, _, match := dialog.Fuzzy(e.Title, query)
+
+		return !match
+	})
+}
+
+// openChooser opens a picker; without the extension's data it says so.
 func (s *session) openChooser(kind string) {
 	s.choose = chooser{open: true, kind: kind, filter: editor.NewField("")}
 	s.choose.filter.Text = nil
@@ -531,7 +572,14 @@ func (s *session) openChooser(kind string) {
 	entries := s.entries()
 	if len(entries) == 0 {
 		s.choose = chooser{}
-		s.showLevelToast("No models to choose from yet", fe.ToastError)
+
+		message := "No models to choose from yet"
+
+		if kind == modePick {
+			message = "No agent modes to choose from yet"
+		}
+
+		s.showLevelToast(message, fe.ToastError)
 
 		return
 	}
@@ -594,6 +642,8 @@ func (s *session) chooserBlock() dialog.Block {
 	switch s.choose.kind {
 	case modelpicker.PickThinking:
 		title = "Reasoning Effort"
+	case modePick:
+		title = "Switch Mode"
 	case palettePick:
 		title, confirm = "Commands", "run"
 	default:
@@ -601,15 +651,43 @@ func (s *session) chooserBlock() dialog.Block {
 
 	f := s.choose.filter
 	hints := []dialog.Hint{dialog.HintChoose, {Key: keyEnter, Desc: confirm}, dialog.HintClose}
-
-	if s.choose.kind == modelpicker.PickModel {
-		hints = []dialog.Hint{dialog.HintChoose, {Key: keyEnter, Desc: confirm}, dialog.HintPin, dialog.HintClose}
-	}
-
-	return s.modal.Choose(s.palette, chooserID, dialog.Choice{
+	choice := dialog.Choice{
 		Title: title, Rows: rows, Selected: min(s.choose.selected, len(rows)-1),
 		Filter: dialog.Input{Text: f.String(), Cursor: f.Cursor, Anchor: f.Anchor}, Hints: hints,
-	}, s.dialogArea())
+	}
+
+	if s.choose.kind == modelpicker.PickModel {
+		choice.Hints = []dialog.Hint{dialog.HintChoose, {Key: keyEnter, Desc: confirm}, dialog.HintPin, dialog.HintClose}
+		choice.MaxWidth, choice.MaxHeight = modelPickerWidth, modelPickerHeight
+		s.slideModel(entries, rows, choice.Selected)
+	}
+
+	return s.modal.Choose(s.palette, chooserID, choice, s.dialogArea())
+}
+
+const (
+	modelPickerWidth  = 104
+	modelPickerHeight = 28
+)
+
+// slideModel animates the hovered model, or the keyboard selection when the pointer is elsewhere.
+func (s *session) slideModel(entries []modelpicker.Entry, rows []dialog.Row, selected int) {
+	at := s.hotIndex()
+	if at < 0 || at >= len(entries) || entries[at].Header {
+		at = selected
+	}
+
+	if at < 0 || at >= len(entries) || entries[at].Header {
+		s.choose.slideID = ""
+
+		return
+	}
+
+	if s.choose.slideID != entries[at].Value {
+		s.choose.slideID, s.choose.slideAt = entries[at].Value, s.tick
+	}
+
+	rows[at].Slide = 1 + (s.tick-s.choose.slideAt)/2 //nolint:mnd // one cell every two frames
 }
 
 // overlayInput hands a key to the open viewer or the model overlay, whichever is open.
@@ -761,6 +839,8 @@ func (s *session) applyChoice(entries []modelpicker.Entry) {
 		s.runCommand(entries[at].Value)
 	case modelpicker.PickThinking:
 		s.sendCommand(thinkingCommand + entries[at].Value)
+	case modePick:
+		s.sendCommand(modeCommand + entries[at].Value)
 	default:
 		s.sendCommand(modelCommand + entries[at].Value)
 	}
@@ -906,10 +986,7 @@ func (s *session) dismissNative() {
 	s.act(fe.Action{Node: id, Kind: fe.Dismiss})
 }
 
-const (
-	copiedMessage = "Copied to clipboard"
-	copyTimeout   = 3 * time.Second
-)
+const copyTimeout = 3 * time.Second
 
 // copyText puts text on the clipboard twice over: OSC 52 through the terminal, and wl-copy or xclip when one is on
 // PATH. The helper runs without a shell, off the input loop.
@@ -1177,9 +1254,11 @@ func contextData(live livefile.Live) ctxwindow.Data {
 func (s *session) syncContext() {
 	s.ctx.Data, s.ctx.Grid = contextData(s.live.state), s.live.cfg.Grid()
 	s.ctx.Prune, s.ctx.Now = s.live.state.Prune, time.Now()
+	s.syncQuota()
+	s.ctx.Quota = s.quota
 }
 
-// contextTarget names the hot target of the help row's context chip.
+// contextTarget names the hot target of the box's context chip.
 const contextTarget = "chip"
 
 // openContext shows the Context overlay.
@@ -1224,7 +1303,6 @@ func (s *session) contextInput(input string) bool {
 		}
 	case ctxwindow.Copy:
 		copyText(s.env.Out, s.ctx.Text())
-		s.showToast("Copied context to clipboard")
 	case ctxwindow.OpenItem:
 		s.openContextItem()
 	default: // ContextRefresh repaints, and the frame reads the live file again
@@ -1560,13 +1638,7 @@ func footer(trees ...nodes) (fe.Footer, bool) {
 	return fe.Footer{}, false
 }
 
-// helpModelLabel is the model id without its provider path: "moonshotai/kimi-k2.7-code:floor" shows as
-// "kimi-k2.7-code:floor".
-func helpModelLabel(id string) string {
-	return id[strings.LastIndex(id, "/")+1:]
-}
-
-// helpThinkingLabel is the level as the help row shows it: "" for a model that cannot reason, "Thinking Off" when off.
+// helpThinkingLabel is the level on the box: "" for a model that cannot reason, "Thinking Off" when off.
 func helpThinkingLabel(level string) string {
 	switch level {
 	case "":
@@ -1576,33 +1648,6 @@ func helpThinkingLabel(level string) string {
 	default:
 		return modelpicker.Capitalise(level)
 	}
-}
-
-// helpRow is the row under the editor: hints on the left, the model and thinking level right-aligned and clickable.
-func (s *session) helpRow(foot fe.Footer, area layout.Rect) string {
-	statuses := foot.ExtensionStatuses
-	if !s.live.cfg.ShowStatuses() {
-		statuses = nil
-	}
-
-	statuses = mixStatuses(statuses)
-
-	return s.boxHelpRow(foot, area, statuses)
-}
-
-// helpModel is the display name of the model id, read from the model list; the bare id when the list does not have
-// it.
-func (s *session) helpModel(id string) string {
-	model := helpModelLabel(id)
-
-	list := s.chooseList()
-	for _, m := range list.Available {
-		if m.Spec() == id || m.Spec() == list.Current && model == m.ID {
-			return m.Title()
-		}
-	}
-
-	return model
 }
 
 // hotTarget is a clickable run of cells [From, To) on one screen row.
@@ -2563,6 +2608,12 @@ func (s *session) putBlocks(grid [][]segment, blocks []dialog.Block) {
 
 	for n := range blocks {
 		block := blocks[n]
+		if !block.Docked {
+			// Keep the composer heading visible when the dialog fits above it.
+			block.Y = min(block.Y, max(0, s.vgeo.area.Y-len(block.Lines)))
+			blocks[n].Y = block.Y
+		}
+
 		pane := blockPane(n, block, s.columns)
 		block.Lines = s.register(pane)
 		s.hotBlock(block, pane.area)
@@ -2714,7 +2765,7 @@ const (
 	kindCard    = "card"    // a chat entry
 	kindRow     = "row"     // a dialog row
 	kindTab     = "tab"     // a dialog tab label
-	kindContext = "context" // the help row's context chip
+	kindContext = "context" // the box's context chip
 )
 
 // hotName is the name of the target under a cell when it is of the kind, "" otherwise.
@@ -2753,8 +2804,7 @@ func (s *session) opener(id string) func() {
 	}
 }
 
-// hotClick acts on a click on a clickable run of the help row or the box's border: the model or the thinking level
-// opens its overlay, and the chips and rows open theirs (see opener).
+// hotClick opens a picker or overlay for a clickable run of the box's border or the chat.
 func (s *session) hotClick(at mousePoint) bool {
 	id := s.hot.At(at.Row, at.Col)
 
@@ -2764,7 +2814,8 @@ func (s *session) hotClick(at mousePoint) bool {
 		return true
 	}
 
-	if (id != modelpicker.PickModel && id != modelpicker.PickThinking) || s.viewerOpen() || s.choose.open {
+	if (id != modelpicker.PickModel && id != modelpicker.PickThinking && id != modePick) ||
+		s.viewerOpen() || s.choose.open {
 		return false
 	}
 
@@ -2952,7 +3003,6 @@ func (s *session) release() bool {
 	}
 
 	copyText(s.env.Out, text)
-	s.showToast(copiedMessage)
 
 	return true
 }
@@ -3524,8 +3574,8 @@ func (s *session) frame() (geo layout.Geometry, lines, popup []string) {
 	if docked {
 		lines = make([]string, len(s.boxDockLines(s.boxDocked(o), width).Lines)+boxDockGap())
 	} else if w, waits := s.waiting(width - waitingFrame); waits {
-		lines = make([]string, len(s.waitingBlock(w, width).Lines)+boxDockGap())
 		s.waitHints = w.Hints
+		lines = make([]string, len(s.waitingBlock(w, width).Lines)+boxDockGap())
 		docked = true
 	}
 
@@ -3555,6 +3605,8 @@ func (s *session) paint() error {
 	}
 
 	rows := s.compose()
+	s.syncAnimation()
+
 	if slices.Equal(rows, s.painted) {
 		return nil
 	}
@@ -3641,15 +3693,9 @@ func (s *session) compose() []string {
 	s.putBox(s.vgeo, foot, put)
 	s.registerHot(scrollable)
 
-	if geo.Status.H > 0 {
-		status := layout.Rect{X: geo.Status.X + 1, Y: geo.Status.Bottom() - 1, W: max(0, geo.Status.W-1), H: 1}
-		put(status, []string{s.helpRow(foot, status)}, false)
-	}
-
 	s.putPopup(grid, layout.Popup(geo, len(popup)), popup)
 
 	s.putModals(grid)
-	s.putToast(grid, geo)
 	s.hot.Prune()
 
 	return joinRows(grid)
@@ -4525,7 +4571,6 @@ func (s *session) quotaInput(input string) bool {
 		s.closeViewerAndOverlay()
 	case quota.Copy:
 		copyText(s.env.Out, s.quota.Text())
-		s.showToast("Copied quota to clipboard")
 	default:
 	}
 
@@ -4808,7 +4853,6 @@ func isMove(key keys.Key) bool {
 
 func (s *session) copySelection(field editor.Field) {
 	copyText(s.env.Out, field.Selected())
-	s.showToast(copiedMessage)
 }
 
 // applyField sends the field's text and cursor to PiG's editor and remembers its selection.
@@ -5765,12 +5809,7 @@ func themeArrange(sel fe.Selector, entries map[string]themeEntry) fe.Selector {
 	return sel
 }
 
-// showToast shows text as an info toast.
-func (s *session) showToast(text string) {
-	s.showLevelToast(text, fe.ToastInfo)
-}
-
-// showLevelToast puts text over the help row for toastLife with the badge of its level.
+// showLevelToast puts a notice on the top border for toastLife.
 func (s *session) showLevelToast(text string, level fe.ToastLevel) {
 	if s.mouse.toastTimer != nil {
 		s.mouse.toastTimer.Stop()
@@ -5794,35 +5833,16 @@ func (s *session) showLevelToast(text string, level fe.ToastLevel) {
 	})
 }
 
-// putToast draws the notice over the help row, as Crush's status bar does: a badge, then the message on a faint success
-// fill.
-func (s *session) putToast(grid [][]segment, geo layout.Geometry) {
-	if s.mouse.toast == "" || geo.Status.H == 0 {
-		return
-	}
-
-	row := geo.Status.Bottom() - 1
-	if row < 0 || row >= len(grid) {
-		return
-	}
-
-	level, soft := "info", style.SuccessMostSubtle
-
-	switch s.mouse.toastLevel { //nolint:exhaustive // anything but warning or error is an info toast
+// toastKind maps PiG's levels to the notice badges.
+func toastKind(level fe.ToastLevel) string {
+	switch level { //nolint:exhaustive // anything but warning or error is an info toast
 	case fe.ToastWarning:
-		level, soft = "warning", style.WarningSubtle
+		return "warning"
 	case fe.ToastError:
-		level, soft = "error", style.DestructiveSubtle
+		return "error"
 	default:
+		return "info"
 	}
-
-	const toastPad = 2
-
-	room := max(0, geo.Status.W-1)
-	plain := states.Toast(s.palette, s.mouse.toast, level, max(0, room-toastPad))
-	plain += strings.Repeat(" ", max(0, room-ansi.StringWidth(ansi.Strip(plain))))
-	text := s.palette.Bg(soft, plain)
-	grid[row] = cover(grid[row], geo.Status.X+1, text, s.columns)
 }
 
 // openTodo shows the To-Do overlay.

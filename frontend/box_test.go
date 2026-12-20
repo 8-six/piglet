@@ -1,0 +1,82 @@
+package frontend
+
+import (
+	"strings"
+	"testing"
+
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/truffle/frontend/layout"
+	"github.com/8-six/truffle/frontend/modelpicker"
+	"github.com/8-six/truffle/frontend/style"
+)
+
+func TestBoxControlsHitVisibleLabelsAtNarrowWidth(t *testing.T) {
+	t.Parallel()
+
+	var s session
+
+	s.live.state.Models = &modelpicker.List{Available: []modelpicker.Model{
+		{Provider: "provider", ID: "long-model", Name: "Long model display name", ProviderName: "Long provider display name"},
+	}}
+	foot := fe.Footer{
+		Provider: "provider", Model: "long-model", ThinkingLevel: "medium",
+		ContextUsage: fe.ContextUsage{ContextWindow: 128_000},
+	}
+	area := layout.Rect{X: 4, Y: 8, W: 44, H: 5}
+	line := s.boxControls(foot, area, true)
+	context := hotID(kindContext, contextTarget)
+
+	if ansi.StringWidth(line) != area.W || !strings.HasSuffix(line, style.SectionSeparator+style.RoundBottomRight) {
+		t.Fatalf("bottom border does not fit its area: %q", line)
+	}
+
+	for _, check := range []struct{ label, target string }{
+		{"mode default", modePick},
+		{style.Ellipsis, modelpicker.PickModel},
+		{"Medium", modelpicker.PickThinking},
+		{"0% 0/128k", context},
+	} {
+		at := strings.Index(line, check.label)
+		if at < 0 {
+			t.Fatalf("missing %q in %q", check.label, line)
+		}
+
+		col := area.X + ansi.StringWidth(line[:at])
+		if got := s.hot.At(area.Y, col); got != check.target {
+			t.Errorf("target at %q = %q, want %q", check.label, got, check.target)
+		}
+	}
+
+	if got := s.hot.At(area.Y, area.Right()-boxInset); got != "" {
+		t.Errorf("border padding has a target: %q", got)
+	}
+}
+
+func TestBoxHeadingPutsPathBeforeGit(t *testing.T) {
+	t.Parallel()
+
+	const width = 80
+
+	var s session
+
+	s.mouse.toast = "Could not save settings"
+	line := s.boxHeading(fe.Footer{Cwd: "/some/work", GitBranch: "main"}, width, "")
+
+	if !strings.Contains(line, "/some/work  main") || !strings.Contains(line, s.mouse.toast) ||
+		ansi.StringWidth(line) != width {
+		t.Errorf("expected path, Git branch and inline notice on the top border, got %q", line)
+	}
+}
+
+func TestBoxHeadingKeepsPathAtNarrowWidth(t *testing.T) {
+	t.Parallel()
+
+	var s session
+
+	line := s.boxHeading(fe.Footer{Cwd: "/a/very/long/work", GitBranch: "long-branch-name"}, 40, "")
+	if !strings.Contains(line, "work  long-") {
+		t.Errorf("expected the path to stay before Git at 40 columns, got %q", line)
+	}
+}

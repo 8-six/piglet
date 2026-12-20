@@ -220,11 +220,10 @@ describe('ask', () => {
   it('takes the composer\'s place at the bottom, with the chat above and no composer prompt', async () => {
     await open(single);
     const lines = rows();
-    const bottom = lines.findIndex((row) => row.includes('╰'));
+    const top = lines.findIndex((row) => /╭─ Question/.test(row));
     const help = lines.findIndex((row) => row.includes('esc dismiss'));
-    assert.ok(help >= 0 && help > bottom && help - bottom <= 2, `the dialog is not just above the help row\n${screen()}`);
+    assert.ok(help >= 0 && help === top, `the keys are not on the top border\n${screen()}`);
     assert.ok(!lines.some((row) => row.includes('│ Ready')), `the composer still shows\n${screen()}`);
-    const top = lines.findIndex((row) => /╭─ \S/.test(row));
     assert.ok(lines.slice(0, top).some((row) => row.includes('Ask') || row.includes('ask')), `the chat is gone\n${screen()}`);
     key('Escape');
     await until('the dialog to close', () => !screen().includes('─ Question'));

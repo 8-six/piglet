@@ -267,7 +267,13 @@ const (
 	Bullet           = "•"
 	DetailSeparator  = "·"
 
-	BorderThin = "│"
+	BorderThin       = "│"
+	RoundTopLeft     = "╭"
+	RoundTopRight    = "╮"
+	RoundBottomLeft  = "╰"
+	RoundBottomRight = "╯"
+	DisclosureClosed = "▸"
+	DisclosureOpen   = "▾"
 
 	ScrollbarThumb = "┃"
 	ScrollbarTrack = "│"

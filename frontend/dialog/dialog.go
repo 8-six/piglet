@@ -29,6 +29,8 @@ type Choice struct {
 	// Filter is the filter row's text, with its cursor and selection.
 	Filter Input
 	Hints  []Hint
+	// MaxWidth and MaxHeight override the standard caps when positive.
+	MaxWidth, MaxHeight int
 }
 
 // Choose draws c as Crush's picker dialog.
@@ -42,7 +44,7 @@ func (m *Modal) Choose(palette style.Palette, id string, c Choice, area Area) Bl
 
 	return m.picker(palette, id, picker{
 		ids: ids, title: c.Title, searchable: true, query: c.Filter.Text, rows: c.Rows, selected: c.Selected,
-		hints: c.Hints,
+		hints: c.Hints, maxWidth: c.MaxWidth, maxHeight: c.MaxHeight,
 	}, area)
 }
 
@@ -1117,6 +1119,8 @@ type picker struct {
 	dim         bool // the rows recede: the keys are elsewhere
 	settings    bool
 	below       []string
+	maxWidth    int
+	maxHeight   int
 }
 
 //nolint:cyclop,funlen,gocognit // the shared picker assembles optional chrome and list states in one place
@@ -1126,6 +1130,10 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 	}
 
 	width := frameWidth(area)
+	if p.maxWidth > 0 {
+		width = max(0, min(p.maxWidth, area.W-frameInset))
+	}
+
 	inner := max(0, width-BorderCells)
 
 	space := chromeNoInput
@@ -1141,6 +1149,10 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 	space += len(p.heading)
 
 	limit := min(MaxHeight, area.Rows)
+	if p.maxHeight > 0 {
+		limit = min(p.maxHeight, area.Rows)
+	}
+
 	if p.settings {
 		limit = max(1, min(MaxHeight, area.Rows-BorderCells))
 	}
@@ -1383,6 +1395,8 @@ type Row struct {
 	Pin Pin
 	// Hover marks the row under the pointer.
 	Hover bool
+	// Slide scrolls overflow inside the text columns when positive, in animation steps starting at one.
+	Slide int
 	// Edit, when set, replaces Info with a text input and paints the row in the primary colour.
 	Edit *Input
 
@@ -1427,23 +1441,41 @@ func (r Row) star(palette style.Palette, state rowState) string {
 
 // split fits a row into width cells: one cell of padding on each side, the info column capped at half the line, the
 // title cut to what is left. gap is the blank run between them.
-func split(title, info string, width int) (cutTitle, cutInfo string, gap int) {
+func split(title, info string, width, slide int) (cutTitle, cutInfo string, gap int) {
 	line := max(0, width-padCells)
 
 	infoWidth := 0
 
 	if info != "" {
 		if limit := line / halves; ansi.StringWidth(info)+2 > limit {
-			info = ansi.Truncate(info, max(0, limit-padCells), style.Ellipsis)
+			info = slideText(info, max(0, limit-padCells), slide)
 		}
 
 		cutInfo = " " + info + " "
 		infoWidth = ansi.StringWidth(cutInfo)
 	}
 
-	cutTitle = ansi.Truncate(title, max(0, line-infoWidth), style.Ellipsis)
+	cutTitle = slideText(title, max(0, line-infoWidth), slide)
 
 	return cutTitle, cutInfo, max(0, line-ansi.StringWidth(cutTitle)-infoWidth)
+}
+
+// slideText moves the window to the end and back, pausing at both ends.
+func slideText(text string, width, step int) string {
+	overflow := ansi.StringWidth(text) - width
+	if step <= 0 || width <= 0 || overflow <= 0 {
+		return ansi.Truncate(text, width, style.Ellipsis)
+	}
+
+	const pause = 8
+
+	leg := overflow + pause
+	round := leg + leg
+	pos := (step - 1) % round
+	offset := min(pos, round-pos)
+	offset = min(max(0, offset-pause/2), overflow)
+
+	return PadTo(ansi.Cut(text, offset, offset+width), width)
 }
 
 // rowState is how a row is drawn.
@@ -1484,20 +1516,22 @@ func (r Row) paint(palette style.Palette, width int, state rowState) string {
 		title += " " + tag
 	}
 
-	title = r.star(palette, state) + title
-
 	info = joinNote(note, info)
+
+	star := r.star(palette, state)
+	width -= ansi.StringWidth(star)
 
 	if r.Modified {
 		marker := r.subtle(palette, " *")
-		_, cutInfo, _ := split("", info, width)
+		_, cutInfo, _ := split("", info, width, 0)
 		room := max(0, width-padCells-ansi.StringWidth(cutInfo)-ansi.StringWidth(" *"))
 		title = ansi.Truncate(title, room, style.Ellipsis) + marker
 	}
 
 	lead := r.lead(palette, state)
 
-	title, info, gap := split(title, info, max(0, width-ansi.StringWidth(lead)+1))
+	title, info, gap := split(title, info, max(0, width-ansi.StringWidth(lead)+1), r.Slide)
+	title = star + title
 
 	if state == focused {
 		return palette.Fill(style.SelBg, style.SelFg, lead+title+strings.Repeat(" ", gap)+info+" ")

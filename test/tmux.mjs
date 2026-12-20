@@ -30,6 +30,11 @@ export const resize = (x, y) => tmux('resize-window', '-t', session, '-x', Strin
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export const has = (text) => () => screen().includes(text);
 export const rowOf = (text) => rows().findIndex((row) => row.includes(text)) + 1;
+export const composerBottom = (lines = rows()) => lines.findLastIndex((row) => row.trimStart().startsWith('╰─ mode '));
+export const composerTop = (lines = rows()) => {
+  const bottom = composerBottom(lines);
+  return lines.slice(0, Math.max(0, bottom)).findLastIndex((row) => row.trimStart().startsWith('╭'));
+};
 
 // primary is the dark theme's primary colour as an SGR truecolor argument.
 export const primary = [0xa7, 0x98, 0xd7].join(';');
@@ -47,10 +52,9 @@ export async function until(what, ready, ms = 20_000) {
   }
 }
 
-// overlayOpen reports whether an overlay or dialog is drawn: a frame with a title on its top border. The box around the
-// composer has none.
+// overlayOpen reports whether a frame other than the composer has a title on its top border.
 export function overlayOpen() {
-  return rows().some((row) => /╭─ \S/.test(row));
+  return rows().some((row) => /╭─ [^~/\s]/.test(row));
 }
 
 // goCaches keeps Go's caches of the host, so an extension built in the pane does not rebuild the world.

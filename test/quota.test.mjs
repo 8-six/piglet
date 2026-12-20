@@ -144,7 +144,7 @@ describe('quota (live file fixture)', () => {
     const live = (streaming) => writeFileSync(join(dir, 'live.json'),
       JSON.stringify({ updatedAt: Date.now(), streaming }));
     start(140, 50, { updatedAt: 1, streaming: { out: 500, guess: true } });
-    const foot = () => rows().findLast((row) => row.trimStart().startsWith('╰─')) ?? '';
+    const foot = () => rows().findLast((row) => row.trimStart().startsWith('╰─ mode ')) ?? '';
     await until('the predicted figures', () => foot().includes('~500/128k'), 60_000);
     live({ out: 500 });
     await until('the corrected figures', () => foot().includes(' 500/128k') && !foot().includes('~'));

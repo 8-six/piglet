@@ -50,20 +50,22 @@ describe('editor', () => {
     assert.match(box().inner[0] ?? '', /Ready!|Ready\.\.\.|Ready\?|Ready for instructions/, screen());
   });
 
-  it('has three text rows inside the box, then its bottom border, then the help row', () => {
+  it('has three text rows, with the path on top and the mode on the last terminal row', () => {
     const { top, bottom } = box();
     assert.equal(bottom - top - 1, 3, screen());
-    assert.ok(rows().slice(bottom + 1, bottom + 3).some((row) => row.includes('ctrl+j newline')), screen());
-    assert.match(rows()[bottom], /mode default/, screen());
+    assert.ok(rows()[top].includes(join(dir, 'work')), screen());
+    assert.match(rows()[bottom], /mode default.*─╯/, screen());
+    assert.equal(bottom, 39, screen());
   });
 
-  it('lists ctrl+j newline in the help bar and no refresh icon anywhere', () => {
-    assert.match(screen(), /ctrl\+j newline/);
+  it('omits shortcut hints and the refresh icon from the composer', () => {
+    const { top, bottom } = box();
+    assert.doesNotMatch(rows().slice(top, bottom + 1).join('\n'), /ctrl\+j newline|ctrl\+p commands|\? keys|enter send/);
     assert.ok(!screen().includes('\u21bb'), `found a refresh icon\n${screen()}`);
   });
 
   it('ctrl+j adds a row and the box grows upward', async () => {
-    const helpBefore = rowOf('ctrl+j newline');
+    const bottomBefore = box().bottom;
     const topBefore = box().top;
     type('one');
     key('C-j');
@@ -75,7 +77,7 @@ describe('editor', () => {
     }
     await until('five rows', () => promptRows().length >= 5);
     assert.ok(box().top < topBefore, `the box did not grow\n${screen()}`);
-    assert.equal(rowOf('ctrl+j newline'), helpBefore, 'help bar moved');
+    assert.equal(box().bottom, bottomBefore, 'bottom border moved');
   });
 
   it('shift+enter also inserts a newline', async () => {
@@ -138,10 +140,6 @@ describe('overlay shortcuts', () => {
     await until('a newline', () => box().inner.slice(1).some((row) => row.startsWith('d')));
   });
 
-  it('lists only the main hints in the help bar', () => {
-    const help = rows().find((row) => row.includes('ctrl+j newline'));
-    assert.ok(!/ctrl\+shift|ctrl\+,|settings/.test(help), help);
-  });
 });
 
 describe('autocomplete', () => {
@@ -152,15 +150,15 @@ describe('autocomplete', () => {
   });
   after(stop);
 
-  it('draws the slash list above the prompt without moving the editor or the help bar', async () => {
+  it('draws the slash list above the prompt without moving the composer', async () => {
     const promptRow = editorTop();
-    const helpRow = rowOf('ctrl+j newline');
+    const bottom = box().bottom;
     type('/');
     await until('the command list', () => rowOf('(1/') > 0 || rowOf('settings') > 0);
     const list = rowOf('settings') - 1;
     assert.ok(list < editorTop() && list >= 0, screen());
     assert.equal(editorTop(), promptRow, screen());
-    assert.equal(rowOf('ctrl+j newline') - 1, helpRow - 1, screen());
+    assert.equal(box().bottom, bottom, screen());
     assert.ok(rows().slice(editorTop() + 1).every((row) => !row.includes('settings')), screen());
     assert.ok(rows().slice(editorTop() - 9, editorTop()).filter((row) => /^\s+[→ ] ?\s*\w/.test(row)).length <= 9);
   });

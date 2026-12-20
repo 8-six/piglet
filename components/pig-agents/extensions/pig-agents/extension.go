@@ -517,7 +517,9 @@ func (a *agents) completionItems(command string) ([]completion.Item, error) {
 
 		items = append(items, completion.Item{Value: "default", Description: "Leave the current mode"})
 		for _, m := range modes {
-			items = append(items, completion.Item{Value: m.Name, Description: m.Description})
+			if mode.Key(m.Name) != primary.Default {
+				items = append(items, completion.Item{Value: m.Name, Description: m.Description})
+			}
 		}
 
 		return items, nil

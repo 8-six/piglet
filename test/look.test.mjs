@@ -1,5 +1,5 @@
 // Default look e2e: drives the built truffle binary in tmux with PiG's faux provider and no TRUFFLE_STYLE, so it shows
-// the look Truffle starts with: the composer in a box, the model as provider/model and tool cards without glyphs.
+// the look Truffle starts with: the composer in a box and tool cards without glyphs.
 import assert from 'node:assert/strict';
 import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -28,12 +28,12 @@ function start(width, height) {
 describe('default look', () => {
   before(async () => {
     start(100, 40);
-    await until('the composer', () => screen().includes('send'), 90_000);
+    await until('the composer', () => screen().includes('│ Ready'), 90_000);
   });
   after(stop);
 
-  it('draws the composer in a box with the model as provider/model on its border', async () => {
-    await until('the model on the border', () => rows().some((row) => row.includes('╰') && row.includes('test-faux/faux-1')));
+  it('draws the composer with a model label on its bottom border', async () => {
+    await until('the model on the border', () => rows().some((row) => row.includes('╰') && /\bfaux\b/i.test(row)));
     assert.ok(rows().some((row) => row.includes('╭')), screen());
     assert.ok(!/CONTEXT/.test(screen()), `no sidebar expected:\n${screen()}`);
   });

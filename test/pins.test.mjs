@@ -99,7 +99,7 @@ describe('context on the box', () => {
   afterEach(stop);
 
   const usage = { updatedAt: 1, context: { categories: [] } };
-  const figure = () => (rows().findLast((row) => row.trimStart().startsWith('╰─')) ?? '').match(/\d+% \S+\/\S+/)?.[0];
+  const figure = () => (rows().findLast((row) => row.trimStart().startsWith('╰─ mode ')) ?? '').match(/\d+% \S+\/\S+/)?.[0];
 
   it('opens the Context overlay from the figures on the box and lists it in ctrl+p', async () => {
     start(100, 28, usage);

@@ -183,7 +183,7 @@ func Capitalise(level string) string {
 	return strings.ToUpper(level[:1]) + level[1:]
 }
 
-// Targets a click on the model or the thinking level of the help row opens an overlay for.
+// Targets a click on the model or the thinking level of the composer's bottom border opens an overlay for.
 const (
 	PickModel    = "model"
 	PickThinking = "thinking"

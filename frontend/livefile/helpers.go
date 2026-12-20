@@ -15,8 +15,10 @@ import (
 	"github.com/8-six/truffle/frontend/truncate"
 )
 
-// Where is "branch marks  ~/path", fitted to width.
+// Where is "~/path  branch marks", fitted to width.
 func Where(p style.Palette, f fe.Footer, live Live, width int) string {
+	const gap = "  "
+
 	branch := ""
 	if f.GitBranch != "" {
 		branch = p.Fg(style.TextMuted, f.GitBranch)
@@ -24,12 +26,22 @@ func Where(p style.Palette, f fe.Footer, live Live, width int) string {
 			branch += " " + marks
 		}
 
-		branch += "  "
+		if f.Cwd != "" {
+			branch = ansi.Truncate(branch, width/2, style.Ellipsis) //nolint:mnd // reserve at least half for the path
+		}
 	}
 
 	room := max(0, width-ansi.StringWidth(branch))
+	if branch != "" && f.Cwd != "" {
+		room = max(0, room-ansi.StringWidth(gap))
+	}
 
-	return ansi.Truncate(branch+p.Fg(style.TextMuted, shortCwd(f.Cwd, homeDir(), room)), width, style.Ellipsis)
+	path := p.Fg(style.TextMuted, shortCwd(f.Cwd, homeDir(), room))
+	if path != "" && branch != "" {
+		path += gap
+	}
+
+	return ansi.Truncate(path+branch, width, style.Ellipsis)
 }
 
 // shortCwd is the folder in width cells: "~" for the home folder, then, while it is too wide, the folders before the
@@ -75,10 +87,13 @@ func Meter(p style.Palette, f fe.Footer, live Live, barCells int, label bool) st
 	return text + p.Fg(style.LimitToken(fill), percent) + " " + p.Fg(style.FgMoreSubtle, figures)
 }
 
-// Mode is the active primary mode, "default" without a report.
+// DefaultMode is the session's own configuration without an active primary mode.
+const DefaultMode = "default"
+
+// Mode is the active primary mode, [DefaultMode] without a report.
 func Mode(live Live) string {
 	if live.Agents == nil || live.Agents.Mode == "" {
-		return "default"
+		return DefaultMode
 	}
 
 	return live.Agents.Mode
