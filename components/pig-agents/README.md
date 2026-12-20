@@ -29,19 +29,17 @@ permission gate.
 Modes are only a prompt, a tool list and permission rules, so they add no tool. A file of the same name in
 `<agent dir>/agents/`, `.agents/agents/` or `.pi/agents/` replaces one, and `disable: true` hides it.
 
-| Mode          | Role     | Use                                                                                                |
-| ------------- | -------- | -------------------------------------------------------------------------------------------------- |
-| `plan`        | primary  | plan without changing files: edits are denied and commands need approval                           |
-| `investigate` | primary  | one hard problem: reproduce, narrow down, prove the cause, fix with a test                         |
-| `orchestrate` | primary  | split the work across subagents run in parallel, check their reports, decide                       |
-| `explore`     | subagent | fast read-only search that answers with paths and excerpts                                         |
-| `general`     | subagent | multi-step work with every tool; the default `subagent_type`                                       |
-| `research`    | subagent | a question across code, docs and the web, answered with sources; edits are denied                  |
-| `review`      | subagent | read-only review of a diff, branch or files; only read-only git commands (status, diff, log, show) |
+| Mode      | Role | Use                                                                                                     |
+| --------- | ---- | ------------------------------------------------------------------------------------------------------- |
+| `default` | all  | the session as configured; as a subagent, multi-step work with every tool (the default `subagent_type`) |
+| `plan`    | all  | plan without changing files: edits are denied and commands need approval                                |
+| `explore` | all  | fast read-only search that answers with paths and excerpts; edits and shell are denied                  |
 
-The mode key (`alt+a` by default) cycles default, `plan`, then the other primary modes, so one press still toggles plan.
-In Truffle `shift+tab` does the same, as in Claude Code; plain PiG keeps `shift+tab` for the thinking level, so there
-the mode key is `alt+a` (or `shift+tab` once `app.thinking.cycle` is rebound in `keybindings.json`).
+Every built-in works both as the main agent and as a subagent.
+
+The mode key (`alt+a` by default) cycles default, `plan`, then `explore` and any mode of your own, so one press still
+toggles plan. In Truffle `shift+tab` does the same, as in Claude Code; plain PiG keeps `shift+tab` for the thinking
+level, so there the mode key is `alt+a` (or `shift+tab` once `app.thinking.cycle` is rebound in `keybindings.json`).
 
 `/agent-bg` moves the subagents the main session waits on to the background, as `ctrl+b` does in Claude Code: the
 `agent` call returns at once and the report arrives as a message when the run ends. Truffle sends it on `ctrl+b` while

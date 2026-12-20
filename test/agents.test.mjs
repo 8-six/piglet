@@ -219,6 +219,7 @@ describe('agents (the extension)', () => {
   it('opens the mode picker from the bottom border and switches to the chosen primary mode', async () => {
     start(140, 50);
     await until('the mode report', () => liveFiles().length === 1 && liveState().agents?.modes?.length > 0, 60_000);
+    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
     await until('the bottom border', () => foot().includes('mode default'));
     click('mode default');
     await until('the picker', has('Switch Mode'));

@@ -1455,7 +1455,12 @@ func split(title, info string, width, slide int) (cutTitle, cutInfo string, gap 
 		infoWidth = ansi.StringWidth(cutInfo)
 	}
 
-	cutTitle = slideText(title, max(0, line-infoWidth), slide)
+	room := line - infoWidth
+	if slide > 0 && info != "" {
+		room-- // a scrolling title keeps one cell clear of the info column
+	}
+
+	cutTitle = slideText(title, max(0, room), slide)
 
 	return cutTitle, cutInfo, max(0, line-ansi.StringWidth(cutTitle)-infoWidth)
 }
@@ -1707,7 +1712,7 @@ func List(palette style.Palette, rows []Row, selected, offset, height, width int
 	rowWidth := width
 
 	if bar != nil {
-		rowWidth--
+		rowWidth -= 2 // the bar and the cell of padding after it, as in a scrolled page
 	}
 
 	end := min(len(rows), offset+height)
@@ -1725,7 +1730,7 @@ func List(palette style.Palette, rows []Row, selected, offset, height, width int
 
 		line := row.paint(palette, rowWidth, state)
 		if bar != nil {
-			line += bar[i-offset]
+			line += bar[i-offset] + " "
 		}
 
 		out = append(out, line)

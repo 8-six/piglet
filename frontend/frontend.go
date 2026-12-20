@@ -2505,8 +2505,16 @@ func (s *session) pruneAging() bool {
 func (s *session) dialogArea() dialog.Area {
 	chatArea := s.geometry(0).Chat
 
-	return dialog.Area{X: chatArea.X, W: chatArea.W, Rows: s.rows}
+	rows := s.rows
+	if above := s.vgeo.composer.Y; above >= minDialogRows && above < rows { // keep dialogs off the box
+		rows = above
+	}
+
+	return dialog.Area{X: chatArea.X, W: chatArea.W, Rows: rows}
 }
+
+// minDialogRows is the fewest rows above the box a dialog may be limited to; with less room it covers the box.
+const minDialogRows = 12
 
 // putModals draws the dialog of the dock's selector or settings, then the overlays, over everything else; each row
 // replaces whatever lies under it. A fullscreen overlay covers the whole screen.
@@ -6246,7 +6254,15 @@ func (s *session) flushWheel() {
 func (s *session) modalWheel(p pane, delta int) {
 	if s.choose.open {
 		for range max(delta, -delta) * wheelLines {
+			before := s.choose.selected
+
 			s.chooserMove(chooserWheelCommand(delta), len(s.entries()))
+
+			if (delta > 0) != (s.choose.selected > before) && s.choose.selected != before { // the wheel stops at the ends
+				s.choose.selected = before
+
+				break
+			}
 		}
 
 		return
