@@ -10,7 +10,7 @@ import (
 func TestPane_ScrollsWithinTheContent(t *testing.T) {
 	var p Pane
 
-	if p.Fit(100, 14) != 10 || p.Total() != 100 || p.Rows() != 10 {
+	if p.Fit(100, 15) != 10 || p.Total() != 100 || p.Rows() != 10 {
 		t.Fatalf("rows = %d", p.Rows())
 	}
 
@@ -37,7 +37,7 @@ func TestPane_ScrollsWithinTheContent(t *testing.T) {
 func TestPane_RevealFollowsOnce(t *testing.T) {
 	var p Pane
 
-	p.Fit(100, 14)
+	p.Fit(100, 15)
 	p.Follow()
 	p.Reveal([]int{50}, 0)
 

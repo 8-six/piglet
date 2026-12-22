@@ -148,7 +148,7 @@ func (s *session) selectorKey(id string, n fe.Selector, key keys.Key) bool {
 		s.act(fe.Action{Node: id, Kind: fe.Choose, Item: n.Items[key.Text[0]-'1'].ID}) // a digit answers at once
 	case key.Char("c"):
 		return s.picker.filter.HasSelection() && s.filterKey(id, key)
-	case s.selectorCommand(id, n, key):
+	case s.askKey(n, key), s.selectorCommand(id, n, key):
 	case n.Searchable:
 		s.filterKey(id, key)
 	default:

@@ -15,6 +15,7 @@ import (
 
 // settingsUI is the dialog's tab, rows, input and pending values.
 type settingsUI struct {
+	tallest int    // the rows of the longest tab seen
 	node    string // id of the PiG settings node this state belongs to
 	tab     string
 	onTabs  bool              // the keys move between tabs instead of rows

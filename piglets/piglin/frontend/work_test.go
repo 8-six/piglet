@@ -7,6 +7,8 @@ import (
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/piglin/frontend/dialog"
 )
 
 func TestBoxModel_ModelThinkingAndNames(t *testing.T) {
@@ -17,7 +19,7 @@ func TestBoxModel_ModelThinkingAndNames(t *testing.T) {
 		t.Errorf("names = %q %q", provider, model)
 	}
 
-	chips := s.boxModel(foot)
+	chips := s.boxModel(foot, 80)
 	if len(chips) < 2 || ansi.Strip(chips[0].text) != "p / m" || ansi.Strip(chips[1].text) != "Low" {
 		t.Errorf("chips = %+v", chips)
 	}
@@ -30,11 +32,15 @@ func TestBoxModel_ModelThinkingAndNames(t *testing.T) {
 
 func TestLiftHints_TakesTheKeyRow(t *testing.T) {
 	body, hints := liftHints([]string{"row", "", "  a x • b y  "})
-	if len(body) != 1 || hints != "a x • b y" {
+	if len(body) != 1 || !slices.Equal(hints, []dialog.Hint{{Key: "a", Desc: "x"}, {Key: "b", Desc: "y"}}) {
 		t.Errorf("body %q, hints %q", body, hints)
 	}
 
-	if body, hints = liftHints([]string{"a", "b", "c"}); len(body) != 3 || hints != "" {
+	if body, hints = liftHints([]string{"row", "", " a x", " b y"}); len(body) != 1 || len(hints) != 2 {
+		t.Errorf("two rows: body %q, hints %q", body, hints)
+	}
+
+	if body, hints = liftHints([]string{"a", "b", "c"}); len(body) != 3 || hints != nil {
 		t.Errorf("plain: %q, %q", body, hints)
 	}
 }

@@ -15,12 +15,12 @@ const allowSession = "Allow for this session"
 func TestPermission_ParsesAsk(t *testing.T) {
 	t.Parallel()
 
-	got, ok := ParseAsk("Allow bash? git push origin main (rule bash git push *)")
+	got, ok := ParseAsk(fe.Selector{Title: "Allow bash? git push origin main (rule bash git push *)"})
 	if !ok || got != (Ask{Tool: toolBash, Subject: "git push origin main"}) {
 		t.Errorf("ParseAsk = %+v, %v, want bash and the command", got, ok)
 	}
 
-	if _, ok := ParseAsk("Pick a model"); ok {
+	if _, ok := ParseAsk(fe.Selector{Title: "Pick a model"}); ok {
 		t.Error("ParseAsk read a call from a title that names none")
 	}
 }
@@ -76,7 +76,7 @@ func TestPermission_PromptRows(t *testing.T) {
 		},
 	}
 
-	w := PermissionPrompt(style.Resolve(nil), "selector.1", sel, 80, "")
+	w := PermissionPrompt(style.Resolve(nil), "selector.1", sel, View{Width: 80, Rows: 30})
 	plain := ansi.Strip(strings.Join(w.Rows, "\n"))
 
 	for _, want := range []string{"$ git push origin main", "Do you want to proceed?", "1. Yes", "4. No, and tell"} {
@@ -91,29 +91,5 @@ func TestPermission_PromptRows(t *testing.T) {
 
 	if w.Title != "Bash command" || w.List == nil || w.List.Top != 3 || len(w.List.Rows) != 4 {
 		t.Errorf("prompt = %q with list %+v, want Bash command and 4 rows from row 3", w.Title, w.List)
-	}
-}
-
-func TestPermissionPrompt_WrapsALongCommandInsteadOfCuttingIt(t *testing.T) {
-	ask := Ask{Tool: toolBash, Subject: "echo " + strings.Repeat("a", 90) + " && rm -rf /tmp/x"}
-
-	rows := subjectRows(style.Palette{}, ask, 40)
-
-	var text strings.Builder
-
-	for _, row := range rows {
-		_, _ = text.WriteString(strings.TrimSpace(ansi.Strip(row)))
-	}
-
-	if !strings.Contains(text.String(), "rm -rf /tmp/x") || len(rows) < 3 {
-		t.Fatalf("rows = %q", rows)
-	}
-
-	ask.Subject = strings.Repeat("x ", 600) + "END"
-
-	rows = subjectRows(style.Palette{}, ask, 40)
-	if len(rows) != maxSubjectRows || !strings.Contains(ansi.Strip(rows[subjectHead]), "rows hidden") ||
-		!strings.Contains(ansi.Strip(rows[len(rows)-1]), "END") {
-		t.Fatalf("rows = %q", rows)
 	}
 }

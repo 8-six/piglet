@@ -7,19 +7,13 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/dialog"
+	"github.com/8-six/piglin/frontend/keys"
 	"github.com/8-six/piglin/frontend/layout"
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// waitsInBox reports whether the layout draws a question the agent waits on in the composer's place.
-func waitsInBox() bool { return true }
-
 // waitingEntry is the dock's permission selector, when the box layout draws it in the composer's place.
 func (s *session) waitingEntry() (string, fe.Selector, bool) {
-	if !waitsInBox() {
-		return "", fe.Selector{}, false
-	}
-
 	for _, e := range s.dock {
 		if n, ok := e.node.(fe.Selector); ok && dialog.IsPermission(n) && !s.drawsNative(e.id) {
 			return e.id, n, true
@@ -31,10 +25,6 @@ func (s *session) waitingEntry() (string, fe.Selector, bool) {
 
 // reasonLines is the dock's text while PiG asks why a call is denied: the tool and what is typed so far.
 func (s *session) reasonLines() (tool, text string, ok bool) {
-	if !waitsInBox() {
-		return "", "", false
-	}
-
 	for _, e := range s.dock {
 		switch n := e.node.(type) {
 		case fe.Editor, fe.Selector, fe.Settings:
@@ -55,11 +45,18 @@ func (s *session) waiting(width int) (dialog.Waiting, bool) {
 	if id, n, ok := s.waitingEntry(); ok {
 		s.settle(id, n)
 
-		if ask, ok := dialog.ParseAsk(n.Title); ok {
+		if ask, ok := dialog.ParseAsk(n); ok {
 			s.lastAsk = ask
 		}
 
-		return dialog.PermissionPrompt(s.palette, id, n, width, s.modal.Hover), true
+		if s.askNode != id {
+			s.askNode, s.askBody = id, dialog.Body{}
+		}
+
+		w := dialog.PermissionPrompt(s.palette, id, n, s.askView(width))
+		s.askBody = w.Body
+
+		return w, true
 	}
 
 	if tool, text, ok := s.reasonLines(); ok {
@@ -70,10 +67,47 @@ func (s *session) waiting(width int) (dialog.Waiting, bool) {
 
 		n := len([]rune(text))
 
-		return dialog.ReasonPrompt(s.palette, ask, dialog.Input{Text: text, Cursor: n, Anchor: n}, width), true
+		return dialog.ReasonPrompt(s.palette, ask, dialog.Input{Text: text, Cursor: n, Anchor: n}, s.askView(width)), true
 	}
 
 	return dialog.Waiting{}, false
+}
+
+// askChrome is the rows around a question's own: the top row, the gap, the borders and a blank row inside each.
+const askChrome = 6
+
+// askView is the room a question has, and how far its call is scrolled.
+func (s *session) askView(width int) dialog.View {
+	return dialog.View{Width: width, Rows: s.rows - askChrome, Top: s.askBody.Top, Hover: s.modal.Hover}
+}
+
+// scrollAsk scrolls the call in the question by delta rows and reports whether it has more rows than fit.
+func (s *session) scrollAsk(delta int) bool {
+	if s.askBody.Last == 0 {
+		return false
+	}
+
+	s.askBody.Top = min(max(0, s.askBody.Top+delta), s.askBody.Last)
+
+	return true
+}
+
+// askKey scrolls the call on pgup and pgdn.
+func (s *session) askKey(n fe.Selector, key keys.Key) bool {
+	if !dialog.IsPermission(n) {
+		return false
+	}
+
+	page := max(1, s.askBody.Page-1) // a row stays in view
+
+	switch key.Name { //nolint:exhaustive // the other keys choose
+	case keys.PageUp:
+		return s.scrollAsk(-page)
+	case keys.PageDown:
+		return s.scrollAsk(page)
+	default:
+		return false
+	}
 }
 
 // waitingNow reports whether a question waits in the composer's place.
@@ -123,7 +157,7 @@ const waitingFrame = 4
 // waitingTool is the tool whose call the question in the composer's place asks about, "" when none waits.
 func (s *session) waitingTool() string {
 	if _, n, ok := s.waitingEntry(); ok {
-		if ask, ok := dialog.ParseAsk(n.Title); ok {
+		if ask, ok := dialog.ParseAsk(n); ok {
 			return ask.Tool
 		}
 	}

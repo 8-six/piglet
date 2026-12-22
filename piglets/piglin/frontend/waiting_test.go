@@ -39,3 +39,27 @@ func TestReasonLines_ReadTheTypedReason(t *testing.T) {
 		t.Errorf("reason = %q %q", tool, text)
 	}
 }
+
+func TestAskKey_ScrollsTheChange(t *testing.T) {
+	s, _ := testSession(t)
+	s.rows = 15
+	n := fe.Selector{
+		Title: "Allow write? a.txt (rule write)", Description: strings.Repeat("1  x\n", 30), Selected: "y",
+		Items: []fe.SelectorItem{{ID: "y", Label: "Allow"}, {ID: "n", Label: "Deny"}},
+	}
+	s.dock.apply(fe.Op{Kind: fe.Insert, ID: "ask", Node: n})
+	_ = s.paint()
+
+	if !s.pickerInput("\x1b[6~") || s.askBody.Top == 0 {
+		t.Errorf("body = %+v", s.askBody)
+	}
+
+	_ = s.paint()
+
+	text := ansi.Strip(strings.Join(s.painted, "\n"))
+	for _, want := range []string{"a.txt", "Do you want to proceed?", "1. Yes", "2. No", "pgup/pgdn"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("the screen lacks %q:\n%s", want, text)
+		}
+	}
+}

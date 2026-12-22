@@ -21,18 +21,8 @@ func ItemID(item int) string {
 	return strconv.Itoa(item)
 }
 
-// permissionTitle is the selector title the pig-durable gate asks with, "Allow bash? git push (rule bash git *)".
-var permissionTitle = regexp.MustCompile(`(?s)^Allow (\S+)\? (.*) \(rule (.*)\)$`)
-
-// The permission choices, as Claude Code words them.
-//
-//nolint:gochecknoglobals // fixed labels
-var mixChoices = map[string]string{
-	"Allow":                  "Yes",
-	"Allow for this session": "Yes, and don't ask again this session",
-	"Deny":                   "No",
-	"Deny with a reason":     "No, and tell the agent what to do instead",
-}
+// permissionTitle is the first line of the title pig-durable's gate asks: "Allow bash? git push (rule bash git *)".
+var permissionTitle = regexp.MustCompile(`^Allow (\S+)\? (.*) \(rule (.*)\)$`)
 
 // maxNumbered is the most choices a numbered selector has: one digit key each.
 const maxNumbered = 9
@@ -41,20 +31,6 @@ const maxNumbered = 9
 func Numbered(sel fe.Selector) bool {
 	return !sel.Searchable && sel.Confirm == "" && len(sel.Tabs) < minTabs &&
 		len(sel.Items) > 1 && len(sel.Items) <= maxNumbered
-}
-
-// mixPermission draws the permission prompt as Claude Code does.
-func mixPermission(palette style.Palette, p picker, tool, subject, rule string) picker {
-	p.title = permissionKind(tool)
-	p.heading = append([]string{
-		"  " + palette.Fg(style.FgBase, strings.ReplaceAll(callSubject(tool, subject), "\n", "^J")),
-		"  " + palette.Fg(style.FgSubtle, "rule "+rule),
-		"",
-		" " + palette.Fg(style.FgBase, "Do you want to proceed?"),
-	}, p.heading...)
-	p.hints = []Hint{{"1-" + strconv.Itoa(len(p.rows)), hintAnswer}, HintChoose, {KeyEnter, hintSelect}, {keyEsc, "no"}}
-
-	return p
 }
 
 // permissionKind is the prompt's title for a tool: "Bash command", "Edit file", or "Agent call" for any other.
@@ -71,16 +47,6 @@ func permissionKind(tool string) string {
 	default:
 		return strings.ToUpper(tool[:1]) + tool[1:] + " call"
 	}
-}
-
-// permission draws pig-durable's approval as Crush's permission dialog.
-func permission(palette style.Palette, p picker) picker {
-	m := permissionTitle.FindStringSubmatch(p.title)
-	if m == nil {
-		return p
-	}
-
-	return mixPermission(palette, p, m[1], m[2], m[3])
 }
 
 // mixFrame is a frame with the title in the top border.

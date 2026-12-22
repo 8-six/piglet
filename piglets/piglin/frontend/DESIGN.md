@@ -40,8 +40,11 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
   column. It stays above the composer when it fits there. A docked overlay (anchor `bottom-center`, see `isDocked`)
   takes the editor's place and is framed at the editor's full width by `dialog.Docked`, like the box it replaces
   (`dockRect`).
+- Under `fullRows` (20) terminal rows a floating overlay takes the whole terminal (`dialog.Area.Full`), and the rows a
+  floating frame covers are blank on both sides of it (`clearUnder`).
 - The help row sits at the bottom of the frame with one blank row above it (`Render` adds it). Body text never touches
-  the help row or the border.
+  the help row or the border. Keys that do not fit are dropped whole and `esc` stays last (`hints.Fit`); a page with
+  many keys takes two rows (`dialog.HelpRows`).
 - One blank cell of padding inside the border on each side; sections inside a frame are parted by one blank row and a
   section header `Title ───` whose rule runs to the right edge, figures right-aligned on it.
 
@@ -69,7 +72,11 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
 - One layout (`layout.Compute`): the chat above the editor in one column. The box (`box.go`) sits at the bottom of the
   terminal. Its rounded frame puts the path first and Git info after it on top. The bottom has the mode and work counts
   on the left, and model, reasoning and context on the right. The top border also holds notices or the keys of an open
-  docked dialog or work page. The editor sits two cells inside the box (`boxWidth`).
+  docked dialog or work page; the keys come before the path. When the bottom is
+  narrow, whole parts go in this order: effort, provider name, token counts (`boxModel`). The mode is never cut. The
+  editor sits two cells inside the box (`boxWidth`).
+- A question taller than the box scrolls with the cursor, or with `pgup`/`pgdn`, and says how many rows are hidden
+  (`dockWindow`, `dialog.Body`).
 - A work page (the subagents, the background jobs, the to-dos) and a waiting question take the composer's place inside
   the box; a docked dialog takes the whole box. The autocomplete popup opens above the box's border, never over it.
 - Chat cards hang on a rail (`chat/mixcard.go`): a coloured left edge and no border. The agent's messages are plain text

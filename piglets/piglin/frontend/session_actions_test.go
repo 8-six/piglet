@@ -10,8 +10,8 @@ func TestSessionsInput_RenameDeleteAndSwitch(t *testing.T) {
 		inputs []string
 		want   string
 	}{
-		{[]string{"\x1b[B", "r", "a", "b", "\r"}, "/sessions rename 1 ab"},
-		{[]string{"\x1b[B", "\x1b[B", "d", "y"}, "/sessions delete 2"},
+		{[]string{"\x1b[B", "\x12", "a", "b", "\r"}, "/sessions rename 1 ab"},
+		{[]string{"\x1b[B", "\x1b[B", "\x04", "y"}, "/sessions delete 2"},
 		{[]string{"\x1b[B", "\x1b[B", "\r"}, "/sessions switch 2"},
 		{[]string{"\r"}, "/new"},
 	} {
@@ -37,7 +37,7 @@ func TestSessionsInput_KeepsTheCurrentSession(t *testing.T) {
 	twoSessions(s)
 	s.sessions.selected = 1
 
-	s.sessionsInput("d")
+	s.sessionsInput("\x04")
 
 	if s.sessions.confirm != nil || s.mouse.toast == "" || len(h.sent) != 0 {
 		t.Error("the current session can be deleted")
@@ -45,5 +45,28 @@ func TestSessionsInput_KeepsTheCurrentSession(t *testing.T) {
 
 	if !s.sessionsInput("\x1b") || s.viewerOpen() || s.sessionsClick(mousePoint{}) {
 		t.Error("esc did not close")
+	}
+}
+
+func TestSessionsInput_LettersFilterOnEveryRow(t *testing.T) {
+	s, _ := testSession(t)
+	twoSessions(s)
+	s.sessions.selected = 1
+	s.sessionsInput("r")
+	s.sessionsInput("d")
+
+	if s.sessions.rename != nil || s.sessions.confirm != nil || s.sessions.filter.String() != "rd" {
+		t.Errorf("filter = %q", s.sessions.filter.String())
+	}
+}
+
+func TestSessionsInput_RenameStartsFromTheName(t *testing.T) {
+	s, _ := testSession(t)
+	twoSessions(s)
+	s.sessions.selected = 1
+	s.sessionsInput("\x12")
+
+	if r := s.sessions.rename; r == nil || r.field.String() != s.sessionEntries()[1].title || !r.field.HasSelection() {
+		t.Errorf("rename = %+v", r)
 	}
 }

@@ -51,3 +51,14 @@ func TestChooserRow_MarksPinsAndDefaults(t *testing.T) {
 		t.Errorf("command row = %+v", row)
 	}
 }
+
+func TestOpenChooser_ReadsAListTheWatcherHasNotSeen(t *testing.T) {
+	s, _ := testSession(t)
+	writeLive(t, `{"models":{"available":[{"provider":"p","id":"a"}]}}`)
+
+	s.openChooser(modelpicker.PickModel)
+
+	if !s.choose.open {
+		t.Error("the picker did not open on the models of the live file")
+	}
+}

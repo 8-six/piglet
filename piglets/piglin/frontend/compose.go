@@ -63,7 +63,7 @@ func (s *session) frame() (geo layout.Geometry, lines, popup []string) {
 
 	lines, popup = s.dockView(dockW)
 
-	s.dockHints, s.waitHints = "", nil
+	s.dockHints, s.waitHints = nil, nil
 
 	if docked {
 		lines = make([]string, len(s.boxDockLines(s.boxDocked(o), width).Lines)+boxDockGap())

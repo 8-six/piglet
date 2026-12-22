@@ -160,7 +160,7 @@ describe('settings dialog', () => {
       if (i === 0) {
         height = boxHeight;
         topRow = top;
-        assert.ok(boxHeight <= 20, `${name}: dialog is ${boxHeight} rows tall\n${screen()}`);
+        assert.ok(boxHeight <= lines.length - 4, `${name}: dialog is ${boxHeight} rows tall\n${screen()}`);
         assert.ok(lines[top].includes('─ Settings ─'), `title row moved\n${screen()}`);
       } else {
         assert.equal(boxHeight, height, `${name}: box height\n${screen()}`);
@@ -177,7 +177,7 @@ describe('settings dialog', () => {
         const compact = (s) => s.replaceAll(/\s+/g, '');
         assert.ok(compact(dialogText()).includes(compact(wanted)),
           `Permissions help is not shown in full\n${screen()}`);
-        assert.ok(dialogText().includes('…'), `Permissions help lacks the truncation ellipsis\n${screen()}`);
+        assert.ok(!dialogText().includes('…'), `Permissions help is cut\n${screen()}`);
       }
 
       if (i < tabs.length - 1) {

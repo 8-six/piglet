@@ -2,6 +2,7 @@
 package ctxwindow
 
 import (
+	"strings"
 	"time"
 
 	"github.com/8-six/piglin/frontend/dialog"
@@ -79,6 +80,7 @@ var (
 		hintCopy,
 		{Key: "w", Desc: "window/content %"},
 		{Key: "z", Desc: "zoom"},
+		{Key: "r", Desc: "refresh"},
 		dialog.HintClose,
 	}
 	hintCopy     = dialog.Hint{Key: "c", Desc: "copy"}
@@ -114,7 +116,8 @@ func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog
 		layout = v.listLines(palette, text, hover)
 	}
 
-	v.Fit(len(layout.lines), height)
+	help := dialog.HelpRows(palette, v.hints(), width-dialog.BorderCells)
+	v.Fit(len(layout.lines), height-len(help)+1)
 
 	if v.jump && layout.pruneAt > 0 {
 		v.Jump(layout.pruneAt)
@@ -129,26 +132,28 @@ func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog
 
 	v.Reveal(layout.itemLine, focused)
 
-	hints := listHints
-
-	switch {
-	case v.Reading():
-		hints = readingHints
-	case v.Previewing():
-		hints = previewHints
-	case v.Data.Empty():
-		hints = []dialog.Hint{dialog.HintClose}
-	default: // the list page
-	}
-
 	lines := dialog.Render(palette, width, dialog.Frame{
 		Title: "Context", Meta: palette.Fg(style.FgSubtle, v.Data.Model),
 		Parts: v.Visible(palette, layout.lines, text, pad),
-		Help:  dialog.HelpLine(palette, hints, width-dialog.BorderCells),
+		Help:  strings.Join(help, "\n"),
 	})
 	x, y := dialog.Place("", area, width, len(lines))
 
 	return dialog.Block{Lines: lines, X: x, Y: y, List: v.hits(layout)}
+}
+
+// hints are the keys of the page that shows.
+func (v *View) hints() []dialog.Hint {
+	switch {
+	case v.Reading():
+		return readingHints
+	case v.Previewing():
+		return previewHints
+	case v.Data.Empty():
+		return []dialog.Hint{dialog.HintClose}
+	default:
+		return listHints
+	}
 }
 
 // reading is an item's full text, shown on the reading page below the preview.

@@ -312,6 +312,9 @@ describe('resume after a restart', () => {
     await sleep(1500);
     stopSession();
     await launch('--continue');
+    // The question about the stopped subagent covers the middle of the chat.
+    await until('the resume question', has('Resume 1 subagent?'), 20_000);
+    key('Escape');
     // The reopened session is the user's, never a subagent's transcript.
     await until('the replayed cards', () => screen().includes('✓ Bash job') &&
       screen().includes('bash  $ echo from-the-user'), 20_000);

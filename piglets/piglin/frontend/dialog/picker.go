@@ -26,6 +26,7 @@ type picker struct {
 	dim         bool // the rows recede: the keys are elsewhere
 	settings    bool
 	below       []string
+	tallest     int // the rows of the longest settings tab, so the dialog keeps its height
 	maxWidth    int
 	maxHeight   int
 }
@@ -124,6 +125,9 @@ type Prompt struct {
 	Hints []Hint
 }
 
+// minSettingRows is the fewest rows a settings list keeps beside a long description.
+const minSettingRows = 2
+
 //nolint:cyclop,funlen,gocognit // the shared picker assembles optional chrome and list states in one place
 func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Block {
 	if m.id != id {
@@ -132,7 +136,7 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 
 	width := frameWidth(area)
 	if p.maxWidth > 0 {
-		width = max(0, min(p.maxWidth, area.W-frameInset))
+		width = capWidth(area, p.maxWidth)
 	}
 
 	inner := max(0, width-BorderCells)
@@ -142,7 +146,7 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 		space = chrome
 	}
 
-	compact := p.settings && area.Rows <= chrome+len(p.heading)+2
+	compact := p.settings && area.Full
 	if compact {
 		space--
 	}
@@ -154,27 +158,19 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 		limit = min(p.maxHeight, area.Rows)
 	}
 
-	if p.settings {
-		limit = max(1, min(MaxHeight, area.Rows-BorderCells))
-	}
-
 	below := p.below
+	height := min(len(p.rows), max(1, limit-space-len(below)))
+
 	if p.settings {
-		if len(below) == 0 {
-			below = []string{""}
+		limit = area.Rows
+		if !area.Full {
+			limit -= BorderCells
 		}
 
-		room := max(1, limit-space-1)
-		if len(below) > room {
-			below = below[:room]
-		}
-	}
-
-	space += len(below)
-
-	height := min(len(p.rows), max(1, limit-space))
-	if p.settings {
-		height = max(1, limit-space)
+		// The list and the description share a steady height, so the dialog keeps its size as the cursor moves.
+		steady := min(max(p.tallest, len(p.rows), 1)+DescriptionLines+1, max(minSettingRows+1, limit-space))
+		below = below[:min(len(below), steady-minSettingRows)]
+		height = steady - len(below)
 	}
 
 	offset := m.scroll.Follow(len(p.rows), p.selected, height)

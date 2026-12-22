@@ -67,6 +67,25 @@ func TestGate_DenialCarriesTheReason(t *testing.T) {
 	}
 }
 
+func TestGate_LeavingTheReasonGoesBackToTheChoices(t *testing.T) {
+	s := serve(t)
+	askAbout(t, s.dir)
+	s.Answer("ui.input", map[string]any{"ok": false})
+
+	answers := []string{permission.DenyReason, permission.AllowOnce}
+	next := func() any {
+		choice := answers[0]
+		answers = answers[1:]
+
+		return map[string]any{"ok": true, "selected": choice}
+	}
+	s.Answer("ui.select", next)
+
+	if res := callTool(t, s); res != nil || len(answers) != 0 {
+		t.Errorf("result = %v, %d choices left", res, len(answers))
+	}
+}
+
 func TestDenyReason_NamesTheRule(t *testing.T) {
 	d := permission.Decision{Action: permission.Ask, Rule: &permission.Rule{Tool: "bash", Pattern: "rm *"}}
 

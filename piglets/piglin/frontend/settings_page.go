@@ -58,9 +58,14 @@ func (s *session) settingsBlock(id string, n fe.Settings) dialog.Block {
 		filter = s.filterInput()
 	}
 
+	for _, t := range tabs {
+		st.tallest = max(st.tallest, len(t.rows)) // a filter hides rows, which must not shrink the dialog
+	}
+
 	return s.modal.Tabs(s.palette, id, dialog.Tabs{
 		Title: tabsTitle, Names: names, Current: slices.Index(names, tab.name), Rows: rows, Selected: selected,
 		Filter: filter, Status: st.status, Note: s.fieldHelp(tab, at), Hints: s.settingsHints(st, tab, at), OnTabs: st.onTabs,
+		Tallest: st.tallest,
 	}, s.dialogArea())
 }
 

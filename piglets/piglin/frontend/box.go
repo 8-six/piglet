@@ -105,8 +105,9 @@ func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string
 	}
 
 	room := max(0, e.W-boxLabelRoom)
-	right := s.boxModel(foot)
-	rightWidth := min(ansi.StringWidth(chipText(right)), room*2/3) //nolint:mnd // reserve space for the left labels
+	rightRoom := max(0, min(room*2/3, room-ansi.StringWidth(mode.text))) //nolint:mnd // the mode is never cut
+	right := s.boxModel(foot, rightRoom)
+	rightWidth := min(ansi.StringWidth(chipText(right)), rightRoom)
 	leftRoom := room - rightWidth
 
 	const leftCapacity = 5 // mode, toggle and up to three work counts

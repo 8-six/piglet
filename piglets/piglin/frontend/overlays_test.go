@@ -1,11 +1,15 @@
 package frontend
 
 import (
+	"strings"
 	"testing"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/dialog"
+	"github.com/8-six/piglin/frontend/modelpicker"
+	"github.com/8-six/piglin/frontend/style"
 )
 
 func TestPutBlocks_MasksWhatLiesUnder(t *testing.T) {
@@ -44,5 +48,42 @@ func TestDialogArea_StaysAboveTheBox(t *testing.T) {
 
 	if got := s.overlayBlocks(); len(got) != 1 || got[0].Node != "o" || s.pruneAging() {
 		t.Errorf("blocks = %+v", got)
+	}
+}
+
+func TestOverlays_TakeAShortTerminalWhole(t *testing.T) {
+	for name, open := range map[string]func(*session){
+		"Settings": (*session).openSettings,
+		"Keybinds": (*session).openKeybinds,
+		"Commands": (*session).openCommands,
+		"Context":  (*session).openContext,
+		"Quota":    (*session).openQuota,
+		"Agents":   (*session).openAgents,
+		"Select model": func(s *session) {
+			withModels(s)
+			s.openChooser(modelpicker.PickModel)
+		},
+	} {
+		s, _ := testSession(t)
+		s.columns, s.rows = 60, 15
+		open(s)
+		_ = s.paint()
+
+		text := ansi.Strip(strings.Join(s.painted, "\n"))
+		if strings.Contains(text, "mode default") || strings.Count(text, style.FrameTopLeft) != 1 ||
+			strings.Count(text, "╰") != 1 || !strings.Contains(text, name) || !strings.Contains(text, "esc ") {
+			t.Errorf("%s at 60x15:\n%s", name, text)
+		}
+	}
+}
+
+func TestSettings_ListSeveralRowsAt60x15(t *testing.T) {
+	s, _ := testSession(t)
+	s.columns, s.rows = 60, 15
+	s.openSettings()
+
+	block := s.settingsBlock(localSettingsID, s.localSettingsNode())
+	if len(block.Lines) > 15 || len(block.List.Rows) < 3 {
+		t.Errorf("%d options:\n%s", len(block.List.Rows), ansi.Strip(strings.Join(block.Lines, "\n")))
 	}
 }

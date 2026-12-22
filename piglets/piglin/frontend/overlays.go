@@ -3,6 +3,7 @@ package frontend
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
@@ -21,6 +22,10 @@ func (s *session) pruneAging() bool {
 
 // dialogArea is the column dialogs draw in: the chat pane's left cell and width, on the terminal's rows.
 func (s *session) dialogArea() dialog.Area {
+	if s.rows < fullRows {
+		return dialog.Area{W: s.columns, Rows: s.rows, Full: true}
+	}
+
 	chatArea := s.geometry(0).Chat
 
 	rows := s.rows
@@ -33,6 +38,9 @@ func (s *session) dialogArea() dialog.Area {
 
 // minDialogRows is the fewest rows above the box a dialog may be limited to; with less room it covers the box.
 const minDialogRows = 12
+
+// fullRows is the height under which a dialog takes the whole terminal.
+const fullRows = 20
 
 // putModals draws the dialogs over everything.
 func (s *session) putModals(grid [][]segment) {
@@ -52,7 +60,7 @@ func (s *session) putModals(grid [][]segment) {
 	for _, e := range s.dock {
 		switch n := e.node.(type) {
 		case fe.Selector:
-			if s.drawsNative(e.id) || waitsInBox() && dialog.IsPermission(n) { // the box draws a permission in its place
+			if s.drawsNative(e.id) || dialog.IsPermission(n) { // the box draws a permission in its place
 				continue
 			}
 
@@ -87,7 +95,7 @@ func (s *session) overlayBlocks() []dialog.Block {
 				gap := boxDockGap()
 				block = s.boxDockLines(o, s.dockArea.W)
 				block.X, block.Y = s.dockArea.X, s.dockArea.Y+gap
-				block.Lines = block.Lines[:min(len(block.Lines), max(0, s.dockArea.H-gap))]
+				block = s.dockWindow(block, s.dockArea.H-gap)
 				block.Docked = true
 			}
 
@@ -133,9 +141,12 @@ func (s *session) putBlocks(grid [][]segment, blocks []dialog.Block) {
 	for n := range blocks {
 		block := blocks[n]
 		if !block.Docked {
-			// Keep the composer heading visible when the dialog fits above it.
-			block.Y = min(block.Y, max(0, s.vgeo.area.Y-len(block.Lines)))
-			blocks[n].Y = block.Y
+			if s.rows >= fullRows { // keep the composer heading visible when the dialog fits above it
+				block.Y = min(block.Y, max(0, s.vgeo.area.Y-len(block.Lines)))
+				blocks[n].Y = block.Y
+			}
+
+			s.clearUnder(grid, block)
 		}
 
 		pane := blockPane(n, block, s.columns)
@@ -150,6 +161,23 @@ func (s *session) putBlocks(grid [][]segment, blocks []dialog.Block) {
 
 			grid[row] = cover(grid[row], block.X, line, s.columns)
 		}
+	}
+}
+
+// clearUnder empties the rows a framed dialog covers, so no pieces of cards stay beside it, and on a short terminal the
+// whole screen.
+func (s *session) clearUnder(grid [][]segment, block dialog.Block) {
+	if len(block.Lines) == 0 || !strings.HasPrefix(ansi.Strip(block.Lines[0]), style.FrameTopLeft) {
+		return
+	}
+
+	from, to := block.Y, block.Y+len(block.Lines)
+	if s.rows < fullRows {
+		from, to = 0, len(grid)
+	}
+
+	for row := max(0, from); row < min(to, len(grid)); row++ {
+		grid[row] = nil
 	}
 }
 

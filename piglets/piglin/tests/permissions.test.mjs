@@ -107,6 +107,31 @@ describe('permissions', () => {
     await until('the denial', () => screen().includes('denied this bash call'), 30_000);
   });
 
+  it('shows what an edit changes, and esc in the reason goes back to the choices', async () => {
+    policy({ edit: 'ask', write: 'ask' });
+    const file = join(dir, 'work', 'notes.txt');
+    writeFileSync(file, 'first\nsecond\n');
+    await submit(`Run: ext tool edit ${
+      JSON.stringify({ path: 'notes.txt', edits: [{ oldText: 'second', newText: 'SECOND' }] })}`);
+    await until('the dialog', () => screen().includes('Do you want to proceed?'), 30_000);
+    for (const want of ['notes.txt', '- second', '+ SECOND']) assert.ok(screen().includes(want), `${want}\n${screen()}`);
+    type('4');
+    await until('the reason field', () => screen().includes('esc back'), 10_000);
+    key('Escape');
+    await until('the choices again', () => screen().includes('1-4 answer'), 10_000);
+    enter();
+    await until('the edit', () => readFileSync(file, 'utf8') === 'first\nSECOND\n', 30_000);
+
+    const content = Array.from({ length: 60 }, (_, i) => `line ${i + 1}.`).join('\n');
+    await submit(`Run: ext tool write ${JSON.stringify({ path: 'long.txt', content })}`);
+    await until('the content', () => screen().includes('1  line 1.') && screen().includes('of 60'), 30_000);
+    for (let i = 0; i < 4; i++) key('PageDown');
+    await until('its end', () => screen().includes('60  line 60.'), 10_000);
+    key('Escape');
+    await until('the denial', () => screen().includes('denied this write call'), 30_000);
+    assert.ok(!existsSync(join(dir, 'work', 'long.txt')));
+  });
+
   it('denies without asking when a rule says deny', async () => {
     policy({ todo: { action: 'deny', reason: 'Lists are off today' } });
     await submit(todo('Denied item'));

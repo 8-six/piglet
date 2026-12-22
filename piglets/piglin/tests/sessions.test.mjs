@@ -145,7 +145,7 @@ describe('own session list', () => {
     type('Beta');
     await until('the filtered list', () => screen().includes('> Beta') && screen().includes('Beta fix'),
       10_000);
-    type('\x1br');
+    key('C-r');
     await until('the rename input', () => screen().includes('Rename session') &&
       screen().includes('enter rename') && screen().includes('esc cancel'), 10_000);
     type('Renamed beta');
@@ -165,7 +165,7 @@ describe('own session list', () => {
     type('\x1b[106;6u');
     await until('the list before the current refusal', () => screen().includes('● Alpha plan') &&
       screen().includes('Renamed beta'), 10_000);
-    type('d');
+    key('C-d');
     await until('the current-session refusal', () => screen().includes('Cannot delete the current session') &&
       !screen().includes('Delete session'), 10_000);
     assert.ok(existsSync(fixturePaths['alpha-id']), 'the current session file was removed');
@@ -181,7 +181,7 @@ describe('own session list', () => {
     type('Renamed');
     await until('the filtered delete row', () => screen().includes('> Renamed') &&
       screen().includes('Renamed beta'), 10_000);
-    type('\x1bd');
+    key('C-d');
     await until('the delete confirmation', () => screen().includes('Delete session') &&
       screen().includes('"Renamed beta"?') && screen().includes('y delete') &&
       screen().includes('n cancel'), 10_000);
@@ -190,7 +190,7 @@ describe('own session list', () => {
       !screen().includes('Delete session') && screen().includes('Renamed beta'), 10_000);
     assert.ok(existsSync(path), 'declining removed the session file');
 
-    type('\x1bd');
+    key('C-d');
     await until('the second delete confirmation', () => screen().includes('Delete session') &&
       screen().includes('"Renamed beta"?'), 10_000);
     type('y');

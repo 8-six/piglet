@@ -42,7 +42,7 @@ func (a *agents) checkToolCall(ctx sdk.Context, data map[string]any) (any, error
 		return block(denyReason(tool, decision)), nil
 
 	case permission.Ask:
-		return a.askUser(ctx, tool, decision)
+		return a.askUser(ctx, tool, input, decision)
 
 	case permission.Allow:
 		return nil, nil //nolint:nilnil // a nil result lets the call through
@@ -74,7 +74,9 @@ func mainDecision(
 }
 
 // askUser puts an ask decision to the user; a nil result allows the call.
-func (a *agents) askUser(ctx sdk.Context, tool string, decision permission.Decision) (any, error) {
+func (a *agents) askUser(
+	ctx sdk.Context, tool string, input map[string]any, decision permission.Decision,
+) (any, error) {
 	sessionID, _ := ctx.SessionManager().GetSessionID()
 	grants := permission.Grants(tool, decision)
 
@@ -86,35 +88,53 @@ func (a *agents) askUser(ctx sdk.Context, tool string, decision permission.Decis
 		return block("The " + tool + " call needs approval and there is nobody to ask. Ask the user in chat."), nil
 	}
 
-	answer, ok, err := ctx.Select(permission.Title(tool, decision.Subject, ruleText(decision)), permission.Choices)
-	if err != nil {
-		return block("The approval dialog failed: " + err.Error()), nil //nolint:nilerr // fail closed
+	title := permission.Title(tool, decision.Subject, ruleText(decision))
+	if preview := permission.Preview(tool, input); preview != "" {
+		title += "\n" + preview
 	}
 
-	choice := cast.As[string](answer)
-
-	switch {
-	case ok && choice == permission.AllowOnce:
-		return nil, nil //nolint:nilnil // a nil result lets the call through
-	case ok && choice == permission.AllowSession:
+	verdict, choice := prompt(ctx, tool, title)
+	if choice == permission.AllowSession {
 		a.grant(sessionID, grants)
+	}
 
-		return nil, nil //nolint:nilnil // a nil result lets the call through
-	case ok && choice == permission.DenyReason:
-		return a.denyWithReason(ctx, tool)
-	default:
-		return block("The user denied this " + tool + " call. Ask them how to proceed instead of retrying."), nil
+	return verdict, nil
+}
+
+// prompt asks until the user answers and returns the verdict, nil to allow the call, with the choice behind it.
+func prompt(ctx sdk.Context, tool, title string) (verdict any, choice string) {
+	for {
+		answer, ok, err := ctx.Select(title, permission.Choices)
+		if err != nil {
+			return block("The approval dialog failed: " + err.Error()), "" // fail closed
+		}
+
+		if choice = cast.As[string](answer); !ok {
+			return block(denial(tool, "")), ""
+		}
+
+		switch choice {
+		case permission.AllowOnce, permission.AllowSession:
+			return nil, choice
+		case permission.DenyReason:
+			reason, sent, err := ctx.Input("Why deny this "+tool+" call?", "Tell the agent what to do instead")
+			if err != nil || sent {
+				return block(denial(tool, cast.As[string](reason))), choice
+			}
+			// Leaving the field goes back to the choices.
+		default:
+			return block(denial(tool, "")), choice
+		}
 	}
 }
 
-// denyWithReason asks why the call is denied and passes the reason to the model.
-func (a *agents) denyWithReason(ctx sdk.Context, tool string) (any, error) {
-	reason, given, _ := ctx.Input("Why deny this "+tool+" call?", "Tell the agent what to do instead")
-	if text, ok := reason.(string); given && ok && strings.TrimSpace(text) != "" {
-		return block("The user denied this " + tool + " call: " + strings.TrimSpace(text)), nil
+// denial tells the model that the user refused a call, with their reason when they gave one.
+func denial(tool, reason string) string {
+	if reason = strings.TrimSpace(reason); reason != "" {
+		return "The user denied this " + tool + " call: " + reason
 	}
 
-	return block("The user denied this " + tool + " call. Ask them how to proceed instead of retrying."), nil
+	return "The user denied this " + tool + " call. Ask them how to proceed instead of retrying."
 }
 
 // granted reports whether the user allowed every one of grants for the rest of the session.

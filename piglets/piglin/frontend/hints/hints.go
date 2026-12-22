@@ -2,6 +2,7 @@
 package hints
 
 import (
+	"slices"
 	"strings"
 
 	"charm.land/bubbles/v2/help"
@@ -97,29 +98,16 @@ func styles(palette style.Palette) help.Styles {
 	return base
 }
 
-// Fit keeps the items that fit, and esc when keepEsc.
+// Fit keeps the first items that fit whole, and with keepEsc the esc item after them.
 //
 //nolint:revive // keepEsc preserves the close key
 func Fit(items []Item, width int, keepEsc bool) []Item {
 	sep := ansi.StringWidth(" " + style.Bullet + " ")
 	chosen := selectItems(items, width, sep)
 
-	if keepEsc && droppedEsc(items, chosen) {
-		reordered := make([]Item, 0, len(items))
-
-		for _, item := range items {
-			if item.Key == keyEsc {
-				reordered = append(reordered, item)
-			}
-		}
-
-		for _, item := range items {
-			if item.Key != keyEsc {
-				reordered = append(reordered, item)
-			}
-		}
-
-		chosen = selectItems(reordered, width, sep)
+	if at := slices.IndexFunc(items, func(i Item) bool { return i.Key == keyEsc }); keepEsc && at >= len(chosen) {
+		rest := slices.Delete(slices.Clone(items), at, at+1)
+		chosen = append(selectItems(rest, width-items[at].Width()-sep, sep), items[at])
 	}
 
 	return chosen
@@ -144,26 +132,4 @@ func selectItems(items []Item, width, sep int) []Item {
 	}
 
 	return chosen
-}
-
-func droppedEsc(items, chosen []Item) bool {
-	hasEsc := false
-
-	for _, item := range items {
-		if item.Key == keyEsc {
-			hasEsc = true
-		}
-	}
-
-	if !hasEsc {
-		return false
-	}
-
-	for _, item := range chosen {
-		if item.Key == keyEsc {
-			return false
-		}
-	}
-
-	return true
 }

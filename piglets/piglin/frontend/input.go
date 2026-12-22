@@ -38,7 +38,7 @@ func (s *session) HandleInput(input string) bool {
 	}
 
 	if _, ok := s.dockedOverlay(); ok {
-		return false
+		return s.dockKey(input)
 	}
 
 	if _, _, open := s.pickerNode(); open {

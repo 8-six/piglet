@@ -20,7 +20,7 @@ const (
 )
 
 const (
-	padCells    = 2 // a cell of padding on each side
+	padCells    = 5 // a cell of padding on each side, and the frame a frontend draws around the dialog
 	indentCells = 4 // option descriptions sit under the label
 
 	reviewRowsEach = 3 // question, answer and a blank row

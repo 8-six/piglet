@@ -26,8 +26,10 @@ const (
 )
 
 // Area is the column dialogs draw in: its left cell X, its width W, and the terminal rows Rows they centre against.
+// Full marks a terminal so short that a dialog takes all of it.
 type Area struct {
 	X, W, Rows int
+	Full       bool
 }
 
 // Frame is the content of one dialog; every part is already painted and no wider than the inner width.
@@ -64,7 +66,7 @@ func Render(palette style.Palette, width int, f Frame) []string {
 			body = append(body, "")
 		}
 
-		body = append(body, f.Help)
+		body = append(body, strings.Split(f.Help, "\n")...)
 	}
 
 	return mixFrame(palette, f, body, inner)
@@ -137,19 +139,32 @@ const (
 // FrameTop is the rows above a titled frame's body: the top border, which holds the title, and a blank row.
 const FrameTop = 2
 
-// viewerChrome is the rows around a viewer's body: the frame's top, then the help line and bottom border.
-const viewerChrome = FrameTop + 2
+// viewerChrome is the rows around a viewer's body: the frame's top, then a blank row, the help line and bottom border.
+const viewerChrome = FrameTop + 3
 
-// Size is a viewer's size: 80% of area, up to MaxViewerWidth.
+// Size is a viewer's size: 80% of area's height at the shared width, or all of the rows of a full area.
 func Size(area Area) (width, height int) {
 	width = frameWidth(area)
+	if area.Full {
+		return width, area.Rows
+	}
+
 	height = max(min(area.Rows, viewerChrome+1), area.Rows*viewerShare/percent)
 
 	return width, height
 }
 
 // frameWidth is the shared overlay width: min(76, pane-4) cells, border included, never negative.
-func frameWidth(area Area) int { return max(0, min(MaxWidth, area.W-frameInset)) }
+func frameWidth(area Area) int { return capWidth(area, MaxWidth) }
+
+// capWidth is most, or what fits in area: a full area gives its whole width.
+func capWidth(area Area, most int) int {
+	if area.Full {
+		return max(0, min(most, area.W))
+	}
+
+	return max(0, min(most, area.W-frameInset))
+}
 
 // FitView is how many rows of a body the screen shows.
 func FitView(total, height int) int { return max(1, min(total, height-viewerChrome)) }

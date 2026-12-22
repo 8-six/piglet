@@ -82,6 +82,10 @@ func (s *session) modalWheel(p pane, delta int) {
 		return
 	}
 
+	if s.waitingNow() && s.scrollAsk(delta*wheelLines) {
+		return
+	}
+
 	s.moveHighlight(p.id.index, delta*wheelLines)
 }
 

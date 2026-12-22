@@ -149,11 +149,11 @@ func TestPermissionDialog_UsesListSelection(t *testing.T) {
 		},
 		Selected: "0",
 	}
-	block := (&Modal{}).Selector(palette, "permission", sel, Area{X: 0, W: 100, Rows: 40})
-	plain := ansi.Strip(strings.Join(block.Lines, "\n"))
+	w := PermissionPrompt(palette, "permission", sel, View{Width: 80, Rows: 30})
+	plain := ansi.Strip(strings.Join(w.Rows, "\n"))
 
 	chosen := style.ListCursor + " 1. Yes" // Claude Code's prompt: the question, then numbered choices
-	wants := []string{"Do you want to proceed?", chosen, "4. No, and tell the agent", "esc no"}
+	wants := []string{"Do you want to proceed?", chosen, "4. No, and tell the agent"}
 
 	for _, want := range wants {
 		if !strings.Contains(plain, want) {
@@ -163,7 +163,7 @@ func TestPermissionDialog_UsesListSelection(t *testing.T) {
 
 	selected := ""
 
-	for _, line := range block.Lines {
+	for _, line := range w.Rows {
 		if strings.Contains(ansi.Strip(line), chosen) {
 			selected = line
 		}

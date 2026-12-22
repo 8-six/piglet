@@ -30,21 +30,29 @@ type Waiting struct {
 	Node  string   // the node the prompt answers
 	Ask   Ask      // the call the prompt is about
 	Field bool     // the prompt is typing a reason rather than choosing
+	Body  Body     // the part of the call that shows
 }
 
-// Ask is the call a permission prompt asks about: the tool and what it acts on.
+// Ask is the call a permission prompt asks about: the tool, what it acts on, and the change an edit or a write makes.
 type Ask struct {
-	Tool, Subject string
+	Tool, Subject, Preview string
 }
 
-// ParseAsk reads the call from the title of pig-durable' permission selector, "Allow bash? git push (rule bash git *)".
-func ParseAsk(title string) (Ask, bool) {
-	m := permissionTitle.FindStringSubmatch(title)
+// View is where a prompt draws: the room it has and the first row of the call to show.
+type View struct {
+	Width, Rows, Top int
+	Hover            string // the ID of the choice under the pointer
+}
+
+// ParseAsk reads the call from pig-durable's permission selector. Its title is "Allow bash? git push (rule bash git *)"
+// and PiG gives the lines after it, the preview, as the description.
+func ParseAsk(sel fe.Selector) (Ask, bool) {
+	m := permissionTitle.FindStringSubmatch(sel.Title)
 	if m == nil {
 		return Ask{}, false
 	}
 
-	return Ask{Tool: m[1], Subject: callSubject(m[1], strings.ReplaceAll(m[2], "\n", "^J"))}, true
+	return Ask{Tool: m[1], Subject: callSubject(m[1], m[2]), Preview: sel.Description}, true
 }
 
 // noArguments is the subject pig-durable writes for a call it has nothing to show of.
@@ -61,7 +69,9 @@ func callSubject(tool, subject string) string {
 
 // IsPermission reports pig-durable's permission prompt.
 func IsPermission(sel fe.Selector) bool {
-	return sel.Confirm == "" && permissionTitle.MatchString(sel.Title)
+	_, asks := ParseAsk(sel)
+
+	return asks && sel.Confirm == ""
 }
 
 // reasonTitle is the question pig-durable asks after "No, and tell the agent what to do instead".
@@ -128,16 +138,16 @@ const maxNamed = 40
 const choiceLead = 5
 
 // PermissionPrompt draws the permission selector in place of the composer.
-func PermissionPrompt(palette style.Palette, id string, sel fe.Selector, width int, hover string) Waiting {
-	ask, _ := ParseAsk(sel.Title)
-	rows := append(subjectRows(palette, ask, width), "", palette.Fg(style.FgBase, "Do you want to proceed?"))
+func PermissionPrompt(palette style.Palette, id string, sel fe.Selector, v View) Waiting {
+	ask, _ := ParseAsk(sel)
+	rows, body := ask.rows(palette, v, len(sel.Items))
 
 	list := make([]Row, 0, len(sel.Items))
 	ids := make([]string, 0, len(sel.Items))
 
 	for i, item := range sel.Items {
-		label := strconv.Itoa(i+1) + ". " + permissionChoices(ask, item.Label, width)
-		list = append(list, Row{Title: label, Hover: hover != "" && hover == item.ID})
+		label := strconv.Itoa(i+1) + ". " + permissionChoices(ask, item.Label, v.Width)
+		list = append(list, Row{Title: label, Hover: v.Hover != "" && v.Hover == item.ID})
 		ids = append(ids, item.ID)
 	}
 
@@ -150,18 +160,26 @@ func PermissionPrompt(palette style.Palette, id string, sel fe.Selector, width i
 	}
 
 	top := len(rows)
-	rows = append(rows, choiceRows(palette, list, selected, width)...)
+	rows = append(rows, choiceRows(palette, list, selected, v.Width)...)
+
+	hints := []Hint{{"1-" + strconv.Itoa(len(list)), hintAnswer}, HintChoose, {KeyEnter, hintSelect}, {keyEsc, "no"}}
+	if body.Last > 0 {
+		hints = slices.Insert(hints, 0, Hint{KeyPages, descScroll})
+	}
 
 	return Waiting{
-		Title: permissionKind(ask.Tool), Rows: rows, Node: id, Ask: ask,
-		Hints: []Hint{{"1-" + strconv.Itoa(len(list)), hintAnswer}, HintChoose, {KeyEnter, hintSelect}, {keyEsc, "no"}},
-		List:  &ListHit{Node: id, Top: top, Items: ids, Selected: selected, Rows: ids},
+		Title: permissionKind(ask.Tool), Rows: rows, Node: id, Ask: ask, Body: body, Hints: hints,
+		List: &ListHit{Node: id, Top: top, Items: ids, Selected: selected, Rows: ids},
 	}
 }
 
+// reasonRows are the four choices and the field.
+const reasonRows = 5
+
 // ReasonPrompt is the prompt after "No, and tell the agent what to do instead".
-func ReasonPrompt(palette style.Palette, ask Ask, field Input, width int) Waiting {
-	rows := append(subjectRows(palette, ask, width), "", palette.Fg(style.FgBase, "Do you want to proceed?"))
+func ReasonPrompt(palette style.Palette, ask Ask, field Input, v View) Waiting {
+	width := v.Width
+	rows, body := ask.rows(palette, v, reasonRows)
 
 	list := []Row{
 		{Title: "1. " + permissionChoices(ask, "Allow", width)},
@@ -182,41 +200,10 @@ func ReasonPrompt(palette style.Palette, ask Ask, field Input, width int) Waitin
 	rows = append(rows, indent+prompt+text)
 
 	return Waiting{
-		Title: permissionKind(ask.Tool), Rows: rows, Ask: ask, Field: true,
-		Hints: []Hint{{KeyEnter, "send"}, {keyEsc, "cancel"}},
+		Title: permissionKind(ask.Tool), Rows: rows, Ask: ask, Field: true, Body: body,
+		Hints: []Hint{{KeyEnter, "send"}, HintBack},
 	}
 }
-
-// subjectRows are what the call acts on, a command or a path, wrapped rather than cut: what is approved must show. A
-// very long one keeps its first and last rows and says how many are hidden.
-func subjectRows(palette style.Palette, ask Ask, width int) []string {
-	text := ask.Subject
-	if ask.Tool == toolBash {
-		text = "$ " + text
-	}
-
-	room := max(1, width-2) //nolint:mnd // the code padding
-	lines := strings.Split(ansi.Hardwrap(text, room, true), "\n")
-
-	if len(lines) > maxSubjectRows {
-		hidden := len(lines) - maxSubjectRows + 1
-		marker := style.Ellipsis + " " + strconv.Itoa(hidden) + " rows hidden"
-		lines = slices.Concat(lines[:subjectHead], []string{marker}, lines[len(lines)-subjectTail:])
-	}
-
-	for i, line := range lines {
-		lines[i] = palette.Fill(style.BgLeastVisible, style.Secondary, " "+ansi.Truncate(line, room, "")+" ")
-	}
-
-	return lines
-}
-
-// The rows of a long subject: the first ones, a marker and the last ones.
-const (
-	subjectHead    = 7
-	subjectTail    = 4
-	maxSubjectRows = subjectHead + 1 + subjectTail
-)
 
 // choiceRows draws the choices as list rows.
 func choiceRows(palette style.Palette, list []Row, selected, width int) []string {

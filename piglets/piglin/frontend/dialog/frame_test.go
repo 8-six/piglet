@@ -32,7 +32,7 @@ func TestSizes_PadViewAndScrollInfo(t *testing.T) {
 		t.Errorf("size = %d,%d", w, h)
 	}
 
-	if FitView(100, 14) != 10 || FitView(0, 14) != 1 {
+	if FitView(100, 14) != 9 || FitView(0, 14) != 1 {
 		t.Error("FitView is wrong")
 	}
 

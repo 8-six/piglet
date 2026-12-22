@@ -85,3 +85,16 @@ func TestHelpLineAndInput_FitTheWidth(t *testing.T) {
 		t.Errorf("selection = %q", selected)
 	}
 }
+
+func TestHelpRows_TakeASecondRowWhenNarrow(t *testing.T) {
+	list := []Hint{HintChoose, {"c", "copy"}, HintClose}
+
+	if got := HelpRows(style.Palette{}, list, 60); len(got) != 1 {
+		t.Errorf("wide = %q", got)
+	}
+
+	got := HelpRows(style.Palette{}, list, 24)
+	if len(got) != 2 || ansi.Strip(got[1]) != " esc close" || !strings.Contains(ansi.Strip(got[0]), "copy") {
+		t.Errorf("narrow = %q", got)
+	}
+}

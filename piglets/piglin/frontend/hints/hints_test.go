@@ -21,7 +21,7 @@ func TestRender_AndFit(t *testing.T) {
 	items := []Item{{"a", "one"}, {"b", "two"}, {keyEsc, "close"}}
 	chosen := Fit(items, 17, true)
 
-	if len(chosen) != 2 || chosen[0].Key != keyEsc {
-		t.Fatalf("kept esc not first: %#v", chosen)
+	if len(chosen) != 2 || chosen[0].Key != "a" || chosen[1].Key != keyEsc {
+		t.Fatalf("esc is not last: %#v", chosen)
 	}
 }

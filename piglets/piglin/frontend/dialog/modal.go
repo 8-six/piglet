@@ -1,12 +1,12 @@
 package dialog
 
 import (
-	"cmp"
 	"slices"
 	"strconv"
 	"strings"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
 )
@@ -49,14 +49,9 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area
 	ids := make([]string, 0, len(sel.Items))
 
 	numbered := Numbered(sel)
-	asks := permissionTitle.MatchString(sel.Title)
 
 	for i, item := range sel.Items {
 		label := item.Label
-		if asks {
-			label = cmp.Or(mixChoices[label], label)
-		}
-
 		if numbered {
 			label = strconv.Itoa(i+1) + ". " + label
 		}
@@ -81,11 +76,11 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area
 
 	helpHints = append(helpHints, HintClose)
 
-	return m.picker(palette, id, permission(palette, picker{
+	return m.picker(palette, id, picker{
 		node: id, ids: ids, title: sel.Title, info: radios(palette, sel.Tabs, sel.Tab), heading: notes(palette, sel),
 		searchable: sel.Searchable, query: sel.Query, rows: list, selected: selected, loading: sel.Loading,
 		hints: helpHints,
-	}), area)
+	}, area)
 }
 
 // Settings draws PiG's settings list the same way, each value in the info column, centred in area.
@@ -143,6 +138,11 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, area Area) Block 
 	}
 
 	below := descriptionBox(palette, description, width, statusToken)
+	if area.Full { // every row counts on a short terminal
+		for len(below) > 1 && strings.TrimSpace(ansi.Strip(below[len(below)-1])) == "" {
+			below = below[:len(below)-1]
+		}
+	}
 
 	query := ""
 	m.Query = t.Filter
@@ -153,7 +153,7 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, area Area) Block 
 
 	block := m.picker(palette, id, picker{
 		ids: ids, title: t.Title, heading: heading, searchable: t.Filter != nil, query: query, rows: t.Rows,
-		selected: t.Selected, hints: t.Hints, dim: t.OnTabs, settings: true, below: below,
+		selected: t.Selected, hints: t.Hints, dim: t.OnTabs, settings: true, below: below, tallest: t.Tallest,
 	}, area)
 
 	// The tab strip follows the title and the filter.

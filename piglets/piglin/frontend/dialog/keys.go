@@ -46,6 +46,24 @@ func HelpLine(palette style.Palette, list []Hint, width int) string {
 	return helpLineWithKey(palette, list, width, "", "")
 }
 
+// HelpRows is HelpLine on two rows when one is too narrow for every key.
+func HelpRows(palette style.Palette, list []Hint, width int) []string {
+	whole, used := 0, 0
+
+	for i, h := range list {
+		used += ansi.StringWidth(h.Key+" "+h.Desc) + ansi.StringWidth(" "+style.Bullet+" ")
+		if used <= width-padCells+ansi.StringWidth(" "+style.Bullet+" ") {
+			whole = i + 1
+		}
+	}
+
+	if whole == len(list) {
+		return []string{HelpLine(palette, list, width)}
+	}
+
+	return []string{HelpLine(palette, list[:whole], width), HelpLine(palette, list[whole:], width)}
+}
+
 // helpLineWithKey is HelpLine with an optional key painted in token, used by the destructive confirm's yes key.
 func helpLineWithKey(palette style.Palette, list []Hint, width int, key string, token style.Token) string {
 	items := make([]hints.Item, len(list))

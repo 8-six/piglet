@@ -35,8 +35,7 @@ func TestBox_ControlsHitVisibleLabelsAtNarrowWidth(t *testing.T) {
 	for _, check := range []struct{ label, target string }{
 		{"mode default", modePick},
 		{style.Ellipsis, modelpicker.PickModel},
-		{"Medium", modelpicker.PickThinking},
-		{"0% 0/128k", context},
+		{"0%", context},
 	} {
 		at := strings.Index(line, check.label)
 		if at < 0 {
@@ -78,5 +77,21 @@ func TestBox_HeadingKeepsPathAtNarrowWidth(t *testing.T) {
 	line := s.boxHeading(fe.Footer{Cwd: "/a/very/long/work", GitBranch: "long-branch-name"}, 40, "")
 	if !strings.Contains(line, "work  long-") {
 		t.Errorf("expected the path to stay before Git at 40 columns, got %q", line)
+	}
+}
+
+func TestBoxControls_DropWholePartsAndNeverCutTheMode(t *testing.T) {
+	s, _ := testSession(t)
+	foot := fe.Footer{
+		Provider: "p", Model: "opus", ThinkingLevel: "medium", ContextUsage: fe.ContextUsage{ContextWindow: 128_000},
+	}
+
+	for width, want := range map[int]string{
+		80: "p / opus · Medium · 0% 0/128k", 48: "p / opus · 0% 0/128k", 37: "opus · 0%", 24: "mode default",
+	} {
+		line := ansi.Strip(s.boxControls(foot, layout.Rect{W: width}, false))
+		if !strings.Contains(line, "mode default ") || !strings.Contains(line, want) || ansi.StringWidth(line) != width {
+			t.Errorf("%d = %q, want %q", width, line, want)
+		}
 	}
 }

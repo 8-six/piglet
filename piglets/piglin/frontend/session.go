@@ -70,9 +70,12 @@ type session struct {
 	workRows          int                  // how many rows the work page that scrolls has
 	workShown         int                  // how many of them fit
 	workDetail        bool                 // the work page shows the details of the item under the cursor
+	askNode           string               // the permission prompt that shows
+	askBody           dialog.Body          // how far its call is scrolled
 	lastAsk           dialog.Ask           // the call the last permission prompt asked about, for the reason after it
 	jobSeen           map[string]time.Time // when each running background job was first seen
-	dockHints         string               // the keys of a docked component, shown on the top border
+	dockHints         []dialog.Hint        // the keys of a docked component, shown on the top border
+	dockTop           int                  // how far pgup and pgdn moved a docked component from its cursor
 	waitHints         []dialog.Hint        // the question's keys, fitted to the top border
 	animating         bool                 // the frame ticker runs
 	animDone          chan struct{}        // closed on Close to end the ticker

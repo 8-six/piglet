@@ -153,7 +153,10 @@ func (s *session) sessionListBlock() dialog.Block {
 
 	f := s.sessions.filter
 	hints := []dialog.Hint{
-		{Key: keyEnter, Desc: "choose"}, {Key: "r", Desc: "rename"}, {Key: "d", Desc: "delete"}, dialog.HintClose,
+		{Key: keyEnter, Desc: "choose"},
+		{Key: "ctrl+r", Desc: "rename"},
+		{Key: "ctrl+d", Desc: "delete"},
+		dialog.HintClose,
 	}
 
 	return s.modal.Choose(s.palette, sessionsID, dialog.Choice{

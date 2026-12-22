@@ -90,26 +90,23 @@ func (s *session) sessionModalKey(key keys.Key) bool {
 	}
 }
 
-// sessionActionKey runs r rename or d delete on the highlighted session row and reports whether key was one.
+// sessionActionKey runs ctrl+r rename or ctrl+d delete on the highlighted session row and reports whether key was one.
 func (s *session) sessionActionKey(key keys.Key, entries []sessionEntry) bool {
 	at := min(s.sessions.selected, len(entries)-1)
-	if at < 0 || key.Name != keys.Text || key.Ctrl || entries[at].newSession {
+	if !key.Char("r") && !key.Char("d") || at < 0 {
 		return false
 	}
 
-	alt := key.Alt
-	plain := key.Plain() && s.sessions.filter.String() == ""
-
-	if !alt && !plain {
-		return false
-	}
-
-	switch key.Text {
-	case "r":
-		s.sessions.rename = &sessionRename{id: entries[at].id, field: editor.NewField("")}
+	switch {
+	case entries[at].newSession: // the row has nothing to rename or delete
+		return true
+	case key.Char("r"):
+		field := editor.NewField(entries[at].title)
+		field.Anchor = 0 // typing replaces the name
+		s.sessions.rename = &sessionRename{id: entries[at].id, field: field}
 
 		return true
-	case "d":
+	default:
 		if entries[at].current {
 			s.showLevelToast("Cannot delete the current session", fe.ToastError)
 
@@ -119,8 +116,6 @@ func (s *session) sessionActionKey(key keys.Key, entries []sessionEntry) bool {
 		s.sessions.confirm = &sessionConfirm{id: entries[at].id, title: entries[at].title}
 
 		return true
-	default:
-		return false
 	}
 }
 

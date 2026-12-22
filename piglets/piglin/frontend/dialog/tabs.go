@@ -27,6 +27,8 @@ type Tabs struct {
 	// Done marks tabs already completed, such as answered ask questions; they carry a ✓ prefix.
 	Done  map[int]bool
 	Hints []Hint
+	// Tallest is the rows of the longest tab, so the dialog keeps its height from tab to tab.
+	Tallest int
 }
 
 // TabStrip is the tab component. It returns the line and each tab's cells.
@@ -143,10 +145,10 @@ func TabStrip( //nolint:cyclop,funlen,gocognit // window selection and painting 
 	return out.String(), spans
 }
 
-// DescriptionLines is the fixed height of a settings description area.
+// DescriptionLines is the least height of a settings description area.
 const DescriptionLines = 3
 
-// descriptionBox is the three-line description under a settings list.
+// descriptionBox is the description under a settings list, wrapped whole under a rule.
 func descriptionBox(palette style.Palette, text string, width int, token style.Token) []string {
 	inner := max(width-padCells, 1)
 	rows := wrapDescription(palette, token, text, inner)
@@ -154,14 +156,10 @@ func descriptionBox(palette style.Palette, text string, width int, token style.T
 	out := make([]string, 0, DescriptionLines+1)
 	out = append(out, " "+palette.Fg(style.Separator, strings.Repeat(style.SectionSeparator, max(width-padCells, 0))))
 
-	for i := range DescriptionLines {
+	for i := range max(DescriptionLines, len(rows)) {
 		line := ""
 		if i < len(rows) {
 			line = rows[i]
-			if i == DescriptionLines-1 && len(rows) > DescriptionLines {
-				line = truncate.End(ansi.Strip(line)+style.Ellipsis, inner)
-				line = palette.Fg(token, line)
-			}
 		}
 
 		out = append(out, " "+PadTo(line, inner))

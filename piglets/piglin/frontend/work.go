@@ -41,18 +41,33 @@ func (s *session) sides(top, bottom int, r layout.Rect, put func(layout.Rect, []
 	}
 }
 
-// boxModel paints the model, reasoning effort and context controls on the bottom border.
-func (s *session) boxModel(foot fe.Footer) []boxChip {
+// boxModel paints the model, reasoning effort and context controls on the bottom border. When they do not fit in room,
+// whole parts go: the effort, the provider's name, then the context's token counts.
+func (s *session) boxModel(foot fe.Footer, room int) []boxChip {
+	var chips []boxChip
+
+	for drop := range 4 { // nothing, then one more part each time
+		chips = s.modelChips(foot, drop < 1, drop < 2, drop < 3) //nolint:mnd // the order the parts go in
+		if ansi.StringWidth(chipText(chips)) <= room {
+			break
+		}
+	}
+
+	return chips
+}
+
+// modelChips are the controls with the parts asked for.
+//
+//nolint:revive // each flag is a part of the row
+func (s *session) modelChips(foot fe.Footer, effort, named, counts bool) []boxChip {
 	p := s.palette
 
 	var parts []boxChip
 
 	if foot.Model != "" && foot.Model != modelUnknown {
-		provider, model := s.boxModelNames(foot)
-		label := model
-
-		if provider != "" {
-			label = provider + " / " + model
+		provider, label := s.boxModelNames(foot)
+		if provider != "" && named {
+			label = provider + " / " + label
 		}
 
 		parts = append(parts, boxChip{
@@ -60,7 +75,7 @@ func (s *session) boxModel(foot fe.Footer) []boxChip {
 			text: s.hot.Paint(p, modelpicker.PickModel, style.TextMuted, label),
 		})
 
-		if thinking := helpThinkingLabel(foot.ThinkingLevel); thinking != "" {
+		if thinking := helpThinkingLabel(foot.ThinkingLevel); thinking != "" && effort {
 			parts = append(parts, boxChip{
 				id: modelpicker.PickThinking, gap: boxChipSep,
 				text: s.hot.Paint(p, modelpicker.PickThinking, style.TextMuted, thinking),
@@ -69,6 +84,10 @@ func (s *session) boxModel(foot fe.Footer) []boxChip {
 	}
 
 	if m := livefile.Meter(p, foot, s.live.view(), 0, false); m != "" {
+		if !counts {
+			m, _, _ = strings.Cut(m, " ")
+		}
+
 		id := hotID(kindContext, contextTarget)
 		if s.hot.Hovered(id) {
 			m = p.FgHover(style.TextMuted, ansi.Strip(m))
@@ -144,6 +163,11 @@ func bgCommands(foot fe.Footer) []string {
 func (s *session) boxHeading(foot fe.Footer, width int, title string) string {
 	room := max(0, width-boxLabelRoom)
 	detailRoom := room - room/2 //nolint:mnd // reserve at least half for the location
+
+	if s.showsKeys() { // the keys of an open page matter more than the location
+		detailRoom = max(0, room-ansi.StringWidth(title)-ansi.StringWidth(boxChipSep))
+	}
+
 	right := ansi.Truncate(s.boxDetail(foot, detailRoom), detailRoom, style.Ellipsis)
 	room -= ansi.StringWidth(right)
 
@@ -174,8 +198,8 @@ func (s *session) boxDetail(foot fe.Footer, room int) string {
 		return ""
 	case len(s.waitHints) > 0:
 		return s.fitHints(s.waitHints, room, "choose", "select")
-	case s.dockHints != "":
-		return s.dockHints
+	case len(s.dockHints) > 0:
+		return s.fitHints(s.dockHints, room, "move", "toggle", "tabs")
 	case s.workOpen:
 		return s.workHintRow(room)
 	case s.live.cfg.ShowStatuses():
@@ -185,23 +209,42 @@ func (s *session) boxDetail(foot fe.Footer, room int) string {
 	}
 }
 
-// liftHints moves a docked component's key row to the top border.
-func liftHints(lines []string) (body []string, hints string) {
-	n := len(lines)
-	if n < 3 { //nolint:mnd // a row, the blank row and the hints
-		return lines, ""
-	}
-
-	last := ansi.Strip(lines[n-1])
-	if strings.TrimSpace(ansi.Strip(lines[n-2])) != "" || !strings.Contains(last, " • ") {
-		return lines, ""
-	}
-
-	lead := len(last) - len(strings.TrimLeft(last, " "))
-	text := ansi.TruncateLeft(lines[n-1], lead, "")
-
-	return lines[:n-2], ansi.Truncate(text, ansi.StringWidth(strings.TrimSpace(last)), "")
+// showsKeys reports that the top border shows the keys of a question, a docked component or a work page.
+func (s *session) showsKeys() bool {
+	return s.mouse.toast == "" && !s.floatingOpen() && (len(s.waitHints) > 0 || len(s.dockHints) > 0 || s.workOpen)
 }
+
+// liftHints moves a docked component's key rows, those after its last blank row, to the top border.
+func liftHints(lines []string) (body []string, keys []dialog.Hint) {
+	last := len(lines) - 1
+	for last >= 0 && strings.TrimSpace(ansi.Strip(lines[last])) != "" {
+		last--
+	}
+
+	if last < 1 || last == len(lines)-1 {
+		return lines, nil
+	}
+
+	pairs := make([]string, 0, len(lines)-last)
+	for _, line := range lines[last+1:] {
+		pairs = append(pairs, strings.TrimSpace(ansi.Strip(line)))
+	}
+
+	joined := strings.Join(pairs, hintSep)
+	if !strings.Contains(joined, hintSep) {
+		return lines, nil
+	}
+
+	for pair := range strings.SplitSeq(joined, hintSep) {
+		key, desc, _ := strings.Cut(pair, " ")
+		keys = append(keys, dialog.Hint{Key: key, Desc: desc})
+	}
+
+	return lines[:last], keys
+}
+
+// hintSep parts the keys of a component's key row.
+const hintSep = " " + style.Bullet + " "
 
 // boxDocked is a docked component as the box layout draws it: its keys move to the top border.
 func (s *session) boxDocked(o fe.Overlay) fe.Overlay {
@@ -219,7 +262,7 @@ func (s *session) floatingOpen() bool {
 	}
 
 	for _, e := range s.dock {
-		if n, ok := e.node.(fe.Selector); ok && waitsInBox() && dialog.IsPermission(n) {
+		if n, ok := e.node.(fe.Selector); ok && dialog.IsPermission(n) {
 			continue // drawn in the composer's place
 		}
 

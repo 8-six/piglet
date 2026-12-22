@@ -41,6 +41,9 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
 With the kitty keyboard protocol: `ctrl+,` opens the settings and `ctrl+shift+j` the session list. Terminals without it
 have the slash commands.
 
+The session list renames with `ctrl+r` and deletes with `ctrl+d`. A permission question shows what the call changes;
+`pgup`/`pgdn` scroll it.
+
 Lists use `up`/`down` (wraps), `pgup`/`pgdn`, `home`/`end`, `enter`, `esc` and `tab`/`shift+tab`.
 
 ## Mouse

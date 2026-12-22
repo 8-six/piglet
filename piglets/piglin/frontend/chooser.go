@@ -160,6 +160,11 @@ func (s *session) openChooser(kind string) {
 	s.choose.filter.Cursor, s.choose.filter.Anchor = 0, 0
 
 	entries := s.entries()
+	if len(entries) == 0 { // the live file may be newer than what the watcher last read
+		s.refreshLive()
+		entries = s.entries()
+	}
+
 	if len(entries) == 0 {
 		s.choose = chooser{}
 

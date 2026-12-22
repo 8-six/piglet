@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, stop, overlayOpen, composerTop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, stop, overlayOpen, composerTop, liveFiles, liveState } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -33,13 +33,19 @@ const colored = () => tmux('capture-pane', '-p', '-e', '-t', session).split('\n'
 // The dialog's border row, the one holding the top-left corner.
 const topRow = () => colored().find((row) => /╭─ \S/.test(row.replace(/\x1b\[[0-9;:]*m/g, '')));
 
+// modelsListed waits for the models: ctrl+l has nothing to open before piglin-core lists them.
+const modelsListed = async () => {
+  await until('the models', () => liveFiles().length > 0 && liveState().models?.available?.length > 0, 30_000);
+  await sleep(300);
+};
+
 describe('dialogs', () => {
   afterEach(stop);
 
   it('draws the model selector in a rounded frame in the theme primary', async () => {
     start(140, 40);
     await until('the editor', () => screen().includes('│ Ready'), 60_000);
-    await sleep(1000);
+    await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
     const top = topRow();
@@ -51,7 +57,7 @@ describe('dialogs', () => {
   it('has its title on the border rule and a help line below the list', async () => {
     start(140, 40);
     await until('the editor', () => screen().includes('│ Ready'), 60_000);
-    await sleep(1000);
+    await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
     const title = rows().find((row) => /╭─ \S/.test(row));
@@ -64,7 +70,7 @@ describe('dialogs', () => {
   it('paints the selected row on the SelBg band with SelFg text', async () => {
     start(140, 40);
     await until('the editor', () => screen().includes('│ Ready'), 60_000);
-    await sleep(1000);
+    await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
     const selBg = '33;59;73';
@@ -76,7 +82,7 @@ describe('dialogs', () => {
   it('stays usable through PiG: keys reach the selector and esc closes it', async () => {
     start(140, 40);
     await until('the editor', () => screen().includes('│ Ready'), 60_000);
-    await sleep(1000);
+    await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
     type('faux');
@@ -128,7 +134,7 @@ describe('dialogs', () => {
   it('keeps the dialog inside a small terminal', async () => {
     start(60, 16);
     await until('the editor', () => screen().includes('│ Ready'), 60_000);
-    await sleep(1000);
+    await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
     const lines = rows();

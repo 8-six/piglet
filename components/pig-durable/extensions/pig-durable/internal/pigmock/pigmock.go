@@ -71,7 +71,7 @@ func Start(tb testing.TB, cwd string, build func(e *sdk.Extension)) *Host {
 	return h
 }
 
-// Answer sets the result of every later call to method.
+// Answer sets the result of every later call to method; a func() any gives each call its own.
 func (h *Host) Answer(method string, result any) {
 	h.mu.Lock()
 	defer h.mu.Unlock()
@@ -233,7 +233,12 @@ func (h *Host) reply(f Frame) {
 
 	h.mu.Lock()
 	h.calls = append(h.calls, call)
+
 	result := h.answers[method]
+	if next, ok := result.(func() any); ok {
+		result = next()
+	}
+
 	h.mu.Unlock()
 
 	h.write(Frame{keyType: "call_result", "id": f["id"], "call_result": Frame{"result": result}})
