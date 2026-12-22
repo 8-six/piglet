@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func TestMessageEndRealUsageAttributesRebuildCost(t *testing.T) {
+func TestMessageEnd_RealUsageAttributesRebuildCost(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	s := testState(testSettings())
 	s.SetClock(func() time.Time { return now })
@@ -50,7 +50,7 @@ func TestMessageEndRealUsageAttributesRebuildCost(t *testing.T) {
 	}
 }
 
-func TestObserveUsageCountsWarmWritesAndKeysTTLByProviderAndModel(t *testing.T) {
+func TestObserveUsage_CountsWarmWritesAndKeysTTL(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	s := testState(testDefaultsForUsage())
 	s.SetClock(func() time.Time { return now })
@@ -111,7 +111,7 @@ func TestObserveUsageCountsWarmWritesAndKeysTTLByProviderAndModel(t *testing.T) 
 	}
 }
 
-func TestObserveUsageResetsBaselineOnModelChangeAndCompaction(t *testing.T) {
+func TestObserveUsage_ResetsBaseline(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	assistant := map[string]any{
 		"type": "message",

@@ -9,7 +9,7 @@ func gateOpts() gateOptions { return gateOptions{Horizon: 10, Margin: 2, WarmPru
 
 func near(a, b float64) bool { return a-b < 1e-9 && b-a < 1e-9 }
 
-func TestProfiles(t *testing.T) {
+func TestProfiles_ByProvider(t *testing.T) {
 	tests := []struct {
 		name  string
 		m     Model
@@ -64,7 +64,7 @@ func TestProfiles(t *testing.T) {
 	}
 }
 
-func TestObservedTTL(t *testing.T) {
+func TestObservedTTL_Resolves(t *testing.T) {
 	tests := []struct {
 		name     string
 		write    int
@@ -87,7 +87,7 @@ func TestObservedTTL(t *testing.T) {
 	}
 }
 
-func TestDynamicHorizon(t *testing.T) {
+func TestDynamicHorizon_Bounds(t *testing.T) {
 	tests := []struct {
 		name               string
 		cap, context, grow int
@@ -140,7 +140,7 @@ func TestDynamicHorizon(t *testing.T) {
 	}
 }
 
-func TestGateFreeMoments(t *testing.T) {
+func TestGate_FreeMoments(t *testing.T) {
 	p := resolve(Model{Provider: "anthropic", ID: "claude-opus-5-5"}, 0)
 
 	tests := []struct {
@@ -168,7 +168,7 @@ func TestGateFreeMoments(t *testing.T) {
 }
 
 //nolint:cyclop // checks warm wait, apply, numbers and warmPrunes off
-func TestGateWarmMathAndNumbers(t *testing.T) {
+func TestGate_WarmMath(t *testing.T) {
 	// Sonnet 4.6 on the API: read 0.1, write 1.25. 10 x R x 0.1 >= 2 x T x 1.15 needs R >= 2.3 T.
 	p := resolve(Model{Provider: "anthropic", ID: "claude-sonnet-4-6"}, 0)
 	warm := moment{Since: time.Minute}
@@ -195,7 +195,7 @@ func TestGateWarmMathAndNumbers(t *testing.T) {
 	}
 }
 
-func TestGateUnknownWaits(t *testing.T) {
+func TestGate_UnknownWaits(t *testing.T) {
 	p := resolve(Model{Provider: "mystery", ID: "m"}, 0)
 
 	if decide(p, moment{Since: time.Minute}, 1_000_000, 1, gateOpts()).Apply {
@@ -207,7 +207,7 @@ func TestGateUnknownWaits(t *testing.T) {
 	}
 }
 
-func TestGatePaidSubscriptionNumbers(t *testing.T) {
+func TestGate_PaidSubscription(t *testing.T) {
 	p := resolve(Model{Provider: "claude", ID: "claude-opus-5-5"}, 0)
 	if !near(p.Read, 0.025) || !near(p.Write, 1.25) {
 		t.Fatalf("subscription profile = %+v", p)
@@ -219,7 +219,7 @@ func TestGatePaidSubscriptionNumbers(t *testing.T) {
 	}
 }
 
-func TestMomentFreeFor(t *testing.T) {
+func TestMoment_FreeFor(t *testing.T) {
 	p := profile{TTL: 5 * time.Minute}
 
 	if (moment{Since: 5 * time.Minute}).freeFor(p) {

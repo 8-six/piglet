@@ -21,7 +21,7 @@ func preExpiryStateAt(t *testing.T, at time.Time, model Model, ttl time.Duration
 	return s
 }
 
-func TestSchedulePreExpiryThresholdAndIdle(t *testing.T) {
+func TestSchedulePreExpiry_NeedsThresholdAndIdle(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	model := Model{Provider: "claude", ID: "claude-opus-5-5"}
 
@@ -54,7 +54,7 @@ func TestSchedulePreExpiryThresholdAndIdle(t *testing.T) {
 	}
 }
 
-func TestSchedulePreExpiryUsesResolvedTTL(t *testing.T) {
+func TestSchedulePreExpiry_UsesResolvedTTL(t *testing.T) {
 	now := time.Unix(1_000_000, 0)
 	model := Model{Provider: "anthropic", ID: "claude-sonnet-5-5"}
 
@@ -83,7 +83,7 @@ func TestSchedulePreExpiryUsesResolvedTTL(t *testing.T) {
 }
 
 //nolint:cyclop // checks cancel, generation, due time, allowed and start
-func TestPreExpiryCancelAndBegin(t *testing.T) {
+func TestPreExpiry_CancelAndBegin(t *testing.T) {
 	now := time.Unix(2_000_000, 0)
 	model := Model{Provider: "claude", ID: "claude-opus-5-5"}
 	s := preExpiryStateAt(t, now, model, 0)
@@ -141,7 +141,7 @@ func TestPreExpiryCancelAndBegin(t *testing.T) {
 	s.EndCap()
 }
 
-func TestCacheWarmingModesAndPreExpiry(t *testing.T) {
+func TestCacheWarming_ModesAndPreExpiry(t *testing.T) {
 	tests := []struct {
 		name     string
 		all      map[string]any

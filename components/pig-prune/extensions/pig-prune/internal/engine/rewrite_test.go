@@ -9,7 +9,7 @@ import (
 )
 
 //nolint:cyclop // checks warm wait, cold apply, re-apply and paused
-func TestRunWaitsWhileWarmAndAppliesWhenCold(t *testing.T) {
+func TestRun_WaitsWhileWarmAndAppliesWhenCold(t *testing.T) {
 	c := index(testMessages(4000, "u", "c:a:grep:x", "c:b:grep:x", "u"))
 	s := testSettings()
 	p := resolve(Model{Provider: "anthropic", ID: "claude-sonnet-4-6"}, 0)
@@ -40,7 +40,7 @@ func TestRunWaitsWhileWarmAndAppliesWhenCold(t *testing.T) {
 	}
 }
 
-func TestProtectedToolKeepsItsOutputEvenWhenApplied(t *testing.T) {
+func TestRun_ProtectedToolKeepsItsOutput(t *testing.T) {
 	c := index(testMessages(4000, "u", "c:a:grep:x", "c:b:grep:x", "u"))
 	s := testSettings()
 	s.Protect.Tools = []string{"grep"}
@@ -53,7 +53,7 @@ func TestProtectedToolKeepsItsOutputEvenWhenApplied(t *testing.T) {
 	}
 }
 
-func TestRewriteDeterministicMessages(t *testing.T) {
+func TestRewrite_IsDeterministic(t *testing.T) {
 	cfg := testSettings()
 	model := Model{Provider: "anthropic", ID: "claude-sonnet-5-5"}
 	messages := testMessages(4000, "u", "c:a:grep:x", "u", "c:b:grep:x", "u")
@@ -82,7 +82,7 @@ func TestRewriteDeterministicMessages(t *testing.T) {
 	}
 }
 
-func TestRewriteDynamicHorizonUsesGrowth(t *testing.T) {
+func TestRewrite_DynamicHorizonUsesGrowth(t *testing.T) {
 	cfg := testSettings(func(s *Settings) { s.ContextCap.MaxTokens = 50_000 })
 	s := testState(cfg)
 	s.mu.Lock()
@@ -116,7 +116,7 @@ func stampAssistants(messages []any, at time.Time) {
 	}
 }
 
-func TestQueueWaitsWarmAndAppliesWhenCold(t *testing.T) {
+func TestQueue_WaitsWarmAndAppliesWhenCold(t *testing.T) {
 	cfg := testSettings()
 	messages := testMessages(4000, "u", "c:a:grep:x", "u", "c:b:grep:x", "u")
 	model := Model{Provider: "anthropic", ID: "claude-sonnet-5-5"}
@@ -152,7 +152,7 @@ func TestQueueWaitsWarmAndAppliesWhenCold(t *testing.T) {
 	}
 }
 
-func TestModelChangeInvalidatesWarmCache(t *testing.T) {
+func TestState_ModelChangeInvalidatesWarmCache(t *testing.T) {
 	cfg := testSettings()
 	messages := testMessages(4000, "u", "c:a:grep:x", "u", "c:b:grep:x", "u")
 	now := time.Unix(1_700_000_000, 0)
@@ -181,7 +181,7 @@ func TestModelChangeInvalidatesWarmCache(t *testing.T) {
 }
 
 //nolint:cyclop // checks no nudge below threshold, non-user boundary, disabled mode, text and no injection
-func TestNudgeIsCreatedWithoutInjectingIntoThePrompt(t *testing.T) {
+func TestNudge_IsCreatedWithoutTouchingThePrompt(t *testing.T) {
 	cfg := testSettings(func(s *Settings) { s.Compress.Enabled = true })
 	model := Model{Provider: "anthropic", ID: "claude-sonnet-5-5"}
 	messages := testMessages(4000, "u", "c:a:read:a.txt", "c:b:read:a.txt", "u")

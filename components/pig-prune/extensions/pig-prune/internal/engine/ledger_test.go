@@ -3,7 +3,7 @@ package engine
 import "testing"
 
 //nolint:cyclop // checks apply, get, counts and unprune
-func TestLedgerApplyGetUnprune(t *testing.T) {
+func TestLedger_ApplyGetUnprune(t *testing.T) {
 	l := newLedger()
 	entry := l.apply(map[string]string{"a": "A", "b": "B"}, map[string]string{"a": kindDuplicate, "b": kindHand})
 
@@ -38,7 +38,7 @@ func TestLedgerApplyGetUnprune(t *testing.T) {
 }
 
 //nolint:cyclop // checks request stats, restore and recomputed savings
-func TestLedgerRequestStatsAndRestore(t *testing.T) {
+func TestLedger_RequestStatsAndRestore(t *testing.T) {
 	l := newLedger()
 	l.request(map[string]int{kindDuplicate: 100, kindHand: 20})
 	l.noteWarmApply()
@@ -96,7 +96,7 @@ func TestLedgerRequestStatsAndRestore(t *testing.T) {
 	}
 }
 
-func TestLedgerReset(t *testing.T) {
+func TestLedger_Reset(t *testing.T) {
 	l := newLedger()
 	l.apply(map[string]string{"a": "A"}, map[string]string{"a": kindDuplicate})
 	l.request(map[string]int{kindDuplicate: 10})

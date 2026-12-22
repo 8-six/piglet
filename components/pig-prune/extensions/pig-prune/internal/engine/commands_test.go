@@ -18,7 +18,7 @@ func handState(cfg Settings, messages []any) (*State, Model) {
 }
 
 //nolint:gocognit,cyclop // checks completions and every command
-func TestCompletionsAndCommand(t *testing.T) {
+func TestPruneCommand_CompletionsAndRuns(t *testing.T) {
 	all := Completions("")
 
 	for _, want := range []string{"now", "on", "off", "reload", "set", "restore", "hand", "status", "stats"} {
@@ -82,7 +82,7 @@ func TestCompletionsAndCommand(t *testing.T) {
 }
 
 //nolint:gocognit,cyclop // covers hand target checks, hand prune, stats and restore
-func TestHandTargetAndPruneWarmThenRestore(t *testing.T) {
+func TestHandPrune_WarmThenRestore(t *testing.T) {
 	cfg := testSettings()
 	messages := testMessages(4000, "u", "c:a:read:a.txt", "c:b:edit:b.txt", "u")
 	s, _ := handState(cfg, messages)
@@ -158,7 +158,7 @@ func TestHandTargetAndPruneWarmThenRestore(t *testing.T) {
 	}
 }
 
-func TestStatusTextFooter(t *testing.T) {
+func TestStatusText_Footer(t *testing.T) {
 	s := testState(testSettings())
 	s.ledger.request(map[string]int{kindDuplicate: 1200})
 	s.mu.Lock()
@@ -197,7 +197,7 @@ func TestStatusTextFooter(t *testing.T) {
 	}
 }
 
-func TestStatusAndStatsReports(t *testing.T) {
+func TestStatus_AndStatsReports(t *testing.T) {
 	base := t.TempDir()
 	agent := filepath.Join(base, "agent")
 	file := GlobalPath(agent)

@@ -7,7 +7,7 @@ import (
 )
 
 //nolint:cyclop,gocognit // checks restored placeholders, stats and replay determinism
-func TestRestoreReappliesSamePlaceholdersAndStats(t *testing.T) {
+func TestRestore_ReappliesPlaceholdersAndStats(t *testing.T) {
 	cfg := testSettings()
 	model := Model{Provider: "anthropic", ID: "claude-sonnet-5-5"}
 	messages := testMessages(4000, "u", "c:a:grep:x", "u", "c:b:grep:x", "u")
@@ -88,7 +88,7 @@ func contentText(m map[string]any) string {
 	return text
 }
 
-func TestObservedTTLKeyedByProviderAndModel(t *testing.T) {
+func TestObservedTTL_KeyedByProviderAndModel(t *testing.T) {
 	s := NewState()
 	at := time.Unix(1_700_000_000, 0)
 
@@ -143,7 +143,7 @@ func TestObservedTTLKeyedByProviderAndModel(t *testing.T) {
 	}
 }
 
-func TestMessageEndIgnoresNonAssistantAndFallsBackToLastModel(t *testing.T) {
+func TestMessageEnd_IgnoresNonAssistantAndUsesLastModel(t *testing.T) {
 	s := NewState()
 	s.MessageEnd(map[string]any{"message": map[string]any{"role": "user", "content": "hi"}})
 
@@ -164,7 +164,7 @@ func TestMessageEndIgnoresNonAssistantAndFallsBackToLastModel(t *testing.T) {
 	}
 }
 
-func TestSelectModelRekeysObservedTTLToNewModel(t *testing.T) {
+func TestSelectModel_RekeysObservedTTL(t *testing.T) {
 	s := NewState()
 	at := time.Unix(1_700_000_000, 0)
 
@@ -207,7 +207,7 @@ func TestSelectModelRekeysObservedTTLToNewModel(t *testing.T) {
 	}
 }
 
-func TestInvalidateForcedAndPausedReset(t *testing.T) {
+func TestInvalidate_ForcedAndPausedReset(t *testing.T) {
 	cfg := testSettings()
 	s := testState(cfg)
 	s.Invalidate()
@@ -252,7 +252,7 @@ func TestInvalidateForcedAndPausedReset(t *testing.T) {
 }
 
 //nolint:cyclop // checks reset of every state field
-func TestRestoreResetsSessionState(t *testing.T) {
+func TestRestore_ResetsSessionState(t *testing.T) {
 	s := testState(testSettings())
 
 	err := s.Command("off")

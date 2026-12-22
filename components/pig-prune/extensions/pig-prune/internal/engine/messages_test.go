@@ -63,7 +63,7 @@ func testState(cfg Settings) *State {
 }
 
 //nolint:cyclop // checks call indexing, turn numbers, errors and tokens
-func TestIndexReadsCallsResultsAndTurns(t *testing.T) {
+func TestIndex_ReadsCallsResultsAndTurns(t *testing.T) {
 	messages := []any{
 		map[string]any{"role": "user", "content": "first"},
 		map[string]any{"role": "assistant", "content": []any{
@@ -105,7 +105,7 @@ func TestIndexReadsCallsResultsAndTurns(t *testing.T) {
 	}
 }
 
-func TestArgumentsAndEstimate(t *testing.T) {
+func TestArguments_AndEstimate(t *testing.T) {
 	args := arguments(`{"path":"src/a.go"}`)
 	if args["path"] != "src/a.go" {
 		t.Fatalf("arguments = %v", args)
@@ -124,7 +124,7 @@ func TestArgumentsAndEstimate(t *testing.T) {
 	}
 }
 
-func TestKeyAndReplace(t *testing.T) {
+func TestKey_AndReplace(t *testing.T) {
 	m1 := map[string]any{"path": "a.go"}
 	m2 := map[string]any{"path": "a.go"}
 	m3 := map[string]any{"path": "b.go"}
@@ -165,7 +165,7 @@ func TestKeyAndReplace(t *testing.T) {
 	}
 }
 
-func TestSnapshotCapturesCalls(t *testing.T) {
+func TestSnapshot_CapturesCalls(t *testing.T) {
 	c := index(testMessages(4000, "u", "c:a:read:src/a.go", "u"))
 	s := snapshotOf(c)
 
@@ -184,7 +184,7 @@ func TestSnapshotCapturesCalls(t *testing.T) {
 	}
 }
 
-func TestPlaceholderAndReasons(t *testing.T) {
+func TestPlaceholder_NamesTheReason(t *testing.T) {
 	if !strings.Contains(placeholder(reasonDuplicate), "the same call") {
 		t.Fatalf("placeholder = %q", placeholder(reasonDuplicate))
 	}
@@ -195,7 +195,7 @@ func TestPlaceholderAndReasons(t *testing.T) {
 	}
 }
 
-func TestJSONRoundTripOfMessages(t *testing.T) {
+func TestMessages_SurviveAJSONRoundTrip(t *testing.T) {
 	messages := testMessages(40, "u")
 
 	data, err := json.Marshal(messages)

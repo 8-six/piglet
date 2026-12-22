@@ -9,7 +9,7 @@ func found(s Settings, steps ...string) map[string]reason {
 	return find(index(testMessages(4000, steps...)), s)
 }
 
-func TestDedupeKeepsLatest(t *testing.T) {
+func TestDedupe_KeepsLatest(t *testing.T) {
 	got := found(testSettings(), "u", "c:a:grep:x", "u", "c:b:grep:x", "u")
 
 	if got["a"] != reasonDuplicate {
@@ -21,7 +21,7 @@ func TestDedupeKeepsLatest(t *testing.T) {
 	}
 }
 
-func TestStrategies(t *testing.T) {
+func TestStrategies_PickWhatToPrune(t *testing.T) {
 	tests := []struct {
 		name  string
 		s     Settings
@@ -79,14 +79,14 @@ func TestStrategies(t *testing.T) {
 	}
 }
 
-func TestSmallResultsStay(t *testing.T) {
+func TestStrategies_SmallResultsStay(t *testing.T) {
 	got := find(index(testMessages(100, "u", "c:a:grep:x", "c:b:grep:x", "u")), testSettings())
 	if len(got) != 0 {
 		t.Errorf("got %v, want results below minTokens left alone", got)
 	}
 }
 
-func TestProtectedToolsAreRegisteredInTheSession(t *testing.T) {
+func TestProtectedTools_AreRegisteredInTheSession(t *testing.T) {
 	// stock PiG built-ins plus truffle's declared extension tools; tests fail if a protected name is not registered
 	// in this running session (stock PiG has no subagent tools, so the stale crush_agent_* names were removed).
 	registered := map[string]bool{
@@ -115,7 +115,7 @@ func TestProtectedToolsAreRegisteredInTheSession(t *testing.T) {
 	}
 }
 
-func TestProtectedToolsAndPathsAreNeverPruned(t *testing.T) {
+func TestProtectedTools_AndPathsAreNeverPruned(t *testing.T) {
 	names := ProtectedTools()
 
 	for _, name := range names {
@@ -149,7 +149,7 @@ func TestProtectedToolsAndPathsAreNeverPruned(t *testing.T) {
 	}
 }
 
-func TestMatch(t *testing.T) {
+func TestMatch_Globs(t *testing.T) {
 	tests := []struct {
 		pattern, name string
 		want          bool

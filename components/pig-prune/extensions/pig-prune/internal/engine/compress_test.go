@@ -40,7 +40,7 @@ func compressParams(ids ...string) map[string]any {
 }
 
 //nolint:cyclop // checks apply, ledger, usage cost, rebuild and net savings
-func TestCompressWarmFormulaApplies(t *testing.T) {
+func TestCompress_WarmFormulaApplies(t *testing.T) {
 	cfg := testSettings()
 	messages := testMessages(4000, "u", "c:a:read:big.txt")
 	s, model := compressState(cfg, messages)
@@ -77,7 +77,7 @@ func TestCompressWarmFormulaApplies(t *testing.T) {
 }
 
 //nolint:gocognit,cyclop // covers queueing, restore, freeing and applying
-func TestCompressWarmFormulaFailureQueuesAndAppliesFree(t *testing.T) {
+func TestCompress_WarmFailureQueuesThenAppliesFree(t *testing.T) {
 	cfg := testSettings()
 	messages := []any{
 		map[string]any{"role": "user", "content": "go"},
@@ -150,7 +150,7 @@ func TestCompressWarmFormulaFailureQueuesAndAppliesFree(t *testing.T) {
 	}
 }
 
-func TestCompressColdAndInvalidatedOverrideFormula(t *testing.T) {
+func TestCompress_ColdAndInvalidatedOverrideFormula(t *testing.T) {
 	messages := []any{
 		map[string]any{"role": "user", "content": "go"},
 		map[string]any{"role": "assistant", "content": []any{
@@ -181,7 +181,7 @@ func TestCompressColdAndInvalidatedOverrideFormula(t *testing.T) {
 }
 
 //nolint:cyclop // checks each ignored ID class and the nothing-compressible error
-func TestCompressIgnoresProtectedUnknownAndInvalid(t *testing.T) {
+func TestCompress_IgnoresProtectedUnknownAndInvalid(t *testing.T) {
 	messages := []any{
 		map[string]any{"role": "user", "content": "go"},
 		map[string]any{"role": "assistant", "content": []any{
@@ -243,7 +243,7 @@ func TestCompressIgnoresProtectedUnknownAndInvalid(t *testing.T) {
 	}
 }
 
-func TestCompressBelowMinTokensAndNoSnapshot(t *testing.T) {
+func TestCompress_BelowMinTokensAndNoSnapshot(t *testing.T) {
 	cfg := testSettings()
 	s, model := compressState(cfg, testMessages(100, "u", "c:a:read:big.txt"))
 
@@ -265,7 +265,7 @@ func TestCompressBelowMinTokensAndNoSnapshot(t *testing.T) {
 	}
 }
 
-func TestCompressAcceptanceFormulaTable(t *testing.T) {
+func TestCompress_AcceptanceFormula(t *testing.T) {
 	tests := []struct {
 		name                  string
 		read, write           float64
@@ -302,7 +302,7 @@ func TestCompressAcceptanceFormulaTable(t *testing.T) {
 	}
 }
 
-func TestCompressRestoredAndAlreadyPrunedIgnored(t *testing.T) {
+func TestCompress_IgnoresRestoredAndAlreadyPruned(t *testing.T) {
 	cfg := testSettings()
 	messages := testMessages(4000, "u", "c:a:read:one.txt", "u", "c:b:read:two.txt", "u")
 	s, model := compressState(cfg, messages)

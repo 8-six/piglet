@@ -8,7 +8,7 @@ import (
 )
 
 //nolint:cyclop // checks the threshold, boundary, disabled mode, step and text
-func TestNudgeThresholdsNaturalBoundaryAndLargestRanges(t *testing.T) {
+func TestNudge_ThresholdsBoundaryAndLargestRanges(t *testing.T) {
 	cfg := testSettings(func(s *Settings) { s.Compress.Enabled = true })
 	messages := testMessages(4000, "u", "c:a:read:a.txt", "c:b:read:b.txt", "u")
 	messages = append(messages, testMessages(12000, "c:c:read:c.txt")...)
@@ -70,7 +70,7 @@ func TestNudgeThresholdsNaturalBoundaryAndLargestRanges(t *testing.T) {
 	}
 }
 
-func TestNudgeExcludesProtectedPrunedRestoredAndQueued(t *testing.T) {
+func TestNudge_ExcludesProtectedPrunedRestoredAndQueued(t *testing.T) {
 	cfg := testSettings(func(s *Settings) {
 		s.Compress.Enabled = true
 		s.Strategies.Dedupe = false
@@ -91,7 +91,7 @@ func TestNudgeExcludesProtectedPrunedRestoredAndQueued(t *testing.T) {
 	}
 }
 
-func TestNudgeDeterministicWithInjectedClock(t *testing.T) {
+func TestNudge_DeterministicWithInjectedClock(t *testing.T) {
 	cfg := testSettings(func(s *Settings) { s.Compress.Enabled = true })
 	messages := testMessages(4000, "u", "c:a:read:a.txt", "c:b:read:b.txt", "u")
 	messages = append(messages, testMessages(12000, "c:c:read:c.txt")...)
@@ -112,7 +112,7 @@ func TestNudgeDeterministicWithInjectedClock(t *testing.T) {
 	}
 }
 
-func TestNudgePersistsAcrossRestore(t *testing.T) {
+func TestNudge_PersistsAcrossRestore(t *testing.T) {
 	n := Nudge{Text: "nudge", Tokens: 150_000, At: 5}
 
 	raw, err := json.Marshal(map[string]any{"type": "custom", "customType": NudgeType, "data": n})

@@ -9,7 +9,7 @@ import (
 	"github.com/8-six/truffle/extensions/pig-prune/internal/recall"
 )
 
-func TestRecallTakesAQueryOrAnID(t *testing.T) {
+func TestRecallTool_TakesAQueryOrAnID(t *testing.T) {
 	def := recallTool(engine.NewState())
 	if def.Name != recall.Tool || def.Description == "" || def.PromptSnippet == "" {
 		t.Fatalf("definition = %+v", def)

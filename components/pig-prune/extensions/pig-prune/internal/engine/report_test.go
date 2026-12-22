@@ -6,7 +6,7 @@ import (
 )
 
 //nolint:gocyclo,cyclop // checks every collected figure
-func TestFiguresCollectsEverything(t *testing.T) {
+func TestFigures_CollectsEverything(t *testing.T) {
 	cfg := testSettings(func(s *Settings) {
 		s.Compress.Enabled = true
 		s.ContextCap.MaxTokens = 250_000
@@ -65,7 +65,7 @@ func TestFiguresCollectsEverything(t *testing.T) {
 	}
 }
 
-func TestFiguresBeforeAnyRequestResolvesProfileAndDerivedCap(t *testing.T) {
+func TestFigures_BeforeAnyRequest(t *testing.T) {
 	s := testState(testSettings())
 	model := Model{Provider: "anthropic", ID: "claude-sonnet-5-5"}
 	host := CompactionSettings{Enabled: true, ReserveTokens: 16_384}
@@ -96,7 +96,7 @@ func TestFiguresBeforeAnyRequestResolvesProfileAndDerivedCap(t *testing.T) {
 	}
 }
 
-func TestCacheState(t *testing.T) {
+func TestCacheState_WarmOrCold(t *testing.T) {
 	now := time.Unix(1_700_000_000, 0)
 	prof := profile{TTL: 5 * time.Minute}
 
@@ -117,7 +117,7 @@ func TestCacheState(t *testing.T) {
 	}
 }
 
-func TestPrunedAndUnprune(t *testing.T) {
+func TestPruned_AndUnprune(t *testing.T) {
 	s := testState(testSettings())
 	s.mu.Lock()
 	s.pruned = []Pruned{{ID: "a"}, {ID: "b"}}
@@ -138,7 +138,7 @@ func TestPrunedAndUnprune(t *testing.T) {
 	}
 }
 
-func TestChangedAndForget(t *testing.T) {
+func TestChanged_AndForget(t *testing.T) {
 	s := testState(testSettings())
 
 	if !s.Changed([]byte("a")) || s.Changed([]byte("a")) || !s.Changed([]byte("b")) {

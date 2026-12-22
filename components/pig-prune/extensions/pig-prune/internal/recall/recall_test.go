@@ -24,7 +24,7 @@ func said(id, text string) string {
 
 const compaction = `{"type":"compaction","id":"c","summary":"s","firstKeptEntryId":"kept"}`
 
-func TestOnlyWhatACompactionDroppedIsHistory(t *testing.T) {
+func TestHistory_HoldsOnlyWhatACompactionDropped(t *testing.T) {
 	entries := []string{
 		said("old", "Use PORT 4173, never 3000"),
 		said("kept", "port again"),
@@ -44,7 +44,7 @@ func TestOnlyWhatACompactionDroppedIsHistory(t *testing.T) {
 	}
 }
 
-func TestHistoryLeavesOutWhatTheModelMustNotSee(t *testing.T) {
+func TestHistory_LeavesOutWhatTheModelMustNotSee(t *testing.T) {
 	h := Compacted(branch(
 		`{"type":"message","id":"a","message":{"role":"assistant","content":[`+
 			`{"type":"thinking","thinking":"secretly"},{"type":"toolCall","name":"bash","arguments":{"command":"make"}},`+
@@ -73,7 +73,7 @@ func TestHistoryLeavesOutWhatTheModelMustNotSee(t *testing.T) {
 	}
 }
 
-func TestSearchShowsTheNewestAndReadPages(t *testing.T) {
+func TestSearch_ShowsTheNewestAndReadPages(t *testing.T) {
 	entries := make([]string, 0, maxHits)
 	for i := range maxHits + 2 {
 		entries = append(entries, said(fmt.Sprintf("e%d", i), "Ünïcode needle"))
@@ -104,7 +104,7 @@ func TestSearchShowsTheNewestAndReadPages(t *testing.T) {
 	}
 }
 
-func TestAnnotateMarksSummariesOnce(t *testing.T) {
+func TestAnnotate_MarksSummariesOnce(t *testing.T) {
 	messages := []any{
 		map[string]any{"role": "compactionSummary", "summary": "s"},
 		map[string]any{"role": "user", "content": "hi"},

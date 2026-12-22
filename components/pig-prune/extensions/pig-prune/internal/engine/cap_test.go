@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestCompactionSettingsFromPiG(t *testing.T) {
+func TestCompactionSettings_ComeFromPiG(t *testing.T) {
 	tests := []struct {
 		name      string
 		all       map[string]any
@@ -69,7 +69,7 @@ func TestCompactionSettingsFromPiG(t *testing.T) {
 	}
 }
 
-func TestCapLimitDerivesFromWindowAndReserve(t *testing.T) {
+func TestCapLimit_DerivesFromWindowAndReserve(t *testing.T) {
 	host := CompactionSettings{Enabled: true, ReserveTokens: 16_384}
 	tests := []struct {
 		name   string
@@ -115,7 +115,7 @@ func TestCapLimitDerivesFromWindowAndReserve(t *testing.T) {
 }
 
 //nolint:cyclop // checks nil tokens, window, cap boundary, fail-closed, duplicate and disabled
-func TestBeginCap(t *testing.T) {
+func TestBeginCap_ClaimsOnce(t *testing.T) {
 	s := testState(Defaults())
 	window := 500_000
 	limit := window - defaultReserveTokens
@@ -182,7 +182,7 @@ func TestBeginCap(t *testing.T) {
 	}
 }
 
-func TestSettingsReadFailureDoesNotCompact(t *testing.T) {
+func TestCap_SettingsReadFailureDoesNotCompact(t *testing.T) {
 	s := testState(Defaults())
 	tokens := 490_000
 	model := Model{Provider: "p", ID: "m"}
