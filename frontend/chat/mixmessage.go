@@ -1,7 +1,7 @@
 package chat
 
 // Messages as Claude Code and pi-style set them: the user's prompt as plain text behind an accent "›", the agent's
-// reply on the Surface panel.
+// reply as plain text.
 
 import (
 	"strings"
@@ -38,29 +38,23 @@ func (c *Chat) mixUser(text string, width int) []string {
 	return out
 }
 
-// mixAssistant is the agent's reply on the Surface panel, with a blank row of panel above and below it as Pi's Box
-// pads a message; a code block is a panel of its own inside it.
+// mixAssistant is the agent's reply as plain text, with no background; a code block is a panel of its own.
 func (c *Chat) mixAssistant(text string, width int) []string {
 	inner := max(1, width-2*mixPad)
 	rows, code := c.mixMarkdown(max(1, min(inner, maxText)), text)
 	pad := strings.Repeat(" ", mixPad)
-	edge := c.palette.Panel(style.Surface, pad, mixPad)
-	blank := c.palette.Panel(style.Surface, "", width)
 
-	out := make([]string, 0, len(rows)+2) //nolint:mnd // the blank rows above and below
-	out = append(out, blank)
+	out := make([]string, 0, len(rows))
 
 	for i, row := range rows {
 		if code[i] {
-			out = append(out, edge+c.codeRow(row, inner)+edge)
-
-			continue
+			row = c.codeRow(row, inner)
 		}
 
-		out = append(out, c.palette.Panel(style.Surface, pad+row, width))
+		out = append(out, pad+row)
 	}
 
-	return append(out, blank)
+	return out
 }
 
 // mixTurnFooter is "test-faux/faux-1 · in 2s · 41 tok/s · in 3.1k · out 120", muted, after the turn's last reply.

@@ -72,8 +72,8 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
   docked dialog or work page. The editor sits two cells inside the box (`boxWidth`).
 - A work page (the subagents, the background jobs, the to-dos) and a waiting question take the composer's place inside
   the box; a docked dialog takes the whole box. The autocomplete popup opens above the box's border, never over it.
-- Chat cards hang on a rail (`chat/mixcard.go`): a coloured left edge and no border. The agent's messages sit on the
-  Surface panel; the user's start with `›` in the accent, on no background.
+- Chat cards hang on a rail (`chat/mixcard.go`): a coloured left edge and no border. The agent's messages are plain text
+  and the user's start with `›` in the accent; neither has a background.
 - A message the program sent is a card, never its raw text: an extension draws its own with `MessageRenderer` (a status
   glyph, the noun in the accent, then dim rows), and a goal's continuation prompt, a user message, is the `goal` rail
   card (`chat/mixgoal.go`). Text meant only for the model stays out of the card.

@@ -117,7 +117,7 @@ func (c *Chat) stretchRules(rows []string, width int) []string {
 	return rows
 }
 
-// codeRow is a code row as a panel width cells wide, a step lighter than the Surface of the reply around it.
+// codeRow is a code row as a panel width cells wide, set off from the text around it.
 func (c *Chat) codeRow(row string, width int) string {
 	return c.palette.Panel(style.ToolPendingBg, codePad+row, width)
 }
