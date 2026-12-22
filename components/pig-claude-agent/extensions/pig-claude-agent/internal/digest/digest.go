@@ -8,7 +8,7 @@ import (
 	"fmt"
 	"hash"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 )
 
 type part struct{ typ, text, data, mimeType string }

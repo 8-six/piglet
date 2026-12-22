@@ -8,7 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"github.com/8-six/truffle/extensions/pig-kit/settingspage"
+	"github.com/8-six/piglin/extensions/pig-kit/settingspage"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 

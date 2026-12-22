@@ -43,7 +43,7 @@ func Path(agentDir string) string { return filepath.Join(agentDir, "pig-agents",
 //	{"enabled": true, "yoloMode": false, "permission": {"*": "ask", "bash": {"*": "ask", "git status": "allow",
 //	 "npm *": {"action": "deny", "reason": "Use pnpm instead"}}, "write": "deny"}}
 func Load(path string) (Config, error) {
-	data, err := os.ReadFile(path) //nolint:gosec // truffle's own settings file
+	data, err := os.ReadFile(path) //nolint:gosec // piglin's own settings file
 	if errors.Is(err, os.ErrNotExist) {
 		return Config{}, nil
 	}

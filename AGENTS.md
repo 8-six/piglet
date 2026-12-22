@@ -1,6 +1,6 @@
 # AGENTS.md
 
-PiG is a Go terminal app. This repository holds truffle, a Piglet of it: a thin frontend and features built as
+PiG is a Go terminal app. This repository holds piglin, a Piglet of it: a thin frontend and features built as
 extensions. This file holds the conventions that tools cannot check. Formatting, imports and lint rules live in
 `.golangci.yml` and `dprint.json`: read those when a rule seems missing here.
 
@@ -24,8 +24,8 @@ The layout is [pigpen](https://github.com/Pi-in-Go/pigpen)'s:
 
 - `components/<name>/`: one PiG package per extension (`package.json`, `README.md`, `provenance.json`, `LICENSE`) with
   the Go module in `components/<name>/extensions/<name>/`. Everything that is not frontend lives here; when the home of
-  a feature is unclear, it is an extension. A `pig-` package works in plain PiG, without any frontend; a `truffle-`
-  package only makes sense inside truffle. `components/pig-kit/` is the library package the others import.
+  a feature is unclear, it is an extension. A `pig-` package works in plain PiG, without any frontend; a `piglin-`
+  package only makes sense inside piglin. `components/pig-kit/` is the library package the others import.
 - `piglets/<name>/`: one Piglet each (`piglet.yaml`, `catalog.json`, `provenance.json`, `README.md`). Its `frontend/`
   member holds only what an extension cannot do (layout, painting, mouse input, editor keys), one package per screen
   area. Its `tests/` are end-to-end `node --test` files that drive the built binary in tmux, using the helpers in
@@ -37,10 +37,10 @@ The layout is [pigpen](https://github.com/Pi-in-Go/pigpen)'s:
   `internal/<concept>` package never repeats the extension's name. An extension's root package holds `Extension()` and
   files by SDK surface; SDK-free logic lives in `internal/<concept>`, shared types in one `schema.go`, and provider
   units in `providers/<name>`.
-- Glyphs are tokens in `piglets/truffle/frontend/style/style.go` and colours are theme tokens; no literal glyph or
-  colour lives elsewhere.
+- Glyphs are tokens in `piglets/piglin/frontend/style/style.go` and colours are theme tokens; no literal glyph or colour
+  lives elsewhere.
 - Screen layout, widths, glyph choice, empty states and the review checklist for a screen change are in
-  `piglets/truffle/frontend/DESIGN.md`.
+  `piglets/piglin/frontend/DESIGN.md`.
 
 ## Files
 

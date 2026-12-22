@@ -11,7 +11,7 @@ import (
 	"path/filepath"
 	"unicode/utf16"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/config"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
 )
 
 // Port of pi-claude-bridge src/session-store.ts: the persisted pointer from a pi session to the Claude Code session its

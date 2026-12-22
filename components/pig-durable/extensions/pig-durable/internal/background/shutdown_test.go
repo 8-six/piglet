@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/pigmock"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/pigmock"
 )
 
 func TestCleanupLogs_RemovesOnlyOldLogs(t *testing.T) {

@@ -3,7 +3,7 @@
 package mode
 
 import (
-	"github.com/8-six/truffle/extensions/pig-durable/internal/permission"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/permission"
 )
 
 // Role says where a mode can be used. It is the frontmatter's `mode` key.

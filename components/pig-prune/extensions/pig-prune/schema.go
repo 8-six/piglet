@@ -1,14 +1,14 @@
 package pigprune
 
-// Channels on the event bus. The truffle-core extension relays the report and the pages into the live file.
+// Channels on the event bus. The piglin-core extension relays the report and the pages into the live file.
 const (
 	// PruneChannel carries pruning reports to the frontend.
-	PruneChannel = "truffle:prune"
+	PruneChannel = "pig:prune"
 	// PruneRequest asks the extension to publish its report again.
-	PruneRequest = "truffle:prune:request"
+	PruneRequest = "pig:prune:request"
 )
 
-// Report is what the extension publishes on pruneChannel and truffle-core writes as the live file's "prune"
+// Report is what the extension publishes on pruneChannel and piglin-core writes as the live file's "prune"
 // object (frontend/livefile.Live reads it). Tokens are PiG's estimate, characters over four.
 type Report struct {
 	Enabled bool `json:"enabled"` // pruning on in the settings

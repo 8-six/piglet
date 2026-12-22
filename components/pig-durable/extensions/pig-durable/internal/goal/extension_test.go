@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-kit/cards"
+	"github.com/8-six/piglin/extensions/pig-kit/cards"
 )
 
 func TestGoalPrompt_AndSummary(t *testing.T) {

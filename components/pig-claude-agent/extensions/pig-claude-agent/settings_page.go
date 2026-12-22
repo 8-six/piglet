@@ -3,11 +3,11 @@ package pigclaudeagent
 import (
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-kit/settingspage"
+	"github.com/8-six/piglin/extensions/pig-kit/settingspage"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/accounts"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/config"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/accounts"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
 )
 
 // Tab is the settings page's schema, [settingspage.Tab].
@@ -22,11 +22,11 @@ type TabField = settingspage.Field
 const (
 	typeBool, typeString = "bool", "string"
 	pageTitle            = "Claude Code"
-	tabOrder             = 70 // after truffle's own tabs and the Pruning and Agents pages
+	tabOrder             = 70 // after piglin's own tabs and the Pruning and Agents pages
 )
 
-// settingsAnnouncer announces the page when a session starts and whenever it is asked for (truffle-core may
-// subscribe after this one started). Without truffle nobody listens.
+// settingsAnnouncer announces the page when a session starts and whenever it is asked for (piglin-core may
+// subscribe after this one started). Without piglin nobody listens.
 func settingsAnnouncer() sdk.EventFunc {
 	var pages settingspage.Announcer
 

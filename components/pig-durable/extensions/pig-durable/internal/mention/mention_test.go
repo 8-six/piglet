@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/mode"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/subagent"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/mode"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/subagent"
 )
 
 func TestPrefix_NeedsABoundaryBeforeTheAt(t *testing.T) {

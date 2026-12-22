@@ -7,7 +7,7 @@ package pigopenkodo
 import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-openkodo/internal/catalog"
+	"github.com/8-six/piglin/extensions/pig-openkodo/internal/catalog"
 )
 
 // Extension is the factory PiG calls. It does no I/O: the catalog is read when PiG refreshes the providers' models.

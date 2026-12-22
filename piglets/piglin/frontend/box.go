@@ -1,0 +1,225 @@
+package frontend
+
+// The composer in a box: location on top, controls on the bottom and the work card inside.
+
+import (
+	"strings"
+	"time"
+
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/piglin/frontend/layout"
+	"github.com/8-six/piglin/frontend/livefile"
+	"github.com/8-six/piglin/frontend/style"
+)
+
+// The to-do statuses and the footer values the frontend compares against.
+const (
+	todoCompleted  = "completed"
+	todoInProgress = "in_progress"
+	todoDone       = "done"
+	thinkingOff    = "off"
+	modelUnknown   = "unknown"
+)
+
+// boxGeo is where the box puts the composer and the work card inside geo.Editor.
+type boxGeo struct {
+	composer layout.Rect
+	area     layout.Rect // the editor area minus the gap above it
+	frame    bool        // false while a docked dialog has the editor's place
+	card     []string    // the work card the box shows in the composer's place
+}
+
+// boxWidth is the width the composer's text gets inside a chat column width cells wide.
+func boxWidth(width int) int { return max(0, width-4) } //nolint:mnd // "│ " and " │"
+
+// boxExtra is how many rows the box adds to the editor area for a composer of rows lines: the gap above, the two
+// borders and, while it is open, the part of the work card taller than the composer.
+func (s *session) boxExtra(foot fe.Footer, chatW, rows int, docked bool) int { //nolint:revive // docked or floating
+	if docked {
+		return 0
+	}
+
+	extra := 3
+	if s.workOpen {
+		extra += max(0, len(s.workCard(foot, boxWidth(chatW)))+1-rows) // a blank row above the bottom border
+	}
+
+	return extra
+}
+
+// boxGeometry places the composer inside the box.
+func (s *session) boxGeometry(geo layout.Geometry, foot fe.Footer, docked bool) (layout.Geometry, boxGeo) { //nolint:revive,lll // docked or floating
+	geo = boxChat(geo)
+
+	if docked {
+		return geo, boxGeo{composer: geo.Editor, area: geo.Editor} // the docked dialog's box, for the row under it
+	}
+
+	e := geo.Editor
+	e = layout.Rect{X: e.X, Y: e.Y + 1, W: e.W, H: e.H - 1}
+	v := boxGeo{area: e, frame: true}
+	v.composer = layout.Rect{X: e.X + 2, Y: e.Y + 1, W: e.W - 4, H: e.H - 2} //nolint:mnd // "│ " and the borders
+
+	// A job's time counts from when it first shows, card open or not.
+	s.bgJobs(foot, time.Now())
+
+	if s.workOpen {
+		v.card = s.workCard(foot, v.composer.W-1) // right-aligned figures end under the border's labels
+	}
+
+	return geo, v
+}
+
+// putBox draws the composer's frame.
+func (s *session) putBox(v boxGeo, foot fe.Footer, put func(layout.Rect, []string, bool)) {
+	if !v.frame { // a docked dialog has the editor's place
+		return
+	}
+
+	e := v.area
+
+	put(layout.Rect{X: e.X, Y: e.Y, W: e.W, H: 1}, []string{s.boxHeading(foot, e.W, "")}, false)
+	s.sides(e.Y+1, e.Bottom()-1, e, put)
+	bottom := layout.Rect{X: e.X, Y: e.Bottom() - 1, W: e.W, H: 1}
+	put(bottom, []string{s.boxControls(foot, bottom, true)}, false)
+}
+
+const (
+	boxInset     = 3 // a corner, a dash and a space before each label
+	boxLabelRoom = 9 // two corners, four label spaces and at least three dashes
+	boxChipSep   = " " + style.DetailSeparator + " "
+)
+
+type boxChip struct{ id, text, gap string }
+
+// boxControls fits the mode and work counts on the left and the model controls on the right.
+func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string {
+	p := s.palette
+	live := s.live.view()
+	mode := boxChip{id: modePick, text: p.Fg(style.TextMuted, "mode ") + p.Fg(style.Accent, livefile.Mode(live))}
+
+	if s.hot.Hovered(modePick) {
+		mode.text = p.FgHover(style.TextMuted, ansi.Strip(mode.text))
+	}
+
+	room := max(0, e.W-boxLabelRoom)
+	right := s.boxModel(foot)
+	rightWidth := min(ansi.StringWidth(chipText(right)), room*2/3) //nolint:mnd // reserve space for the left labels
+	leftRoom := room - rightWidth
+
+	const leftCapacity = 5 // mode, toggle and up to three work counts
+
+	left := make([]boxChip, 0, leftCapacity)
+	left = append(left, mode)
+
+	const workOverhead = 5 // the toggle, space and separator
+
+	counts := workChips(live, foot, false)
+	if ansi.StringWidth(workChipText(counts))+ansi.StringWidth(chipText(left))+workOverhead > leftRoom {
+		counts = workChips(live, foot, true)
+	}
+
+	left = append(left, s.boxWork(counts)...)
+	start := e.X + boxInset
+	end := e.Right() - boxInset
+
+	return boxBorder(p, e.W, style.RoundBottomLeft, style.RoundBottomRight,
+		s.fitBoxChips(left, e.Y, start, start+leftRoom, false, active),
+		s.fitBoxChips(right, e.Y, end-rightWidth, end, true, active))
+}
+
+// chipText joins the painted chips with room for the separator.
+func chipText(chips []boxChip) string {
+	var out strings.Builder
+
+	for _, chip := range chips {
+		_, _ = out.WriteString(chip.gap + chip.text) // a strings.Builder write cannot fail
+	}
+
+	return out.String()
+}
+
+// fitBoxChips clips only the exposed edge of the group and registers the cells that remain on screen.
+func (s *session) fitBoxChips(chips []boxChip, y, left, right int, alignRight, active bool) string { //nolint:revive,lll // alignment and input
+	col := left
+	room := right - left
+
+	if alignRight {
+		chips = fitRightChips(chips, room)
+		col = right - ansi.StringWidth(chipText(chips))
+	}
+
+	if active {
+		for _, chip := range chips {
+			n := ansi.StringWidth(chip.text)
+			col += ansi.StringWidth(chip.gap)
+
+			if chip.id != "" {
+				s.hot.Add(hotTarget{ID: chip.id, Row: y, From: max(col, left), To: min(col+n, right)})
+			}
+
+			col += n
+		}
+	}
+
+	return ansi.Truncate(chipText(chips), room, style.Ellipsis)
+}
+
+// fitRightChips gives the rightmost control room first, shortening the first visible label if needed.
+func fitRightChips(chips []boxChip, room int) []boxChip {
+	for i := len(chips) - 1; i >= 0; i-- {
+		n := ansi.StringWidth(chips[i].text)
+		if n > room {
+			chips[i].text = ansi.Truncate(chips[i].text, max(0, room), style.Ellipsis)
+			chips = chips[i:]
+
+			if chips[0].text == "" {
+				chips = chips[1:]
+			}
+
+			break
+		}
+
+		room -= n + ansi.StringWidth(chips[i].gap)
+	}
+
+	if len(chips) > 0 {
+		chips[0].gap = ""
+	}
+
+	return chips
+}
+
+// boxBorder is "╭─ left ──────── right ─╮", the same plain line on every border. An empty label takes no room, so the
+// right label ends three cells before the edge. Callers budget both labels before drawing the border.
+func boxBorder(p style.Palette, width int, open, end, left, right string) string {
+	edge := func(text string) string { return p.Fg(style.Separator, text) }
+	room := max(0, width-4) //nolint:mnd // the corner and a dash at each end
+
+	if right != "" {
+		right = " " + right + " "
+	}
+
+	if left != "" {
+		left = " " + left + " "
+	}
+
+	fill := max(0, room-ansi.StringWidth(left)-ansi.StringWidth(right))
+
+	rule := style.SectionSeparator
+
+	return ansi.Truncate(edge(open+rule)+left+edge(strings.Repeat(rule, fill))+right+edge(rule+end), width, "")
+}
+
+// todoWidget reports whether PiG's lines are the to-do widget over the composer, which the box's work card replaces.
+func todoWidget(lines []string) bool {
+	for _, line := range lines {
+		if strings.HasPrefix(strings.TrimSpace(ansi.Strip(line)), "To-Do") {
+			return true
+		}
+	}
+
+	return false
+}

@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 )
 
 // toolUseIDMeta is the _meta key Claude Code stamps on every tools/call with the id of the tool_use block it came from,

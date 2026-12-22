@@ -3,7 +3,7 @@
 Replaces stale tool output only when that costs no prompt-cache rebuild, plus the optional compress tool. The `recall`
 tool searches what compaction removed from the context.
 
-It is one Package of the [truffle Piglet](../../README.md) and installs on its own too:
+It is one Package of the [piglin Piglet](../../README.md) and installs on its own too:
 
 ```sh
 pig install ./components/pig-prune

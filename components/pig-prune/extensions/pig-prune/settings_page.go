@@ -1,10 +1,10 @@
 package pigprune
 
 import (
-	"github.com/8-six/truffle/extensions/pig-kit/settingspage"
+	"github.com/8-six/piglin/extensions/pig-kit/settingspage"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-prune/internal/engine"
+	"github.com/8-six/piglin/extensions/pig-prune/internal/engine"
 )
 
 // Tab is the settings page's schema, [settingspage.Tab].
@@ -19,7 +19,7 @@ type TabField = settingspage.Field
 const (
 	typeBool, typeInt, typeList = "bool", "int", "list"
 	groupPruning                = "Pruning"
-	tabOrder                    = 40 // after truffle's own tabs
+	tabOrder                    = 40 // after piglin's own tabs
 
 	maxCap        = 1_000_000
 	capStep       = 25_000
@@ -30,8 +30,8 @@ const (
 	minTokensStep = 50
 )
 
-// announcer announces the page when a session starts and whenever it is asked for (truffle-core may subscribe
-// after this one started). Without truffle nobody listens.
+// announcer announces the page when a session starts and whenever it is asked for (piglin-core may subscribe
+// after this one started). Without piglin nobody listens.
 func announcer(p *engine.State) func(sdk.Context) {
 	var pages settingspage.Announcer
 

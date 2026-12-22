@@ -1,7 +1,7 @@
 package permission
 
 import (
-	"github.com/8-six/truffle/extensions/pig-durable/internal/glob"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/glob"
 )
 
 // ToolListPolicy preserves action-specific legacy tool entries in a mode's tool lists.

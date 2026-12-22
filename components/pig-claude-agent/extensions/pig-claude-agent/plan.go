@@ -8,8 +8,8 @@ import (
 	"path/filepath"
 	"sync"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/bridge"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/config"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/bridge"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
 )
 
 // planCache knows each account profile's plan, as `claude auth status` reports it in that profile's directory. The

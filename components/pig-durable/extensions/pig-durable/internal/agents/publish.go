@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/mode"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/subagent"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/mode"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/subagent"
 )
 
 const (
@@ -133,12 +133,12 @@ func cut(s string, n int) string {
 	return s
 }
 
-// Channels on the event bus. The truffle-core extension relays the report and the pages into the live file.
+// Channels on the event bus. The piglin-core extension relays the report and the pages into the live file.
 const (
 	// AgentsChannel carries the current agents report.
-	AgentsChannel = "truffle:agents"
+	AgentsChannel = "pig:agents"
 	// AgentsRequest asks the extension to publish its report again.
-	AgentsRequest = "truffle:agents:request" // asks for the report again
+	AgentsRequest = "pig:agents:request" // asks for the report again
 )
 
 // Names of what pig-agents puts into PiG: the commands, the tools, the flag and the custom messages.
@@ -162,7 +162,7 @@ const (
 // DefaultMode is the mode name that leaves the primary modes and returns to the session's own configuration.
 const DefaultMode = "default"
 
-// Report is what the extension publishes on [AgentsChannel] and truffle-core writes as the live file's "agents"
+// Report is what the extension publishes on [AgentsChannel] and piglin-core writes as the live file's "agents"
 // object (frontend/internal/agents reads it). Times are Unix milliseconds.
 type Report struct {
 	// Mode is the active primary mode, [DefaultMode] when the session runs on its own configuration.

@@ -3,7 +3,7 @@ package primary
 import (
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/mode"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/mode"
 )
 
 func TestModeNames_PlanComesFirst(t *testing.T) {

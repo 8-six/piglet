@@ -3,7 +3,7 @@ package pigprune
 import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-prune/internal/engine"
+	"github.com/8-six/piglin/extensions/pig-prune/internal/engine"
 )
 
 func pruneCompletions(prefix string) ([]sdk.AutocompleteItem, error) {

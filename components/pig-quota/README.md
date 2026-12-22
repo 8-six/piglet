@@ -16,13 +16,13 @@ The Package builds against [`pig-kit`](../pig-kit/README.md), which sits beside 
   provider's when the current one has none.
 - The status line shows the current provider's windows, such as `5 hours 23% · 7 days 91%`.
 - Each result is published on the `pig:quota` event, so a frontend can draw it its own way
-  ([truffle](../../piglets/truffle/README.md) does, as its Quota overlay).
+  ([piglin](../../piglets/piglin/README.md) does, as its Quota overlay).
 
 `pig-claude-agent` publishes Claude Code's usage on the same event, and so can any other extension for its provider.
 
 ## Settings
 
-`<agent dir>/pig-quota/settings.json`, which truffle also shows as the Quota tab of `/settings`. **Every fetch is off
+`<agent dir>/pig-quota/settings.json`, which piglin also shows as the Quota tab of `/settings`. **Every fetch is off
 until you turn it on.** A fetch is one GET with the login PiG already stores, sent only to the provider's own host.
 
 ```json

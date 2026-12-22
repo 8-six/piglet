@@ -1,4 +1,4 @@
-module github.com/8-six/truffle/extensions/pig-kit
+module github.com/8-six/piglin/extensions/pig-kit
 
 go 1.26.0
 

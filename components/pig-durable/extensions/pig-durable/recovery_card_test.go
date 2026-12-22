@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-kit/rowtext"
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/journal"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/journal"
 )
 
 func TestCutOff_NoticeRows(t *testing.T) {

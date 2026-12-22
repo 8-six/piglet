@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-kit/value"
+	"github.com/8-six/piglin/extensions/pig-kit/value"
 )
 
 // CompressTool is the optional tool that replaces earlier outputs with the model's summary.

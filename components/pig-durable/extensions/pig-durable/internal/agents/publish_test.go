@@ -6,8 +6,8 @@ import (
 	"testing"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/subagent"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/worktree"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/subagent"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/worktree"
 )
 
 func TestRunInfos_NewestFirstAndCut(t *testing.T) {

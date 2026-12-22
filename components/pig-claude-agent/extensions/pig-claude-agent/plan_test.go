@@ -5,7 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/config"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
 )
 
 // fakeClaude is a claude CLI that reports plan.

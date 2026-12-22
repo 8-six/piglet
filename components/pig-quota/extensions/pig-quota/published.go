@@ -8,7 +8,7 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/8-six/truffle/extensions/pig-quota/providers"
+	"github.com/8-six/piglin/extensions/pig-quota/providers"
 )
 
 // published keeps the last quota of each provider seen on [providers.Channel], from this extension and from any other.

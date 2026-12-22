@@ -6,9 +6,9 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/cast"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/mention"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/primary"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/cast"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/mention"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/primary"
 )
 
 // sessionStart reloads settings and modes for the session's directory, selects the primary mode (the --agent flag, else

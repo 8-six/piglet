@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 )
 
 var errBoom = errors.New("boom")

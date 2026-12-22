@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/settings"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/settings"
 )
 
 // A reload disposes a run's session while its prompt is still returning; that used to crash the program.

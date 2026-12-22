@@ -8,7 +8,7 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-openkodo/internal/catalog"
+	"github.com/8-six/piglin/extensions/pig-openkodo/internal/catalog"
 )
 
 func TestRoot_CutsTheVersionPath(t *testing.T) {

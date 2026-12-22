@@ -7,8 +7,8 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/journal"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/pigmock"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/journal"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/pigmock"
 )
 
 // served registers the module on a fake PiG.

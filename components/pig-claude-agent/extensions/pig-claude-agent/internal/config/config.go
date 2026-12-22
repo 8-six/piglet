@@ -1,4 +1,4 @@
-// Package config loads the user-facing claude.json from truffle's folder in the agent directory, with the reference's
+// Package config loads the user-facing claude.json from piglin's folder in the agent directory, with the reference's
 // claude-bridge.json as a read-only fallback.
 package config
 
@@ -37,7 +37,7 @@ type ProviderConfig struct {
 	ForceTwoHundredK []string `json:"forceTwoHundredK,omitempty"`
 }
 
-// GlobalConfigPath is claude.json in truffle's folder of the agent directory, the file the extension writes and the
+// GlobalConfigPath is claude.json in piglin's folder of the agent directory, the file the extension writes and the
 // settings page edits.
 func GlobalConfigPath(agentDir string) string {
 	return filepath.Join(agentDir, "pig-claude-agent", "claude.json")

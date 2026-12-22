@@ -5,13 +5,13 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-kit/cards"
-	"github.com/8-six/truffle/extensions/pig-kit/rowtext"
+	"github.com/8-six/piglin/extensions/pig-kit/cards"
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/background/settings"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/jobs"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/journal"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/background/settings"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/jobs"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/journal"
 )
 
 // completionReport is the message the model gets when a background job ends.

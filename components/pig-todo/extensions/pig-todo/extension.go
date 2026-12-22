@@ -1,11 +1,11 @@
-// Package pigtodo is the pig-todo extension of truffle, the to-do list: the todo tool, the pill above the editor,
-// and the list the frontend's work card and To-Do overlay show, published on an event truffle-core relays.
+// Package pigtodo is the pig-todo extension of piglin, the to-do list: the todo tool, the pill above the editor,
+// and the list the frontend's work card and To-Do overlay show, published on an event piglin-core relays.
 package pigtodo
 
 import (
 	"sync"
 
-	"github.com/8-six/truffle/extensions/pig-kit/cards"
+	"github.com/8-six/piglin/extensions/pig-kit/cards"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
@@ -17,7 +17,7 @@ type app struct {
 	once sync.Once // subscribes to list requests once
 }
 
-// listen answers truffle-core's request for the list, which it sends once it listens: whichever extension starts
+// listen answers piglin-core's request for the list, which it sends once it listens: whichever extension starts
 // first, the frontend gets the list restored from the session.
 func (a *app) listen(ctx sdk.Context) {
 	a.once.Do(func() {
@@ -58,7 +58,7 @@ func (a *app) show(ctx sdk.Context) {
 		return
 	}
 
-	// Lines, not SetWidgetRenderer: renderer rows are painted at the terminal's width, which truffle's dock never
+	// Lines, not SetWidgetRenderer: renderer rows are painted at the terminal's width, which piglin's dock never
 	// has.
 	lines := []string{" " + pill(painter(ctx), l, pillWidth(ctx))}
 	_ = ctx.SetWidget(widgetKey, lines, sdk.WidgetOptions{"placement": "aboveEditor"}) // the widget is cosmetic
@@ -104,10 +104,10 @@ func Extension() *sdk.Extension {
 const (
 	toolName  = "todo"
 	widgetKey = "pig-todo"
-	// channel carries the list to truffle-core, which writes it into the live file the frontend reads.
-	channel = "truffle:todos"
-	// request asks for the list again; truffle-core sends it once it listens on channel.
-	request = "truffle:todos:request"
+	// channel carries the list to piglin-core, which writes it into the live file the frontend reads.
+	channel = "pig:todos"
+	// request asks for the list again; piglin-core sends it once it listens on channel.
+	request = "pig:todos:request"
 )
 
 // Statuses of an item.

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"sync"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/digest"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/digest"
 )
 
 // --- live recording ---

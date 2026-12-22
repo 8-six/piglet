@@ -4,9 +4,9 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-kit/rowtext"
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 
-	"github.com/8-six/truffle/extensions/pig-quota/providers"
+	"github.com/8-six/piglin/extensions/pig-quota/providers"
 )
 
 // noData is the report of a session with no figures, and says how to get them.

@@ -4,9 +4,9 @@ import (
 	"context"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccproto"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/config"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/modelpolicy"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/modelpolicy"
 )
 
 // noticeRuleWidth is the width of the rule that closes the startup notice.

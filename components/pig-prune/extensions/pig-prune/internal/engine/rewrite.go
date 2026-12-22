@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-kit/value"
+	"github.com/8-six/piglin/extensions/pig-kit/value"
 )
 
 // plan is the outcome of one request.

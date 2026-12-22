@@ -4,7 +4,7 @@
   "description": "The claude provider: Claude models through the local claude command under your own Claude Code login.",
   "keywords": [
     "pig-package",
-    "truffle",
+    "piglin",
     "provider",
     "claude"
   ],

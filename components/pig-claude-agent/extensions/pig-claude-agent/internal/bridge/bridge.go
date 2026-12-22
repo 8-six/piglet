@@ -11,10 +11,10 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccproto"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/config"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/modelpolicy"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/promptcapture"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/modelpolicy"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/promptcapture"
 )
 
 // freshQuery starts a Claude Code process for this call and streams its turn.

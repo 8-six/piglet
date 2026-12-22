@@ -1,4 +1,4 @@
-// Package pigquestion is the pig-question extension of truffle: the ask tool and its dialog.
+// Package pigquestion is the pig-question extension of piglin: the ask tool and its dialog.
 package pigquestion
 
 import (

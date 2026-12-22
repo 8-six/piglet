@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/config"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
 )
 
 func TestTruncateRunes_CutsByRune(t *testing.T) {

@@ -1,11 +1,11 @@
 package agents
 
 import (
-	"github.com/8-six/truffle/extensions/pig-kit/settingspage"
+	"github.com/8-six/piglin/extensions/pig-kit/settingspage"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/permission"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/settings"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/permission"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/settings"
 )
 
 // Tab is the settings page's schema, [settingspage.Tab].
@@ -18,7 +18,7 @@ type TabGroup = settingspage.Group
 type TabField = settingspage.Field
 
 // announcer announces the permissions and agents pages when a session starts and whenever they are asked for (the
-// truffle-core extension may subscribe after this one started). Without truffle nobody listens.
+// piglin-core extension may subscribe after this one started). Without piglin nobody listens.
 func announcer() func(sdk.Context) {
 	var permissionPages, agentPages settingspage.Announcer
 
@@ -50,7 +50,7 @@ const (
 	maxGraceTurnsLimit            = 20
 	maxFinishedLimit              = 200
 	permissionTabOrder            = 45 // after the Pruning page
-	tabOrder                      = 60 // after truffle's own tabs and the Pruning page
+	tabOrder                      = 60 // after piglin's own tabs and the Pruning page
 )
 
 // permissionSettingsPage is the Permissions page for permissions.json at file.
@@ -88,7 +88,7 @@ func modesGroup(d settings.Settings) TabGroup {
 		{
 			Key: "backgroundKey", Label: "Background key", Type: typeString, Default: d.BackgroundKey,
 			Help: "A shortcut that moves the subagent you wait on to the background, as /agent-bg does; empty by default. " +
-				"Truffle uses ctrl+b without it.",
+				"Piglin uses ctrl+b without it.",
 		},
 	}}
 }

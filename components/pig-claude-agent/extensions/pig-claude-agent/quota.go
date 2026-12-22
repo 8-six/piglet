@@ -3,7 +3,7 @@ package pigclaudeagent
 import (
 	"fmt"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/bridge"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/bridge"
 )
 
 // Window lengths in seconds: Claude Code's session window is five hours and its other windows are seven days.
@@ -73,7 +73,7 @@ func windowSeconds(group string) int64 {
 	}
 }
 
-// Channels on the event bus. pig-quota shows the quota; truffle-core also relays it, with the settings pages, into its
+// Channels on the event bus. pig-quota shows the quota; piglin-core also relays it, with the settings pages, into its
 // live file.
 const (
 	// QuotaChannel carries one provider's quota. The contract lives in docs/ref/quota.md.

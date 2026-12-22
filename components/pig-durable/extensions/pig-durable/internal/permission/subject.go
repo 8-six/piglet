@@ -3,7 +3,7 @@ package permission
 import (
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/glob"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/glob"
 )
 
 // Kind is how a tool's subject is matched.

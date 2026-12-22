@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccproto"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
 )
 
 // Goroutines of one query (port of index.ts consumeQuery and the lifecycle around it):

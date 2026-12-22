@@ -4,7 +4,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 )
 
 func TestQueryContext_SteersKeepWriteOrder(t *testing.T) {

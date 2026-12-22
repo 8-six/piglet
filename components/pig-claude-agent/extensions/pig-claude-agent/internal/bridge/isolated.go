@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccproto"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/modelpolicy"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/modelpolicy"
 )
 
 // extractIsolatedSummaryPrompt is the lone user message's text, for calls that are not marked one-off and so must match

@@ -5,9 +5,9 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccsession"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/digest"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccsession"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/digest"
 )
 
 // importWrite is one record ImportHistory wrote: its uuid, the pi messages it came from, and how many tool calls were

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/trace"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/trace"
 )
 
 // processAssistantMessage maps a complete assistant frame.

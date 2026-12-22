@@ -6,7 +6,7 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/bridge"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/bridge"
 )
 
 func testApp(t *testing.T) *app {

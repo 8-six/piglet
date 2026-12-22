@@ -3,8 +3,8 @@ package bridge
 import (
 	"fmt"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccsession"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccsession"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 )
 
 // classifySync picks the row of the decision table for one sync.

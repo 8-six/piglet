@@ -5,7 +5,7 @@ import (
 	"errors"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccproto"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
 )
 
 func TestPromptStream_AcksOnTheNextRead(t *testing.T) {

@@ -4,7 +4,7 @@ import (
 	"maps"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/digest"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/digest"
 )
 
 // stepBlockLocked converts a completed SDK block to the block pi was given, ok false for kinds it never sees.

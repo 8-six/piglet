@@ -3,7 +3,7 @@ package bridge
 import (
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccsession"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccsession"
 )
 
 func TestImportHistory_CutsOnlyBetweenToolPairs(t *testing.T) {

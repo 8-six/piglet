@@ -3,7 +3,7 @@ package agents
 import (
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/subagent"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/subagent"
 )
 
 func TestCommandCompletion_OffersModesAndRuns(t *testing.T) {

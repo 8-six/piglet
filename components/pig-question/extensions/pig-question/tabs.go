@@ -3,7 +3,7 @@ package pigquestion
 import (
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-kit/rowtext"
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk/tui"
 )
 

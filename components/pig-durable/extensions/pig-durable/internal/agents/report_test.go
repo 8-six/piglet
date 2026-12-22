@@ -4,10 +4,10 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-kit/rowtext"
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/subagent"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/subagent"
 )
 
 func TestReport_Card(t *testing.T) {

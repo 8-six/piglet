@@ -87,7 +87,7 @@ func TestStrategies_SmallResultsStay(t *testing.T) {
 }
 
 func TestProtectedTools_AreRegisteredInTheSession(t *testing.T) {
-	// stock PiG built-ins plus truffle's declared extension tools; tests fail if a protected name is not registered
+	// stock PiG built-ins plus piglin's declared extension tools; tests fail if a protected name is not registered
 	// in this running session (stock PiG has no subagent tools, so the stale crush_agent_* names were removed).
 	registered := map[string]bool{
 		"read": true, "bash": true, "powershell": true, "edit": true, "write": true, "grep": true, "find": true,

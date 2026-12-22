@@ -4,8 +4,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-kit/cards"
-	"github.com/8-six/truffle/extensions/pig-kit/reportscreen"
+	"github.com/8-six/piglin/extensions/pig-kit/cards"
+	"github.com/8-six/piglin/extensions/pig-kit/reportscreen"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 

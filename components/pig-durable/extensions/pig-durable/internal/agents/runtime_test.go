@@ -7,10 +7,10 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/journal"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/permission"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/pigmock"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/subagent"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/journal"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/permission"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/pigmock"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/subagent"
 )
 
 type served struct {

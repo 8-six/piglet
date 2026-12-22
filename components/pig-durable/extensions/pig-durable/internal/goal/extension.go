@@ -12,10 +12,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-kit/cards"
-	"github.com/8-six/truffle/extensions/pig-kit/rowtext"
-	"github.com/8-six/truffle/extensions/pig-kit/settingspage"
-	"github.com/8-six/truffle/extensions/pig-kit/value"
+	"github.com/8-six/piglin/extensions/pig-kit/cards"
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
+	"github.com/8-six/piglin/extensions/pig-kit/settingspage"
+	"github.com/8-six/piglin/extensions/pig-kit/value"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
@@ -54,7 +54,7 @@ func (h ctxHost) widget(state State) {
 		return
 	}
 
-	// Lines, not SetWidgetRenderer: renderer rows are painted at the terminal's width, which truffle's dock never
+	// Lines, not SetWidgetRenderer: renderer rows are painted at the terminal's width, which piglin's dock never
 	// has.
 	lines := []string{" " + pill(cards.Painter(h.ctx), state)}
 	_ = h.ctx.SetWidget(WidgetKey, lines, sdk.WidgetOptions{"placement": "aboveEditor"}) // the widget is cosmetic
@@ -258,8 +258,8 @@ const (
 	tokensMax = 10000000
 )
 
-// announcer announces the page when a session starts and whenever it is asked for (truffle-core may subscribe
-// after this one started). Without truffle nobody listens.
+// announcer announces the page when a session starts and whenever it is asked for (piglin-core may subscribe
+// after this one started). Without piglin nobody listens.
 func announcer() func(sdk.Context) {
 	var pages settingspage.Announcer
 

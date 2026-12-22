@@ -10,8 +10,8 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/glob"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/mode"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/glob"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/mode"
 )
 
 // StatusKey is the footer status entry.

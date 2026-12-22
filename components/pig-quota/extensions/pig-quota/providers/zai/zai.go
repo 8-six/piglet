@@ -11,7 +11,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-quota/providers"
+	"github.com/8-six/piglin/extensions/pig-quota/providers"
 )
 
 // Endpoint is the URL the usage is read from with a GET; the credential is sent to api.z.ai and nowhere else.z.ai.

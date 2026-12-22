@@ -9,8 +9,8 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/jobs"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/journal"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/jobs"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/journal"
 )
 
 // Module is the registered background jobs, as recovery after a restart uses them.

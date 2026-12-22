@@ -9,8 +9,8 @@ set shell := ['bash', '-euo', 'pipefail', '-c']
 set script-interpreter := ['bash', '-euo', 'pipefail']
 
 pig := require('pig')
-out := justfile_directory() / 'dist/truffle'
-manifest := justfile_directory() / 'dist/staged/piglets/truffle/piglet.yaml'
+out := justfile_directory() / 'dist/piglin'
+manifest := justfile_directory() / 'dist/staged/piglets/piglin/piglet.yaml'
 golangci_config := justfile_directory() / '.golangci.yml'
 modules := `ls -d components/*/extensions/*/ components/pig-kit/ piglets/*/frontend/ | tr '\n' ' '`
 markdown := `git ls-files --cached --others --exclude-standard '*.md' | while read -r file; do [ -e "$file" ] && echo "$file"; done | tr '\n' ' '`
@@ -20,7 +20,7 @@ markdown := `git ls-files --cached --others --exclude-standard '*.md' | while re
 stage:
     node scripts/stage-piglets.mjs
 
-# Build the Binary into dist/truffle
+# Build the Binary into dist/piglin
 [group('build')]
 build: stage
     mkdir -p dist
@@ -64,7 +64,7 @@ test-scripts:
 # Build the Binary and run the end-to-end tests in tmux
 [group('verify')]
 test-e2e: build
-    TRUFFLE_BINARY={{ quote(out) }} node --test --test-timeout=240000 piglets/truffle/tests/*.test.mjs
+    PIGLIN_BINARY={{ quote(out) }} node --test --test-timeout=240000 piglets/piglin/tests/*.test.mjs
 
 # Scan the dependencies of the given module directories for known vulnerabilities, default all
 [group('verify')]

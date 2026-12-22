@@ -4,7 +4,7 @@
   "description": "Agent modes, subagents, worktrees, the permission gate, background bash jobs and /goal, offering to resume what a restart cut off.",
   "keywords": [
     "pig-package",
-    "truffle",
+    "piglin",
     "agents",
     "subagents",
     "modes",

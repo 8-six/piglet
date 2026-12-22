@@ -9,7 +9,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-quota/providers"
+	"github.com/8-six/piglin/extensions/pig-quota/providers"
 )
 
 const (

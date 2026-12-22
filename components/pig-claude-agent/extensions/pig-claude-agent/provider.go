@@ -6,9 +6,9 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/bridge"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/config"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/modelpolicy"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/bridge"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/modelpolicy"
 )
 
 // ProviderID is the id of the provider the extension registers; it is also the provider of its models and the name of

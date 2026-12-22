@@ -7,7 +7,7 @@ import (
 	"sync"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-kit/value"
+	"github.com/8-six/piglin/extensions/pig-kit/value"
 )
 
 // State is one process's pruning state; a session change resets it.

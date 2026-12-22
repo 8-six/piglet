@@ -1,0 +1,53 @@
+package frontend
+
+import (
+	"testing"
+
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+
+	"github.com/8-six/piglin/frontend/modelpicker"
+)
+
+func withModels(s *session) {
+	s.live.state.Models = &modelpicker.List{Current: "p/b", Available: []modelpicker.Model{
+		{Provider: "p", ID: "a"}, {Provider: "p", ID: "b"},
+	}}
+}
+
+func TestOpenChooser_SelectsTheCurrentModel(t *testing.T) {
+	s, _ := testSession(t)
+	withModels(s)
+	s.openChooser(modelpicker.PickModel)
+
+	entries := s.entries()
+	if !s.choose.open || !entries[0].Header || !entries[s.choose.selected].Current {
+		t.Fatalf("chooser = %+v of %+v", s.choose, entries)
+	}
+
+	if len(s.chooserBlock().Lines) == 0 || !s.closeChooser() || s.closeChooser() {
+		t.Error("the chooser did not draw and close once")
+	}
+}
+
+func TestOpenChooser_WithNothingToListWarns(t *testing.T) {
+	s, _ := testSession(t)
+	s.openChooser(modePick)
+
+	if s.choose.open || s.mouse.toastLevel != fe.ToastError || s.mouse.toast == "" {
+		t.Errorf("toast = %q", s.mouse.toast)
+	}
+}
+
+func TestChooserRow_MarksPinsAndDefaults(t *testing.T) {
+	pinned := modelpicker.Entry{Title: "m", Info: "id rest", Tag: modelpicker.PinnedTag, Current: true, Default: true}
+
+	row := chooserRow(modelpicker.PickModel, pinned, "")
+	if row.InfoTag != "default" || row.Pin == 0 || row.Info == pinned.Info {
+		t.Errorf("row = %+v", row)
+	}
+
+	command := modelpicker.Entry{Detail: "d", Current: true}
+	if row = chooserRow(palettePick, command, ""); row.Info != "d" || row.Note == "" {
+		t.Errorf("command row = %+v", row)
+	}
+}

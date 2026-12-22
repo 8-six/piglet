@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccsession"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/digest"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccsession"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/digest"
 )
 
 // Port of pi-claude-bridge src/session-sync.ts and the recording half of src/session-transcript.ts: the content

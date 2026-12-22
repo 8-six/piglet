@@ -8,13 +8,13 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/journal"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/mention"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/mode"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/permission"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/primary"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/settings"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/subagent"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/journal"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/mention"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/mode"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/permission"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/primary"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/settings"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/subagent"
 )
 
 // agents is the extension's state: settings, modes, the primary mode, subagent runs, skills and permission grants.

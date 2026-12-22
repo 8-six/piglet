@@ -3,7 +3,7 @@ package pigclaudeagent
 import (
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/bridge"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/bridge"
 )
 
 func TestQuotaOf_GroupsModelWindows(t *testing.T) {

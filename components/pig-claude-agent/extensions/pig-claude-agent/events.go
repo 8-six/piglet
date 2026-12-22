@@ -6,8 +6,8 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/bridge"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/promptcapture"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/bridge"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/promptcapture"
 )
 
 // beforeAgentStartInput extracts the prompt text and options from the event payload.

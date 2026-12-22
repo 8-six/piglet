@@ -5,7 +5,7 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/jobs"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/jobs"
 )
 
 // cardResolver draws the result of a background bash call, or of a job start, as a short card; any other call keeps the

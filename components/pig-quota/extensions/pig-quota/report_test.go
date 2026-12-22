@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-quota/providers"
+	"github.com/8-six/piglin/extensions/pig-quota/providers"
 )
 
 func TestReportRows_ListsEverySection(t *testing.T) {

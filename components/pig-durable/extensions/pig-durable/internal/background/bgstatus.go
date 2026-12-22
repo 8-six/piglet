@@ -1,6 +1,6 @@
 package background
 
-// The running background jobs as a status line, which Truffle's frontend counts on the box around the composer.
+// The running background jobs as a status line, which Piglin's frontend counts on the box around the composer.
 
 import (
 	"fmt"
@@ -9,7 +9,7 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/jobs"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/jobs"
 )
 
 const statusKey = "pig-background"

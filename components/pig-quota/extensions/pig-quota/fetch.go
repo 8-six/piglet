@@ -7,7 +7,7 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-quota/providers"
+	"github.com/8-six/piglin/extensions/pig-quota/providers"
 )
 
 // quotaFetch requests one provider's usage asynchronously, at most once per interval when enabled for the active model.

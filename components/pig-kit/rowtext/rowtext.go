@@ -76,7 +76,7 @@ func Plural(n int, word string) string {
 	return fmt.Sprintf("%d %ss", n, word)
 }
 
-// The glyphs truffle-core draws, one per kind of thing, matching the frontend's style/glyphs.go: an extension
+// The glyphs piglin-core draws, one per kind of thing, matching the frontend's style/glyphs.go: an extension
 // cannot import the frontend, so it keeps its own copy of the tokens it uses.
 const (
 	GlyphDone      = "✓" // a finished to-do item or check

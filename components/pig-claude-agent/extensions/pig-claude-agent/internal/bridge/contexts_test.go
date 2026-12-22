@@ -4,7 +4,7 @@ import (
 	"regexp"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 )
 
 func TestBridge_ContextForToolResultsStaysInTheSession(t *testing.T) {

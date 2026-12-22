@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/permission"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/permission"
 )
 
 // askAbout writes permission rules that ask before a bash call.

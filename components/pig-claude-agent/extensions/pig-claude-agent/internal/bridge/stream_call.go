@@ -7,8 +7,8 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/trace"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/trace"
 )
 
 // errorStream is a stream that fails its turn with message.

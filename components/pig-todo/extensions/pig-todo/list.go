@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-kit/value"
+	"github.com/8-six/piglin/extensions/pig-kit/value"
 )
 
 // item is one entry of the list.

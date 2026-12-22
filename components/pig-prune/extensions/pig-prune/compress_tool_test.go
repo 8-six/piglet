@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-prune/internal/engine"
+	"github.com/8-six/piglin/extensions/pig-prune/internal/engine"
 )
 
 //nolint:cyclop // checks every field of the tool definition

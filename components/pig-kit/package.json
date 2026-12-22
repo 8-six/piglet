@@ -1,10 +1,10 @@
 {
   "name": "@8-six/pig-kit",
   "version": "0.1.0",
-  "description": "Go toolkit of the truffle extensions: row text, Crush cards, the settings page and typed reads of loose JSON. No extension of its own.",
+  "description": "Go toolkit of the piglin extensions: row text, Crush cards, the settings page and typed reads of loose JSON. No extension of its own.",
   "keywords": [
     "pig-package",
-    "truffle",
+    "piglin",
     "library"
   ],
   "license": "GPL-3.0-only",

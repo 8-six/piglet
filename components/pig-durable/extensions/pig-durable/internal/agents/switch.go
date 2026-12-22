@@ -5,8 +5,8 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/mode"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/primary"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/mode"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/primary"
 )
 
 // switchTo selects a primary mode by name, or the session's own configuration for "default".

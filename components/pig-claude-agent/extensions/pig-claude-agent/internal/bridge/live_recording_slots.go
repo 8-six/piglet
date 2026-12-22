@@ -3,7 +3,7 @@ package bridge
 import (
 	"fmt"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/digest"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/digest"
 )
 
 // Results registers the tool results pi delivered, at their pi positions.

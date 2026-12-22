@@ -3,7 +3,7 @@ package convert
 import (
 	"encoding/json"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccsession"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccsession"
 )
 
 // PiMessages converts a pi message array to Anthropic messages.

@@ -1,10 +1,10 @@
 package background
 
 import (
-	"github.com/8-six/truffle/extensions/pig-kit/settingspage"
+	"github.com/8-six/piglin/extensions/pig-kit/settingspage"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/background/settings"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/background/settings"
 )
 
 // Tab is the settings page's schema, [settingspage.Tab].

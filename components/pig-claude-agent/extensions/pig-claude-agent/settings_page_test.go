@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/accounts"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/accounts"
 )
 
 func TestSettingsPage_AddsTheAccountGroupWithProfiles(t *testing.T) {

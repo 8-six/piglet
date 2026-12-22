@@ -3,7 +3,7 @@ package codex
 import (
 	"encoding/json"
 
-	"github.com/8-six/truffle/extensions/pig-quota/providers"
+	"github.com/8-six/piglin/extensions/pig-quota/providers"
 )
 
 func credits(raw json.RawMessage, metrics []providers.Metric) (*providers.Credits, []providers.Metric) {

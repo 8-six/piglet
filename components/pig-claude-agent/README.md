@@ -2,7 +2,7 @@
 
 The claude provider: Claude models through the local claude command under your own Claude Code login.
 
-It is one Package of the [truffle Piglet](../../README.md) and installs on its own too:
+It is one Package of the [piglin Piglet](../../README.md) and installs on its own too:
 
 ```sh
 pig install ./components/pig-claude-agent

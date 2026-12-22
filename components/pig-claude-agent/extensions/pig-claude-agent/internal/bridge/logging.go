@@ -11,8 +11,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/config"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/promptcapture"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/promptcapture"
 )
 
 // Runes of a rate-limit event, a tool result and a steer shown in a log line.

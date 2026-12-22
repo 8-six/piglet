@@ -4,7 +4,7 @@
   "description": "The todo tool: a task list for multi-step work, its card, the pill above the editor and the To-dos page.",
   "keywords": [
     "pig-package",
-    "truffle",
+    "piglin",
     "todo",
     "tasks"
   ],

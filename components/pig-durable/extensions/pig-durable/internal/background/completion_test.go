@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/jobs"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/jobs"
 )
 
 func TestCompletionReport_FencesTheOutput(t *testing.T) {

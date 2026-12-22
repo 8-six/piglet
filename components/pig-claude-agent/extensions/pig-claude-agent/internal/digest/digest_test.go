@@ -3,7 +3,7 @@ package digest
 import (
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 )
 
 func sum(t *testing.T, m map[string]any) string {

@@ -7,10 +7,10 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/agents"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/background"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/goal"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/journal"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/agents"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/background"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/goal"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/journal"
 )
 
 // The answers of the question a session with interrupted work opens with.

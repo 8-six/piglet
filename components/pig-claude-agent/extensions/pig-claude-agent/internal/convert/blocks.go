@@ -5,7 +5,7 @@ import (
 	"regexp"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccsession"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccsession"
 )
 
 var unsafeToolIDChars = regexp.MustCompile(`[^a-zA-Z0-9_-]`)

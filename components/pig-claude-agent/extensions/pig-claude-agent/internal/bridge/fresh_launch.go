@@ -9,10 +9,10 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccproto"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccsession"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/config"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccsession"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 )
 
 // Positions and bits of the version and variant fields of an RFC 4122 version 4 UUID.

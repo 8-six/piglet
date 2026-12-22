@@ -1,0 +1,224 @@
+package dialog
+
+import (
+	"strings"
+
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/piglin/frontend/hints"
+	"github.com/8-six/piglin/frontend/keys"
+	"github.com/8-six/piglin/frontend/style"
+)
+
+const (
+	// KeyEnter is the footer name of the enter key.
+	KeyEnter = "enter"
+	// KeyPages is the footer name of the page keys.
+	KeyPages = "pgup/pgdn"
+
+	// DescClose is the footer label of esc.
+	DescClose = "close"
+	// DescChoose is the footer label of the arrow keys.
+	DescChoose = "choose"
+
+	keyEsc     = "esc"
+	keyArrows  = style.ArrowUp + "/" + style.ArrowDown
+	descScroll = "scroll"
+)
+
+// Hint is one key and what it does.
+type Hint struct{ Key, Desc string }
+
+// The hints most overlays share, so a key reads the same everywhere.
+//
+//nolint:gochecknoglobals // fixed hints
+var (
+	HintChoose = Hint{keyArrows, DescChoose}
+	HintScroll = Hint{keyArrows, descScroll}
+	HintPages  = Hint{KeyPages, "page"}
+	HintClose  = Hint{keyEsc, DescClose}
+	HintBack   = Hint{keyEsc, "back"}
+	HintPin    = Hint{"p", "pin"}
+)
+
+// HelpLine is the one footer builder of every overlay: it hands the hint bindings to bubbles' help.Model, keeping
+// esc close/back visible first when the row is narrow, with one cell of padding on the left.
+func HelpLine(palette style.Palette, list []Hint, width int) string {
+	return helpLineWithKey(palette, list, width, "", "")
+}
+
+// helpLineWithKey is HelpLine with an optional key painted in token, used by the destructive confirm's yes key.
+func helpLineWithKey(palette style.Palette, list []Hint, width int, key string, token style.Token) string {
+	items := make([]hints.Item, len(list))
+
+	for i, hint := range list {
+		items[i] = hints.Item{Key: hint.Key, Desc: hint.Desc}
+	}
+
+	kept := hints.Fit(items, max(0, width-padCells), true)
+	keyTokens := make([]style.Token, len(kept))
+
+	for i, hint := range kept {
+		if key != "" && hint.Key == key {
+			keyTokens[i] = token
+		}
+	}
+
+	return " " + hints.RenderTokens(palette, kept, keyTokens)
+}
+
+// Input is the text of an input row with its cursor and selection, in runes.
+type Input struct {
+	Text           string
+	Cursor, Anchor int
+}
+
+// view paints the text in width cells: the selection filled, a block cursor at the cursor, and the part of the text
+// that keeps the cursor in view when it is longer than the row.
+func (in Input) view(palette style.Palette, width int) string {
+	runes := []rune(in.Text)
+	cursor := min(max(in.Cursor, 0), len(runes))
+	from, to := min(in.Anchor, cursor), max(in.Anchor, cursor)
+
+	// Cells left of the cursor must fit with the cursor cell itself.
+	start := 0
+	for start < cursor && ansi.StringWidth(string(runes[start:cursor]))+1 > width {
+		start++
+	}
+
+	var out strings.Builder
+
+	for i := start; i <= len(runes); i++ {
+		cell := " "
+		if i < len(runes) {
+			cell = string(runes[i])
+		}
+
+		switch {
+		case i == cursor && from == to:
+			_, _ = out.WriteString(style.Reverse(cell)) // writes to a [strings.Builder] cannot fail
+		case i >= from && i < to:
+			// Writes to a [strings.Builder] cannot fail.
+			_, _ = out.WriteString(palette.Fill(style.SelBg, style.SelFg, cell))
+		case i < len(runes):
+			_, _ = out.WriteString(palette.Fg(style.FgBase, cell)) // writes to a [strings.Builder] cannot fail
+		default:
+		}
+	}
+
+	return ansi.Truncate(out.String(), width, "")
+}
+
+// Command is what a key does in every overlay the frontend drives: the one keymap of pickers, settings and viewers.
+type Command int
+
+// The commands of Bind.
+const (
+	CmdNone Command = iota
+	CmdUp
+	CmdDown
+	CmdPageUp
+	CmdPageDown
+	CmdTop
+	CmdBottom
+	CmdSelect
+	CmdClose
+	CmdNextTab
+	CmdPrevTab
+	CmdLeft
+	CmdRight
+)
+
+//nolint:gochecknoglobals // the keymap
+var bindings = map[keys.Name]Command{
+	keys.Up: CmdUp, keys.Down: CmdDown, keys.PageUp: CmdPageUp, keys.PageDown: CmdPageDown, keys.Home: CmdTop,
+	keys.End: CmdBottom, keys.Enter: CmdSelect, keys.Escape: CmdClose, keys.Left: CmdLeft, keys.Right: CmdRight,
+}
+
+// Bind is the command of a key press, CmdNone for text and every key no overlay binds.
+func Bind(k keys.Key) Command {
+	if k.Release {
+		return CmdNone
+	}
+
+	if k.Name == keys.Tab {
+		if k.Shift {
+			return CmdPrevTab
+		}
+
+		return CmdNextTab
+	}
+
+	return bindings[k.Name]
+}
+
+// readingCommands are the reading keys every viewer has, as the commands they stand for.
+//
+//nolint:gochecknoglobals // key table
+var readingCommands = map[string]Command{"j": CmdDown, "k": CmdUp, "g": CmdTop, "G": CmdBottom}
+
+// ReadingCommand is the command of a reading key every viewer has (j, k, g, G), CmdNone for any other.
+func ReadingCommand(text string) Command { return readingCommands[text] }
+
+// PageRows is how many rows a page move steps.
+const PageRows = 10
+
+// Step is the index a move command leads to from at in a list of total rows, or -1 for an empty list. Up and down wrap
+// at the ends like Crush's lists, page moves stop there, and home and end jump.
+func Step(total, at int, cmd Command) int {
+	if total <= 0 {
+		return -1
+	}
+
+	at = min(at, total-1)
+
+	switch cmd { //nolint:exhaustive // only the moving commands lead anywhere
+	case CmdTop:
+		return 0
+	case CmdBottom:
+		return total - 1
+	case CmdUp:
+		if at < 0 {
+			return total - 1
+		}
+
+		return (at - 1 + total) % total
+	case CmdDown:
+		return (at + 1) % total
+	case CmdPageUp:
+		return max(at-PageRows, 0)
+	case CmdPageDown:
+		return min(max(at, 0)+PageRows, total-1)
+	default:
+		return max(at, 0)
+	}
+}
+
+// StepOver is [Step] for a list with section headers: the move goes on in its direction past rows that header reports,
+// so the selection only lands on rows that take it. It is -1 when every row is a header.
+func StepOver(total, at int, cmd Command, header func(int) bool) int {
+	at = Step(total, at, cmd)
+	if at < 0 {
+		return -1
+	}
+
+	step := 1
+	if cmd == CmdUp || cmd == CmdPageUp || cmd == CmdBottom {
+		step = -1
+	}
+
+	for checked := 0; header(at); checked++ {
+		if checked == total {
+			return -1
+		}
+
+		next := at + step
+		if next < 0 && cmd != CmdUp {
+			next = at + 1
+		}
+
+		at = (next + total) % total
+	}
+
+	return at
+}

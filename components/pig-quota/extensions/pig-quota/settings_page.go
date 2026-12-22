@@ -1,7 +1,7 @@
 package pigquota
 
 import (
-	"github.com/8-six/truffle/extensions/pig-kit/settingspage"
+	"github.com/8-six/piglin/extensions/pig-kit/settingspage"
 )
 
 // tabOrder places the Quota page among the settings tabs of a frontend that draws them.

@@ -3,7 +3,7 @@ package subagent
 import (
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/mode"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/mode"
 )
 
 func TestParseRequest_KeepsUnsetBooleansNil(t *testing.T) {

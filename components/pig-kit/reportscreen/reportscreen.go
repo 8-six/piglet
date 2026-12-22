@@ -9,7 +9,7 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 	"github.com/Pi-in-Go/PiG/extensions/sdk/tui"
 
-	"github.com/8-six/truffle/extensions/pig-kit/rowtext"
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 )
 
 // Screen is a report overlay: a title, a page of rows that scrolls and a hint row. It is not safe for concurrent use.

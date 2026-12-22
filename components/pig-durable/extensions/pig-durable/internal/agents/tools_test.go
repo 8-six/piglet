@@ -5,7 +5,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/subagent"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/subagent"
 )
 
 func TestAgentTool_ValidatesActions(t *testing.T) {

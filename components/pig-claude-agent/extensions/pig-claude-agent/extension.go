@@ -1,4 +1,4 @@
-// Package pigclaudeagent is the pig-claude-agent extension of truffle: the bridge to Claude Code.
+// Package pigclaudeagent is the pig-claude-agent extension of piglin: the bridge to Claude Code.
 package pigclaudeagent
 
 import (

@@ -4,7 +4,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 )
 
 // extractUserPrompt is the current user turn as text.

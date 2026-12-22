@@ -6,7 +6,7 @@ import (
 	"slices"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/permission"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/permission"
 )
 
 func TestBuiltins_Roles(t *testing.T) {

@@ -8,7 +8,7 @@ import (
 	"path/filepath"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/permission"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/permission"
 )
 
 // Handoff tells a child session's own pig-agents instance what it is.

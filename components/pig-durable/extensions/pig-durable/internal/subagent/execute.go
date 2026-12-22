@@ -7,7 +7,7 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/worktree"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/worktree"
 )
 
 // execute runs one prompt of a run to completion.

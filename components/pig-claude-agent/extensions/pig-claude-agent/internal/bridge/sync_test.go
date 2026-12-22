@@ -4,7 +4,7 @@ import (
 	"os"
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccsession"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccsession"
 )
 
 func TestTurnStart_IsTheTrailingUserRun(t *testing.T) {

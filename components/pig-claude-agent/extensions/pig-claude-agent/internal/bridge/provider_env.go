@@ -11,7 +11,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccproto"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
 )
 
 func orDefault(effort string) string {

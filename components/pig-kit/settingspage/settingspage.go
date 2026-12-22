@@ -1,4 +1,4 @@
-// Package settingspage is the settings page every truffle extension publishes for the frontend's /settings dialog,
+// Package settingspage is the settings page every piglin extension publishes for the frontend's /settings dialog,
 // and the one way to publish it.
 package settingspage
 
@@ -10,10 +10,10 @@ import (
 
 // The bus channels of the settings pages.
 const (
-	// Channel carries a [Tab] to truffle-core, which writes it into the live file the frontend reads.
-	Channel = "truffle:settings"
-	// Request asks every extension to publish its page again, as truffle-core may subscribe after it started.
-	Request = "truffle:settings:request"
+	// Channel carries a [Tab] to piglin-core, which writes it into the live file the frontend reads.
+	Channel = "pig:settings"
+	// Request asks every extension to publish its page again, as piglin-core may subscribe after it started.
+	Request = "pig:settings:request"
 )
 
 // Tab is a settings page.

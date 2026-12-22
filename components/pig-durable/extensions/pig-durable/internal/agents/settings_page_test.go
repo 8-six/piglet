@@ -3,7 +3,7 @@ package agents
 import (
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/settings"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/settings"
 )
 
 func TestSettingsPages_HaveUniqueKeys(t *testing.T) {

@@ -4,8 +4,8 @@ import (
 	"context"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/mcptools"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/mcptools"
 )
 
 // mcpToolSet is the pi tools served over MCP, with the name maps in both directions.

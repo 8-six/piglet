@@ -3,7 +3,7 @@ package bridge
 import (
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/digest"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/digest"
 )
 
 func digestsOf(t *testing.T, messages ...map[string]any) []string {

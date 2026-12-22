@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"runtime/debug"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccproto"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
 )
 
 // pumpPrompt is the writer goroutine: it moves the prompt stream's messages to Claude Code's stdin and closes stdin

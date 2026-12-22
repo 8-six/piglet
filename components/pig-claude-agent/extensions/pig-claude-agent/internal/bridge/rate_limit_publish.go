@@ -4,7 +4,7 @@ import (
 	"context"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccproto"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
 )
 
 // usageTimeout bounds the live CLI's answer to a /usage query.

@@ -4,7 +4,7 @@
   "description": "Replaces stale tool output only when that costs no prompt-cache rebuild, plus the optional compress tool and recall of compacted history.",
   "keywords": [
     "pig-package",
-    "truffle",
+    "piglin",
     "context",
     "prune",
     "cache"

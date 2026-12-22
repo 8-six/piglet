@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccproto"
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 )
 
 // runIsolatedSummary runs the query and returns its one terminal event.

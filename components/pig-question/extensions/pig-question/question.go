@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-kit/value"
+	"github.com/8-six/piglin/extensions/pig-kit/value"
 )
 
 // choice is the answer as one phrase: the labels, then the typed text.

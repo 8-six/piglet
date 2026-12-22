@@ -6,11 +6,11 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/agents"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/background"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/goal"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/journal"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/pigmock"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/agents"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/background"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/goal"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/journal"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/pigmock"
 )
 
 // cutTurn runs do on a recovery whose last turn was cut off, and returns the host that saw it.

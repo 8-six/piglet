@@ -6,7 +6,7 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/8-six/truffle/extensions/pig-quota/providers"
+	"github.com/8-six/piglin/extensions/pig-quota/providers"
 )
 
 // models combines availability with the windows of additional and code review limits.

@@ -1,7 +1,7 @@
 package bridge
 
 import (
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/config"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
 )
 
 // applyFastMode opts settings into fast mode.

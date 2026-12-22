@@ -1,6 +1,6 @@
 {
   "$schema": "https://json-schema.org/draft/2020-12/schema",
-  "$id": "https://github.com/8-six/truffle/extensions/pig-prune/prune.schema.json",
+  "$id": "https://github.com/8-six/piglin/extensions/pig-prune/prune.schema.json",
   "title": "pig-prune settings",
   "description": "Schema for <agent dir>/pig-prune/prune.json; a workspace .pi/pig-prune.json overrides its keys field by field.",
   "type": "object",

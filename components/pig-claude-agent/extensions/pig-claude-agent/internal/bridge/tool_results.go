@@ -6,7 +6,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 )
 
 // deliverToolResults releases this turn's tool results to their MCP handlers, after first pushing any steer to Claude

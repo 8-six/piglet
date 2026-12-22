@@ -3,7 +3,7 @@ package background
 import (
 	"testing"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/background/settings"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/background/settings"
 )
 
 func TestSettingsPage_WritesTheGlobalFile(t *testing.T) {

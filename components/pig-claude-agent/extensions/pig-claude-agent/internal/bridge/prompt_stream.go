@@ -5,7 +5,7 @@ import (
 	"errors"
 	"sync"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccproto"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
 )
 
 var errPromptStreamClosed = errors.New("prompt stream closed")

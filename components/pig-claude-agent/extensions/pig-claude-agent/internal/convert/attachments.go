@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/ccsession"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccsession"
 )
 
 // FormatProjectContext formats the context files Pi loaded, in Pi's order, so Claude receives the same instructions Pi

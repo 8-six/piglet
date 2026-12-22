@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/convert"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 )
 
 // ProjectPromptCapture builds the append text for Claude Code from capture.

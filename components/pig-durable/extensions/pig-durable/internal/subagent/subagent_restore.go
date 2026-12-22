@@ -9,9 +9,9 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/journal"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/permission"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/worktree"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/journal"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/permission"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/worktree"
 )
 
 // ContinuePrompt is what a subagent cut off by a restart is told when it is resumed.

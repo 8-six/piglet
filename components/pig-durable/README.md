@@ -3,7 +3,7 @@
 Agent modes, subagents behind one agent tool (run, status, steer, stop), worktrees, the single permission gate, a bash
 tool with background jobs and `/goal`. When a session is opened again, it offers to resume what a restart cut off.
 
-It is one Package of the [truffle Piglet](../../README.md) and installs on its own too:
+It is one Package of the [piglin Piglet](../../README.md) and installs on its own too:
 
 ```sh
 pig install ./components/pig-durable
@@ -63,11 +63,11 @@ Modes are only a prompt, a tool list and permission rules, so they add no tool. 
 Every built-in works both as the main agent and as a subagent.
 
 The mode key (`alt+a` by default) cycles default, `plan`, then `explore` and any mode of your own, so one press still
-toggles plan. In Truffle `shift+tab` does the same, as in Claude Code; plain PiG keeps `shift+tab` for the thinking
+toggles plan. In Piglin `shift+tab` does the same, as in Claude Code; plain PiG keeps `shift+tab` for the thinking
 level, so there the mode key is `alt+a` (or `shift+tab` once `app.thinking.cycle` is rebound in `keybindings.json`).
 
 `/agent-bg` moves the subagents the main session waits on to the background, as `ctrl+b` does in Claude Code: the
-`agent` call returns at once and the report arrives as a message when the run ends. Truffle sends it on `ctrl+b` while
+`agent` call returns at once and the report arrives as a message when the run ends. Piglin sends it on `ctrl+b` while
 such a subagent runs, and leaves `ctrl+b` to the editor (cursor left) the rest of the time. In plain PiG `ctrl+b` is the
 editor's cursor-left key, so `backgroundKey` is empty by default; set it to a free key to have a shortcut.
 

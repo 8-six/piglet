@@ -6,7 +6,7 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/mention"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/mention"
 )
 
 // The glyphs this package draws, matching the frontend's style/glyphs.go: an extension cannot import the frontend, so

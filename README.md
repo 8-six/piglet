@@ -1,19 +1,19 @@
 # piglet
 
-Truffle and its Packages for [PiG](https://github.com/Pi-in-Go/PiG), in [pigpen](https://github.com/Pi-in-Go/pigpen)'s
+Piglin and its Packages for [PiG](https://github.com/Pi-in-Go/PiG), in [pigpen](https://github.com/Pi-in-Go/pigpen)'s
 layout.
 
-| Path                                            | What is in it                                                         |
-| ----------------------------------------------- | --------------------------------------------------------------------- |
-| [`piglets/truffle/`](piglets/truffle/README.md) | the truffle Piglet: its manifest, frontend and end-to-end tests       |
-| [`components/`](components)                     | one PiG Package each, installable on its own                          |
-| [`scripts/`](scripts)                           | repository tooling: `stage-piglets.mjs` prepares a Piglet for a build |
+| Path                                          | What is in it                                                         |
+| --------------------------------------------- | --------------------------------------------------------------------- |
+| [`piglets/piglin/`](piglets/piglin/README.md) | the piglin Piglet: its manifest, frontend and end-to-end tests        |
+| [`components/`](components)                   | one PiG Package each, installable on its own                          |
+| [`scripts/`](scripts)                         | repository tooling: `stage-piglets.mjs` prepares a Piglet for a build |
 
 ## Packages
 
 | Package                                                     | Tools                   | What it adds                                                                                         |
 | ----------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------- |
-| [`truffle-core`](components/truffle-core/README.md)         | none                    | Crush tool cards, the live file the frontend reads, the context and cost reports, the settings relay |
+| [`piglin-core`](components/piglin-core/README.md)           | none                    | Crush tool cards, the live file the frontend reads, the context and cost reports, the settings relay |
 | [`pig-durable`](components/pig-durable/README.md)           | `agent`, `bash`, `goal` | agent modes, subagents, the permission gate, background jobs, `/goal`, resume after a restart        |
 | [`pig-question`](components/pig-question/README.md)         | `ask`                   | structured questions in a docked panel                                                               |
 | [`pig-prune`](components/pig-prune/README.md)               | `compress`, `recall`    | cache-aware pruning of stale tool output, recall of compacted history                                |
@@ -23,14 +23,14 @@ layout.
 | [`pig-todo`](components/pig-todo/README.md)                 | `todo`                  | the to-do list                                                                                       |
 
 A `pig-` Package works in plain PiG too (`pig install ./components/<name>`): its tools, cards, dialogs and widgets use
-only PiG's public extension API, and its state lives in `<agent dir>/<package name>/`. A `truffle-` Package only makes
-sense inside truffle. [`pig-kit`](components/pig-kit/README.md) is a Go library, not an extension: the helpers the
+only PiG's public extension API, and its state lives in `<agent dir>/<package name>/`. A `piglin-` Package only makes
+sense inside piglin. [`pig-kit`](components/pig-kit/README.md) is a Go library, not an extension: the helpers the
 extensions share.
 
 ## Build
 
 ```sh
-just build      # stages the Piglet and builds dist/truffle
+just build      # stages the Piglet and builds dist/piglin
 just check      # format, lint, tests, vulnerability scan and manifest validation
 just test-e2e   # drives the built Binary in tmux
 ```

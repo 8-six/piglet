@@ -2,7 +2,7 @@
 
 The ask tool: structured questions with single and multiple choice, answered in a docked question panel.
 
-It is one Package of the [truffle Piglet](../../README.md) and installs on its own too:
+It is one Package of the [piglin Piglet](../../README.md) and installs on its own too:
 
 ```sh
 pig install ./components/pig-question

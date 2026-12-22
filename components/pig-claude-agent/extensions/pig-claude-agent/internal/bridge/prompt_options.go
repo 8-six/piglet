@@ -4,7 +4,7 @@ import (
 	"maps"
 	"slices"
 
-	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/promptcapture"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/promptcapture"
 )
 
 // Event entry points the extension forwards from PiG (index.ts default export).

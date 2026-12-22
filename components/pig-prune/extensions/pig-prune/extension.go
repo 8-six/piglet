@@ -1,4 +1,4 @@
-// Package pigprune is the pig-prune extension of truffle: it replaces stale tool output
+// Package pigprune is the pig-prune extension of piglin: it replaces stale tool output
 // with short placeholders when that costs no prompt-cache rebuild, caps the context of long-window models, offers the
 // optional compress tool and the recall tool over compacted history, owns the "Pruning" settings page and publishes
 // its figures for the live file.
@@ -10,7 +10,7 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-prune/internal/engine"
+	"github.com/8-six/piglin/extensions/pig-prune/internal/engine"
 )
 
 // noResult is what an event handler returns when it changes nothing.

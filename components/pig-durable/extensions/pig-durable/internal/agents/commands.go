@@ -6,8 +6,8 @@ import (
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/subagent"
-	"github.com/8-six/truffle/extensions/pig-durable/internal/worktree"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/subagent"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/worktree"
 )
 
 // switchCommand switches the primary mode by name; without a name it goes to the next one, like the shortcut.
@@ -63,7 +63,7 @@ func backgroundShortcut(a *agents) sdk.ShortcutFunc {
 	}
 }
 
-// backgroundCommand is /agent-bg, the same move as the background key; Truffle sends it on ctrl+b while a subagent
+// backgroundCommand is /agent-bg, the same move as the background key; Piglin sends it on ctrl+b while a subagent
 // runs in the foreground, so the key keeps moving the cursor left the rest of the time.
 func backgroundCommand(a *agents) sdk.CommandFunc {
 	return func(ctx sdk.Context, _ string) error {

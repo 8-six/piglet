@@ -1,9 +1,0 @@
-{
-  "featured": false,
-  "updatedAt": "2026-12-22",
-  "languages": ["go"],
-  "notes": [
-    "Linux amd64 only, built on PiG 0.9.5.",
-    "Stage before building: just stage, then pig piglet build dist/staged/piglets/truffle/piglet.yaml."
-  ]
-}

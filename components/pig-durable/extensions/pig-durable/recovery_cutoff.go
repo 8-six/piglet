@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/8-six/truffle/extensions/pig-durable/internal/journal"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/journal"
 )
 
 // cutOff is the work a restart interrupted.

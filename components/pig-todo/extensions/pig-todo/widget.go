@@ -4,14 +4,14 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/8-six/truffle/extensions/pig-kit/cards"
-	"github.com/8-six/truffle/extensions/pig-kit/rowtext"
-	"github.com/8-six/truffle/extensions/pig-kit/value"
+	"github.com/8-six/piglin/extensions/pig-kit/cards"
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
+	"github.com/8-six/piglin/extensions/pig-kit/value"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 const (
-	boxCells = 7 // the margins and the box Truffle draws around the editor
+	boxCells = 7 // the margins and the box Piglin draws around the editor
 	minPill  = 24
 )
 
