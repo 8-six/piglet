@@ -1,10 +1,12 @@
 package piglincore
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
+	"github.com/8-six/piglin/extensions/pig-kit/sessionlog"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/piglin-core/internal/stats"
@@ -86,14 +88,60 @@ func costText(p rowtext.Paint, r report) string {
 	return p.Do(rowtext.TokenAccent, fmt.Sprintf("$%.2f", r.cost()))
 }
 
-// branchExtra is the model usage extensions recorded on the branch with appendUsage; nil when PiG can't say.
-func branchExtra(ctx sdk.Context) []stats.Extra {
-	entries, err := ctx.SessionManager().GetBranch(nil)
+// extraLog holds the branch's usage entries, which never change once written. The zero value is ready.
+type extraLog struct{ byID map[string]map[string]any }
+
+// read is the model usage extensions recorded on the branch with appendUsage; nil when PiG can't say.
+func (l *extraLog) read(ctx sdk.Context, branch []sdk.BranchEntry) []stats.Extra {
+	var ids, unread []string
+
+	for _, e := range branch {
+		if e.Type != "usage" {
+			continue
+		}
+
+		ids = append(ids, e.ID)
+		if _, ok := l.byID[e.ID]; !ok {
+			unread = append(unread, e.ID)
+		}
+	}
+
+	raws, err := sessionlog.Raws(ctx, unread)
 	if err != nil {
 		return nil
 	}
 
+	for _, raw := range raws {
+		l.keep(raw)
+	}
+
+	entries := make([]map[string]any, 0, len(ids))
+	for _, id := range ids {
+		if entry, ok := l.byID[id]; ok {
+			entries = append(entries, entry)
+		}
+	}
+
 	return stats.ExtraUsage(entries)
+}
+
+// keep stores a usage entry by its ID.
+func (l *extraLog) keep(raw json.RawMessage) {
+	var entry map[string]any
+	if json.Unmarshal(raw, &entry) != nil {
+		return
+	}
+
+	id, ok := entry["id"].(string)
+	if !ok {
+		return
+	}
+
+	if l.byID == nil {
+		l.byID = map[string]map[string]any{}
+	}
+
+	l.byID[id] = entry
 }
 
 // branchTotals sums the assistant messages' tokens and counts the tool calls by tool.

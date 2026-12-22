@@ -84,7 +84,7 @@ func onLiveEvents(e *sdk.Extension, live *state) {
 			}
 
 			if event != sdk.EventToolResult {
-				live.write(ctx)
+				live.writeSoon(ctx)
 			}
 
 			return noResult()

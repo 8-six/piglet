@@ -24,7 +24,10 @@ var overlayShortcuts = map[string]struct { //nolint:gochecknoglobals // shortcut
 
 // state is what the live file carries that PiG does not hold itself.
 type state struct {
-	writeMu     sync.Mutex            // serializes host snapshots
+	writeMu     sync.Mutex // serializes host snapshots and guards extra
+	extra       extraLog
+	timer       *time.Timer           // runs the queued write
+	queued      *sdk.Context          // the context of the newest event not yet written
 	mu          sync.Mutex            // guards every other field
 	quotas      map[string]quotaEntry // by provider, as published
 	todos       []todoItem
@@ -50,6 +53,10 @@ func (s *state) write(ctx sdk.Context) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
+	if s.isClosed() {
+		return
+	}
+
 	file, err := ctx.GetSessionFile()
 	if err != nil || file == nil {
 		return
@@ -65,16 +72,14 @@ func (s *state) write(ctx sdk.Context) {
 	prompt := readPrompt(ctx)
 	models := s.modelFile(ctx)
 
-	var branchSum stats.Totals
-
-	calls := map[string]int{}
+	r := report{Model: ctx.Model(), Prompt: prompt, Calls: map[string]int{}, Rates: modelRates(ctx)}
 
 	branch, err := ctx.GetBranch()
 	if err == nil {
-		branchSum, calls = branchTotals(branch)
+		r.Totals, r.Calls = branchTotals(branch)
+		r.Extra = s.extra.read(ctx, branch)
 	}
 
-	r := report{Model: ctx.Model(), Prompt: prompt, Totals: branchSum, Rates: modelRates(ctx), Extra: branchExtra(ctx)}
 	r.Window, r.Used, r.Known = contextUsage(ctx)
 
 	contextReport := buildContext(r, branch)
@@ -92,7 +97,7 @@ func (s *state) write(ctx sdk.Context) {
 		SettingsTabs: s.settingsTabs(),
 		Quota:        s.quotaRaw(provider),
 		Todos:        s.todos, Git: s.git,
-		Models: models, Context: contextReport, Tools: toolEntries(prompt, calls),
+		Models: models, Context: contextReport, Tools: toolEntries(prompt, r.Calls),
 		Cost: costFileOf(r), SystemPrompt: prompt.text, Commands: extensionCommands(ctx),
 	}
 	live.Streaming = s.stream.File()
@@ -105,6 +110,44 @@ func (s *state) write(ctx sdk.Context) {
 	}
 
 	s.refreshModels(ctx)
+}
+
+// writeDelay gathers the events of a turn into one write.
+const writeDelay = 200 * time.Millisecond
+
+// writeSoon writes the live file after writeDelay, off the event handler: building it reads the whole branch, and PiG
+// waits for the handler.
+func (s *state) writeSoon(ctx sdk.Context) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if s.closed {
+		return
+	}
+
+	s.queued = &ctx
+	if s.timer == nil {
+		s.timer = time.AfterFunc(writeDelay, s.flush)
+	}
+}
+
+// flush writes the queued event's state.
+func (s *state) flush() {
+	s.mu.Lock()
+	ctx := s.queued
+	s.queued, s.timer = nil, nil
+	s.mu.Unlock()
+
+	if ctx != nil {
+		s.write(*ctx)
+	}
+}
+
+func (s *state) isClosed() bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.closed
 }
 
 // publish writes live to path unless it equals the file last written there. The caller holds mu.
@@ -156,7 +199,16 @@ func (s *state) remove() {
 	s.mu.Lock()
 	stop, done := s.stopGit, s.gitDone
 	s.stopGit, s.closed = nil, true
+
+	if s.timer != nil {
+		s.timer.Stop()
+		s.timer, s.queued = nil, nil
+	}
 	s.mu.Unlock()
+
+	// A write under way must finish before its files are removed.
+	s.writeMu.Lock()
+	defer s.writeMu.Unlock()
 
 	if stop != nil {
 		stop()

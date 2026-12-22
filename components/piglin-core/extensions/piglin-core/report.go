@@ -119,9 +119,8 @@ func gather(ctx sdk.Context, live *state) report {
 	branch, err := ctx.GetBranch()
 	if err == nil {
 		r.Totals, r.Calls = branchTotals(branch)
+		r.Extra = (&extraLog{}).read(ctx, branch)
 	}
-
-	r.Extra = branchExtra(ctx)
 
 	live.mu.Lock()
 	r.Quota = pickQuota(live.quotas, ctx.ModelProvider())

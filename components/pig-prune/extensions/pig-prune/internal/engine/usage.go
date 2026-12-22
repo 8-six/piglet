@@ -90,7 +90,7 @@ type usageSnapshot struct {
 	lastAt     time.Time
 	prevPrompt int
 	ttls       map[string]time.Duration
-	sawRequest bool
+	setPrompt  bool // the entries give or reset prevPrompt
 }
 
 type branchMessage struct {
@@ -126,8 +126,6 @@ func scanUsage(raws []json.RawMessage) usageSnapshot {
 		switch entry.Type {
 		case entryTypeMessage:
 			if entry.Message.Role == roleAssistant {
-				snap.sawRequest = true
-
 				at := parseTime(entry.Message.Timestamp)
 				if at.After(snap.lastAt) {
 					snap.lastAt = at
@@ -135,7 +133,7 @@ func scanUsage(raws []json.RawMessage) usageSnapshot {
 
 				tokens := parseUsage(entry.Message.Usage)
 				if tokens.prompt() > 0 {
-					snap.prevPrompt = tokens.prompt()
+					snap.prevPrompt, snap.setPrompt = tokens.prompt(), true
 				}
 
 				observeUsageTTL(snap.ttls, entry.Message.Provider, entry.Message.Model, tokens)
@@ -146,8 +144,6 @@ func scanUsage(raws []json.RawMessage) usageSnapshot {
 				continue
 			}
 
-			snap.sawRequest = true
-
 			at := parseTime(entry.Timestamp)
 			if at.After(snap.lastAt) {
 				snap.lastAt = at
@@ -155,14 +151,13 @@ func scanUsage(raws []json.RawMessage) usageSnapshot {
 
 			tokens := parseUsage(entry.Usage)
 			if tokens.prompt() > 0 {
-				snap.prevPrompt = tokens.prompt()
+				snap.prevPrompt, snap.setPrompt = tokens.prompt(), true
 			}
 
 			observeUsageTTL(snap.ttls, entry.Provider, entry.Model, tokens)
 
 		case entryTypeCompact, entryTypeBranchSum, entryTypeModelChange:
-			snap.sawRequest = true
-			snap.prevPrompt = 0
+			snap.prevPrompt, snap.setPrompt = 0, true
 		default:
 		}
 	}
@@ -212,7 +207,7 @@ func (s *State) ObserveUsage(raws []json.RawMessage) {
 
 	maps.Copy(s.ttls, snap.ttls)
 
-	if snap.sawRequest {
+	if snap.setPrompt {
 		s.prevPrompt = snap.prevPrompt
 	}
 }

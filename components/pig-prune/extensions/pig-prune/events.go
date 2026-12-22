@@ -6,6 +6,7 @@ import (
 	"strings"
 	"sync"
 
+	"github.com/8-six/piglin/extensions/pig-kit/sessionlog"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-prune/internal/engine"
@@ -51,35 +52,57 @@ func sessionStart(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
 	}
 }
 
+// usageCursor is the last branch entry whose usage was read, so each request reads only the newer ones.
+type usageCursor struct {
+	mu   sync.Mutex
+	last string
+}
+
+// observe reads usage from the new branch entries, counting cache_warm writes as refreshes.
+func (c *usageCursor) observe(ctx sdk.Context, p *engine.State) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	branch, err := ctx.GetBranch()
+	if err != nil {
+		debugf("read session branch: %v", err)
+
+		return
+	}
+
+	ids, _ := sessionlog.IDsAfter(branch, c.last)
+
+	raws, err := sessionlog.Raws(ctx, ids)
+	if err != nil {
+		debugf("read session entries: %v", err)
+
+		return
+	}
+
+	if len(raws) > 0 {
+		p.ObserveUsage(raws)
+
+		c.last = ids[len(ids)-1]
+	}
+}
+
 // branchRaws reads the active branch, so state follows forks and tree navigation.
 func branchRaws(ctx sdk.Context) []json.RawMessage {
-	branch, err := ctx.SessionManager().GetBranch(nil)
+	branch, err := ctx.GetBranch()
 	if err != nil {
 		debugf("read session branch: %v", err)
 
 		return nil
 	}
 
-	raws := make([]json.RawMessage, 0, len(branch))
-	for _, entry := range branch {
-		raw, err := json.Marshal(entry)
-		if err != nil {
-			debugf("encode session branch entry: %v", err)
+	ids, _ := sessionlog.IDsAfter(branch, "")
 
-			continue
-		}
-
-		raws = append(raws, raw)
+	raws, err := sessionlog.Raws(ctx, ids)
+	if err != nil {
+		debugf("read session entries: %v", err)
 	}
 
 	return raws
-}
-
-// observeBranchUsage reads usage from the branch, counting cache_warm writes as refreshes.
-func observeBranchUsage(ctx sdk.Context, p *engine.State) {
-	if raws := branchRaws(ctx); len(raws) > 0 {
-		p.ObserveUsage(raws)
-	}
 }
 
 // checkProtectedTools warns about a protected tool that is not registered, as after a rename.
@@ -131,18 +154,18 @@ func isIdleAndNoPending(ctx sdk.Context) bool {
 }
 
 // contextEvent applies prunes to each request and saves queued compressions and nudges.
-func contextEvent(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
+func contextEvent(p *engine.State, timer *preExpiryTimer, usage *usageCursor) sdk.EventFunc {
 	return func(ctx sdk.Context, data map[string]any) (any, error) {
 		timer.cancel()
-		observeBranchUsage(ctx, p)
+		usage.observe(ctx, p)
 
 		messages, _ := data["messages"].([]any)
 		model := modelOf(ctx)
 		window := 0
 
-		usage, err := ctx.GetContextUsage()
-		if err == nil && usage != nil {
-			window = usage.ContextWindow
+		current, err := ctx.GetContextUsage()
+		if err == nil && current != nil {
+			window = current.ContextWindow
 		}
 
 		host, _ := hostCompaction(ctx, model)
@@ -296,13 +319,13 @@ func sessionShutdown(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
 
 // agentSettled saves statistics, flushes the queue, applies the cap and schedules pre-expiry compaction. agent_settled
 // fires after retries and continuations, unlike agent_end.
-func agentSettled(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
+func agentSettled(p *engine.State, timer *preExpiryTimer, seen *usageCursor) sdk.EventFunc {
 	return func(ctx sdk.Context, _ map[string]any) (any, error) {
 		defer publish(ctx, p)
 
 		timer.cancel()
 		p.CancelPreExpiry()
-		observeBranchUsage(ctx, p)
+		seen.observe(ctx, p)
 
 		st, ok := p.StatsToSave()
 		if ok {

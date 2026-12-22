@@ -51,11 +51,13 @@ func newExtension(clock timerScheduler) *sdk.Extension {
 	timer := newPreExpiryTimer(clock)
 
 	e := sdk.New("pig-prune")
+	seen := &usageCursor{}
+
 	e.OnEvent(sdk.EventSessionStart, sessionStart(state, timer))
 	e.OnEvent(sdk.EventSessionTree, sessionTree(state, timer))
-	e.OnEvent(sdk.EventContext, contextEvent(state, timer))
+	e.OnEvent(sdk.EventContext, contextEvent(state, timer, seen))
 	e.OnEvent(sdk.EventMessageEnd, messageEnd(state, timer))
-	e.OnEvent(sdk.EventAgentSettled, agentSettled(state, timer))
+	e.OnEvent(sdk.EventAgentSettled, agentSettled(state, timer, seen))
 	e.OnEvent(sdk.EventSessionCompact, sessionCompact(state, timer))
 	e.OnEvent(sdk.EventModelSelect, modelSelect(state, timer))
 	e.OnEvent(sdk.EventSessionShutdown, sessionShutdown(state, timer))
