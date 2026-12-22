@@ -1,0 +1,163 @@
+package ccproto
+
+import (
+	"context"
+	"encoding/json"
+	"errors"
+	"fmt"
+	"os"
+	"os/exec"
+	"path/filepath"
+	"regexp"
+	"strconv"
+	"strings"
+	"time"
+)
+
+// MinVersion is the oldest Claude Code CLI the bridge supports.
+const MinVersion = "2.1.310"
+
+// ResolveExecutable returns the configured path, else the claude found on PATH.
+func ResolveExecutable(configured string) (string, error) {
+	if configured != "" {
+		return configured, nil
+	}
+
+	path, err := exec.LookPath("claude")
+	if err != nil {
+		return "", fmt.Errorf(
+			"claude executable not found on PATH; install Claude Code or set provider.pathToClaudeCodeExecutable: %w", err,
+		)
+	}
+
+	return path, nil
+}
+
+// commandLine is how exe runs with args: a .js, .mjs or .ts entry point through node, as the SDK does.
+func commandLine(exe string, args ...string) (string, []string, error) {
+	switch filepath.Ext(exe) {
+	case ".js", ".mjs", ".ts":
+		node, err := exec.LookPath("node")
+		if err != nil {
+			return "", nil, fmt.Errorf("%s is a script and needs node, which is not on PATH: %w", exe, err)
+		}
+
+		return node, append([]string{exe}, args...), nil
+	}
+
+	return exe, args, nil
+}
+
+var semverRE = regexp.MustCompile(`^\s*(\d+\.\d+\.\d+)`)
+
+// VersionTimeout bounds `claude --version`: a binary that never answers must not hang the turn.
+var VersionTimeout = 10 * time.Second //nolint:gochecknoglobals // read-only table
+
+// Version runs `<exe> --version` and returns the leading semver ("2.1.310 (Claude Code)" gives "2.1.310").
+func Version(ctx context.Context, exe string) (string, error) {
+	probe, cancel := context.WithTimeout(ctx, VersionTimeout)
+	defer cancel()
+
+	name, args, err := commandLine(exe, "--version")
+	if err != nil {
+		return "", err
+	}
+
+	//nolint:gosec // G204: the executable is the configured Claude Code CLI
+	cmd := exec.CommandContext(probe, name, args...)
+	// A grandchild can keep stdout open after the kill; stop waiting for it.
+	cmd.WaitDelay = time.Second
+	out, err := cmd.Output()
+
+	if ctx.Err() != nil {
+		return "", ctx.Err()
+	}
+
+	if probe.Err() != nil {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
+		return "", fmt.Errorf("run %s --version: no answer within %s", exe, VersionTimeout)
+	}
+
+	if err != nil {
+		return "", fmt.Errorf("run %s --version: %w", exe, err)
+	}
+
+	m := semverRE.FindStringSubmatch(string(out))
+	if m == nil {
+		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
+		return "", fmt.Errorf("parse %s --version output %q: no leading semver", exe, strings.TrimSpace(string(out)))
+	}
+
+	return m[1], nil
+}
+
+// AuthStatusTimeout bounds `claude auth status`: it runs while the extension loads, which must not hang.
+var AuthStatusTimeout = 5 * time.Second //nolint:gochecknoglobals // read-only table
+
+// SubscriptionTypeIn is SubscriptionType for the login kept in configDir (CLAUDE_CONFIG_DIR); "" uses the process's own
+// (pigpen addition for account profiles).
+func SubscriptionTypeIn(ctx context.Context, exe, configDir string) (string, error) {
+	probe, cancel := context.WithTimeout(ctx, AuthStatusTimeout)
+	defer cancel()
+
+	name, args, err := commandLine(exe, "auth", "status", "--json")
+	if err != nil {
+		return "", err
+	}
+
+	//nolint:gosec // G204: the executable is the configured Claude Code CLI
+	cmd := exec.CommandContext(probe, name, args...)
+
+	cmd.WaitDelay = time.Second
+	if configDir != "" {
+		cmd.Env = append(os.Environ(), "CLAUDE_CONFIG_DIR="+configDir)
+	}
+	// Logged out exits non-zero but still prints the JSON, so the output decides.
+	out, runErr := cmd.Output()
+
+	var status struct {
+		SubscriptionType string `json:"subscriptionType"`
+	}
+
+	err = json.Unmarshal(out, &status)
+	if err != nil {
+		return "", fmt.Errorf(
+			"run %s auth status --json: %w (output %q)", exe, errors.Join(runErr, err), strings.TrimSpace(string(out)),
+		)
+	}
+
+	return status.SubscriptionType, nil
+}
+
+// OlderThan reports whether version is numerically older than minimum; unparsable input is not older.
+func OlderThan(version, minimum string) bool {
+	a, okA := parseSemver(version)
+
+	b, okB := parseSemver(minimum)
+	if !okA || !okB {
+		return false
+	}
+
+	for i := range a {
+		if a[i] != b[i] {
+			return a[i] < b[i]
+		}
+	}
+
+	return false
+}
+
+func parseSemver(s string) ([3]int, bool) {
+	var v [3]int
+
+	m := semverRE.FindStringSubmatch(s)
+	if m == nil {
+		return v, false
+	}
+
+	for i, p := range strings.Split(m[1], ".") {
+		v[i], _ = strconv.Atoi(p)
+	}
+
+	return v, true
+}
