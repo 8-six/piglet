@@ -130,6 +130,17 @@
           "description": "Offer the compress tool and compression nudges to the model."
         }
       }
+    },
+    "recall": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "enabled": {
+          "type": "boolean",
+          "default": true,
+          "description": "Offer the recall tool, which searches what compaction removed from the context."
+        }
+      }
     }
   }
 }

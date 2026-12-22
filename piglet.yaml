@@ -50,7 +50,7 @@ extensions:
 
   - name: pig-prune
     origins: [package:pig-prune]
-    tools: [compress]
+    tools: [compress, recall]
 
   # Keeps MCP tools in the tool registry: a Piglet with an extensions list removes them without this entry.
   - name: pig-mcp-adapter

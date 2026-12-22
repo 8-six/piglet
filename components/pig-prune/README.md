@@ -1,6 +1,7 @@
 # pig-prune
 
-Replaces stale tool output only when that costs no prompt-cache rebuild, plus the optional compress tool.
+Replaces stale tool output only when that costs no prompt-cache rebuild, plus the optional compress tool. The `recall`
+tool searches what compaction removed from the context.
 
 It is one Package of the [truffle Piglet](../../README.md) and installs on its own too:
 
@@ -9,6 +10,15 @@ pig install ./components/pig-prune
 ```
 
 The Package builds against [`pig-kit`](../pig-kit/README.md), which sits beside it in a checkout.
+
+## Recall
+
+Compaction replaces old messages with a summary, but the session file keeps them. The `recall` tool searches what the
+latest compaction took out of the context (messages, tool calls, results, `!` commands and extension reports) and reads
+one entry in full, a page at a time. It writes nothing, makes no model call and stores nothing of its own. Thinking,
+`!!` commands and its own calls stay out. While the tool is active, each compaction summary sent to the model ends with
+a line saying the originals can be searched. It is on by default; `recall.enabled` turns it off from the next session.
+It does not search other sessions, and a subagent does not have it.
 
 ## Context pruning
 

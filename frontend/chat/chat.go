@@ -1337,6 +1337,7 @@ const (
 	toolTodo        = "todo"
 	toolAgent       = "agent"
 	toolGoal        = "goal"
+	toolRecall      = "recall"
 	toolLegacyAgent = "crush_agent"
 	agentTitle      = "Agent"
 )

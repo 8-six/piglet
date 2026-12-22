@@ -1,6 +1,7 @@
 // Package pigprune is the pig-prune extension of truffle: it replaces stale tool output
 // with short placeholders when that costs no prompt-cache rebuild, caps the context of long-window models, offers the
-// optional compress tool, owns the "Pruning" settings page and publishes its figures for the live file.
+// optional compress tool and the recall tool over compacted history, owns the "Pruning" settings page and publishes
+// its figures for the live file.
 package pigprune
 
 import (
@@ -542,6 +543,14 @@ func contextEvent(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
 		showStatus(ctx, p)
 		publish(ctx, p)
 
+		if res.Messages != nil {
+			messages = res.Messages
+		}
+
+		if annotated, ok := recallNote(ctx, messages); ok {
+			return map[string]any{"messages": annotated}, nil
+		}
+
 		if res.Messages == nil {
 			return noResult()
 		}
@@ -972,6 +981,7 @@ func newExtension(clock timerScheduler) *sdk.Extension {
 		Description: pruneDescription, Handler: pruneCommand(state, timer), GetArgumentCompletions: pruneCompletions,
 	})
 	e.RegisterTool(compressTool(state))
+	e.RegisterTool(recallTool(state))
 	e.ToolRenderer(cardResolver)
 
 	return e
@@ -1157,7 +1167,7 @@ func settingsPage(file string) Tab {
 
 	return Tab{
 		ID: "pig-prune", Title: "Pruning", Order: tabOrder, File: file,
-		Note:   "Saved to " + file + ". Applies from the next request; the compress tool from the next session.",
+		Note:   "Saved to " + file + ". Applies from the next request; the compress and recall tools from the next session.",
 		Groups: []TabGroup{pruningGroup(d), protectGroup(d), gateGroup(d), capGroup(d)},
 	}
 }
@@ -1246,10 +1256,18 @@ func capGroup(d engine.Settings) TabGroup {
 			Key: "compress.enabled", Label: "Compress tool", Type: typeBool, Default: d.Compress.Enabled,
 			Help: "Offer the model a tool that replaces finished explorations with its own summary.",
 		},
+		{
+			Key: "recall.enabled", Label: "Recall tool", Type: typeBool, Default: d.Recall.Enabled,
+			Help: "Offer the model a search of what compaction removed from its context, read from the session file.",
+		},
 	}}
 }
 
-const typeKey = "type"
+const (
+	typeKey        = "type"
+	typeString     = "string"
+	descriptionKey = "description"
+)
 
 // compressTool is compress: replace earlier tool outputs with the model's summary.
 func compressTool(p *engine.State) sdk.ToolDefinition {
@@ -1305,13 +1323,13 @@ func compressParameters() sdk.Schema {
 		typeKey: "object",
 		"properties": map[string]any{
 			"tool_call_ids": map[string]any{
-				typeKey: "array", "items": map[string]any{typeKey: "string"}, "minItems": 1, "uniqueItems": true,
-				"description": "IDs of the finished tool calls whose output to replace, oldest first. Protected, " +
+				typeKey: "array", "items": map[string]any{typeKey: typeString}, "minItems": 1, "uniqueItems": true,
+				descriptionKey: "IDs of the finished tool calls whose output to replace, oldest first. Protected, " +
 					"unknown, restored and already compressed IDs are ignored with an explanation.",
 			},
 			"summary": map[string]any{
-				typeKey: "string",
-				"description": "Complete summary of every fact still needed from those outputs; it becomes the " +
+				typeKey: typeString,
+				descriptionKey: "Complete summary of every fact still needed from those outputs; it becomes the " +
 					"only content kept for the first call and the others point to it. Include paths, line " +
 					"numbers, names, values, decisions and pending steps.",
 			},

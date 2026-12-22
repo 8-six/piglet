@@ -147,8 +147,8 @@ func TestPruneCompletionsAndSettingsPage(t *testing.T) {
 		}
 	}
 
-	if len(keys) != 16 {
-		t.Fatalf("page fields = %d, want 16", len(keys))
+	if len(keys) != 17 {
+		t.Fatalf("page fields = %d, want 17", len(keys))
 	}
 
 	if !strings.Contains(keys["protect.tools"].Help, "agent") ||
@@ -186,8 +186,8 @@ func TestSchemaFileIsShipped(t *testing.T) {
 	}
 
 	props, _ := schema["properties"].(map[string]any)
-	if len(props) != 6 {
-		t.Fatalf("schema top-level properties = %d, want 6", len(props))
+	if len(props) != 7 {
+		t.Fatalf("schema top-level properties = %d, want 7", len(props))
 	}
 }
 

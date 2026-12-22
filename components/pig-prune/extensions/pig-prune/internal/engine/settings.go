@@ -39,6 +39,7 @@ type Settings struct {
 	Gate       gate       `json:"gate"`
 	ContextCap contextCap `json:"contextCap"`
 	Compress   compress   `json:"compress"`
+	Recall     recall     `json:"recall"`
 }
 
 type strategies struct {
@@ -72,6 +73,10 @@ type compress struct {
 	Enabled bool `json:"enabled"` // registers the tool; takes effect at the next session
 }
 
+type recall struct {
+	Enabled bool `json:"enabled"` // registers the tool; takes effect at the next session
+}
+
 // Defaults is the built-in configuration.
 func Defaults() Settings {
 	return Settings{
@@ -85,6 +90,7 @@ func Defaults() Settings {
 		},
 		Gate:       gate{Horizon: defaultHorizon, Margin: defaultMargin, WarmPrunes: true},
 		ContextCap: contextCap{Enabled: true},
+		Recall:     recall{Enabled: true},
 	}
 }
 
@@ -130,6 +136,7 @@ var settingFields = map[string]fieldDef{ //nolint:gochecknoglobals // read-only 
 	"contextCap.enabled":       {kind: kindBool},
 	"contextCap.maxTokens":     {kind: kindInt, min: 0, max: maxCap},
 	"compress.enabled":         {kind: kindBool},
+	"recall.enabled":           {kind: kindBool},
 }
 
 // SettingKeys returns the validated setting keys in sorted order, for schema and documentation checks.
@@ -302,6 +309,8 @@ func setSetting(s *Settings, key string, val any) {
 		s.ContextCap.MaxTokens = asInt(val)
 	case "compress.enabled":
 		s.Compress.Enabled = asBool(val)
+	case "recall.enabled":
+		s.Recall.Enabled = asBool(val)
 	default:
 	}
 }

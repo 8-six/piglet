@@ -16,7 +16,9 @@ function start(width, height, flags = '') {
   if (!dir) {
     dir = mkdtempSync(join(tmpdir(), 'truffle-pane-'));
     for (const sub of ['agent', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
-    writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme: 'dark', defaultProjectTrust: 'always' }));
+    writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({
+      theme: 'dark', defaultProjectTrust: 'always', compaction: { keepRecentTokens: 100 },
+    }));
     mkdirSync(join(dir, 'agent', 'pig-prune'), { recursive: true });
     writeFileSync(join(dir, 'agent', 'pig-prune', 'prune.json'), JSON.stringify({ compress: { enabled: true } }));
     writeFileSync(join(dir, 'work', 'big-one.txt'), bigText('ONE'));
@@ -102,7 +104,7 @@ describe('prune', () => {
     const page = live.settingsTabs.find((tab) => tab.id === 'pig-prune');
     assert.ok(page, 'the Pruning page is relayed');
     const keys = page.groups.flatMap((group) => group.fields.map((field) => field.key));
-    assert.equal(keys.length, 16);
+    assert.equal(keys.length, 17);
     assert.ok(page.groups.every((group) => group.fields.every((field) => field.help && field.default !== undefined)));
   });
 
@@ -125,6 +127,16 @@ describe('prune', () => {
   it('counts the compressed outputs in the report', async () => {
     await until('the count', () => liveState().prune?.compress?.results === 2, 30_000);
     assert.equal(liveState().prune.applied.results.compress, 2);
+  });
+
+  it('recalls what a compaction took out of the context', async () => {
+    await command('/compact');
+    await until('the compaction', () => screen().includes('Compacted from'), 30_000);
+    type(`Run: ext tool recall ${JSON.stringify({ query: 'END-ONE' })}`);
+    await sleep(300);
+    enter();
+    await until('the matches', () => /[1-9]\d* match(es)? before the last compaction/.test(screen()), 30_000);
+    assert.ok(rows().some((row) => row.includes('recall  "END-ONE"')), screen());
   });
 
   it('warns on reload about unregistered protected tools and invalid settings', async () => {

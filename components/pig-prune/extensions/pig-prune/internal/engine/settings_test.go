@@ -47,7 +47,7 @@ func TestDefaults(t *testing.T) {
 		t.Fatalf("gate/cap/compress defaults = %+v", d)
 	}
 
-	if len(settingFields) != 16 {
+	if len(settingFields) != 17 {
 		t.Fatalf("settings fields = %d, want 16", len(settingFields))
 	}
 }

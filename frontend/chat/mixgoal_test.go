@@ -87,3 +87,14 @@ func TestStoppedSubagentDoesNotReadAsRunning(t *testing.T) {
 		t.Fatalf("state = %v, status = %q", c.mixState(card), c.mixCardStatus(card))
 	}
 }
+
+func TestRecallCardNamesWhatItLookedUp(t *testing.T) {
+	for want, args := range map[string]map[string]any{
+		`"port 4173"`: {"query": "port 4173"},
+		"entry a1b2":  {"id": "a1b2"},
+	} {
+		if got, _ := mixTarget(fe.ToolCard{Name: toolRecall, Arguments: args, Status: fe.ToolDone}); got != want {
+			t.Errorf("target = %q, want %q", got, want)
+		}
+	}
+}

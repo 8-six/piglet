@@ -98,6 +98,9 @@ func (s *State) SetSetting(key, val string) error { return s.cfg.Set(key, val) }
 // CompressEnabled reports the compress.enabled setting.
 func (s *State) CompressEnabled() bool { return s.cfg.get().Compress.Enabled }
 
+// RecallEnabled reports the recall.enabled setting.
+func (s *State) RecallEnabled() bool { return s.cfg.get().Recall.Enabled }
+
 // ProtectedToolNames returns the built-in and settings-added protected tool names.
 func (s *State) ProtectedToolNames() []string { return s.cfg.get().ProtectedToolNames() }
 
