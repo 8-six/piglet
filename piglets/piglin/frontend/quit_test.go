@@ -1,0 +1,41 @@
+package frontend
+
+import (
+	"testing"
+	"time"
+
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+)
+
+func TestQuitKey_AsksOnceWhileJobsRun(t *testing.T) {
+	s, _ := testSession(t)
+	ed := fe.Editor{}
+
+	if s.quitKey("\x04", ed) {
+		t.Error("asked with nothing running")
+	}
+
+	s.foot = fe.Footer{ExtensionStatuses: []string{"bg: 2 jobs · make, go test"}}
+
+	if s.liveWork() != "2 jobs" {
+		t.Fatalf("work = %q", s.liveWork())
+	}
+
+	if s.quitKey("\x04", fe.Editor{Text: "x"}) || s.quitKey("\x03", ed) {
+		t.Error("took a key that does not quit")
+	}
+
+	if !s.quitKey("\x04", ed) || s.mouse.toast != "ctrl+d again quits and stops 2 jobs" {
+		t.Errorf("toast = %q", s.mouse.toast)
+	}
+
+	if s.quitKey("\x04", ed) {
+		t.Error("the second ctrl+d was held back")
+	}
+
+	s.quitAsked = time.Now().Add(-2 * quitWindow)
+
+	if !s.quitKey("\x04", ed) {
+		t.Error("an old question still counts")
+	}
+}

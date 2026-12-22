@@ -64,14 +64,29 @@ describe('bash tool and /bg', () => {
     await until('the agent is free', hasRow(/│ Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
   });
 
-  it('says so when /bg has no foreground command to promote', async () => {
+  it('says so when /bg has nothing to promote or list, and keeps it out of the chat', async () => {
     await open();
     type('/bg');
     await sleep(300);
     key('Escape'); // dismiss the argument completion before submitting the command
     await sleep(500);
     enter();
-    await until('the notice', has('No foreground bash command is running.'), 10_000);
+    await until('the notice', has('No background jobs.'), 10_000);
+    assert.ok(rows().some((row) => row.includes('╭─') && row.includes('No background jobs.')), screen());
+    await until('the notice to pass', () => !screen().includes('No background jobs.'), 10_000);
+  });
+
+  it('asks for a second ctrl+d while a job runs', async () => {
+    await open();
+    await ask('Run: ext tool bash {"command":"sleep 60","background":true}');
+    await until('the job on the border', hasRow(/╰─ mode .*1 bg/), 30_000);
+    await until('the agent is free', hasRow(/│ Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
+    key('C-d');
+    await until('the question', has('ctrl+d again quits and stops 1 job'), 10_000);
+    key('C-d');
+    await until('piglin to quit', () => {
+      try { tmux('has-session', '-t', session); return false; } catch { return true; }
+    }, 20_000);
   });
 
   it('offers the id of a running job when completing /bg stop', async () => {

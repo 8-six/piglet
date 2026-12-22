@@ -171,6 +171,13 @@ func csiUNewline(body string) bool {
 	}
 }
 
+// ClearEdit empties text.
+func ClearEdit(text string) fe.Edit {
+	length := len(utf16.Encode([]rune(text)))
+
+	return fe.Edit{To: length, Len: length}
+}
+
 // NewlineEdit inserts a line break at the cursor; cursor is a UTF-16 offset into text.
 func NewlineEdit(text string, cursor int) fe.Edit {
 	length := len(utf16.Encode([]rune(text)))

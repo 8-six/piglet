@@ -146,6 +146,9 @@ func limit(set int) int {
 	return set
 }
 
+// SetNoModel says whether PiG has no model to talk to.
+func (c *Chat) SetNoModel(none bool) { c.noModel = none }
+
 // SetFooter gives the turn footer its model and provider.
 func (c *Chat) SetFooter(footer fe.Footer) {
 	c.footer = footer
@@ -214,14 +217,18 @@ func (c *Chat) SetSpinner(glyph string) {
 	}
 }
 
-// Started reports whether anything draws. Blank lines do not count.
+// HostSource is the Toast source of PiG's own notices.
+const HostSource = "host"
+
+// Started reports whether anything draws. Blank lines do not count, and of the notices only PiG's own errors after
+// startup, such as a message it could not send.
 func (c *Chat) Started() bool {
 	return slices.ContainsFunc(c.entries, func(e entry) bool {
 		switch n := e.node.(type) {
 		case fe.Lines:
 			return c.startupOver && !c.banners[e.id] && !blankLines(n) && !resourceListing(n)
 		case fe.Toast:
-			return false
+			return c.startupOver && !c.banners[e.id] && n.Level == fe.ToastError && n.Source == HostSource
 		default:
 			return true
 		}

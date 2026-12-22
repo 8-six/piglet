@@ -223,6 +223,10 @@ func (c *Chat) draw(id string, node fe.Node, width int) []string {
 	case fe.Lines:
 		return c.noticeLines(n, width)
 	case fe.Toast:
+		if Passing(n) {
+			return nil
+		}
+
 		return c.toastLines(n, width)
 	default:
 		return nil

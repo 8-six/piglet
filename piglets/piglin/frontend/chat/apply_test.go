@@ -80,3 +80,31 @@ func TestStarted_IgnoresStartupLinesAndToasts(t *testing.T) {
 		t.Errorf("footer = %+v, %v", f, ok)
 	}
 }
+
+func TestStarted_CountsOnlyPiGsErrorsAmongTheNotices(t *testing.T) {
+	for name, tt := range map[string]struct {
+		toast fe.Toast
+		want  bool
+	}{
+		"a message PiG could not send": {fe.Toast{Source: HostSource, Level: fe.ToastError, Text: "no key"}, true},
+		"a warning of PiG":             {fe.Toast{Source: HostSource, Level: fe.ToastWarning, Text: "tmux"}, false},
+		"an extension's error":         {fe.Toast{Source: "x", Level: fe.ToastError, Text: "bad"}, false},
+	} {
+		c := &Chat{}
+		c.FinishStartup()
+		c.Apply(fe.Op{Kind: fe.Insert, ID: "n", Node: tt.toast})
+
+		if c.Started() != tt.want {
+			t.Errorf("%s: started = %v", name, c.Started())
+		}
+	}
+}
+
+func TestSetNoModel_SaysHowToGetOne(t *testing.T) {
+	c := &Chat{}
+	c.SetNoModel(true)
+
+	if text := strings.Join(c.mixWelcome(60), "\n"); !strings.Contains(text, "/login") {
+		t.Errorf("welcome = %q", text)
+	}
+}

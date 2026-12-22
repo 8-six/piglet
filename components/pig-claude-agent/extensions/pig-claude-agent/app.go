@@ -1,6 +1,7 @@
 package pigclaudeagent
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -25,6 +26,8 @@ type app struct {
 	agentDir string
 	// plans is nil when provider.plan is configured.
 	plans *planCache
+	// usable reports that Claude Code is installed and logged in, so its models can be offered.
+	usable bool
 
 	mu      sync.Mutex // guards account
 	account string     // the session's account profile, "" for the default login
@@ -37,30 +40,55 @@ func newApp() *app {
 	cfg := config.Load(agentDir)
 
 	// Known before the provider registers, since the plan decides which models get 1M.
-	plans := findPlan(&cfg, agentDir)
+	usable := agentDir == "" || installed(cfg.Provider)
+
+	var plans *planCache
+	if usable {
+		plans, usable = findPlan(&cfg, agentDir)
+	}
 
 	b := bridge.New(bridge.Deps{
 		Config: cfg, AgentDir: agentDir, ConfigDirName: configDirName, Spawn: ccproto.Spawn, Now: time.Now,
 		Debug: os.Getenv("CLAUDE_BRIDGE_DEBUG") == "1",
 	})
 
-	return &app{bridge: b, config: cfg, agentDir: agentDir, plans: plans}
+	return &app{bridge: b, config: cfg, agentDir: agentDir, plans: plans, usable: usable}
 }
 
-// findPlan sets the plan cfg leaves open. It returns nil when the plan is configured, which applies to every profile.
-func findPlan(cfg *config.Config, agentDir string) *planCache {
-	if cfg.Provider.Plan != nil {
-		return nil
+// installed reports whether there is a Claude Code to run.
+func installed(p *config.ProviderConfig) bool {
+	if p.PathToClaudeCodeExecutable != nil && *p.PathToClaudeCodeExecutable != "" {
+		_, err := os.Stat(*p.PathToClaudeCodeExecutable)
+
+		return err == nil
 	}
 
-	plans := newPlanCache(cfg.Provider, planFile(agentDir))
+	_, err := ccproto.ResolveExecutable("")
+
+	return err == nil
+}
+
+// findPlan sets the plan cfg leaves open and reports whether an account can be used. The cache is nil when the plan is
+// configured, which applies to every profile and stands for a login.
+func findPlan(cfg *config.Config, agentDir string) (plans *planCache, loggedIn bool) {
+	if cfg.Provider.Plan != nil {
+		return nil, true
+	}
+
+	plans = newPlanCache(cfg.Provider, planFile(agentDir))
 	if agentDir == "" {
 		plans.plans[""] = ""
 
-		return plans
+		return plans, true
 	}
 
 	plan, err := plans.lookup("")
+	if errors.Is(err, ccproto.ErrLoggedOut) { // an account profile has a login of its own
+		profiles, _ := accounts.Load(config.ReadPath(agentDir)) // a broken file has none
+
+		return plans, len(profiles.Profiles) > 0
+	}
+
 	if err != nil {
 		cfg.Problems = append(cfg.Problems, fmt.Sprintf("claude-bridge: plan detection failed: %v", err))
 	}
@@ -69,7 +97,7 @@ func findPlan(cfg *config.Config, agentDir string) *planCache {
 		cfg.Provider.Plan = &plan
 	}
 
-	return plans
+	return plans, true
 }
 
 // planFile is where the detected plans are kept; "" outside a host.

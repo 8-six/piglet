@@ -14,7 +14,7 @@ func testApp(t *testing.T) *app {
 
 	dir := t.TempDir()
 
-	return &app{bridge: bridge.New(bridge.Deps{AgentDir: dir}), agentDir: dir}
+	return &app{bridge: bridge.New(bridge.Deps{AgentDir: dir}), agentDir: dir, usable: true}
 }
 
 func servedCommand(t *testing.T, a *app) *mockPiG {

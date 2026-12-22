@@ -159,10 +159,12 @@ func (s *session) workHints() []dialog.Hint {
 	switch {
 	case s.workDetail:
 		hints = []dialog.Hint{scroll, turn, {Key: keyEsc, Desc: "back"}}
+	case s.pageItems() == 0:
+		hints = []dialog.Hint{turn, dialog.HintClose}
 	case s.page() == pageTodos:
-		hints = []dialog.Hint{scroll, turn, {Key: keyEsc, Desc: "close"}}
+		hints = []dialog.Hint{scroll, turn, dialog.HintClose}
 	default:
-		hints = []dialog.Hint{{Key: "↑↓", Desc: "select"}, {Key: "enter", Desc: "view"}, turn, {Key: keyEsc, Desc: "close"}}
+		hints = []dialog.Hint{{Key: "↑↓", Desc: "select"}, {Key: "enter", Desc: "view"}, turn, dialog.HintClose}
 	}
 
 	out := hints[:0]

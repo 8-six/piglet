@@ -15,6 +15,9 @@ Needs [`pig-kit`](../pig-kit/README.md) beside it, as in a checkout.
 1. Install the `claude` command and log in.
 1. Pick a `claude/<model>` model.
 
+The models are offered only when `claude` is installed and logged in, with an account profile, or with `provider.plan`
+set. After a login, restart PiG.
+
 PiG's tools are served to Claude Code, so every call runs under PiG's approvals. The only network traffic is Claude
 Code's own.
 

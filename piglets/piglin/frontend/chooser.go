@@ -70,7 +70,7 @@ func (s *session) entries() []modelpicker.Entry {
 	case modePick:
 		return s.modeEntries(query)
 	case palettePick:
-		return paletteEntries(query, s.live.view().Commands)
+		return paletteEntries(query, s.live.view().Commands, s.kitty)
 	default:
 		return modelRows(list.Entries(query))
 	}

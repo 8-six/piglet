@@ -67,8 +67,8 @@ a `deny` on `read` does not cover `cat`.
 ## Bash
 
 `bash` can run in the background and returns a log path. `/bg` or `ctrl+shift+b` backgrounds a running command,
-`/bg stop <id>` stops a job. It uses PiG's `shellPath` and `shellCommandPrefix`. A process the shell leaves running does
-not hold the call.
+`/bg` lists the jobs when none runs, `/bg stop <id>` stops one. It uses PiG's `shellPath` and `shellCommandPrefix`. A
+process the shell leaves running does not hold the call.
 
 ## Goal
 

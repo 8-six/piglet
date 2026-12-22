@@ -23,3 +23,32 @@ func TestToast_ShowsItsLevel(t *testing.T) {
 		}
 	}
 }
+
+func TestSurfaceNotice_ToastsOnceBeforeTheChatStarts(t *testing.T) {
+	s, _ := testSession(t)
+	op := fe.Op{ID: "w", Node: fe.Toast{Source: "ext", Level: fe.ToastWarning, Lines: []string{" bad ", "thing"}}}
+	s.surfaceNotice(op)
+
+	if s.mouse.toast != "bad thing" || s.mouse.seenToasts["w"] == "" {
+		t.Errorf("toast = %q", s.mouse.toast)
+	}
+
+	s.mouse.toast = ""
+	s.surfaceNotice(op)
+
+	if s.mouse.toast != "" {
+		t.Error("the toast showed twice")
+	}
+}
+
+func TestSurfaceNotice_ShowsEachModeChange(t *testing.T) {
+	s, _ := testSession(t)
+
+	for _, mode := range []string{"plan", "explore", "plan"} { // PiG reuses the notice's ID
+		s.surfaceNotice(fe.Op{ID: "n", Node: fe.Toast{Source: "pig-durable", Level: fe.ToastInfo, Text: "Mode: " + mode}})
+
+		if s.mouse.toast != "Mode: "+mode {
+			t.Errorf("toast = %q, want %s", s.mouse.toast, mode)
+		}
+	}
+}

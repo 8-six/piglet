@@ -17,7 +17,8 @@ just check      # format, lint, tests and manifest validation
 just test-e2e   # drives the binary in tmux
 ```
 
-The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's `settings.json`.
+The colours follow PiG's `theme` setting: `dark`, `light` or `system`, the terminal's own. A non-empty `NO_COLOR` turns
+them off.
 
 ## Keys
 
@@ -35,11 +36,14 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
 | `ctrl+shift+b`                     | move a running bash command to the background      |
 | `shift+arrows`, `shift+home`/`end` | select; `ctrl+c` copies, `ctrl+x` cuts             |
 | `ctrl+c`                           | clear the editor                                   |
-| `ctrl+d`                           | quit, while empty and idle                         |
+| `ctrl+d`                           | quit, while empty; twice when jobs or agents run   |
+| `alt+w`                            | running subagents, jobs and to-dos                 |
+| `ctrl+o`, `ctrl+t`                 | expand every card; show the thinking               |
+| `ctrl+g`, `alt+up`                 | edit in `$EDITOR`; take back the queued messages   |
 | `esc`                              | close a dialog                                     |
 
-With the kitty keyboard protocol: `ctrl+,` opens the settings and `ctrl+shift+j` the session list. Terminals without it
-have the slash commands.
+With the kitty keyboard protocol: `ctrl+,` opens the settings and `ctrl+shift+j` the session list. Until the terminal
+sends a key of that protocol, the overlays show the slash commands instead.
 
 The session list renames with `ctrl+r` and deletes with `ctrl+d`. A permission question shows what the call changes;
 `pgup`/`pgdn` scroll it.
@@ -50,14 +54,15 @@ Lists use `up`/`down` (wraps), `pgup`/`pgdn`, `home`/`end`, `enter`, `esc` and `
 
 - The wheel scrolls the pane under the pointer.
 - Drag selects, double click a word, triple click a line. Releasing copies (OSC 52, `wl-copy` or `xclip`).
-- Click a tool card to expand it.
+- Click a tool card to expand it; `space` then does it again. For the keyboard alone there is `ctrl+o`.
 - Click the counts on the box's bottom border for subagents, jobs and to-dos.
 - Click the model, thinking level, mode or context meter to change or open it.
 
 ## Commands
 
 `/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, `/quota`, `/agents`, `/todo`, `/pruned`, `/prune`, `/agent`,
-`/agent-stop`, `/agent-bg`, `/agent-clean`, `/agent-reload`, `/bg`, `/goal` and `/claude`, plus PiG's own.
+`/agent-stop`, `/agent-bg`, `/agent-clean`, `/agent-reload`, `/bg`, `/goal` and `/claude`, plus PiG's own. `/hotkeys`
+opens the keybinds overlay. An unknown command stays in the editor instead of going to the model.
 
 ## Context overlay
 

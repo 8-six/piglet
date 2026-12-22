@@ -84,3 +84,15 @@ func TestData_TextAndSummary(t *testing.T) {
 		t.Error("summary without a window")
 	}
 }
+
+func TestData_KnownSumsTheCategoriesBeforeTheFirstTurn(t *testing.T) {
+	d := Data{Categories: []Category{{Tokens: 900}, {Tokens: 100}}}
+	if got := d.Known(); got.Used != 1000 || !got.Estimated {
+		t.Errorf("used = %d, estimated = %v", got.Used, got.Estimated)
+	}
+
+	d.Used = 5
+	if got := d.Known(); got.Used != 5 || got.Estimated {
+		t.Errorf("a real count changed: %d", got.Used)
+	}
+}

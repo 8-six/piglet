@@ -7,7 +7,7 @@ import (
 // TestPaletteSections_GroupCommands checks that the unfiltered commands overlay puts one label before each group, in
 // the order of paletteList, and that a filtered one shows no labels.
 func TestPaletteSections_GroupCommands(t *testing.T) {
-	entries := paletteEntries("", nil)
+	entries := paletteEntries("", nil, true)
 	if len(entries) == 0 || !entries[0].Header || entries[0].Title != groupModel {
 		t.Fatalf("first row = %+v, want the %q label", entries[0], groupModel)
 	}
@@ -26,7 +26,7 @@ func TestPaletteSections_GroupCommands(t *testing.T) {
 		seen[e.Title] = true
 	}
 
-	for _, e := range paletteEntries("prune", nil) {
+	for _, e := range paletteEntries("prune", nil, true) {
 		if e.Header {
 			t.Fatalf("filtered list shows the label %q", e.Title)
 		}
@@ -40,7 +40,7 @@ func TestPaletteDetail_ShowsHowToReachACommand(t *testing.T) {
 		t.Fatal("no cost command")
 	}
 
-	if got := c.detail(); got != "/cost" {
+	if got := c.detail(true); got != "/cost" {
 		t.Fatalf("cost detail = %q, want /cost", got)
 	}
 }

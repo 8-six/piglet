@@ -3,14 +3,17 @@ package pigclaudeagent
 import (
 	"context"
 	"encoding/json"
+	"errors"
 	"maps"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"sync"
 
 	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
 
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/bridge"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
 )
 
@@ -67,9 +70,15 @@ func (c *planCache) lookup(dir string) (string, error) {
 }
 
 // detect asks Claude Code and stores its answer. A failure is stored too, as an unknown plan that replaces none, so
-// later starts do not wait for it again.
+// later starts do not wait for it again. A missing login is forgotten instead: each start asks until there is one.
 func (c *planCache) detect(dir string) (string, error) {
 	plan, err := bridge.DetectPlanIn(context.Background(), c.provider, dir)
+	if errors.Is(err, ccproto.ErrLoggedOut) || errors.Is(err, exec.ErrNotFound) {
+		c.rewrite(func(plans map[string]string) { delete(plans, dir) })
+
+		return "", err
+	}
+
 	if _, known := c.stored()[dir]; err == nil || !known {
 		c.store(dir, plan)
 	}
@@ -100,8 +109,13 @@ const (
 	planFileMode = 0o600
 )
 
-// store writes dir's plan through a temporary file.
+// store keeps dir's plan in the file.
 func (c *planCache) store(dir, plan string) {
+	c.rewrite(func(plans map[string]string) { plans[dir] = plan })
+}
+
+// rewrite applies change to the file's plans, through a temporary file and only when they differ.
+func (c *planCache) rewrite(change func(plans map[string]string)) {
 	if c.path == "" {
 		return
 	}
@@ -109,12 +123,13 @@ func (c *planCache) store(dir, plan string) {
 	c.fileMu.Lock()
 	defer c.fileMu.Unlock()
 
-	plans := c.stored()
-	if old, ok := plans[dir]; ok && old == plan {
+	old := c.stored()
+	plans := maps.Clone(old)
+	change(plans)
+
+	if maps.Equal(old, plans) {
 		return
 	}
-
-	plans[dir] = plan
 
 	data, err := json.Marshal(plans)
 	if err != nil || os.MkdirAll(filepath.Dir(c.path), planDirMode) != nil {

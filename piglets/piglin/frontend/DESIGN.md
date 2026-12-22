@@ -65,6 +65,11 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
 ## Empty, loading and error states
 
 - An empty overlay says what is missing and how to get it (`states.Empty`), not a bare "none".
+- Without a model the empty chat says `/login` (`Chat.SetNoModel`).
+- A notice that only confirms a key or a command shows on the box's top border for a moment and not in the chat
+  (`chat.Passing`).
+- A key that needs the kitty keyboard protocol has `Kitty` and its slash command in `keybinds.Bindings`; the overlays show
+  the command until the terminal proves the protocol (`noteKeyboard`).
 - A running tool shows the block-bar spinner (`working.Spinner`); a still preset shows `●`.
 
 ## Layouts

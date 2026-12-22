@@ -17,7 +17,9 @@ func Extension() *sdk.Extension {
 }
 
 func register(e *sdk.Extension, a *app) {
-	e.RegisterProvider(ProviderID, a.provider())
+	if a.usable { // else PiG would pick a model that cannot answer
+		e.RegisterProvider(ProviderID, a.provider())
+	}
 
 	e.Command(ClaudeCommand, claudeDescription, claudeCommand(a))
 

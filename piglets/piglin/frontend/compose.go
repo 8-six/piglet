@@ -198,6 +198,7 @@ func (s *session) compose() []string {
 func (s *session) prepareChat(foot fe.Footer) {
 	s.chat.SetHover(s.hot.HoverOf(kindCard))
 	s.chat.SetFooter(foot)
+	s.chat.SetNoModel(s.live.state.UpdatedAt > 0 && !hasModel(foot))
 	s.chat.SetWaiting(s.waitingTool())
 
 	if s.waitingNow() { // the agent waits for the user, it does not work
@@ -288,32 +289,6 @@ func joinRows(grid [][]segment) []string {
 	}
 
 	return rows
-}
-
-// surfaceWarning shows a warning as a toast while the chat is empty.
-func (s *session) surfaceWarning(op fe.Op) {
-	toast, ok := op.Node.(fe.Toast)
-	if !ok || toast.Level == fe.ToastInfo || toast.Source == "" || toast.Source == hostSource {
-		return
-	}
-
-	if s.chat.Started() || s.mouse.seenToasts[op.ID] {
-		return
-	}
-
-	if s.mouse.seenToasts == nil {
-		s.mouse.seenToasts = map[string]bool{}
-	}
-
-	s.mouse.seenToasts[op.ID] = true
-
-	text := toast.Text
-	if text == "" {
-		text = ansi.Strip(strings.Join(toast.Lines, " "))
-	}
-
-	text = strings.Join(strings.Fields(text), " ")
-	s.showLevelToast(text, toast.Level)
 }
 
 // currentFooter is the footer PiG mounted in the dock or the transcript, else the last one seen.

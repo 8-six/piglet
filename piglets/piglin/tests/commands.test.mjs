@@ -51,6 +51,19 @@ describe('overlay slash commands', () => {
     key('Escape');
     await until('/settings to close', closed, 10_000);
 
+    type('/hotkeys');
+    await sleep(500);
+    enter();
+    await until('the keybinds in place of the keys of PiG', () => screen().includes('─ Keybinds ─'), 10_000);
+    key('Escape');
+    await until('the keybinds to close', closed, 10_000);
+
+    type('/theme dark');
+    await sleep(300);
+    enter();
+    await until('the warning', () => screen().includes('Unknown command /theme'), 10_000);
+    assert.ok(rows().some((row) => row.includes('│ /theme dark')), `the text is gone\n${screen()}`);
+
     const posts = provider.requests.filter((request) => request.method === 'POST');
     assert.equal(posts.length, 0, JSON.stringify(posts.map((request) => request.body)));
   });

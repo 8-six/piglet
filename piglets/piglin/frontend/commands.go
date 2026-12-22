@@ -124,15 +124,15 @@ func paletteList() []paletteCommand {
 		{ID: "cost", Title: "Cost", Group: groupSession, Send: "/cost"},
 		{ID: paletteQuota, Title: "Quota", Group: groupSession, Bind: keybinds.BindQuota},
 		{ID: "tools", Title: "Tools", Group: groupSession, Send: "/tools"},
-		{ID: "prompts", Title: "System Prompt", Group: groupSession, Send: "/prompts"},
+		{ID: "prompts", Title: "Prompts", Group: groupSession, Send: "/prompts"},
 		{ID: paletteSettings, Title: "Settings", Group: groupSettings, Bind: keybinds.BindSettings},
 		{ID: paletteKeybinds, Title: "Keybinds", Group: groupSettings, Bind: keybinds.BindKeybinds},
 	}
 }
 
 // detail is the row's key or slash command.
-func (c paletteCommand) detail() string {
-	if bound := keybinds.KeysOf(c.Bind); bound != "" {
+func (c paletteCommand) detail(kitty bool) string {
+	if bound := keybinds.KeysOf(c.Bind, kitty); bound != "" {
 		return bound
 	}
 
@@ -162,7 +162,7 @@ func paletteFind(id string) (paletteCommand, bool) {
 }
 
 // paletteEntries are the commands matching query, best first.
-func paletteEntries(query string, registered []string) []modelpicker.Entry {
+func paletteEntries(query string, registered []string, kitty bool) []modelpicker.Entry {
 	type scored struct {
 		entry modelpicker.Entry
 		score int
@@ -177,7 +177,7 @@ func paletteEntries(query string, registered []string) []modelpicker.Entry {
 		}
 
 		if score, _, ok := dialog.Fuzzy(c.Title, query); ok {
-			entry := modelpicker.Entry{Value: c.ID, Title: c.Title, Detail: c.detail(), Info: c.Group}
+			entry := modelpicker.Entry{Value: c.ID, Title: c.Title, Detail: c.detail(kitty), Info: c.Group}
 			found = append(found, scored{entry, score})
 		}
 	}

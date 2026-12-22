@@ -38,7 +38,7 @@ type mouseState struct {
 	wheelAt     mousePoint
 	toast       string
 	toastLevel  fe.ToastLevel
-	seenToasts  map[string]bool // transcript toasts already shown
+	seenToasts  map[string]string // the text of each transcript notice already shown
 	toastSeq    int
 	toastTimer  *time.Timer // the clock of the toast showing
 	focusedCard string      // the card last clicked: space toggles it while the editor is empty

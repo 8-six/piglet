@@ -140,7 +140,7 @@ func (s *session) sessionListBlock() dialog.Block {
 	if c := s.sessions.confirm; c != nil {
 		return s.modal.Confirm(s.palette, sessionsConfirmID, dialog.Confirm{
 			Title: deleteTitle, Text: "Delete " + strconv.Quote(c.title) + "? This cannot be undone.",
-			Hints: []dialog.Hint{{Key: "y", Desc: "delete"}, {Key: "n", Desc: keyCancel}},
+			Hints: []dialog.Hint{{Key: "y", Desc: "delete"}, {Key: "n/esc", Desc: keyCancel}},
 		}, s.dialogArea())
 	}
 

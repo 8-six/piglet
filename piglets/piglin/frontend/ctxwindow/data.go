@@ -204,6 +204,21 @@ type Row struct {
 // Empty reports whether there is nothing to show.
 func (d Data) Empty() bool { return d.Window <= 0 && len(d.Categories) == 0 }
 
+// Known is d with the sum of its categories in place of a count of 0, which PiG gives before the first turn.
+func (d Data) Known() Data {
+	if d.Used > 0 {
+		return d
+	}
+
+	for _, c := range d.Categories {
+		d.Used += c.Tokens
+	}
+
+	d.Estimated = d.Estimated || d.Used > 0
+
+	return d
+}
+
 // Free is the room left after the used tokens and the compaction buffer.
 func (d Data) Free() int { return max(d.Window-d.Used-d.Buffer, 0) }
 

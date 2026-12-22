@@ -30,7 +30,7 @@ const contextTarget = "chip"
 
 // syncContext gives the overlay the live file's figures and the clock its cache age is counted against.
 func (s *session) syncContext() {
-	s.ctx.Data, s.ctx.Grid = contextData(s.live.state), s.live.cfg.Grid()
+	s.ctx.Data, s.ctx.Grid = contextData(s.live.state).Known(), s.live.cfg.Grid()
 	s.ctx.Prune, s.ctx.Now = s.live.state.Prune, time.Now()
 	s.syncQuota()
 	s.ctx.Quota = s.quota

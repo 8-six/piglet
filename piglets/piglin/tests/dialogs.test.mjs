@@ -95,7 +95,8 @@ describe('dialogs', () => {
   it('keeps Commands, Model and Settings inside the terminal and above the box, which stays as it was', async () => {
     start(140, 40);
     await until('the editor', () => screen().includes('│ Ready'), 60_000);
-    await sleep(1000);
+    await modelsListed();
+    await until('the name of the model', has('Test Faux'));
     const baseline = rows();
     const box = composerTop(baseline);
     const boxEnd = baseline.findIndex((row, i) => i > box && row.trimStart().startsWith('╰'));

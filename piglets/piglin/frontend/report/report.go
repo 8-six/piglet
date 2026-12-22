@@ -254,14 +254,18 @@ func extraLabel(kind string) string {
 	return strings.ToUpper(kind[:1]) + kind[1:] + "s"
 }
 
-// extraText is a usage kind's calls, tokens and, when priced, cost.
-func extraText(e Extra) string {
-	calls := "calls"
-	if e.Calls == 1 {
-		calls = "call"
+// callCount is "1 call" or "2 calls".
+func callCount(n int) string {
+	if n == 1 {
+		return "1 call"
 	}
 
-	text := fmt.Sprintf("%d %s %s %s tokens", e.Calls, calls, style.DetailSeparator, style.Short(e.Tokens))
+	return fmt.Sprintf("%d calls", n)
+}
+
+// extraText is a usage kind's calls, tokens and, when priced, cost.
+func extraText(e Extra) string {
+	text := fmt.Sprintf("%s %s %s tokens", callCount(e.Calls), style.DetailSeparator, style.Short(e.Tokens))
 	if e.Cost > 0 {
 		text += fmt.Sprintf(" = $%.2f", e.Cost)
 	}
@@ -341,7 +345,7 @@ func toolsLines(palette style.Palette, tools []Tool, width int) []string {
 
 			right := style.Short(t.Tokens)
 			if t.Calls > 0 {
-				right = fmt.Sprintf("%d calls  %s", t.Calls, right)
+				right = callCount(t.Calls) + "  " + right
 			}
 
 			rows = append(rows, pair(mark+" "+name, palette.Fg(style.FgSubtle, right), width))

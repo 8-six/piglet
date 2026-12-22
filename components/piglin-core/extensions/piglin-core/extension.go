@@ -49,6 +49,7 @@ func Extension() *sdk.Extension {
 
 	e.Command("prompts", "The system prompt", overlayCommand(live, "Prompts"))
 	e.OnSessionStart(sessionStart(live))
+	e.OnEvent(sdk.EventInput, refuseUnknownCommand)
 
 	onLiveEvents(e, live)
 

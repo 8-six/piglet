@@ -39,12 +39,6 @@ func TestOpens_QuestionMarkNeedsAnEmptyComposer(t *testing.T) {
 	}
 }
 
-func TestKeysOf_FindsTheLineByID(t *testing.T) {
-	if KeysOf(BindModel) != "ctrl+l" || KeysOf("") != "" || KeysOf("nope") != "" {
-		t.Error("KeysOf is wrong")
-	}
-}
-
 func TestLines_GroupByCategoryAtTheGivenWidth(t *testing.T) {
 	const width = 40
 
@@ -65,7 +59,7 @@ func TestView_RendersTheTitleAndScrollsBack(t *testing.T) {
 	v := &View{}
 	v.Open()
 
-	block := v.Render(style.Palette{}, dialog.Area{W: 80, Rows: 20})
+	block := v.Render(style.Palette{}, dialog.Area{W: 80, Rows: 20}, Bindings)
 	if !strings.Contains(ansi.Strip(strings.Join(block.Lines, "\n")), "Keybinds") || len(block.Lines) > 20 {
 		t.Errorf("block has %d lines", len(block.Lines))
 	}

@@ -15,12 +15,19 @@ var (
 	errNoRunningJob = errors.New("no running background job")
 )
 
-// bgCommand is /bg: without arguments it promotes the running foreground command, and "stop <id>" ends a running job.
+// bgCommand is /bg: without arguments it promotes the running foreground command, or lists the jobs when none runs, and
+// "stop <id>" ends a running job.
 func bgCommand(r *jobs.Registry) sdk.CommandFunc {
 	return func(ctx sdk.Context, args string) error {
 		fields := strings.Fields(args)
 		if len(fields) == 0 {
-			notifyPromotion(ctx, r)
+			text, level := promote(r)
+			if level != promoted {
+				text = jobList(r)
+			}
+
+			ctx.Notify(text, "info")
+			publishJobs(ctx, r)
 
 			return nil
 		}
@@ -63,15 +70,38 @@ func bgCompletions(r *jobs.Registry) sdk.ArgumentCompletionsFunc {
 	}
 }
 
+// promoted is the notice level of a promotion that found a command.
+const promoted = "info"
+
 // promote moves the running foreground command to the background.
 func promote(r *jobs.Registry) (text, level string) {
 	for _, job := range r.List() {
 		if job.Promote() {
-			return "Background job " + job.ID, "info"
+			return "Background job " + job.ID, promoted
 		}
 	}
 
 	return "No foreground bash command is running.", "warning"
+}
+
+// jobList is the running background jobs, one a line.
+func jobList(r *jobs.Registry) string {
+	var lines []string
+
+	jobsMu.Lock()
+
+	for _, job := range r.List() {
+		if s := job.Snapshot(); s.Running && s.Background {
+			lines = append(lines, job.ID+"  "+firstLine(commands[job]))
+		}
+	}
+	jobsMu.Unlock()
+
+	if len(lines) == 0 {
+		return "No background jobs."
+	}
+
+	return "Background jobs, /bg stop <id> ends one:\n" + strings.Join(lines, "\n")
 }
 
 // notifyPromotion promotes and tells the user what happened.

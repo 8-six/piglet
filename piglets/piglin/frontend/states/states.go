@@ -10,7 +10,7 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-var errorPrefix = regexp.MustCompile(`^(?:ext-tool-error:|tool error:|error:)\s*`)
+var errorPrefix = regexp.MustCompile(`(?i)^(?:ext-tool-error:|tool error:|error:)\s*`)
 
 // CleanError removes a raw tool-error prefix from an error message.
 func CleanError(message string) string {

@@ -1,9 +1,13 @@
 package frontend
 
 import (
+	"strings"
 	"time"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/piglin/frontend/chat"
 )
 
 // showLevelToast puts a notice on the top border for toastLife.
@@ -40,4 +44,32 @@ func toastKind(level fe.ToastLevel) string {
 	default:
 		return "info"
 	}
+}
+
+// surfaceNotice shows a notice of the transcript as a toast: one that only passes, or a warning while the
+// chat is empty.
+func (s *session) surfaceNotice(op fe.Op) {
+	toast, ok := op.Node.(fe.Toast)
+	if !ok || toast.Source == "" || toast.Source == chat.HostSource {
+		return
+	}
+
+	text := toast.Text
+	if text == "" {
+		text = ansi.Strip(strings.Join(toast.Lines, " "))
+	}
+
+	text = strings.Join(strings.Fields(text), " ")
+
+	warns := toast.Level != fe.ToastInfo && !s.chat.Started()
+	if !chat.Passing(toast) && !warns || s.mouse.seenToasts[op.ID] == text {
+		return
+	}
+
+	if s.mouse.seenToasts == nil {
+		s.mouse.seenToasts = map[string]string{}
+	}
+
+	s.mouse.seenToasts[op.ID] = text
+	s.showLevelToast(text, toast.Level)
 }

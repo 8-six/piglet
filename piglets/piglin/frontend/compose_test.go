@@ -57,20 +57,3 @@ func TestCompose_DrawsChatEditorAndPopup(t *testing.T) {
 		}
 	}
 }
-
-func TestSurfaceWarning_ToastsOnceBeforeTheChatStarts(t *testing.T) {
-	s, _ := testSession(t)
-	op := fe.Op{ID: "w", Node: fe.Toast{Source: "ext", Level: fe.ToastWarning, Lines: []string{" bad ", "thing"}}}
-	s.surfaceWarning(op)
-
-	if s.mouse.toast != "bad thing" || !s.mouse.seenToasts["w"] {
-		t.Errorf("toast = %q", s.mouse.toast)
-	}
-
-	s.mouse.toast = ""
-	s.surfaceWarning(op)
-
-	if s.mouse.toast != "" {
-		t.Error("the toast showed twice")
-	}
-}

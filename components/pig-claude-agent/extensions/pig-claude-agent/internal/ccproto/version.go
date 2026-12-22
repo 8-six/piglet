@@ -94,7 +94,10 @@ func Version(ctx context.Context, exe string) (string, error) {
 // AuthStatusTimeout bounds `claude auth status`: it runs while the extension loads, which must not hang.
 var AuthStatusTimeout = 5 * time.Second //nolint:gochecknoglobals // read-only table
 
-// SubscriptionTypeIn reads the subscription of the login in configDir ("" for the default).
+// ErrLoggedOut is the error of a Claude Code without a login.
+var ErrLoggedOut = errors.New("Claude Code is not logged in") //nolint:staticcheck // a product name starts it
+
+// SubscriptionTypeIn reads the subscription of the login in configDir ("" for the default), or [ErrLoggedOut].
 func SubscriptionTypeIn(ctx context.Context, exe, configDir string) (string, error) {
 	probe, cancel := context.WithTimeout(ctx, AuthStatusTimeout)
 	defer cancel()
@@ -115,6 +118,7 @@ func SubscriptionTypeIn(ctx context.Context, exe, configDir string) (string, err
 	out, runErr := cmd.Output()
 
 	var status struct {
+		LoggedIn         *bool  `json:"loggedIn"`
 		SubscriptionType string `json:"subscriptionType"`
 	}
 
@@ -123,6 +127,10 @@ func SubscriptionTypeIn(ctx context.Context, exe, configDir string) (string, err
 		return "", fmt.Errorf(
 			"run %s auth status --json: %w (output %q)", exe, errors.Join(runErr, err), strings.TrimSpace(string(out)),
 		)
+	}
+
+	if status.LoggedIn != nil && !*status.LoggedIn {
+		return "", ErrLoggedOut
 	}
 
 	return status.SubscriptionType, nil

@@ -30,6 +30,7 @@ type Chat struct {
 	theme                  *fe.Theme
 	md                     style.Markdown
 	footer                 fe.Footer
+	noModel                bool   // no provider offers a model, so the empty chat says how to get one
 	working                string // the indicator row under the last message while PiG works, "" when idle
 	waitingFor             string // the tool whose running call waits on the user's answer, "" when none does
 	view                   viewport

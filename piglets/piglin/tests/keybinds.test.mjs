@@ -46,6 +46,10 @@ describe('keybinds overlay', () => {
     await open();
     type('?');
     await until('the overlay', has('Keybinds'));
+    // The commands show until a key of the kitty protocol arrives: here the release of the ?.
+    assert.ok(screen().includes('/sessions') && !screen().includes('ctrl+shift+j'), screen());
+    csi('\x1b[63;1:3u');
+    await until('the keys', has('ctrl+shift+j'));
     const body = screen();
     for (const word of ['Overlays', 'Editing', 'ctrl+j', 'ctrl+shift+j', 'alt+a', 'ctrl+shift+b']) {
       assert.ok(body.includes(word), `${word} missing\n${body}`);
@@ -176,9 +180,9 @@ describe('commands overlay', () => {
       assert.ok(screen().includes(text), `${text} missing\n${screen()}`);
     }
     type('G');
-    await until('the end of the table', has('suspend (undo in kitty)'));
+    await until('the end of the table', has('suspend'));
     const body = screen();
-    for (const text of ['clear the editor', 'quit (empty editor)', 'suspend (undo in kitty)', 'chat top / bottom']) {
+    for (const text of ['clear the editor', 'quit (empty editor)', 'suspend', 'chat top / bottom']) {
       assert.ok(body.includes(text), `${text} missing\n${body}`);
     }
     assert.ok(!/│ ctrl\+c\s+quit/.test(body), `ctrl+c does not quit\n${body}`);

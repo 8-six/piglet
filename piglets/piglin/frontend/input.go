@@ -23,6 +23,8 @@ func (s *session) HandleInput(input string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	s.noteKeyboard(input)
+
 	if !keys.IsTerminalReply(input) {
 		s.chat.FinishStartup()
 	}
@@ -66,13 +68,18 @@ func (s *session) HandleInput(input string) bool {
 
 	ed, hasEditor := editorNode(s.dock)
 
-	if hasEditor && s.composerKey(input, ed) {
+	if hasEditor && s.editorKey(input, ed) {
 		return true
 	}
 
 	s.sel = composerSel{}
 
 	return s.editOrScroll(input)
+}
+
+// editorKey takes the keys of the editor that do more here than in PiG.
+func (s *session) editorKey(input string, ed fe.Editor) bool {
+	return s.quitKey(input, ed) || s.hotkeysKey(input, ed) || s.composerKey(input, ed)
 }
 
 // Escape then ctrl+u on a legacy terminal, which PiG reads as alt+ctrl+u.

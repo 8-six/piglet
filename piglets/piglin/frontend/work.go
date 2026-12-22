@@ -64,7 +64,7 @@ func (s *session) modelChips(foot fe.Footer, effort, named, counts bool) []boxCh
 
 	var parts []boxChip
 
-	if foot.Model != "" && foot.Model != modelUnknown {
+	if hasModel(foot) {
 		provider, label := s.boxModelNames(foot)
 		if provider != "" && named {
 			label = provider + " / " + label
@@ -103,6 +103,9 @@ func (s *session) modelChips(foot fe.Footer, effort, named, counts bool) []boxCh
 
 	return parts
 }
+
+// hasModel reports whether PiG has a model to talk to.
+func hasModel(foot fe.Footer) bool { return foot.Model != "" && foot.Model != modelUnknown }
 
 // boxModelNames resolves display names by qualified ID so a stale report cannot name another provider's model.
 func (s *session) boxModelNames(foot fe.Footer) (provider, model string) {
@@ -164,7 +167,7 @@ func (s *session) boxHeading(foot fe.Footer, width int, title string) string {
 	room := max(0, width-boxLabelRoom)
 	detailRoom := room - room/2 //nolint:mnd // reserve at least half for the location
 
-	if s.showsKeys() { // the keys of an open page matter more than the location
+	if s.showsKeys() || s.mouse.toast != "" { // the keys of an open page and a notice matter more than the location
 		detailRoom = max(0, room-ansi.StringWidth(title)-ansi.StringWidth(boxChipSep))
 	}
 

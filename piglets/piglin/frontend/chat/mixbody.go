@@ -119,7 +119,7 @@ func shortID(id string) string {
 	return id
 }
 
-// mixWelcome is the empty chat: name and hint.
+// mixWelcome is the empty chat: name and keys, or how to get a model.
 func (c *Chat) mixWelcome(width int) []string {
 	p := c.palette
 	pad := strings.Repeat(" ", messagePad)
@@ -127,11 +127,14 @@ func (c *Chat) mixWelcome(width int) []string {
 	dot := p.Fg(style.FgMoreSubtle, " · ")
 	key := func(k, desc string) string { return p.Fg(style.Text, k) + " " + p.Fg(style.TextMuted, desc) }
 
-	keysRow := key("/", "commands") + dot + key("ctrl+p", "palette") + dot + key("?", "keys")
+	hint := key("/", "commands") + dot + key("ctrl+p", "palette") + dot + key("?", "keys")
+	if c.noModel {
+		hint = p.Fg(style.TextMuted, "No model yet.") + " " + key("/login", "connects a provider")
+	}
 
 	return []string{
 		pad + p.Bold(style.Primary, "Piglin") + p.Fg(style.TextMuted, "  ready when you are"),
-		pad + ansi.Truncate(keysRow, room, style.Ellipsis),
+		pad + ansi.Truncate(hint, room, style.Ellipsis),
 	}
 }
 

@@ -77,6 +77,8 @@ type session struct {
 	dockHints         []dialog.Hint        // the keys of a docked component, shown on the top border
 	dockTop           int                  // how far pgup and pgdn moved a docked component from its cursor
 	waitHints         []dialog.Hint        // the question's keys, fitted to the top border
+	quitAsked         time.Time            // when ctrl+d last said what quitting stops
+	kitty             bool                 // the terminal speaks the kitty keyboard protocol
 	animating         bool                 // the frame ticker runs
 	animDone          chan struct{}        // closed on Close to end the ticker
 }
@@ -141,7 +143,7 @@ func (s *session) Apply(frame fe.Frame) error {
 	for _, op := range frame.Ops {
 		switch op.Region {
 		case fe.RegionMain:
-			s.surfaceWarning(op)
+			s.surfaceNotice(op)
 			s.chat.Apply(op)
 		case fe.RegionDock:
 			s.dock.apply(op)
@@ -217,6 +219,3 @@ func (s *session) Close() error {
 
 	return nil
 }
-
-// hostSource is the Toast source of PiG's own notices.
-const hostSource = "host"

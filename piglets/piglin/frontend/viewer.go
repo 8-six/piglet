@@ -2,6 +2,7 @@ package frontend
 
 import (
 	"github.com/8-six/piglin/frontend/dialog"
+	"github.com/8-six/piglin/frontend/keybinds"
 	"github.com/8-six/piglin/frontend/keys"
 )
 
@@ -44,7 +45,7 @@ func (s *session) viewerOf(kind viewerKind) (viewer, bool) {
 	switch kind { //nolint:exhaustive // viewerNone and viewerWork, the default, have no viewer
 	case viewerKeys:
 		return viewer{Scroll: &s.keysView, Render: func() dialog.Block {
-			return s.keysView.Render(s.palette, s.dialogArea())
+			return s.keysView.Render(s.palette, s.dialogArea(), keybinds.Shown(s.kitty))
 		}}, true
 	case viewerContext:
 		return viewer{Keys: s.contextInput, Scroll: &s.ctx, Click: s.contextClick, Render: func() dialog.Block {

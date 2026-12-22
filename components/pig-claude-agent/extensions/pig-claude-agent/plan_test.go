@@ -12,8 +12,15 @@ import (
 func fakeClaude(t *testing.T, plan string) *config.ProviderConfig {
 	t.Helper()
 
+	return claudeSaying(t, `{"loggedIn":true,"subscriptionType":"`+plan+`"}`)
+}
+
+// claudeSaying is a claude CLI whose auth status is the JSON status.
+func claudeSaying(t *testing.T, status string) *config.ProviderConfig {
+	t.Helper()
+
 	path := filepath.Join(t.TempDir(), "claude")
-	script := "#!/bin/sh\necho '{\"subscriptionType\":\"" + plan + "\"}'\n"
+	script := "#!/bin/sh\necho '" + status + "'\n"
 
 	err := os.WriteFile(path, []byte(script), 0o700) //nolint:gosec // the test runs it
 	if err != nil {
@@ -80,5 +87,21 @@ func TestPlanCache_AFailedDetectionWaitsOnlyOnce(t *testing.T) {
 
 	if plan != "" || err != nil {
 		t.Errorf("next lookup = %q, %v; want no wait", plan, err)
+	}
+}
+
+func TestPlanCache_ForgetsALogout(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "plans.json")
+	newPlanCache(nil, path).store("", "max")
+
+	c := newPlanCache(claudeSaying(t, `{"loggedIn":false,"authMethod":"none"}`), path)
+	if got, _ := c.forDir(""); got != "max" {
+		t.Errorf("plan = %q, want the stored one", got)
+	}
+
+	c.refresh.Wait()
+
+	if got, ok := c.stored()[""]; ok {
+		t.Errorf("stored after a logout = %q", got)
 	}
 }

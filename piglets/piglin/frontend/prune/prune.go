@@ -67,8 +67,13 @@ func (r *Restore) Render(palette style.Palette, area dialog.Area, hover int) dia
 		hit = &dialog.ListHit{Top: dialog.FrameTop, Rows: rowIDs(offset, min(len(list), offset+r.view)), Selected: -1}
 	}
 
+	hints := restoreHints
+	if hit == nil {
+		hints = []dialog.Hint{dialog.HintClose}
+	}
+
 	lines := dialog.Render(palette, width, dialog.Frame{
-		Title: "Pruned Results", Parts: parts, Help: dialog.HelpLine(palette, restoreHints, width-dialog.BorderCells),
+		Title: "Pruned Results", Parts: parts, Help: dialog.HelpLine(palette, hints, width-dialog.BorderCells),
 	})
 	x, y := dialog.Place("", area, width, len(lines))
 
