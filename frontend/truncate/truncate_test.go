@@ -8,7 +8,7 @@ import (
 	"github.com/8-six/truffle/frontend/style"
 )
 
-func TestHelpers(t *testing.T) {
+func TestTruncate_Helpers(t *testing.T) {
 	if got := End("hello world", 8); got != "hello w…" || ansi.StringWidth(got) != 8 {
 		t.Fatalf("End = %q width %d", got, ansi.StringWidth(got))
 	}

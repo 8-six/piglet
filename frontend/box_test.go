@@ -12,7 +12,7 @@ import (
 	"github.com/8-six/truffle/frontend/style"
 )
 
-func TestBoxControlsHitVisibleLabelsAtNarrowWidth(t *testing.T) {
+func TestBox_ControlsHitVisibleLabelsAtNarrowWidth(t *testing.T) {
 	t.Parallel()
 
 	var s session
@@ -54,7 +54,7 @@ func TestBoxControlsHitVisibleLabelsAtNarrowWidth(t *testing.T) {
 	}
 }
 
-func TestBoxHeadingPutsPathBeforeGit(t *testing.T) {
+func TestBox_HeadingPutsPathBeforeGit(t *testing.T) {
 	t.Parallel()
 
 	const width = 80
@@ -70,7 +70,7 @@ func TestBoxHeadingPutsPathBeforeGit(t *testing.T) {
 	}
 }
 
-func TestBoxHeadingKeepsPathAtNarrowWidth(t *testing.T) {
+func TestBox_HeadingKeepsPathAtNarrowWidth(t *testing.T) {
 	t.Parallel()
 
 	var s session

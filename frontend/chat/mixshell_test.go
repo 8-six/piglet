@@ -11,7 +11,7 @@ import (
 	"github.com/8-six/truffle/frontend/style"
 )
 
-func TestShellRunDrawsAsACard(t *testing.T) {
+func TestChat_ShellRunDrawsAsACard(t *testing.T) {
 	rule := strings.Repeat(style.FrameHorizontal, 40)
 	lines := fe.Lines{Lines: []string{"", rule, " $ make all", "", " built", "", "", " (exit 2)", rule}}
 	c := &Chat{}
@@ -31,7 +31,7 @@ func TestShellRunDrawsAsACard(t *testing.T) {
 const plainWord = "hello"
 
 // Reopening a session replays it before startup ends: its cards must show, and only PiG's banner stays out.
-func TestReplayedLinesShowAfterReopen(t *testing.T) {
+func TestChat_ReplayedLinesShowAfterReopen(t *testing.T) {
 	c := &Chat{}
 	for i, node := range []fe.Node{
 		fe.Lines{Lines: []string{"the banner"}},

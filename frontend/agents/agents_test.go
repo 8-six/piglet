@@ -11,7 +11,7 @@ import (
 	"github.com/8-six/truffle/frontend/style"
 )
 
-func TestRunRowsAlignColumns(t *testing.T) {
+func TestView_RunRowsAlignColumns(t *testing.T) {
 	palette := style.Palette{
 		style.Success: "#101010", style.Error: "#202020", style.Info: "#303030", style.Warning: "#404040",
 		style.Text: "#505050", style.TextMuted: "#606060", style.TextSubtle: "#707070",
@@ -55,9 +55,9 @@ func TestRunRowsAlignColumns(t *testing.T) {
 	}
 }
 
-// TestModeColumnsFitTheLongestName checks that a name longer than the minimum, such as "investigate", widens the
+// TestView_ModeColumnsFitTheLongestName checks that a name longer than the minimum, such as "investigate", widens the
 // name column for every mode, so the roles and the descriptions start in one column.
-func TestModeColumnsFitTheLongestName(t *testing.T) {
+func TestView_ModeColumnsFitTheLongestName(t *testing.T) {
 	v := View{Data: Data{Modes: []Mode{
 		{Name: "explore", Role: "subagent", Description: "Fast read-only search."},
 		{Name: "investigate", Role: rolePrimary, Description: "Works one hard problem through."},

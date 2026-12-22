@@ -11,7 +11,7 @@ import (
 const continuation = "Goal: Ship it\nStatus: active\nTurns: 1/20\nTokens: 1500/200000\n\n" +
 	goalPromptLead + " When it is, call the goal tool."
 
-func TestParseGoalPrompt(t *testing.T) {
+func TestChat_ParsesGoalPrompt(t *testing.T) {
 	got, ok := parseGoalPrompt(continuation)
 	if !ok || got != (goalPrompt{objective: "Ship it", turns: 1, maxTurns: 20, tokens: 1500, tokenLimit: 200000}) {
 		t.Fatalf("parsed %+v, %v", got, ok)
@@ -26,7 +26,7 @@ func TestParseGoalPrompt(t *testing.T) {
 	}
 }
 
-func TestGoalPromptDrawsAsACard(t *testing.T) {
+func TestChat_GoalPromptDrawsAsACard(t *testing.T) {
 	c := &Chat{}
 	text := ansi.Strip(strings.Join(c.userLines(continuation, 80), "\n"))
 
@@ -41,7 +41,7 @@ func TestGoalPromptDrawsAsACard(t *testing.T) {
 	}
 }
 
-func TestInterruptedCall(t *testing.T) {
+func TestChat_InterruptedCall(t *testing.T) {
 	c := &Chat{}
 	card := fe.ToolCard{Name: toolBash, Status: fe.ToolRunning}
 
@@ -56,7 +56,7 @@ func TestInterruptedCall(t *testing.T) {
 	}
 }
 
-func TestFinishedJobStopsReadingAsRunning(t *testing.T) {
+func TestChat_FinishedJobStopsReadingAsRunning(t *testing.T) {
 	c := &Chat{}
 	card := fe.ToolCard{
 		Name: toolBash, Status: fe.ToolDone, Output: "Started background job abc123. Log: /tmp/x.log",
@@ -77,7 +77,7 @@ func TestFinishedJobStopsReadingAsRunning(t *testing.T) {
 	}
 }
 
-func TestStoppedSubagentDoesNotReadAsRunning(t *testing.T) {
+func TestChat_StoppedSubagentDoesNotReadAsRunning(t *testing.T) {
 	c := &Chat{}
 	card := fe.ToolCard{Name: toolAgent, Status: fe.ToolDone, Output: "Started subagent a-1 (explore)."}
 
@@ -88,7 +88,7 @@ func TestStoppedSubagentDoesNotReadAsRunning(t *testing.T) {
 	}
 }
 
-func TestRecallCardNamesWhatItLookedUp(t *testing.T) {
+func TestChat_RecallCardNamesWhatItLookedUp(t *testing.T) {
 	for want, args := range map[string]map[string]any{
 		`"port 4173"`: {"query": "port 4173"},
 		"entry a1b2":  {"id": "a1b2"},

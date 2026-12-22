@@ -4,7 +4,7 @@ import "testing"
 
 const plain = "abc"
 
-func TestKeepBackgrounds(t *testing.T) {
+func TestPalette_KeepsBackgrounds(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct{ name, in, want string }{

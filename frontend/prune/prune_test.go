@@ -33,7 +33,7 @@ func fixture() Data {
 	}
 }
 
-func TestLinesShowsNewPruningFigures(t *testing.T) {
+func TestLines_ShowsNewPruningFigures(t *testing.T) {
 	d := fixture()
 	lines := Lines(style.Palette{}, d, time.Now(), 140)
 	got := ansi.Strip(strings.Join(lines, "\n"))
@@ -56,7 +56,7 @@ func TestLinesShowsNewPruningFigures(t *testing.T) {
 	}
 }
 
-func TestLinesDefaultProfileAndNoNoise(t *testing.T) {
+func TestLines_DefaultProfileAndNoNoise(t *testing.T) {
 	d := Data{Enabled: true, Profile: Profile{Name: "unknown", TTLSeconds: 300}}
 	got := ansi.Strip(strings.Join(Lines(style.Palette{}, d, time.Now(), 120), "\n"))
 
@@ -75,7 +75,7 @@ func TestLinesDefaultProfileAndNoNoise(t *testing.T) {
 	}
 }
 
-func TestKindsAndHelpers(t *testing.T) {
+func TestKinds_AndHelpers(t *testing.T) {
 	found := false
 
 	for _, kind := range Kinds {

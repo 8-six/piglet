@@ -9,7 +9,7 @@ import (
 	"github.com/8-six/truffle/frontend/style"
 )
 
-func TestStatusRowChipUsesChipToken(t *testing.T) {
+func TestStatusRow_ChipUsesChipToken(t *testing.T) {
 	palette := style.Palette{
 		style.Chip: "#a798d7", style.OnPrimary: "#1c1b22",
 		style.TextMuted: "#b9b7c4", style.TextSubtle: "#9693a3", style.Separator: "#56546a",

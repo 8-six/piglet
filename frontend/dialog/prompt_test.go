@@ -12,7 +12,7 @@ import (
 
 const allowSession = "Allow for this session"
 
-func TestParseAsk(t *testing.T) {
+func TestPermission_ParsesAsk(t *testing.T) {
 	t.Parallel()
 
 	got, ok := ParseAsk("Allow bash? git push origin main (rule bash git push *)")
@@ -25,7 +25,7 @@ func TestParseAsk(t *testing.T) {
 	}
 }
 
-func TestReasonField(t *testing.T) {
+func TestPermission_ReasonField(t *testing.T) {
 	t.Parallel()
 
 	lines := []string{"", "─────", "", " Why deny this bash call?", "", "> open a pull request   ", "", " enter submit"}
@@ -40,7 +40,7 @@ func TestReasonField(t *testing.T) {
 	}
 }
 
-func TestPermissionChoices(t *testing.T) {
+func TestPermission_Choices(t *testing.T) {
 	t.Parallel()
 
 	ask := Ask{Tool: toolBash, Subject: "git push origin main"}
@@ -65,7 +65,7 @@ func TestPermissionChoices(t *testing.T) {
 	}
 }
 
-func TestPermissionPromptRows(t *testing.T) {
+func TestPermission_PromptRows(t *testing.T) {
 	sel := fe.Selector{
 		Title: "Allow bash? git push origin main (rule bash git push *)", Selected: "0",
 		Items: []fe.SelectorItem{

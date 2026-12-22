@@ -2,8 +2,8 @@ package layout
 
 import "testing"
 
-// TestComputeStacksThePanes checks that the chat sits above the editor and the editor ends on the last row.
-func TestComputeStacksThePanes(t *testing.T) {
+// TestCompute_StacksThePanes checks that the chat sits above the editor and the editor ends on the last row.
+func TestCompute_StacksThePanes(t *testing.T) {
 	geo := Compute(120, 40, EditorRows)
 
 	if geo.Chat.Bottom() != geo.Editor.Y {
@@ -19,8 +19,8 @@ func TestComputeStacksThePanes(t *testing.T) {
 	}
 }
 
-// TestComputeNeverGoesNegative checks that a tiny terminal gives empty panes, not negative ones.
-func TestComputeNeverGoesNegative(t *testing.T) {
+// TestCompute_NeverGoesNegative checks that a tiny terminal gives empty panes, not negative ones.
+func TestCompute_NeverGoesNegative(t *testing.T) {
 	geo := Compute(2, 1, EditorRows)
 
 	for _, r := range []Rect{geo.Chat, geo.Editor} {
@@ -30,8 +30,8 @@ func TestComputeNeverGoesNegative(t *testing.T) {
 	}
 }
 
-// TestPopupStaysAboveTheEditor checks that the autocomplete list ends where the editor area starts.
-func TestPopupStaysAboveTheEditor(t *testing.T) {
+// TestCompute_PopupStaysAboveTheEditor checks that the autocomplete list ends where the editor area starts.
+func TestCompute_PopupStaysAboveTheEditor(t *testing.T) {
 	geo := Compute(120, 40, EditorRows)
 
 	if p := Popup(geo, PopupRows); p.Bottom() != geo.Editor.Y || p.H != PopupRows {

@@ -46,11 +46,11 @@ func goldenVariants() []goldenVariant {
 	}
 }
 
-// TestGoldenScreens locks representative chat, dialog, settings, context and quota renders at the four
+// TestScreens_MatchTheGoldens locks representative chat, dialog, settings, context and quota renders at the four
 // canonical sizes and colour modes.
 //
 //nolint:gocognit,cyclop // test table of screen builders
-func TestGoldenScreens(t *testing.T) {
+func TestScreens_MatchTheGoldens(t *testing.T) {
 	screens := map[string]func(goldenVariant) []string{
 		"chat": func(v goldenVariant) []string {
 			var c chat.Chat

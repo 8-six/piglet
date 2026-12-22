@@ -17,7 +17,7 @@ func testPalette() style.Palette {
 	}
 }
 
-func TestCostTotalDashWithoutPrice(t *testing.T) {
+func TestReport_CostTotalDashWithoutPrice(t *testing.T) {
 	rows := costLines(testPalette(), &Cost{Input: 4800, Output: 325, Messages: 12}, 70)
 
 	plain := ansi.Strip(strings.Join(rows, "\n"))
@@ -37,7 +37,7 @@ func TestCostTotalDashWithoutPrice(t *testing.T) {
 	}
 }
 
-func TestReportTitleShowsScrollPercent(t *testing.T) {
+func TestReport_TitleShowsScrollPercent(t *testing.T) {
 	lines := make([]string, 80)
 	for i := range lines {
 		lines[i] = "line"
@@ -54,7 +54,7 @@ func TestReportTitleShowsScrollPercent(t *testing.T) {
 
 func dialogArea(w, rows int) dialog.Area { return dialog.Area{X: 0, W: w, Rows: rows} }
 
-func TestCostShowsRecordedUsage(t *testing.T) {
+func TestReport_CostShowsRecordedUsage(t *testing.T) {
 	c := &Cost{Input: 1000, Messages: 1, Extra: []Extra{{Kind: "subagent", Calls: 2, Tokens: 1500, Cost: 0.25}}}
 	plain := ansi.Strip(strings.Join(costLines(testPalette(), c, 70), "\n"))
 

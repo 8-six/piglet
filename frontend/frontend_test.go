@@ -4,9 +4,9 @@ import (
 	"testing"
 )
 
-// TestPaletteSectionsGroupCommands checks that the unfiltered commands overlay puts one label before each group, in
+// TestPaletteSections_GroupCommands checks that the unfiltered commands overlay puts one label before each group, in
 // the order of paletteList, and that a filtered one shows no labels.
-func TestPaletteSectionsGroupCommands(t *testing.T) {
+func TestPaletteSections_GroupCommands(t *testing.T) {
 	entries := paletteEntries("", nil)
 	if len(entries) == 0 || !entries[0].Header || entries[0].Title != groupModel {
 		t.Fatalf("first row = %+v, want the %q label", entries[0], groupModel)
@@ -33,8 +33,8 @@ func TestPaletteSectionsGroupCommands(t *testing.T) {
 	}
 }
 
-// TestPaletteDetailShowsHowToReachACommand checks that a command without keys shows the slash command it sends.
-func TestPaletteDetailShowsHowToReachACommand(t *testing.T) {
+// TestPaletteDetail_ShowsHowToReachACommand checks that a command without keys shows the slash command it sends.
+func TestPaletteDetail_ShowsHowToReachACommand(t *testing.T) {
 	c, ok := paletteFind("cost")
 	if !ok {
 		t.Fatal("no cost command")

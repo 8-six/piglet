@@ -10,9 +10,10 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// TestDesignRules checks the golden dialogs against the rules of DESIGN.md that a screen can show: every frame
-// is a rectangle, a blank row sits above the hint line, and the scroll bar keeps a blank between it and the text.
-func TestDesignRules(t *testing.T) {
+// TestScreens_FollowTheDesignRules checks the golden dialogs against the rules of DESIGN.md that a screen can show:
+// every frame is a rectangle, a blank row sits above the hint line, and the scroll bar keeps a blank between it and
+// the text.
+func TestScreens_FollowTheDesignRules(t *testing.T) {
 	t.Parallel()
 
 	paths, err := filepath.Glob(filepath.Join("testdata", "golden", "*.golden"))
@@ -96,7 +97,7 @@ func rowProblems(row string, width int) []string {
 	return problems
 }
 
-func TestFrameProblemsFindsBrokenFrames(t *testing.T) {
+func TestFrameProblems_FindsBrokenFrames(t *testing.T) {
 	t.Parallel()
 
 	bad := []string{

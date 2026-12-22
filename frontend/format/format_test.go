@@ -5,7 +5,7 @@ import (
 	"time"
 )
 
-func TestFormats(t *testing.T) {
+func TestShort_Formats(t *testing.T) {
 	tokens := map[int]string{0: "0", 950: "950", 1200: "1.2k", 12300: "12.3k", 127000: "127k", 1200000: "1.2M"}
 
 	for n, want := range tokens {

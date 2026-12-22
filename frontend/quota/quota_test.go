@@ -16,7 +16,7 @@ const (
 	testSubtle = "#606060"
 )
 
-func TestTitleProviderNames(t *testing.T) {
+func TestTitle_ProviderNames(t *testing.T) {
 	for id, want := range map[string]string{
 		"openai-codex": "OpenAI Codex",
 		"openrouter":   "OpenRouter",
@@ -32,7 +32,7 @@ func TestTitleProviderNames(t *testing.T) {
 	}
 }
 
-func TestPlanUsageBarsUseThresholdTokens(t *testing.T) {
+func TestView_PlanUsageBarsUseThresholdTokens(t *testing.T) {
 	palette := style.Palette{
 		style.Accent: "#101010", style.Warning: "#202020", style.Error: "#303030",
 		style.Text: testText, style.TextMuted: testMuted, style.TextSubtle: testSubtle,
@@ -61,7 +61,7 @@ func TestPlanUsageBarsUseThresholdTokens(t *testing.T) {
 	}
 }
 
-func TestHistoryBarsUseSparklineAndMutedLabel(t *testing.T) {
+func TestView_HistoryBarsUseSparklineAndMutedLabel(t *testing.T) {
 	palette := style.Palette{
 		style.Accent: "#101010", style.Text: testText, style.TextMuted: testMuted, style.TextSubtle: testSubtle,
 	}
@@ -77,7 +77,7 @@ func TestHistoryBarsUseSparklineAndMutedLabel(t *testing.T) {
 	}
 }
 
-func TestDetailPageUsesKeyValue(t *testing.T) {
+func TestView_DetailPageUsesKeyValue(t *testing.T) {
 	palette := style.Palette{style.Text: testText, style.TextMuted: testMuted, style.TextSubtle: testSubtle}
 	now := time.Unix(1_800_000_000, 0)
 	v := View{Now: now}

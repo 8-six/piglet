@@ -30,7 +30,7 @@ func testPalette() style.Palette {
 	}
 }
 
-func TestExtensionErrorNoticeUsesBlockWithShortPath(t *testing.T) {
+func TestChat_ExtensionErrorNoticeUsesShortPath(t *testing.T) {
 	c := Chat{palette: testPalette()}
 	lines := []string{
 		" Extension \"command:prune\" error:",
@@ -60,7 +60,7 @@ func TestExtensionErrorNoticeUsesBlockWithShortPath(t *testing.T) {
 	}
 }
 
-func TestCompressCardWraps(t *testing.T) {
+func TestChat_CompressCardWraps(t *testing.T) {
 	c := Chat{palette: testPalette()}
 	result := []string{
 		"kept the paths and the cache result",
@@ -95,7 +95,7 @@ const (
 	failure = "38;2;229;115;115m"
 )
 
-func TestDismissedAskSaysSoInWarning(t *testing.T) {
+func TestChat_DismissedAskSaysSoInWarning(t *testing.T) {
 	c := Chat{palette: testPalette()}
 	card := frontend.ToolCard{
 		Name: toolAsk, Status: frontend.ToolDone,
@@ -117,7 +117,7 @@ func TestDismissedAskSaysSoInWarning(t *testing.T) {
 	}
 }
 
-func TestDeniedCardSaysSoInError(t *testing.T) {
+func TestChat_DeniedCardSaysSoInError(t *testing.T) {
 	c := Chat{palette: testPalette()}
 	card := frontend.ToolCard{
 		Name: toolTodo, Status: frontend.ToolError,
@@ -139,7 +139,7 @@ func TestDeniedCardSaysSoInError(t *testing.T) {
 	}
 }
 
-func TestGoalStatusNoticeUsesKeyValueBlock(t *testing.T) {
+func TestChat_GoalStatusNoticeUsesKeyValueBlock(t *testing.T) {
 	c := Chat{palette: testPalette()}
 	lines := c.draw("goal", frontend.Toast{
 		Text: "Goal: Blocked capture\nStatus: paused\nTurns: 0/20\nTokens: 1000/200000\n" +
@@ -165,7 +165,7 @@ func TestGoalStatusNoticeUsesKeyValueBlock(t *testing.T) {
 	}
 }
 
-func TestBlockedGoalSaysSoInWarning(t *testing.T) {
+func TestChat_BlockedGoalSaysSoInWarning(t *testing.T) {
 	c := Chat{palette: testPalette()}
 	card := frontend.ToolCard{
 		Name: "goal", Status: frontend.ToolDone,

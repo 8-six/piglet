@@ -22,7 +22,7 @@ const (
 	paneBody   = "body"
 )
 
-func TestFrameTitleMetaAndWidth(t *testing.T) {
+func TestFrame_TitleMetaAndWidth(t *testing.T) {
 	area := Area{X: 0, W: 100, Rows: 40}
 
 	if w := frameWidth(area); w != 76 {
@@ -56,7 +56,7 @@ func TestFrameTitleMetaAndWidth(t *testing.T) {
 	}
 }
 
-func TestListSelectionAndHeaders(t *testing.T) {
+func TestList_SelectionAndHeaders(t *testing.T) {
 	palette := style.Palette{
 		style.Text: testText, style.TextMuted: testMuted, style.TextSubtle: testSubtle,
 		style.SelBg: "#3b3750", style.SelFg: "#ffffff", style.Separator: "#56546a",
@@ -86,7 +86,7 @@ func TestListSelectionAndHeaders(t *testing.T) {
 	}
 }
 
-func TestTabsComponent(t *testing.T) {
+func TestTabs_Component(t *testing.T) {
 	palette := style.Palette{
 		style.Text: testText, style.TextMuted: "#b9b7c4", style.Accent: testAccent,
 		style.Success: "#7bc48a", style.Border: testBorder,
@@ -109,7 +109,7 @@ func TestTabsComponent(t *testing.T) {
 	}
 }
 
-func TestValueLinesWrapUnderLabel(t *testing.T) {
+func TestValueLines_WrapUnderLabel(t *testing.T) {
 	palette := style.Palette{style.TextSubtle: testSubtle, style.Separator: "#8b87a1", style.Text: testText}
 	value := "horizon 14 · removed 900 · tail 4k · margin 2 · saving 40 · rebuild 15"
 
@@ -134,7 +134,7 @@ func TestValueLinesWrapUnderLabel(t *testing.T) {
 	}
 }
 
-func TestPermissionDialogUsesListSelection(t *testing.T) {
+func TestPermissionDialog_UsesListSelection(t *testing.T) {
 	palette := style.Palette{
 		style.Primary: testAccent, style.Border: testBorder, style.Text: testText, style.TextMuted: testMuted,
 		style.TextSubtle: testSubtle, style.SelBg: "#3b3750", style.SelFg: "#ffffff", style.Separator: "#56546a",
@@ -174,8 +174,8 @@ func TestPermissionDialogUsesListSelection(t *testing.T) {
 	}
 }
 
-// TestTitleMetaKeepsAGap checks that the meta on the top border never runs into the border before it.
-func TestTitleMetaKeepsAGap(t *testing.T) {
+// TestFrameTop_TitleMetaKeepsAGap checks that the meta on the top border never runs into the border before it.
+func TestFrameTop_TitleMetaKeepsAGap(t *testing.T) {
 	lines := Render(style.Palette{}, MaxWidth, Frame{Title: "Keybinds", Meta: "42%", Parts: []string{paneBody}})
 	top := ansi.Strip(lines[0])
 
@@ -190,8 +190,8 @@ func TestTitleMetaKeepsAGap(t *testing.T) {
 	}
 }
 
-// TestHelpRowHasBlankRowAbove checks that the help row is set off from the body by one blank row, and only one.
-func TestHelpRowHasBlankRowAbove(t *testing.T) {
+// TestHelpLine_HasABlankRowAbove checks that the help row is set off from the body by one blank row, and only one.
+func TestHelpLine_HasABlankRowAbove(t *testing.T) {
 	for _, parts := range [][]string{{paneBody}, {paneBody, ""}} {
 		lines := Render(style.Palette{}, 40, Frame{Title: "To-Do", Parts: parts, Help: "esc close"})
 		help, above := len(lines)-2, len(lines)-3
@@ -210,9 +210,9 @@ func TestHelpRowHasBlankRowAbove(t *testing.T) {
 	}
 }
 
-// TestRowsKeepTitlesInLine checks that the focus and the current dot never move a title sideways: every title of a
+// TestRow_KeepsTitlesInLine checks that the focus and the current dot never move a title sideways: every title of a
 // list starts in one column, and plain lists start it where the filter's text starts.
-func TestRowsKeepTitlesInLine(t *testing.T) {
+func TestRow_KeepsTitlesInLine(t *testing.T) {
 	column := func(line, title string) int {
 		plain := ansi.Strip(line)
 
@@ -242,8 +242,8 @@ func TestRowsKeepTitlesInLine(t *testing.T) {
 	}
 }
 
-// TestValueLinesSpaceTheLeader checks that the dots keep a blank cell on both sides and the line fills the width.
-func TestValueLinesSpaceTheLeader(t *testing.T) {
+// TestValueLines_SpaceTheLeader checks that the dots keep a blank cell on both sides and the line fills the width.
+func TestValueLines_SpaceTheLeader(t *testing.T) {
 	lines := ValueLines(style.Palette{}, "Status", "on", 20, style.FgBase)
 	got := ansi.Strip(lines[0])
 
@@ -256,8 +256,8 @@ func TestValueLinesSpaceTheLeader(t *testing.T) {
 	}
 }
 
-// TestDockedSpansTheEditor checks that a docked overlay is framed at the editor's width, not the dialog's MaxWidth.
-func TestDockedSpansTheEditor(t *testing.T) {
+// TestDocked_SpansTheEditor checks that a docked overlay is framed at the editor's width, not the dialog's MaxWidth.
+func TestDocked_SpansTheEditor(t *testing.T) {
 	block := Docked(style.Palette{}, fe.Overlay{Lines: []string{"Questions"}}, 110)
 
 	if w := ansi.StringWidth(block.Lines[0]); w != 110 {

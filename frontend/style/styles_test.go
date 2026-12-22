@@ -47,7 +47,7 @@ func contrast(a, b string) float64 {
 	return (x + 0.05) / (y + 0.05)
 }
 
-func TestTokenContrast(t *testing.T) {
+func TestPalette_TokenContrast(t *testing.T) {
 	for _, tc := range []struct {
 		token Token
 		min   float64
@@ -64,7 +64,7 @@ func TestTokenContrast(t *testing.T) {
 	}
 }
 
-func TestNoRawColoursOutsideThemePackage(t *testing.T) {
+func TestTokens_NoRawColoursOutsideThemePackage(t *testing.T) {
 	root, err := filepath.Abs("..")
 	if err != nil {
 		t.Fatal(err)
@@ -103,7 +103,7 @@ func TestNoRawColoursOutsideThemePackage(t *testing.T) {
 	}
 }
 
-func TestLimitTokenThresholds(t *testing.T) {
+func TestLimitToken_Thresholds(t *testing.T) {
 	cases := []struct {
 		percent float64
 		want    Token
@@ -115,7 +115,7 @@ func TestLimitTokenThresholds(t *testing.T) {
 	}
 }
 
-func TestEveryTokenHasDarkAndLightValue(t *testing.T) {
+func TestTokens_EveryOneHasDarkAndLightValue(t *testing.T) {
 	for token := range roles {
 		pair, ok := tokenDefaults[token]
 		if !ok || pair[0] == "" || pair[1] == "" {
@@ -130,7 +130,7 @@ func TestEveryTokenHasDarkAndLightValue(t *testing.T) {
 	}
 }
 
-func TestNewStylesPicksAppearance(t *testing.T) {
+func TestResolve_PicksAppearance(t *testing.T) {
 	dark := NewStyles(&fe.Theme{Dark: true}).Palette
 	light := NewStyles(&fe.Theme{Dark: false}).Palette
 
@@ -145,7 +145,7 @@ func TestNewStylesPicksAppearance(t *testing.T) {
 	}
 }
 
-func TestSelectionBandAndBarsVisible(t *testing.T) {
+func TestPalette_SelectionBandAndBarsVisible(t *testing.T) {
 	for i, name := range []string{"dark", "light"} {
 		bg := tokenDefaults[BgBase][i]
 		if got := contrast(tokenDefaults[SelBg][i], bg); got < 1.2 {

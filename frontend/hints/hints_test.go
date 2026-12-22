@@ -9,7 +9,7 @@ import (
 	"github.com/8-six/truffle/frontend/style"
 )
 
-func TestRenderAndFit(t *testing.T) {
+func TestRender_AndFit(t *testing.T) {
 	palette := style.Palette{style.TextMuted: "#b9b7c4", style.TextSubtle: "#9693a3"}
 	rendered := Render(palette, []Item{{"enter", "send"}, {keyEsc, "close"}})
 	plain := ansi.Strip(rendered)

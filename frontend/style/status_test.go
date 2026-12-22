@@ -2,7 +2,7 @@ package style
 
 import "testing"
 
-func TestStatusIcons(t *testing.T) {
+func TestTokens_StatusIcons(t *testing.T) {
 	cases := map[string]StatusSpec{
 		"done":      {StatusSuccessGlyph, Success},
 		"failed":    {StatusFailedGlyph, Error},

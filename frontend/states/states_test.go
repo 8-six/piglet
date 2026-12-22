@@ -9,7 +9,7 @@ import (
 	"github.com/8-six/truffle/frontend/style"
 )
 
-func TestStates(t *testing.T) {
+func TestDraw_States(t *testing.T) {
 	palette := style.Palette{
 		style.TextMuted: "#b9b7c4", style.TextSubtle: "#9693a3",
 		style.Error: "#e57373", style.Info: "#8ab4f8",
@@ -36,7 +36,7 @@ func TestStates(t *testing.T) {
 	}
 }
 
-func TestToast(t *testing.T) {
+func TestToast_Draws(t *testing.T) {
 	palette := style.Palette{style.Success: "#7bc48a", style.Warning: "#e0b34f", style.Error: "#e57373"}
 
 	info := ansi.Strip(Toast(palette, "Copied to clipboard", "info", 40))
