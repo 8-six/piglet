@@ -45,8 +45,7 @@ func refuseUnknownCommand(ctx sdk.Context, data map[string]any) (any, error) {
 		return noResult()
 	}
 
-	ctx.SetEditorText(text)
-	ctx.Notify("Unknown command /"+name+". Type / to see the commands, ? for the keys.", "warning")
+	giveBack(ctx, text, "Unknown command /"+name+". Type / to see the commands, ? for the keys.")
 
 	return map[string]any{"action": "handled"}, nil
 }

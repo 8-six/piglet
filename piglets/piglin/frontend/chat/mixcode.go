@@ -103,7 +103,7 @@ func (c *Chat) mixMarkdown(width int, src string) (rows []string, code []bool) {
 	return c.stretchRules(rows, width), code
 }
 
-// codeLines are the panel rows of a block: its language, the code wrapped to the panel, and a blank row.
+// codeLines are the panel rows of a block: its language, and the code wrapped to the panel.
 func (c *Chat) codeLines(b codeBlock, width int) []string {
 	var rows []string
 
@@ -112,9 +112,8 @@ func (c *Chat) codeLines(b codeBlock, width int) []string {
 	}
 
 	room := max(1, width-2*len(codePad))
-	rows = append(rows, style.Hardwrap(c.md.Code(c.theme, b.lang, b.source), room)...)
 
-	return append(rows, "")
+	return append(rows, style.Hardwrap(c.md.Code(c.theme, b.lang, b.source), room)...)
 }
 
 // stretchRules draws each horizontal rule across the text's width.

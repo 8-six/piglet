@@ -9,7 +9,7 @@ import { binary, use, tmux, type, enter, screen, sleep, until, goCaches, stop } 
 
 after(stop);
 
-it('says how to get a model, and once why a message was not sent', async () => {
+it('says how to get a model, and keeps a message it cannot send in the editor', async () => {
   const session = `piglin-${process.pid}-${Date.now() % 100000}`;
   const dir = mkdtempSync(join(tmpdir(), 'piglin-first-'));
   for (const sub of ['agent', 'home', 'work', 'pighome', 'bin']) mkdirSync(join(dir, sub));
@@ -33,7 +33,9 @@ it('says how to get a model, and once why a message was not sent', async () => {
   type('hello');
   await sleep(200);
   enter();
-  await until('the reason', () => screen().includes('Use /login'), 20_000);
-  assert.equal(screen().split('Use /login').length, 2, screen());
+  await until('the reason', () => screen().includes('Not sent: no model yet. /login'), 20_000);
+  assert.match(screen(), /│ hello/);
+  await sleep(4000);
+  assert.match(screen(), /No model yet\. \/login[^]*│ hello/);
   assert.ok(!screen().includes('claude executable'), screen());
 });

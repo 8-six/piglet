@@ -522,6 +522,7 @@ describe('goal persistence', () => {
     launch('--continue');
     await until('the reopened goal', () => goal()?.text === 'Reopen task' && goal()?.status === 'paused' &&
       goal()?.stopReason === 'blocked' && goal()?.reason === 'needs the user', 60_000);
+    await until('the reopened editor', () => screen().includes('╰─ mode '), 60_000);
     await sleep(1000);
     assert.equal(posts(mock).length, postsBefore, 'reopening a paused goal started a run');
 

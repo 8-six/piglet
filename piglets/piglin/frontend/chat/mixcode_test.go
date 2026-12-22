@@ -52,11 +52,11 @@ func TestMixMarkdown_KeepsEveryCharacterOfWrappedCode(t *testing.T) {
 			var got strings.Builder
 
 			rows, code := c.mixMarkdown(width, "```sh\n"+source+"\n```")
-			start := slices.IndexFunc(rows, func(row string) bool { return strings.HasSuffix(ansi.Strip(row), "sh") }) + 1
-			end := start + slices.Index(rows[start:], "")
+			start := slices.Index(code, true) + 1 // the language row
+			end := start + slices.Index(append(code[start:], false), false)
 
-			for i, row := range rows[start:end] {
-				if !code[start+i] || ansi.StringWidth(row) > width-2*len(codePad) {
+			for _, row := range rows[start:end] {
+				if row == "" || ansi.StringWidth(row) > width-2*len(codePad) {
 					t.Errorf("width %d: row %q", width, row)
 				}
 
