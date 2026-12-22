@@ -237,6 +237,42 @@ func (m *Manager) Stop(id string) error {
 	return run.stop()
 }
 
+// Promote moves every foreground subagent of the main session to the background, oldest first, and returns their IDs.
+func (m *Manager) Promote() []string {
+	var moved []string
+
+	for _, snap := range m.Registry.Snapshots() {
+		run, ok := m.Registry.Get(snap.ID)
+		if ok && run.Depth == 1 && run.Promote() {
+			moved = append(moved, run.ID)
+		}
+	}
+
+	if len(moved) > 0 {
+		m.Registry.changed()
+	}
+
+	return moved
+}
+
+// newSession creates the child session with its file among the subagent transcripts. Without an agent directory the
+// file stays where the host puts sessions.
+func newSession(ctx sdk.Context, options sdk.CreateAgentSessionOptions) (*sdk.AgentSession, error) {
+	agentDir, err := sdk.AgentDir()
+	if err == nil && agentDir != "" {
+		dir := TranscriptDir(agentDir)
+
+		transcript, createErr := sdk.SessionManagerCreate(ctx, options.Cwd, &dir, nil)
+		if createErr != nil {
+			return nil, fmt.Errorf("create transcript: %w", createErr)
+		}
+
+		options.SessionManager = &transcript
+	}
+
+	return ctx.CreateAgentSession(options) //nolint:wrapcheck // the caller says what failed
+}
+
 func (m *Manager) startRun(
 	ctx sdk.Context, req Request, depth int, cfg settings.Settings, md mode.Mode, model any, modelName string,
 ) (*Run, error) {
@@ -290,24 +326,6 @@ func (m *Manager) startRun(
 	return run, nil
 }
 
-// newSession creates the child session with its file among the subagent transcripts. Without an agent directory the
-// file stays where the host puts sessions.
-func newSession(ctx sdk.Context, options sdk.CreateAgentSessionOptions) (*sdk.AgentSession, error) {
-	agentDir, err := sdk.AgentDir()
-	if err == nil && agentDir != "" {
-		dir := TranscriptDir(agentDir)
-
-		transcript, createErr := sdk.SessionManagerCreate(ctx, options.Cwd, &dir, nil)
-		if createErr != nil {
-			return nil, fmt.Errorf("create transcript: %w", createErr)
-		}
-
-		options.SessionManager = &transcript
-	}
-
-	return ctx.CreateAgentSession(options) //nolint:wrapcheck // the caller says what failed
-}
-
 func (m *Manager) failStart(run *Run, err error) (*Run, error) {
 	run.mu.Lock()
 	run.status, run.err, run.ended = Failed, err, time.Now()
@@ -327,6 +345,19 @@ func (m *Manager) subagentMode(name string) (mode.Mode, error) {
 	}
 
 	return md, nil
+}
+
+// extensionPath names pig-agents for a child session: its source path when the host knows it, else its fused member
+// name, which is how a Piglet Binary carries the extension.
+func extensionPath(ctx sdk.Context) string {
+	if info, ok := ctx.ExtensionSourceInfo(); ok {
+		p := info.Path
+		if strings.HasPrefix(p, "builtin:") || strings.ContainsAny(p, `/\`) {
+			return p
+		}
+	}
+
+	return "builtin:pig-durable"
 }
 
 // sessionOptions are the child session's options: the mode's model, thinking, tools and prompt, and no subagent tools
@@ -355,19 +386,6 @@ func (m *Manager) sessionOptions(
 	}
 
 	return options
-}
-
-// extensionPath names pig-agents for a child session: its source path when the host knows it, else its fused member
-// name, which is how a Piglet Binary carries the extension.
-func extensionPath(ctx sdk.Context) string {
-	if info, ok := ctx.ExtensionSourceInfo(); ok {
-		p := info.Path
-		if strings.HasPrefix(p, "builtin:") || strings.ContainsAny(p, `/\`) {
-			return p
-		}
-	}
-
-	return "builtin:pig-durable"
 }
 
 // bind writes the child's handoff, then starts the child's extensions, whose pig-agents instance reads it.
@@ -453,6 +471,20 @@ func (m *Manager) resume(ctx sdk.Context, req Request) (*Run, error) {
 	return run, nil
 }
 
+// Snapshot copies the run's state.
+func (r *Run) Snapshot() Snapshot {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	return Snapshot{
+		ID: r.ID, Mode: r.Mode, Description: r.Description, Model: r.Model, Thinking: r.Thinking, Status: r.status,
+		Started: r.started, Ended: r.ended, CurrentTool: r.currentTool, Turns: r.turns, MaxTurns: r.maxTurns,
+		Tokens: r.tokens, Output: r.output, Prompt: r.Prompt, Result: r.result, Err: r.err,
+		NotificationErr: r.notificationErr, Worktree: r.Worktree, Background: r.Background, SessionFile: r.sessionFile,
+		Woken: r.woken,
+	}
+}
+
 // execute runs one prompt of a run to completion.
 func (m *Manager) execute(run *Run, prompt string) {
 	m.slots <- struct{}{}
@@ -477,17 +509,31 @@ func (m *Manager) execute(run *Run, prompt string) {
 	m.finish(run, err)
 }
 
-func (r *Run) begin() (*sdk.AgentSession, bool) {
+func closeDone(done chan struct{}) {
+	select {
+	case <-done:
+	default:
+		close(done)
+	}
+}
+
+// Moved returns a channel closed when Promote moves the run to the background.
+func (r *Run) Moved() <-chan struct{} {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if r.stopRequest || r.session == nil { // stopped, or removed, while it waited for a slot
-		return nil, false
+	return r.moved
+}
+
+// RunContext is ctx's run context, or context.Background when ctx has none (outside a run Signal is nil, and a nil
+// context panics in exec.CommandContext).
+func RunContext(ctx sdk.Context) context.Context {
+	c := ctx.Signal()
+	if c != nil {
+		return c
 	}
 
-	r.status, r.started, r.prompting = Running, time.Now(), true
-
-	return r.session, true
+	return context.Background()
 }
 
 // finish records the outcome of the run's latest turn and reports it.
@@ -553,77 +599,6 @@ func (m *Manager) finish(run *Run, err error) {
 	m.Registry.prune(max(m.Settings().Subagents.KeepFinished, 1))
 }
 
-func closeDone(done chan struct{}) {
-	select {
-	case <-done:
-	default:
-		close(done)
-	}
-}
-
-// stop asks the run to stop and aborts its session; a finished run is left alone.
-func (r *Run) stop() error {
-	r.mu.Lock()
-
-	session, status := r.session, r.status
-	if !status.Finished() {
-		r.stopRequest = true
-	}
-
-	r.mu.Unlock()
-
-	if status.Finished() || session == nil {
-		return nil
-	}
-
-	return session.Abort()
-}
-
-// RunContext is ctx's run context, or context.Background when ctx has none (outside a run Signal is nil, and a nil
-// context panics in exec.CommandContext).
-func RunContext(ctx sdk.Context) context.Context {
-	c := ctx.Signal()
-	if c != nil {
-		return c
-	}
-
-	return context.Background()
-}
-
-// listener follows the child's events for the panel, the turn limit, and wake-ups after the run ended.
-func (m *Manager) listener(run *Run) sdk.AgentSessionEventListener {
-	return func(event map[string]any) {
-		kind := value.As[string](event["type"])
-
-		run.mu.Lock()
-		result := m.updateEvent(run, event, kind)
-
-		session := run.session
-		run.mu.Unlock()
-
-		if result.steer && session != nil {
-			// The run may have ended already.
-			_ = session.Steer("You have reached your turn limit. Stop now and reply with your report of what you did and found.")
-		}
-
-		if result.abort && session != nil {
-			go func() { _ = session.Abort() }()
-		}
-
-		if result.settled {
-			go m.finish(run, nil)
-		}
-
-		if result.changed || result.wokeUp {
-			m.Registry.changed()
-		}
-
-		if result.usage != nil {
-			go m.recordUsage(*result.usage)
-		}
-	}
-}
-
 // messageEnd counts a reply of the child on the run and returns its usage entry for the parent session, nil for none.
 func messageEnd(run *Run, event map[string]any) *sdk.UsageRecord {
 	run.tokens, run.output = usageOf(event, run.tokens, run.output)
@@ -673,6 +648,47 @@ func usedAnything(usage map[string]any) bool {
 	return total > 0
 }
 
+// listener follows the child's events for the panel, the turn limit, and wake-ups after the run ended.
+func (m *Manager) listener(run *Run) sdk.AgentSessionEventListener {
+	return func(event map[string]any) {
+		kind := value.As[string](event["type"])
+
+		run.mu.Lock()
+		result := m.updateEvent(run, event, kind)
+
+		session := run.session
+		run.mu.Unlock()
+
+		if result.steer && session != nil {
+			// The run may have ended already.
+			_ = session.Steer("You have reached your turn limit. Stop now and reply with your report of what you did and found.")
+		}
+
+		if result.abort && session != nil {
+			go func() { _ = session.Abort() }()
+		}
+
+		if result.settled {
+			go m.finish(run, nil)
+		}
+
+		if result.changed || result.wokeUp {
+			m.Registry.changed()
+		}
+
+		if result.usage != nil {
+			go m.recordUsage(*result.usage)
+		}
+	}
+}
+
+type eventResult struct {
+	changed, steer, abort, wokeUp, settled bool
+
+	// usage is the parent session's usage entry for a reply of the child; nil for none.
+	usage *sdk.UsageRecord
+}
+
 // recordUsage appends record to the parent session. A parent that is gone or refuses it loses the figure, which only
 // the totals show.
 func (m *Manager) recordUsage(record sdk.UsageRecord) {
@@ -682,13 +698,6 @@ func (m *Manager) recordUsage(record sdk.UsageRecord) {
 	}
 
 	_ = ctx.AppendUsage(record)
-}
-
-type eventResult struct {
-	changed, steer, abort, wokeUp, settled bool
-
-	// usage is the parent session's usage entry for a reply of the child; nil for none.
-	usage *sdk.UsageRecord
 }
 
 func (m *Manager) updateEvent(run *Run, event map[string]any, kind string) eventResult {
@@ -725,25 +734,6 @@ func (m *Manager) updateEvent(run *Run, event map[string]any, kind string) event
 	return result
 }
 
-func (m *Manager) turnEnd(run *Run) (steer, abort bool) {
-	run.turns++
-	if run.maxTurns <= 0 {
-		return false, false
-	}
-
-	grace := max(m.Settings().Subagents.GraceTurns, 0)
-
-	if run.turns >= run.maxTurns && !run.wrapUpSent {
-		run.wrapUpSent, steer = true, true
-	}
-
-	if run.turns >= run.maxTurns+grace {
-		run.stopRequest, abort = true, true
-	}
-
-	return steer, abort
-}
-
 // usageOf reads an assistant message_end event: the context size after the reply, and output plus what the reply wrote.
 func usageOf(event map[string]any, tokens, output int) (contextTokens, outputTokens int) {
 	message, ok := event["message"].(map[string]any)
@@ -776,6 +766,25 @@ func count(v any) int {
 	default:
 		return 0
 	}
+}
+
+func (m *Manager) turnEnd(run *Run) (steer, abort bool) {
+	run.turns++
+	if run.maxTurns <= 0 {
+		return false, false
+	}
+
+	grace := max(m.Settings().Subagents.GraceTurns, 0)
+
+	if run.turns >= run.maxTurns && !run.wrapUpSent {
+		run.wrapUpSent, steer = true, true
+	}
+
+	if run.turns >= run.maxTurns+grace {
+		run.stopRequest, abort = true, true
+	}
+
+	return steer, abort
 }
 
 // notify tells the parent session a background run finished, with its report.
@@ -817,15 +826,6 @@ func (m *Manager) notificationFailed(run *Run, err error) {
 	run.undelivered = true
 	run.mu.Unlock()
 	m.Registry.changed()
-}
-
-// discardWorktree removes the run's worktree, if it has one.
-func (m *Manager) discardWorktree(run *Run) error {
-	if run.Worktree != nil {
-		return worktree.Remove(context.Background(), run.Worktree, true)
-	}
-
-	return nil
 }
 
 // resolveModel finds a model object for spec ("provider/id" or a bare id).
@@ -1396,40 +1396,6 @@ type Snapshot struct {
 	Woken bool
 }
 
-// Snapshot copies the run's state.
-func (r *Run) Snapshot() Snapshot {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	return Snapshot{
-		ID: r.ID, Mode: r.Mode, Description: r.Description, Model: r.Model, Thinking: r.Thinking, Status: r.status,
-		Started: r.started, Ended: r.ended, CurrentTool: r.currentTool, Turns: r.turns, MaxTurns: r.maxTurns,
-		Tokens: r.tokens, Output: r.output, Prompt: r.Prompt, Result: r.result, Err: r.err,
-		NotificationErr: r.notificationErr, Worktree: r.Worktree, Background: r.Background, SessionFile: r.sessionFile,
-		Woken: r.woken,
-	}
-}
-
-// Elapsed is the run time so far, or in total once finished.
-func (s Snapshot) Elapsed(now time.Time) time.Duration {
-	switch {
-	case s.Started.IsZero():
-		return 0
-	case !s.Ended.IsZero():
-		return s.Ended.Sub(s.Started)
-	default:
-		return now.Sub(s.Started)
-	}
-}
-
-// Moved returns a channel closed when Promote moves the run to the background.
-func (r *Run) Moved() <-chan struct{} {
-	r.mu.Lock()
-	defer r.mu.Unlock()
-
-	return r.moved
-}
-
 // Promote moves a running foreground run to the background: the tool call waiting on it returns, and the report
 // arrives as a message when the run finishes. It reports whether the run was moved.
 func (r *Run) Promote() bool {
@@ -1448,22 +1414,16 @@ func (r *Run) Promote() bool {
 	return true
 }
 
-// Promote moves every foreground subagent of the main session to the background, oldest first, and returns their IDs.
-func (m *Manager) Promote() []string {
-	var moved []string
-
-	for _, snap := range m.Registry.Snapshots() {
-		run, ok := m.Registry.Get(snap.ID)
-		if ok && run.Depth == 1 && run.Promote() {
-			moved = append(moved, run.ID)
-		}
+// Elapsed is the run time so far, or in total once finished.
+func (s Snapshot) Elapsed(now time.Time) time.Duration {
+	switch {
+	case s.Started.IsZero():
+		return 0
+	case !s.Ended.IsZero():
+		return s.Ended.Sub(s.Started)
+	default:
+		return now.Sub(s.Started)
 	}
-
-	if len(moved) > 0 {
-		m.Registry.changed()
-	}
-
-	return moved
 }
 
 // Wait returns a channel closed when the current prompt of the run finishes.
@@ -1484,6 +1444,46 @@ func (r *Run) Fetch() Snapshot {
 	}
 
 	return snapshot
+}
+
+// discardWorktree removes the run's worktree, if it has one.
+func (m *Manager) discardWorktree(run *Run) error {
+	if run.Worktree != nil {
+		return worktree.Remove(context.Background(), run.Worktree, true)
+	}
+
+	return nil
+}
+
+func (r *Run) begin() (*sdk.AgentSession, bool) {
+	r.mu.Lock()
+	defer r.mu.Unlock()
+
+	if r.stopRequest || r.session == nil { // stopped, or removed, while it waited for a slot
+		return nil, false
+	}
+
+	r.status, r.started, r.prompting = Running, time.Now(), true
+
+	return r.session, true
+}
+
+// stop asks the run to stop and aborts its session; a finished run is left alone.
+func (r *Run) stop() error {
+	r.mu.Lock()
+
+	session, status := r.session, r.status
+	if !status.Finished() {
+		r.stopRequest = true
+	}
+
+	r.mu.Unlock()
+
+	if status.Finished() || session == nil {
+		return nil
+	}
+
+	return session.Abort()
 }
 
 func (r *Run) needsDelivery() bool {

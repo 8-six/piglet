@@ -170,23 +170,13 @@ func moreRestrictive(d, worst Decision) bool {
 	return worst.Rule == nil && d.Rule != nil
 }
 
-func (p Policy) decide(tool string, input map[string]any, subject string, kind Kind) Decision {
-	d := Decision{Action: Allow, Subject: subject}
+// Then returns a policy with other's rules after p's, so they take precedence.
+func (p Policy) Then(other Policy) Policy {
+	rules := make([]Rule, 0, len(p.Rules)+len(other.Rules))
+	rules = append(rules, p.Rules...)
+	rules = append(rules, other.Rules...)
 
-	for i := range p.Rules {
-		r := &p.Rules[i]
-		if !matchesTool(r.Tool, tool, input) {
-			continue
-		}
-
-		if r.Pattern != "" && (kind == KindNone || !matchSubject(r.Pattern, subject, kind)) {
-			continue
-		}
-
-		d.Action, d.Rule = r.Action, r
-	}
-
-	return d
+	return Policy{Rules: rules}
 }
 
 const agentToolName = "agent"
@@ -428,18 +418,28 @@ type Policy struct {
 	Parents []Policy `json:"parents,omitempty"`
 }
 
-// Then returns a policy with other's rules after p's, so they take precedence.
-func (p Policy) Then(other Policy) Policy {
-	rules := make([]Rule, 0, len(p.Rules)+len(other.Rules))
-	rules = append(rules, p.Rules...)
-	rules = append(rules, other.Rules...)
-
-	return Policy{Rules: rules}
-}
-
 // Intersect restricts a policy by another policy, without allowing later rules to override either.
 func (p Policy) Intersect(other Policy) Policy {
 	return Policy{Parents: []Policy{p, other}}
+}
+
+func (p Policy) decide(tool string, input map[string]any, subject string, kind Kind) Decision {
+	d := Decision{Action: Allow, Subject: subject}
+
+	for i := range p.Rules {
+		r := &p.Rules[i]
+		if !matchesTool(r.Tool, tool, input) {
+			continue
+		}
+
+		if r.Pattern != "" && (kind == KindNone || !matchSubject(r.Pattern, subject, kind)) {
+			continue
+		}
+
+		d.Action, d.Rule = r.Action, r
+	}
+
+	return d
 }
 
 // FromNode reads the `permission` mapping of a mode file, keeping its order:

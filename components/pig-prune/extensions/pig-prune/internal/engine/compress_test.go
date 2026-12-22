@@ -1,4 +1,3 @@
-//nolint:goconst // test fixtures repeat literal message keys and tool names
 package engine
 
 import (
@@ -77,7 +76,7 @@ func TestCompressWarmFormulaApplies(t *testing.T) {
 	}
 }
 
-//nolint:gocognit,cyclop,funlen // covers queueing, restore, freeing and applying
+//nolint:gocognit,cyclop // covers queueing, restore, freeing and applying
 func TestCompressWarmFormulaFailureQueuesAndAppliesFree(t *testing.T) {
 	cfg := testSettings()
 	messages := []any{

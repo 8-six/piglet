@@ -1,4 +1,3 @@
-//nolint:goconst // test fixtures repeat literal keys, model names and tool names
 package engine
 
 import (
@@ -175,7 +174,7 @@ func TestSourceReloadAndAutoRefresh(t *testing.T) {
 	}
 }
 
-//nolint:cyclop,funlen // checks each key type and each validation failure
+//nolint:cyclop // checks each key type and each validation failure
 func TestSetWritesAndValidates(t *testing.T) {
 	file := filepath.Join(t.TempDir(), "prune.json")
 	writeTestFile(t, file, `{"gate":{"margin":3},"unknownKey":true}`)
@@ -315,7 +314,7 @@ func schemaKeys(props map[string]any, prefix string) map[string]bool {
 	return out
 }
 
-//nolint:cyclop,funlen // validates both files, their merged load and invalid fixtures
+//nolint:cyclop // validates both files, their merged load and invalid fixtures
 func TestSettingsFilesValidateAgainstSchema(t *testing.T) {
 	data, err := os.ReadFile(filepath.Join("..", "..", "prune.schema.json"))
 	if err != nil {
@@ -396,7 +395,7 @@ func TestSettingsFilesValidateAgainstSchema(t *testing.T) {
 
 // and bounds
 //
-//nolint:cyclop,gocognit,funlen // small JSON Schema subset: type, properties, additionalProperties, items, required
+//nolint:cyclop,gocognit // small JSON Schema subset: type, properties, additionalProperties, items, required
 func validateAgainstSchema(schema map[string]any, value any, path string) []string {
 	typ, _ := schema["type"].(string)
 

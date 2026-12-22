@@ -66,23 +66,6 @@ func (b *Bridge) SetAccountDir(piSessionID, dir string) {
 	b.accountDirs[piSessionID] = dir
 }
 
-// accountDir is the pi session's Claude config directory, or "" for the process's own.
-func (b *Bridge) accountDir(piSessionID string) string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-
-	return b.accountDirs[piSessionID]
-}
-
-// accountEnv adds the session's CLAUDE_CONFIG_DIR to a child's environment.
-func (b *Bridge) accountEnv(piSessionID string, env []string) []string {
-	if dir := b.accountDir(piSessionID); dir != "" {
-		return append(env, "CLAUDE_CONFIG_DIR="+dir)
-	}
-
-	return env
-}
-
 // SetPlan replaces the plan the usage events name, for a session on another account.
 func (b *Bridge) SetPlan(plan string) {
 	b.mu.Lock()
@@ -94,20 +77,46 @@ func (b *Bridge) SetPlan(plan string) {
 // Plan is the plan as configured or detected, "" while unknown.
 func (b *Bridge) Plan() string { return b.currentPlan() }
 
-// currentPlan is the plan the usage events name.
-func (b *Bridge) currentPlan() string {
-	b.mu.Lock()
-	defer b.mu.Unlock()
-
-	return b.plan
-}
-
 // SwitchAccount moves a pi session to another Claude config directory at once: the session's live Claude Code is
 // closed, and the next turn starts Claude Code on the new directory, where the missing transcript makes the sync import
 // the session's history. "" is the process's own directory.
 func (b *Bridge) SwitchAccount(piSessionID, dir string) {
 	b.SetAccountDir(piSessionID, dir)
 	b.closeSessionQueries(piSessionID)
+}
+
+// OnSessionStart remembers the session's cwd.
+func (b *Bridge) OnSessionStart(host Host, reason, previousSessionFile string) {
+	defer b.recoverHandler("session_start")
+
+	id := b.hostSessionID(host, "session_start")
+	b.rememberSessionCwd(id, host.Cwd())
+	b.mu.Lock()
+	n := len(b.sessions)
+	b.mu.Unlock()
+	b.debugf("session_start:%s: retaining %d shared session(s)", reason, n)
+
+	if reason == "fork" && previousSessionFile != "" && id != "" {
+		err := b.inheritSessionState(previousSessionFile, id)
+		if err != nil {
+			b.debugf("session_start:fork: %v", err)
+		}
+	}
+}
+
+// OnSessionBeforeCompact marks the session whose compaction summary runs next.
+func (b *Bridge) OnSessionBeforeCompact(host Host) {
+	defer b.recoverHandler("session_before_compact")
+
+	b.rememberSummarySession(b.hostSessionID(host, "session_before_compact"))
+}
+
+// OnSessionCompactFailed ends the summary operation of a compaction that failed or was aborted: session_compact never
+// follows, and the pending summary would hand this session's cwd to a later summary from another session (D7).
+func (b *Bridge) OnSessionCompactFailed(host Host) {
+	defer b.recoverHandler("session_compact_failed")
+
+	b.forgetSummarySession(b.hostSessionID(host, "session_compact_failed"))
 }
 
 // Goroutines of one query (port of index.ts consumeQuery and the lifecycle around it):
@@ -152,283 +161,107 @@ const (
 	steerLogRunes      = 60
 )
 
-// consumeQuery reads client's frames until the query ends and maps them to pi events on q.currentPiStream.
-func (b *Bridge) consumeQuery(
-	ctx context.Context, host Host, q *QueryContext, client ccproto.Client,
-) (res consumeResult) {
+// OnSessionBeforeTree marks the session whose branch summary runs next.
+func (b *Bridge) OnSessionBeforeTree(host Host) {
+	defer b.recoverHandler("session_before_tree")
+
+	b.rememberSummarySession(b.hostSessionID(host, "session_before_tree"))
+}
+
+// OnBeforeAgentStart records the rendered prompt and stashes the options it was rendered from.
+func (b *Bridge) OnBeforeAgentStart(_ Host, systemPrompt string, options map[string]any) {
+	defer b.recoverHandler("before_agent_start")
+
+	parsed := parsePromptOptions(options)
+
+	b.mu.Lock()
+	b.lastPromptOptions = parsed
+	b.mu.Unlock()
+	b.recordSystemPrompt("before_agent_start", systemPrompt, parsed)
+}
+
+// OnAgentStart records the fully widened prompt: MCP tool descriptions merge into it only after their servers connect,
+// which is after before_agent_start. A subagent embeds that widened prompt verbatim, so it must be a capture key too.
+func (b *Bridge) OnAgentStart(host Host) {
+	defer b.recoverHandler("agent_start")
+
+	b.recordHostPrompt(host, "agent_start")
+}
+
+// OnTurnStart re-keys the prompt at each turn: it fires after the turn's prompt is final, so a mid-run re-render keeps
+// exact-match alive.
+func (b *Bridge) OnTurnStart(host Host) {
+	defer b.recoverHandler("turn_start")
+
+	b.recordHostPrompt(host, "turn_start")
+}
+
+// OnSessionCompact and OnSessionTree: pi mutated its messages out from under the bridge.
+func (b *Bridge) OnSessionCompact(host Host, tag string) {
+	defer b.recoverHandler("session_compact")
+
+	b.historyRewrittenBy(host, tag)
+}
+
+// OnSessionTree marks the session's Claude Code history for a rebuild: /tree rewrote PiG's branch.
+func (b *Bridge) OnSessionTree(host Host) {
+	defer b.recoverHandler("session_tree")
+
+	b.historyRewrittenBy(host, "session_tree")
+}
+
+// OnSessionShutdown ends a pi session: its cwd and sync lock go, its parked queries are closed with their progress kept
+// for a later resume (a tool that returns terminate: true ends pi's run with Claude Code still parked on its result,
+// issue #210), and then every Claude Code child this process started is killed (D10), even when the host fails.
+func (b *Bridge) OnSessionShutdown(host Host) {
+	defer b.recoverHandler("session_shutdown")
+	defer b.killLiveQueries()
+
+	id := b.hostSessionID(host, "session_shutdown")
+	b.forgetSessionCwd(id)
+	b.mu.Lock()
+	delete(b.syncLocks, id)
+	b.mu.Unlock()
+	b.closeSessionQueries(id)
+	b.reportLeaks("session_shutdown")
+}
+
+// IsolatedStream serves a one-off query (pi's compaction, branch-summary and AskClaude calls) on its own
+// persistSession:false Claude Code process, with no session sync, no MCP server and no touch of the bridge's session
+// state.
+func (b *Bridge) IsolatedStream(
+	ctx context.Context, host Host, model, piContext, options map[string]any, tag string, tools, allowedTools []string,
+) (*sdk.ModelEventStream, error) {
+	stream := sdk.CreateAssistantMessageEventStream()
+
+	b.queries.Go(func() {
+		stream.Push(b.runIsolatedSummary(ctx, host, model, piContext, options, tag, tools, allowedTools))
+	})
+
+	return stream, nil
+}
+
+// SetFastMode turns Claude Code's fast mode on or off from the next turn on; each turn spawns a fresh Claude Code, so a
+// live query keeps the mode it started with.
+func (b *Bridge) SetFastMode(on bool) {
+	b.fastMode.Store(on)
+}
+
+// FastMode reports whether the next turn asks Claude Code for fast mode.
+func (b *Bridge) FastMode() bool { return b.fastMode.Load() }
+
+// StreamSimple is the provider entry point.
+func (b *Bridge) StreamSimple(
+	ctx context.Context, host Host, model, piContext, options map[string]any,
+) (stream *sdk.ModelEventStream, err error) {
 	defer func() {
 		if r := recover(); r != nil {
-			b.debugf("consumeQuery: recovered from panic: %v\n%s", r, debug.Stack())
-			res.Failure = fmt.Errorf("%w: %v", errInternal, r)
+			b.debugf("provider: recovered from panic: %v\n%s", r, debug.Stack())
+			stream, err = errorStream(model, fmt.Sprintf("claude bridge internal error: %v", r)), nil
 		}
-
-		q.mu.Lock()
-		res.Abandoned = q.abandoned
-		q.mu.Unlock()
 	}()
 
-	recordPath := os.Getenv("CLAUDE_BRIDGE_RECORD_STREAM")
-	frames := client.Frames()
-
-	for {
-		raw, more := b.nextFrame(ctx, client, frames, &res)
-		if !more {
-			break
-		}
-		// CLAUDE_BRIDGE_RECORD_STREAM=<path> appends every frame, one per line, so replay fixtures can be captured from
-		// real Claude Code output.
-		if recordPath != "" {
-			b.recordFrame(recordPath, raw)
-		}
-
-		if b.consumeRaw(ctx, host, q, raw, &res) {
-			break
-		}
-	}
-
-	b.debugf(
-		"consumeQuery: frame loop exited, aborted=%t, capturedSessionId=%s", ctx.Err() != nil, short(res.CapturedSessionID),
-	)
-
-	return res
-}
-
-// nextFrame waits for the next frame.
-func (b *Bridge) nextFrame(
-	ctx context.Context, client ccproto.Client, frames <-chan json.RawMessage, res *consumeResult,
-) (raw json.RawMessage, more bool) {
-	select {
-	case <-ctx.Done():
-		return nil, false
-	case r, open := <-frames:
-		if !open {
-			err := b.awaitExit(ctx, client)
-			if err != nil {
-				res.Failure = err
-			}
-
-			return nil, false
-		}
-
-		return r, true
-	}
-}
-
-// consumeRaw decodes one frame and runs it through the stages of the loop; it reports whether the query is over.
-func (b *Bridge) consumeRaw(
-	ctx context.Context, host Host, q *QueryContext, raw json.RawMessage, res *consumeResult,
-) (stop bool) {
-	if ctx.Err() != nil {
-		return true
-	}
-
-	var frame map[string]any
-
-	err := json.Unmarshal(raw, &frame)
-	if err != nil {
-		b.debugf("consumeQuery: skipping malformed frame: %v", err)
-
-		return false
-	}
-
-	if ctx.Err() != nil || q.isAbandoned() {
-		return true
-	}
-
-	b.tapRecording(q, frame)
-	b.reportHeldRateLimit(q)
-
-	if ctx.Err() != nil || q.isAbandoned() {
-		return true
-	}
-
-	return b.consumeFrame(ctx, host, q, frame, res)
-}
-
-func (b *Bridge) recordFrame(path string, raw json.RawMessage) {
-	err := appendLog(path, append(append([]byte{}, raw...), '\n'))
-	if err != nil {
-		b.debugf("consumeQuery: cannot record frame: %v", err)
-	}
-}
-
-// awaitExit waits for the process to exit once its frames ended.
-func (b *Bridge) awaitExit(ctx context.Context, client ccproto.Client) error {
-	select {
-	case <-client.Done():
-	case <-ctx.Done():
-	}
-	// An abort wins over the exit it may have caused, as wasAborted does in the TypeScript, whichever of the two the
-	// select saw first.
-	if ctx.Err() != nil {
-		//nolint:nilerr // a cancelled context ends the call quietly, as the reference does
-		return nil
-	}
-
-	err := client.Wait()
-	if err == nil {
-		return nil
-	}
-
-	if tail := strings.TrimSpace(client.StderrTail()); tail != "" && !strings.Contains(err.Error(), tail) {
-		err = fmt.Errorf("%w\nstderr: %s", err, tail)
-	}
-
-	return &exitError{err: err}
-}
-
-// consumeFrame handles one frame and reports whether the query is over.
-func (b *Bridge) consumeFrame(
-	ctx context.Context, host Host, q *QueryContext, frame map[string]any, res *consumeResult,
-) (stop bool) {
-	typ := str(frame[keyType])
-
-	// Lifecycle frames come before the currentPiStream gate: everything below it is content, which has nowhere to go
-	// once a turn ended on a tool call.
-	switch typ {
-	case kindResult:
-		if b.consumeResultFailure(q, frame, res) {
-			return true
-		}
-	case "rate_limit_event":
-		b.consumeRateLimitEvent(ctx, host, q, frame)
-
-		return false
-	case "system":
-		if frame["subtype"] == "init" {
-			b.refreshTurnUsage(ctx, host, q)
-		}
-	default:
-		// Content frames pass the gate below.
-	}
-
-	q.mu.Lock()
-	open := q.currentPiStream != nil && q.turnOutput != nil
-	q.mu.Unlock()
-
-	if open {
-		b.consumeContent(q, typ, frame, res)
-	}
-
-	return false
-}
-
-// consumeResultFailure handles a result frame before the gate and reports whether it failed the query.
-func (b *Bridge) consumeResultFailure(q *QueryContext, frame map[string]any, res *consumeResult) (failed bool) {
-	// The failure a result carries is the only record the turn failed at all; it is handled before the gate so a
-	// failure at a tool boundary is not lost.
-	q.mu.Lock()
-	model := q.model
-	q.mu.Unlock()
-	b.logServedContextWindow(kindResult, frame, model)
-	failure, failed := resultErrorText(frame)
-
-	q.mu.Lock()
-	ps, steers := q.promptStream, len(q.pendingSteerUUIDs)
-	q.mu.Unlock()
-	// A result ends a turn, not necessarily the query: steers not yet replayed can still start a later turn.
-	if (failed || steers == 0) && ps != nil {
-		ps.End()
-	}
-
-	if !failed {
-		return false
-	}
-
-	q.mu.Lock()
-	// Consume the rejection with the failure it caused, so a later unrelated failure on this query does not inherit the
-	// label.
-	if q.rateLimitRejection != nil {
-		failure = describeRateLimitFailure(*q.rateLimitRejection, failure)
-		q.rateLimitRejection = nil
-	}
-	// Only while the turn's stream is open: once ended, turnOutput is the message pi already recorded.
-	if q.turnOutput != nil && q.currentPiStream != nil {
-		q.turnOutput["stopReason"] = kindError
-		q.turnOutput["errorMessage"] = failure
-	}
-	q.mu.Unlock()
-	b.debugf("consumeQuery: error result, subtype=%v, error=%s", frame["subtype"], failure)
-	// The failure ends the query; Claude Code would still run a queued steer whose stop reason would overwrite this
-	// one.
-	res.Failure = &resultError{text: failure}
-
-	return true
-}
-
-// refreshTurnUsage asks the turn's Claude Code for the plan's usage as the turn starts, while its stdin is open; the
-// reply arrives as the model streams. Claude Code's rate_limit_event carries a utilization only near a threshold, so
-// this is what keeps the quota current after every turn.
-func (b *Bridge) refreshTurnUsage(ctx context.Context, host Host, q *QueryContext) {
-	q.mu.Lock()
-	client := q.activeQuery
-	q.mu.Unlock()
-
-	if client != nil {
-		b.refreshUsage(ctx, host, client, nil)
-	}
-}
-
-// consumeRateLimitEvent reports a rate_limit_event frame.
-func (b *Bridge) consumeRateLimitEvent(ctx context.Context, host Host, q *QueryContext, frame map[string]any) {
-	info := obj(frame["rate_limit_info"])
-	b.debugf("consumeQuery: rate_limit_event %s", truncateRunes(jsonForLog(info), rateLimitLogRunes))
-
-	if info != nil {
-		b.handleRateLimitEvent(ctx, host, q, parseRateLimitInfo(info))
-	} else {
-		b.reportHeldRateLimit(q)
-	}
-}
-
-// consumeContent maps a content frame to pi events; the pi stream is open.
-func (b *Bridge) consumeContent(q *QueryContext, typ string, frame map[string]any, res *consumeResult) {
-	switch typ {
-	case kindStreamEvent:
-		b.processStreamEvent(q, frame)
-	case kindAssistant:
-		// A completed echo can trail tool-result delivery.
-		q.mu.Lock()
-		step := q.assistantSteps[str(obj(frame[keyMessage])["id"])]
-		emitted := step != nil && step.emitted != nil
-		q.mu.Unlock()
-
-		if !emitted {
-			b.processAssistantMessage(q, frame)
-		}
-	case kindResult:
-		b.pushResultText(q, frame)
-	case "system":
-		if id := str(frame["session_id"]); frame["subtype"] == "init" && id != "" {
-			res.CapturedSessionID = id
-		}
-	case kindUser:
-		// Prompt and tool-result echoes carry no content events; replay acknowledgements were handled above the gate.
-	default:
-		b.debugf("consumeQuery: unhandled SDK message type %v", frame[keyType])
-	}
-}
-
-// pushResultText is the success path: it pushes the result text when no stream event delivered it.
-func (b *Bridge) pushResultText(q *QueryContext, frame map[string]any) {
-	q.mu.Lock()
-	defer q.mu.Unlock() // a panic below must not leave q.mu held for failQuery
-
-	if b.resultFallbackHook != nil {
-		b.resultFallbackHook()
-	}
-
-	if q.currentPiStream == nil || q.turnOutput == nil || q.turnSawStreamEvent || frame["subtype"] != subtypeOK {
-		return
-	}
-
-	q.ensureTurnStartedLocked()
-
-	text := str(frame[kindResult])
-	idx := q.addBlockLocked(map[string]any{keyType: kindText, kindText: text})
-	q.emitLocked("text_start", idx, nil)
-	q.emitLocked("text_delta", idx, map[string]any{keyDelta: text})
-	q.emitLocked("text_end", idx, map[string]any{keyContent: text})
+	return b.streamSimple(ctx, host, model, piContext, options), nil
 }
 
 // jsonForLog renders v as JSON for a log line; an unencodable value logs its encoding error.
@@ -457,14 +290,12 @@ const (
 	uuidVariantRFC4122 = 0x80
 )
 
-// debugf appends a timestamped line to the debug log when Deps.Debug is set.
-func (b *Bridge) debugf(format string, args ...any) {
-	if !b.deps.Debug {
-		return
-	}
+// accountDir is the pi session's Claude config directory, or "" for the process's own.
+func (b *Bridge) accountDir(piSessionID string) string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 
-	line := fmt.Sprintf("[%s] %s\n", b.deps.Now().UTC().Format("2006-01-02T15:04:05.000Z"), fmt.Sprintf(format, args...))
-	_ = appendLog(config.DebugLogPath(b.deps.AgentDir), []byte(line)) // the debug log is best effort
+	return b.accountDirs[piSessionID]
 }
 
 // appendLog appends data to the log at path, creating its directory and the file private to the user.
@@ -487,45 +318,21 @@ func appendLog(path string, data []byte) error {
 	return errors.Join(writeErr, closeErr)
 }
 
-// cliDebugOptions returns the file the Claude CLI should write its own debug log to and the handler that forwards its
-// stderr lines into the bridge log, or "" and nil when debugging is off (the SDK adds no automatic debug file).
-func (b *Bridge) cliDebugOptions(tag string) (debugFile string, onStderr func(chunk string)) {
-	if !b.deps.Debug {
-		return "", nil
+// accountEnv adds the session's CLAUDE_CONFIG_DIR to a child's environment.
+func (b *Bridge) accountEnv(piSessionID string, env []string) []string {
+	if dir := b.accountDir(piSessionID); dir != "" {
+		return append(env, "CLAUDE_CONFIG_DIR="+dir)
 	}
 
-	seq := b.nextCLIDebugSeq.Add(1)
-	ts := strings.NewReplacer(":", "-", ".", "-").Replace(b.deps.Now().UTC().Format("2006-01-02T15:04:05.000Z"))
-	dir := config.CLIDebugLogDir(b.deps.AgentDir)
-	_ = os.MkdirAll(dir, logDirMode) // the write below reports the failure
-	debugFile = filepath.Join(dir, ts+"-"+tag+"-"+strconv.FormatInt(seq, 10)+".log")
-	b.debugf("cli-debug: %s #%d → %s", tag, seq, debugFile)
-
-	return debugFile, func(chunk string) {
-		defer b.recoverHandler("cli-stderr")
-
-		for line := range strings.SplitSeq(strings.ReplaceAll(chunk, "\r\n", "\n"), "\n") {
-			if line != "" {
-				b.debugf("[cli-stderr %s#%d] %s", tag, seq, line)
-			}
-		}
-	}
+	return env
 }
 
-// diagDump writes an unconditional diagnostic entry for "should never happen" paths.
-func (b *Bridge) diagDump(label string, data map[string]any) {
-	entry := map[string]any{"ts": b.deps.Now().UTC().Format(time.RFC3339Nano), "label": label}
-	maps.Copy(entry, data)
+// currentPlan is the plan the usage events name.
+func (b *Bridge) currentPlan() string {
+	b.mu.Lock()
+	defer b.mu.Unlock()
 
-	line, err := json.Marshal(entry)
-	if err != nil {
-		return
-	}
-
-	path := config.DiagLogPath(b.deps.AgentDir)
-	_ = appendLog(path, append(line, '\n')) // the debug log is best effort
-
-	b.debugf("DIAG: %s (see %s)", label, path)
+	return b.plan
 }
 
 // Modes of the debug and diagnostic logs: they hold prompts and paths, so only the user reads them.
@@ -582,23 +389,45 @@ type freshRun struct {
 	}
 }
 
-// freshQuery starts a Claude Code process for this call and streams its turn.
-func (b *Bridge) freshQuery(ctx context.Context, call *streamCall, unparkedToolResult,
-	rewrittenUnderQuery bool,
-) *sdk.ModelEventStream {
-	r := &freshRun{
-		streamCall: call, b: b, unparkedToolResult: unparkedToolResult, rewrittenUnderQuery: rewrittenUnderQuery,
+// consumeQuery reads client's frames until the query ends and maps them to pi events on q.currentPiStream.
+func (b *Bridge) consumeQuery(
+	ctx context.Context, host Host, q *QueryContext, client ccproto.Client,
+) (res consumeResult) {
+	defer func() {
+		if r := recover(); r != nil {
+			b.debugf("consumeQuery: recovered from panic: %v\n%s", r, debug.Stack())
+			res.Failure = fmt.Errorf("%w: %v", errInternal, r)
+		}
+
+		q.mu.Lock()
+		res.Abandoned = q.abandoned
+		q.mu.Unlock()
+	}()
+
+	recordPath := os.Getenv("CLAUDE_BRIDGE_RECORD_STREAM")
+	frames := client.Frames()
+
+	for {
+		raw, more := b.nextFrame(ctx, client, frames, &res)
+		if !more {
+			break
+		}
+		// CLAUDE_BRIDGE_RECORD_STREAM=<path> appends every frame, one per line, so replay fixtures can be captured from
+		// real Claude Code output.
+		if recordPath != "" {
+			b.recordFrame(recordPath, raw)
+		}
+
+		if b.consumeRaw(ctx, host, q, raw, &res) {
+			break
+		}
 	}
 
-	if failed := r.prepare(ctx); failed != nil {
-		return failed
-	}
+	b.debugf(
+		"consumeQuery: frame loop exited, aborted=%t, capturedSessionId=%s", ctx.Err() != nil, short(res.CapturedSessionID),
+	)
 
-	if failed := r.syncSession(); failed != nil {
-		return failed
-	}
-
-	return r.launch(ctx)
+	return res
 }
 
 // prepare resolves what the process needs before anything is claimed or reset: the tools, the system prompt append, the
@@ -1495,6 +1324,314 @@ func parseSelectedTools(value any) (tools []string, named bool) {
 	}
 }
 
+// nextFrame waits for the next frame.
+func (b *Bridge) nextFrame(
+	ctx context.Context, client ccproto.Client, frames <-chan json.RawMessage, res *consumeResult,
+) (raw json.RawMessage, more bool) {
+	select {
+	case <-ctx.Done():
+		return nil, false
+	case r, open := <-frames:
+		if !open {
+			err := b.awaitExit(ctx, client)
+			if err != nil {
+				res.Failure = err
+			}
+
+			return nil, false
+		}
+
+		return r, true
+	}
+}
+
+// consumeRaw decodes one frame and runs it through the stages of the loop; it reports whether the query is over.
+func (b *Bridge) consumeRaw(
+	ctx context.Context, host Host, q *QueryContext, raw json.RawMessage, res *consumeResult,
+) (stop bool) {
+	if ctx.Err() != nil {
+		return true
+	}
+
+	var frame map[string]any
+
+	err := json.Unmarshal(raw, &frame)
+	if err != nil {
+		b.debugf("consumeQuery: skipping malformed frame: %v", err)
+
+		return false
+	}
+
+	if ctx.Err() != nil || q.isAbandoned() {
+		return true
+	}
+
+	b.tapRecording(q, frame)
+	b.reportHeldRateLimit(q)
+
+	if ctx.Err() != nil || q.isAbandoned() {
+		return true
+	}
+
+	return b.consumeFrame(ctx, host, q, frame, res)
+}
+
+func (b *Bridge) recordFrame(path string, raw json.RawMessage) {
+	err := appendLog(path, append(append([]byte{}, raw...), '\n'))
+	if err != nil {
+		b.debugf("consumeQuery: cannot record frame: %v", err)
+	}
+}
+
+// awaitExit waits for the process to exit once its frames ended.
+func (b *Bridge) awaitExit(ctx context.Context, client ccproto.Client) error {
+	select {
+	case <-client.Done():
+	case <-ctx.Done():
+	}
+	// An abort wins over the exit it may have caused, as wasAborted does in the TypeScript, whichever of the two the
+	// select saw first.
+	if ctx.Err() != nil {
+		//nolint:nilerr // a cancelled context ends the call quietly, as the reference does
+		return nil
+	}
+
+	err := client.Wait()
+	if err == nil {
+		return nil
+	}
+
+	if tail := strings.TrimSpace(client.StderrTail()); tail != "" && !strings.Contains(err.Error(), tail) {
+		err = fmt.Errorf("%w\nstderr: %s", err, tail)
+	}
+
+	return &exitError{err: err}
+}
+
+// consumeFrame handles one frame and reports whether the query is over.
+func (b *Bridge) consumeFrame(
+	ctx context.Context, host Host, q *QueryContext, frame map[string]any, res *consumeResult,
+) (stop bool) {
+	typ := str(frame[keyType])
+
+	// Lifecycle frames come before the currentPiStream gate: everything below it is content, which has nowhere to go
+	// once a turn ended on a tool call.
+	switch typ {
+	case kindResult:
+		if b.consumeResultFailure(q, frame, res) {
+			return true
+		}
+	case "rate_limit_event":
+		b.consumeRateLimitEvent(ctx, host, q, frame)
+
+		return false
+	case "system":
+		if frame["subtype"] == "init" {
+			b.refreshTurnUsage(ctx, host, q)
+		}
+	default:
+		// Content frames pass the gate below.
+	}
+
+	q.mu.Lock()
+	open := q.currentPiStream != nil && q.turnOutput != nil
+	q.mu.Unlock()
+
+	if open {
+		b.consumeContent(q, typ, frame, res)
+	}
+
+	return false
+}
+
+// consumeResultFailure handles a result frame before the gate and reports whether it failed the query.
+func (b *Bridge) consumeResultFailure(q *QueryContext, frame map[string]any, res *consumeResult) (failed bool) {
+	// The failure a result carries is the only record the turn failed at all; it is handled before the gate so a
+	// failure at a tool boundary is not lost.
+	q.mu.Lock()
+	model := q.model
+	q.mu.Unlock()
+	b.logServedContextWindow(kindResult, frame, model)
+	failure, failed := resultErrorText(frame)
+
+	q.mu.Lock()
+	ps, steers := q.promptStream, len(q.pendingSteerUUIDs)
+	q.mu.Unlock()
+	// A result ends a turn, not necessarily the query: steers not yet replayed can still start a later turn.
+	if (failed || steers == 0) && ps != nil {
+		ps.End()
+	}
+
+	if !failed {
+		return false
+	}
+
+	q.mu.Lock()
+	// Consume the rejection with the failure it caused, so a later unrelated failure on this query does not inherit the
+	// label.
+	if q.rateLimitRejection != nil {
+		failure = describeRateLimitFailure(*q.rateLimitRejection, failure)
+		q.rateLimitRejection = nil
+	}
+	// Only while the turn's stream is open: once ended, turnOutput is the message pi already recorded.
+	if q.turnOutput != nil && q.currentPiStream != nil {
+		q.turnOutput["stopReason"] = kindError
+		q.turnOutput["errorMessage"] = failure
+	}
+	q.mu.Unlock()
+	b.debugf("consumeQuery: error result, subtype=%v, error=%s", frame["subtype"], failure)
+	// The failure ends the query; Claude Code would still run a queued steer whose stop reason would overwrite this
+	// one.
+	res.Failure = &resultError{text: failure}
+
+	return true
+}
+
+// refreshTurnUsage asks the turn's Claude Code for the plan's usage as the turn starts, while its stdin is open; the
+// reply arrives as the model streams. Claude Code's rate_limit_event carries a utilization only near a threshold, so
+// this is what keeps the quota current after every turn.
+func (b *Bridge) refreshTurnUsage(ctx context.Context, host Host, q *QueryContext) {
+	q.mu.Lock()
+	client := q.activeQuery
+	q.mu.Unlock()
+
+	if client != nil {
+		b.refreshUsage(ctx, host, client, nil)
+	}
+}
+
+// consumeRateLimitEvent reports a rate_limit_event frame.
+func (b *Bridge) consumeRateLimitEvent(ctx context.Context, host Host, q *QueryContext, frame map[string]any) {
+	info := obj(frame["rate_limit_info"])
+	b.debugf("consumeQuery: rate_limit_event %s", truncateRunes(jsonForLog(info), rateLimitLogRunes))
+
+	if info != nil {
+		b.handleRateLimitEvent(ctx, host, q, parseRateLimitInfo(info))
+	} else {
+		b.reportHeldRateLimit(q)
+	}
+}
+
+// consumeContent maps a content frame to pi events; the pi stream is open.
+func (b *Bridge) consumeContent(q *QueryContext, typ string, frame map[string]any, res *consumeResult) {
+	switch typ {
+	case kindStreamEvent:
+		b.processStreamEvent(q, frame)
+	case kindAssistant:
+		// A completed echo can trail tool-result delivery.
+		q.mu.Lock()
+		step := q.assistantSteps[str(obj(frame[keyMessage])["id"])]
+		emitted := step != nil && step.emitted != nil
+		q.mu.Unlock()
+
+		if !emitted {
+			b.processAssistantMessage(q, frame)
+		}
+	case kindResult:
+		b.pushResultText(q, frame)
+	case "system":
+		if id := str(frame["session_id"]); frame["subtype"] == "init" && id != "" {
+			res.CapturedSessionID = id
+		}
+	case kindUser:
+		// Prompt and tool-result echoes carry no content events; replay acknowledgements were handled above the gate.
+	default:
+		b.debugf("consumeQuery: unhandled SDK message type %v", frame[keyType])
+	}
+}
+
+// pushResultText is the success path: it pushes the result text when no stream event delivered it.
+func (b *Bridge) pushResultText(q *QueryContext, frame map[string]any) {
+	q.mu.Lock()
+	defer q.mu.Unlock() // a panic below must not leave q.mu held for failQuery
+
+	if b.resultFallbackHook != nil {
+		b.resultFallbackHook()
+	}
+
+	if q.currentPiStream == nil || q.turnOutput == nil || q.turnSawStreamEvent || frame["subtype"] != subtypeOK {
+		return
+	}
+
+	q.ensureTurnStartedLocked()
+
+	text := str(frame[kindResult])
+	idx := q.addBlockLocked(map[string]any{keyType: kindText, kindText: text})
+	q.emitLocked("text_start", idx, nil)
+	q.emitLocked("text_delta", idx, map[string]any{keyDelta: text})
+	q.emitLocked("text_end", idx, map[string]any{keyContent: text})
+}
+
+// debugf appends a timestamped line to the debug log when Deps.Debug is set.
+func (b *Bridge) debugf(format string, args ...any) {
+	if !b.deps.Debug {
+		return
+	}
+
+	line := fmt.Sprintf("[%s] %s\n", b.deps.Now().UTC().Format("2006-01-02T15:04:05.000Z"), fmt.Sprintf(format, args...))
+	_ = appendLog(config.DebugLogPath(b.deps.AgentDir), []byte(line)) // the debug log is best effort
+}
+
+// cliDebugOptions returns the file the Claude CLI should write its own debug log to and the handler that forwards its
+// stderr lines into the bridge log, or "" and nil when debugging is off (the SDK adds no automatic debug file).
+func (b *Bridge) cliDebugOptions(tag string) (debugFile string, onStderr func(chunk string)) {
+	if !b.deps.Debug {
+		return "", nil
+	}
+
+	seq := b.nextCLIDebugSeq.Add(1)
+	ts := strings.NewReplacer(":", "-", ".", "-").Replace(b.deps.Now().UTC().Format("2006-01-02T15:04:05.000Z"))
+	dir := config.CLIDebugLogDir(b.deps.AgentDir)
+	_ = os.MkdirAll(dir, logDirMode) // the write below reports the failure
+	debugFile = filepath.Join(dir, ts+"-"+tag+"-"+strconv.FormatInt(seq, 10)+".log")
+	b.debugf("cli-debug: %s #%d → %s", tag, seq, debugFile)
+
+	return debugFile, func(chunk string) {
+		defer b.recoverHandler("cli-stderr")
+
+		for line := range strings.SplitSeq(strings.ReplaceAll(chunk, "\r\n", "\n"), "\n") {
+			if line != "" {
+				b.debugf("[cli-stderr %s#%d] %s", tag, seq, line)
+			}
+		}
+	}
+}
+
+// diagDump writes an unconditional diagnostic entry for "should never happen" paths.
+func (b *Bridge) diagDump(label string, data map[string]any) {
+	entry := map[string]any{"ts": b.deps.Now().UTC().Format(time.RFC3339Nano), "label": label}
+	maps.Copy(entry, data)
+
+	line, err := json.Marshal(entry)
+	if err != nil {
+		return
+	}
+
+	path := config.DiagLogPath(b.deps.AgentDir)
+	_ = appendLog(path, append(line, '\n')) // the debug log is best effort
+
+	b.debugf("DIAG: %s (see %s)", label, path)
+}
+
+// freshQuery starts a Claude Code process for this call and streams its turn.
+func (b *Bridge) freshQuery(ctx context.Context, call *streamCall, unparkedToolResult,
+	rewrittenUnderQuery bool,
+) *sdk.ModelEventStream {
+	r := &freshRun{
+		streamCall: call, b: b, unparkedToolResult: unparkedToolResult, rewrittenUnderQuery: rewrittenUnderQuery,
+	}
+
+	if failed := r.prepare(ctx); failed != nil {
+		return failed
+	}
+
+	if failed := r.syncSession(); failed != nil {
+		return failed
+	}
+
+	return r.launch(ctx)
+}
+
 // recordSystemPrompt keys the prompt pi rendered, with the stashed options, at one capture boundary.
 func (b *Bridge) recordSystemPrompt(source, systemPrompt string, options *promptOptions) {
 	if systemPrompt == "" {
@@ -1536,159 +1673,6 @@ func (b *Bridge) hostSessionID(host Host, event string) string {
 	}
 
 	return id
-}
-
-// OnSessionStart remembers the session's cwd.
-func (b *Bridge) OnSessionStart(host Host, reason, previousSessionFile string) {
-	defer b.recoverHandler("session_start")
-
-	id := b.hostSessionID(host, "session_start")
-	b.rememberSessionCwd(id, host.Cwd())
-	b.mu.Lock()
-	n := len(b.sessions)
-	b.mu.Unlock()
-	b.debugf("session_start:%s: retaining %d shared session(s)", reason, n)
-
-	if reason == "fork" && previousSessionFile != "" && id != "" {
-		err := b.inheritSessionState(previousSessionFile, id)
-		if err != nil {
-			b.debugf("session_start:fork: %v", err)
-		}
-	}
-}
-
-// OnSessionBeforeCompact marks the session whose compaction summary runs next.
-func (b *Bridge) OnSessionBeforeCompact(host Host) {
-	defer b.recoverHandler("session_before_compact")
-
-	b.rememberSummarySession(b.hostSessionID(host, "session_before_compact"))
-}
-
-// OnSessionCompactFailed ends the summary operation of a compaction that failed or was aborted: session_compact never
-// follows, and the pending summary would hand this session's cwd to a later summary from another session (D7).
-func (b *Bridge) OnSessionCompactFailed(host Host) {
-	defer b.recoverHandler("session_compact_failed")
-
-	b.forgetSummarySession(b.hostSessionID(host, "session_compact_failed"))
-}
-
-// OnSessionBeforeTree marks the session whose branch summary runs next.
-func (b *Bridge) OnSessionBeforeTree(host Host) {
-	defer b.recoverHandler("session_before_tree")
-
-	b.rememberSummarySession(b.hostSessionID(host, "session_before_tree"))
-}
-
-// OnBeforeAgentStart records the rendered prompt and stashes the options it was rendered from.
-func (b *Bridge) OnBeforeAgentStart(_ Host, systemPrompt string, options map[string]any) {
-	defer b.recoverHandler("before_agent_start")
-
-	parsed := parsePromptOptions(options)
-
-	b.mu.Lock()
-	b.lastPromptOptions = parsed
-	b.mu.Unlock()
-	b.recordSystemPrompt("before_agent_start", systemPrompt, parsed)
-}
-
-// OnAgentStart records the fully widened prompt: MCP tool descriptions merge into it only after their servers connect,
-// which is after before_agent_start. A subagent embeds that widened prompt verbatim, so it must be a capture key too.
-func (b *Bridge) OnAgentStart(host Host) {
-	defer b.recoverHandler("agent_start")
-
-	b.recordHostPrompt(host, "agent_start")
-}
-
-// OnTurnStart re-keys the prompt at each turn: it fires after the turn's prompt is final, so a mid-run re-render keeps
-// exact-match alive.
-func (b *Bridge) OnTurnStart(host Host) {
-	defer b.recoverHandler("turn_start")
-
-	b.recordHostPrompt(host, "turn_start")
-}
-
-func (b *Bridge) recordHostPrompt(host Host, source string) {
-	prompt, err := host.SystemPrompt()
-	if err != nil {
-		b.debugf("%s: cannot read the system prompt: %v", source, err)
-
-		return
-	}
-
-	b.recordSystemPrompt(source, prompt, b.stashedPromptOptions())
-}
-
-// OnSessionCompact and OnSessionTree: pi mutated its messages out from under the bridge.
-func (b *Bridge) OnSessionCompact(host Host, tag string) {
-	defer b.recoverHandler("session_compact")
-
-	b.historyRewrittenBy(host, tag)
-}
-
-// OnSessionTree marks the session's Claude Code history for a rebuild: /tree rewrote PiG's branch.
-func (b *Bridge) OnSessionTree(host Host) {
-	defer b.recoverHandler("session_tree")
-
-	b.historyRewrittenBy(host, "session_tree")
-}
-
-func (b *Bridge) historyRewrittenBy(host Host, event string) {
-	id := b.hostSessionID(host, event)
-	b.markRebuildForSession(id, event)
-	b.forgetSummarySession(id)
-}
-
-// OnSessionShutdown ends a pi session: its cwd and sync lock go, its parked queries are closed with their progress kept
-// for a later resume (a tool that returns terminate: true ends pi's run with Claude Code still parked on its result,
-// issue #210), and then every Claude Code child this process started is killed (D10), even when the host fails.
-func (b *Bridge) OnSessionShutdown(host Host) {
-	defer b.recoverHandler("session_shutdown")
-	defer b.killLiveQueries()
-
-	id := b.hostSessionID(host, "session_shutdown")
-	b.forgetSessionCwd(id)
-	b.mu.Lock()
-	delete(b.syncLocks, id)
-	b.mu.Unlock()
-	b.closeSessionQueries(id)
-	b.reportLeaks("session_shutdown")
-}
-
-// closeSessionQueries closes every query the shutting-down pi session still holds.
-func (b *Bridge) closeSessionQueries(piSessionID string) {
-	for _, q := range b.liveContexts() {
-		if q.piSessionID != piSessionID {
-			continue
-		}
-
-		q.mu.Lock()
-		active, pending, ps := q.activeQuery != nil, len(q.pendingToolCalls), q.promptStream != nil
-		q.mu.Unlock()
-
-		if active {
-			b.debugf("session_shutdown: closing parked query — pendingToolCalls=%d promptStream=%t", pending, ps)
-		} else {
-			b.debugf("WARNING: session_shutdown left a context with no query — pendingToolCalls=%d promptStream=%t", pending, ps)
-		}
-
-		b.discardRewrittenQuery(context.Background(), q, "Session shut down; this query was closed.")
-	}
-}
-
-// killLiveQueries aborts every live query, then kills every Claude Code child still running (the SDK's killAll): one
-// parked at a tool call does not exit when its stdin ends and keeps calling the API.
-func (b *Bridge) killLiveQueries() {
-	for _, q := range b.liveContexts() {
-		q.mu.Lock()
-		abort := q.abort
-		q.mu.Unlock()
-
-		if abort != nil {
-			abort()
-		}
-	}
-
-	ccproto.ShutdownOwner(b)
 }
 
 // Host is what the bridge needs from PiG for one request. It is passed into every entry point per call and never stored
@@ -1794,19 +1778,15 @@ func New(d Deps) *Bridge {
 	return b
 }
 
-// IsolatedStream serves a one-off query (pi's compaction, branch-summary and AskClaude calls) on its own
-// persistSession:false Claude Code process, with no session sync, no MCP server and no touch of the bridge's session
-// state.
-func (b *Bridge) IsolatedStream(
-	ctx context.Context, host Host, model, piContext, options map[string]any, tag string, tools, allowedTools []string,
-) (*sdk.ModelEventStream, error) {
-	stream := sdk.CreateAssistantMessageEventStream()
+func (b *Bridge) recordHostPrompt(host Host, source string) {
+	prompt, err := host.SystemPrompt()
+	if err != nil {
+		b.debugf("%s: cannot read the system prompt: %v", source, err)
 
-	b.queries.Go(func() {
-		stream.Push(b.runIsolatedSummary(ctx, host, model, piContext, options, tag, tools, allowedTools))
-	})
+		return
+	}
 
-	return stream, nil
+	b.recordSystemPrompt(source, prompt, b.stashedPromptOptions())
 }
 
 // extractIsolatedSummaryPrompt is the lone user message's text, for calls that are not marked one-off and so must match
@@ -1836,6 +1816,65 @@ func isolatedFailure(model map[string]any, message string) map[string]any {
 	}
 }
 
+func (b *Bridge) historyRewrittenBy(host Host, event string) {
+	id := b.hostSessionID(host, event)
+	b.markRebuildForSession(id, event)
+	b.forgetSummarySession(id)
+}
+
+// closeSessionQueries closes every query the shutting-down pi session still holds.
+func (b *Bridge) closeSessionQueries(piSessionID string) {
+	for _, q := range b.liveContexts() {
+		if q.piSessionID != piSessionID {
+			continue
+		}
+
+		q.mu.Lock()
+		active, pending, ps := q.activeQuery != nil, len(q.pendingToolCalls), q.promptStream != nil
+		q.mu.Unlock()
+
+		if active {
+			b.debugf("session_shutdown: closing parked query — pendingToolCalls=%d promptStream=%t", pending, ps)
+		} else {
+			b.debugf("WARNING: session_shutdown left a context with no query — pendingToolCalls=%d promptStream=%t", pending, ps)
+		}
+
+		b.discardRewrittenQuery(context.Background(), q, "Session shut down; this query was closed.")
+	}
+}
+
+// isolatedPrompt picks the summarization prompt out of the call's messages.
+func isolatedPrompt(messages []map[string]any, options map[string]any) (string, error) {
+	// Any one-off summarizer call (cacheRetention "none") may appear in a future pi release, so route on the marker;
+	// other calls must match the compaction shape.
+	if str(options["cacheRetention"]) != valueNone {
+		return extractIsolatedSummaryPrompt(messages)
+	}
+
+	prompt := extractUserPrompt(messages)
+	if prompt == "" {
+		return "", errOneOffPrompt
+	}
+
+	return prompt, nil
+}
+
+// killLiveQueries aborts every live query, then kills every Claude Code child still running (the SDK's killAll): one
+// parked at a tool call does not exit when its stdin ends and keeps calling the API.
+func (b *Bridge) killLiveQueries() {
+	for _, q := range b.liveContexts() {
+		q.mu.Lock()
+		abort := q.abort
+		q.mu.Unlock()
+
+		if abort != nil {
+			abort()
+		}
+	}
+
+	ccproto.ShutdownOwner(b)
+}
+
 // isolatedAborted is the terminal event of an isolated query whose call was cancelled.
 func (b *Bridge) isolatedAborted(model map[string]any) map[string]any {
 	b.debugf("compact summary: aborted")
@@ -1855,20 +1894,9 @@ func (b *Bridge) isolatedError(ctx context.Context, model map[string]any, err er
 	return isolatedFailure(model, err.Error())
 }
 
-// isolatedPrompt picks the summarization prompt out of the call's messages.
-func isolatedPrompt(messages []map[string]any, options map[string]any) (string, error) {
-	// Any one-off summarizer call (cacheRetention "none") may appear in a future pi release, so route on the marker;
-	// other calls must match the compaction shape.
-	if str(options["cacheRetention"]) != valueNone {
-		return extractIsolatedSummaryPrompt(messages)
-	}
-
-	prompt := extractUserPrompt(messages)
-	if prompt == "" {
-		return "", errOneOffPrompt
-	}
-
-	return prompt, nil
+// isolatedReply is what an isolated query's frames added up to.
+type isolatedReply struct {
+	assistantText, finalText, errorText string
 }
 
 // isolatedOptions builds the process options of an isolated query: one turn, no session, no MCP, the given built-in
@@ -1912,6 +1940,36 @@ func (b *Bridge) isolatedOptions(
 		Skills: []string{}, SystemPrompt: str(piContext["systemPrompt"]), SystemPromptSet: true, StrictMcpConfig: true,
 		NoSessionPersistence: true, Settings: map[string]any{"autoMemoryEnabled": false}, DebugFile: debugFile,
 	}, onStderr, nil
+}
+
+// assistantFrameText is the concatenated text blocks of an assistant frame.
+func assistantFrameText(frame map[string]any) string {
+	var text strings.Builder
+
+	for _, block := range list(obj(frame[keyMessage])[keyContent]) {
+		if bl := obj(block); str(bl[keyType]) == kindText {
+			_, _ = text.WriteString(str(bl[kindText]))
+		}
+	}
+
+	return text.String()
+}
+
+// takeResult records the final text or the failure of the result frame.
+func (r *isolatedReply) takeResult(frame map[string]any) {
+	if failure, failed := resultErrorText(frame); failed {
+		r.errorText = failure
+
+		return
+	}
+
+	if frame["subtype"] != subtypeOK {
+		return
+	}
+
+	if r.finalText = str(frame[kindResult]); r.finalText == "" {
+		r.finalText = r.assistantText
+	}
 }
 
 // runIsolatedSummary runs the query and returns its one terminal event.
@@ -1983,6 +2041,38 @@ func (b *Bridge) runIsolatedSummary( //nolint:funlen // port of the reference
 	return b.isolatedResult(model, reply)
 }
 
+// mcpToolSet is the pi tools served over MCP, with the name maps in both directions.
+type mcpToolSet struct {
+	served []map[string]any
+	// toSdk maps a pi tool name to the SDK's, toPi the reverse.
+	toSdk, toPi map[string]string
+}
+
+// resolveMcpTools lists the pi tools to serve over MCP, with the name maps in both directions (each under the exact
+// and the lower-cased SDK name, as Claude sometimes lowercases it).
+func resolveMcpTools(piContext map[string]any) mcpToolSet {
+	set := mcpToolSet{toSdk: map[string]string{}, toPi: map[string]string{}}
+
+	for _, raw := range list(piContext["tools"]) {
+		tool := obj(raw)
+
+		name := str(tool[keyName])
+		if tool == nil {
+			continue
+		}
+
+		sdkName := convert.MCPToolPrefix + name
+
+		set.served = append(set.served, tool)
+		set.toSdk[name] = sdkName
+		set.toSdk[strings.ToLower(name)] = sdkName
+		set.toPi[sdkName] = name
+		set.toPi[strings.ToLower(sdkName)] = name
+	}
+
+	return set
+}
+
 // writeIsolatedPrompt sends the prompt to the process and closes its input; a write failure goes to writeErr.
 func (b *Bridge) writeIsolatedPrompt(client ccproto.Client, promptText string, writeErr chan<- error) {
 	defer b.recoverHandler("isolated writer")
@@ -1998,11 +2088,6 @@ func (b *Bridge) writeIsolatedPrompt(client ccproto.Client, promptText string, w
 	if err != nil {
 		b.debugf("isolated: closing Claude Code stdin: %v", err)
 	}
-}
-
-// isolatedReply is what an isolated query's frames added up to.
-type isolatedReply struct {
-	assistantText, finalText, errorText string
 }
 
 // readIsolatedFrames reads the process's frames until it ends.
@@ -2062,36 +2147,6 @@ func (b *Bridge) readIsolatedFrames( //nolint:gocognit // port of the reference
 	}
 }
 
-// assistantFrameText is the concatenated text blocks of an assistant frame.
-func assistantFrameText(frame map[string]any) string {
-	var text strings.Builder
-
-	for _, block := range list(obj(frame[keyMessage])[keyContent]) {
-		if bl := obj(block); str(bl[keyType]) == kindText {
-			_, _ = text.WriteString(str(bl[kindText]))
-		}
-	}
-
-	return text.String()
-}
-
-// takeResult records the final text or the failure of the result frame.
-func (r *isolatedReply) takeResult(frame map[string]any) {
-	if failure, failed := resultErrorText(frame); failed {
-		r.errorText = failure
-
-		return
-	}
-
-	if frame["subtype"] != subtypeOK {
-		return
-	}
-
-	if r.finalText = str(frame[kindResult]); r.finalText == "" {
-		r.finalText = r.assistantText
-	}
-}
-
 // isolatedResult is the terminal event for a finished isolated query.
 func (b *Bridge) isolatedResult(model map[string]any, reply isolatedReply) map[string]any {
 	text := reply.finalText
@@ -2117,37 +2172,8 @@ func (b *Bridge) isolatedResult(model map[string]any, reply isolatedReply) map[s
 	}
 }
 
-// mcpToolSet is the pi tools served over MCP, with the name maps in both directions.
-type mcpToolSet struct {
-	served []map[string]any
-	// toSdk maps a pi tool name to the SDK's, toPi the reverse.
-	toSdk, toPi map[string]string
-}
-
-// resolveMcpTools lists the pi tools to serve over MCP, with the name maps in both directions (each under the exact
-// and the lower-cased SDK name, as Claude sometimes lowercases it).
-func resolveMcpTools(piContext map[string]any) mcpToolSet {
-	set := mcpToolSet{toSdk: map[string]string{}, toPi: map[string]string{}}
-
-	for _, raw := range list(piContext["tools"]) {
-		tool := obj(raw)
-
-		name := str(tool[keyName])
-		if tool == nil {
-			continue
-		}
-
-		sdkName := convert.MCPToolPrefix + name
-
-		set.served = append(set.served, tool)
-		set.toSdk[name] = sdkName
-		set.toSdk[strings.ToLower(name)] = sdkName
-		set.toPi[sdkName] = name
-		set.toPi[strings.ToLower(sdkName)] = name
-	}
-
-	return set
-}
+// noticeRuleWidth is the width of the rule that closes the startup notice.
+const noticeRuleWidth = 64
 
 // buildMcpServer is the MCP server bridging pi's tools to Claude Code; its tool handlers park on q.
 func (b *Bridge) buildMcpServer(tools []map[string]any, q *QueryContext) (*mcptools.Server, error) {
@@ -2209,6 +2235,12 @@ func (b *Bridge) toolCallHandler(q *QueryContext, toolName string) func(
 	}
 }
 
+// Characters of the system prompt shown before and after the offset where a capture miss diverges.
+const (
+	missContextBefore = 40
+	missContextAfter  = 60
+)
+
 // queueStartupNotices collects the defaults that silently cost the user something (no Opus 1M on Max).
 func (b *Bridge) queueStartupNotices() {
 	cfg := b.deps.Config
@@ -2219,8 +2251,52 @@ func (b *Bridge) queueStartupNotices() {
 	}
 }
 
-// noticeRuleWidth is the width of the rule that closes the startup notice.
-const noticeRuleWidth = 64
+// LongContextSettings reads the plan facts that decide whether a [1m] id is served, for the provider registration and
+// the bridge alike.
+func LongContextSettings(p *config.ProviderConfig) modelpolicy.LongContextSettings {
+	s := modelpolicy.LongContextSettings{Plan: "pro"}
+	if p == nil {
+		return s
+	}
+
+	if p.Plan != nil {
+		s.Plan = *p.Plan
+	}
+
+	if p.LongContextExtraUsage != nil {
+		s.LongContextExtraUsage = *p.LongContextExtraUsage
+	}
+
+	s.ForceTwoHundredK = p.ForceTwoHundredK
+
+	return s
+}
+
+// DetectPlan asks Claude Code for the subscription behind its login, for when provider.plan is unset.
+func DetectPlan(ctx context.Context, p *config.ProviderConfig) (string, error) {
+	return DetectPlanIn(ctx, p, "")
+}
+
+// DetectPlanIn is DetectPlan for the login in configDir, an account profile's Claude config directory (pigpen).
+func DetectPlanIn(ctx context.Context, p *config.ProviderConfig, configDir string) (string, error) {
+	configured := ""
+	if p != nil && p.PathToClaudeCodeExecutable != nil {
+		configured = *p.PathToClaudeCodeExecutable
+	}
+
+	exe, err := ccproto.ResolveExecutable(configured)
+	if err != nil {
+		return "", err
+	}
+
+	sub, err := ccproto.SubscriptionTypeIn(ctx, exe, configDir)
+	switch sub {
+	case "pro", effortMax, "ultra", "team", "enterprise":
+		return sub, err
+	}
+
+	return "", err
+}
 
 // showStartupNoticeOnce shows the pending notices as one message, because consecutive info notifies overwrite each
 // other in the TUI.
@@ -2284,12 +2360,6 @@ func (b *Bridge) reportLeaks(label string) {
 	)
 }
 
-// Characters of the system prompt shown before and after the offset where a capture miss diverges.
-const (
-	missContextBefore = 40
-	missContextAfter  = 60
-)
-
 // debugCaptureMiss logs why a system prompt matched no capture.
 func (b *Bridge) debugCaptureMiss(d promptcapture.Diagnostic) {
 	if len(d.Matches) == 0 {
@@ -2311,73 +2381,10 @@ func (b *Bridge) debugCaptureMiss(d promptcapture.Diagnostic) {
 	)
 }
 
-// LongContextSettings reads the plan facts that decide whether a [1m] id is served, for the provider registration and
-// the bridge alike.
-func LongContextSettings(p *config.ProviderConfig) modelpolicy.LongContextSettings {
-	s := modelpolicy.LongContextSettings{Plan: "pro"}
-	if p == nil {
-		return s
-	}
-
-	if p.Plan != nil {
-		s.Plan = *p.Plan
-	}
-
-	if p.LongContextExtraUsage != nil {
-		s.LongContextExtraUsage = *p.LongContextExtraUsage
-	}
-
-	s.ForceTwoHundredK = p.ForceTwoHundredK
-
-	return s
-}
-
-// DetectPlan asks Claude Code for the subscription behind its login, for when provider.plan is unset.
-func DetectPlan(ctx context.Context, p *config.ProviderConfig) (string, error) {
-	return DetectPlanIn(ctx, p, "")
-}
-
-// DetectPlanIn is DetectPlan for the login in configDir, an account profile's Claude config directory (pigpen).
-func DetectPlanIn(ctx context.Context, p *config.ProviderConfig, configDir string) (string, error) {
-	configured := ""
-	if p != nil && p.PathToClaudeCodeExecutable != nil {
-		configured = *p.PathToClaudeCodeExecutable
-	}
-
-	exe, err := ccproto.ResolveExecutable(configured)
-	if err != nil {
-		return "", err
-	}
-
-	sub, err := ccproto.SubscriptionTypeIn(ctx, exe, configDir)
-	switch sub {
-	case "pro", effortMax, "ultra", "team", "enterprise":
-		return sub, err
-	}
-
-	return "", err
-}
-
-// SetFastMode turns Claude Code's fast mode on or off from the next turn on; each turn spawns a fresh Claude Code, so a
-// live query keeps the mode it started with.
-func (b *Bridge) SetFastMode(on bool) {
-	b.fastMode.Store(on)
-}
-
-// FastMode reports whether the next turn asks Claude Code for fast mode.
-func (b *Bridge) FastMode() bool { return b.fastMode.Load() }
-
 // applyFastMode opts settings into fast mode.
 func (b *Bridge) applyFastMode(settings map[string]any) {
 	if b.fastMode.Load() {
 		settings["fastMode"] = true
-	}
-}
-
-// applyPromptCacheTTL passes provider.promptCacheTtl to Claude Code (setting added in 2.1.242).
-func (b *Bridge) applyPromptCacheTTL(settings map[string]any) {
-	if ttl := PromptCacheTTL(b.deps.Config.Provider); ttl != "" {
-		settings["promptCacheTtl"] = ttl
 	}
 }
 
@@ -2478,6 +2485,13 @@ func extractUserPrompt(messages []map[string]any) string {
 	return strings.Join(parts, "\n")
 }
 
+// applyPromptCacheTTL passes provider.promptCacheTtl to Claude Code (setting added in 2.1.242).
+func (b *Bridge) applyPromptCacheTTL(settings map[string]any) {
+	if ttl := PromptCacheTTL(b.deps.Config.Provider); ttl != "" {
+		settings["promptCacheTtl"] = ttl
+	}
+}
+
 // extractUserPromptBlocks is the current user turn as content blocks, or nil when it has no image (the caller falls
 // back to the text prompt).
 func (b *Bridge) extractUserPromptBlocks(messages []map[string]any) ([]any, error) {
@@ -2523,20 +2537,6 @@ func (b *Bridge) extractUserPromptBlocks(messages []map[string]any) ([]any, erro
 	return blocks, nil
 }
 
-// steerBlocks is the trailing user turn as content blocks, nil when there is none.
-func (b *Bridge) steerBlocks(messages []map[string]any) ([]any, error) {
-	blocks, err := b.extractUserPromptBlocks(messages)
-	if err != nil || blocks != nil {
-		return blocks, err
-	}
-
-	if text := extractUserPrompt(messages); text != "" {
-		return []any{map[string]any{keyType: kindText, kindText: text}}, nil
-	}
-
-	return nil, nil
-}
-
 // userContentBlocks normalises a user message's content, a string or a block array, to blocks.
 func userContentBlocks(content any) ([]any, error) {
 	switch c := content.(type) {
@@ -2551,32 +2551,18 @@ func userContentBlocks(content any) ([]any, error) {
 	}
 }
 
-// promptBlock converts one content block to the SDK's, nil when it carries nothing to send.
-func (b *Bridge) promptBlock(block map[string]any) (converted map[string]any, isImage bool) {
-	switch block[keyType] {
-	case kindText:
-		text := str(block[kindText])
-		if text == "" {
-			return nil, false
-		}
-
-		return map[string]any{keyType: kindText, kindText: text}, false
-	case "image":
-		data, mime := str(block["data"]), str(block["mimeType"])
-		if data == "" || mime == "" {
-			b.debugf("image block missing data or mimeType, skipping")
-
-			return nil, false
-		}
-
-		b.debugf("image block: mimeType=%s, data length=%d", mime, len(data))
-
-		return map[string]any{
-			keyType: "image", "source": map[string]any{keyType: "base64", "media_type": mime, "data": data},
-		}, true
-	default:
-		return nil, false
+// steerBlocks is the trailing user turn as content blocks, nil when there is none.
+func (b *Bridge) steerBlocks(messages []map[string]any) ([]any, error) {
+	blocks, err := b.extractUserPromptBlocks(messages)
+	if err != nil || blocks != nil {
+		return blocks, err
 	}
+
+	if text := extractUserPrompt(messages); text != "" {
+		return []any{map[string]any{keyType: kindText, kindText: text}}, nil
+	}
+
+	return nil, nil
 }
 
 // claudeMdExcludes keeps Claude Code from loading instruction files pi already forwards.
@@ -2618,18 +2604,32 @@ func abortedStream(model map[string]any) *sdk.ModelEventStream {
 	return stream
 }
 
-// StreamSimple is the provider entry point.
-func (b *Bridge) StreamSimple(
-	ctx context.Context, host Host, model, piContext, options map[string]any,
-) (stream *sdk.ModelEventStream, err error) {
-	defer func() {
-		if r := recover(); r != nil {
-			b.debugf("provider: recovered from panic: %v\n%s", r, debug.Stack())
-			stream, err = errorStream(model, fmt.Sprintf("claude bridge internal error: %v", r)), nil
+// promptBlock converts one content block to the SDK's, nil when it carries nothing to send.
+func (b *Bridge) promptBlock(block map[string]any) (converted map[string]any, isImage bool) {
+	switch block[keyType] {
+	case kindText:
+		text := str(block[kindText])
+		if text == "" {
+			return nil, false
 		}
-	}()
 
-	return b.streamSimple(ctx, host, model, piContext, options), nil
+		return map[string]any{keyType: kindText, kindText: text}, false
+	case "image":
+		data, mime := str(block["data"]), str(block["mimeType"])
+		if data == "" || mime == "" {
+			b.debugf("image block missing data or mimeType, skipping")
+
+			return nil, false
+		}
+
+		b.debugf("image block: mimeType=%s, data length=%d", mime, len(data))
+
+		return map[string]any{
+			keyType: "image", "source": map[string]any{keyType: "base64", "media_type": mime, "data": data},
+		}, true
+	default:
+		return nil, false
+	}
 }
 
 // messagesOf is the context's messages, whichever slice type the host decoded them to.
@@ -6350,6 +6350,8 @@ func deepCopy(v any) any {
 }
 
 // typed returns v as a T, or T's zero value when v holds something else.
+//
+//nolint:ireturn // a generic cast returns its type parameter
 func typed[T any](v any) T {
 	t, ok := v.(T)
 	if !ok {

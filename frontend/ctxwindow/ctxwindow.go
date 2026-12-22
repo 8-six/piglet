@@ -339,6 +339,65 @@ func (v *View) ClickItem(index int) bool {
 	return true
 }
 
+// Choose focuses the category and shows its preview.
+func (v *View) Choose(index int) {
+	if index < 0 || index >= len(v.Data.Categories) {
+		return
+	}
+
+	id := v.Data.Categories[index].ID
+	if at := slices.IndexFunc(v.items(), func(it entry) bool { return it.row.ID == id }); at >= 0 {
+		v.Cursor = at
+	}
+
+	v.focus, v.item, v.child = index, 0, ""
+	v.Rewind()
+	v.depth.Push()
+}
+
+// Click opens the preview of the item at index.
+func (v *View) Click(index int) {
+	items := v.items()
+	if v.Previewing() || index < 0 || index >= len(items) {
+		return
+	}
+
+	v.Cursor = index
+
+	v.activate()
+}
+
+// Key handles one key press. taken is false for what must reach PiG: terminal replies and ctrl+c.
+func (v *View) Key(input string) (act Action, taken bool) {
+	k, ok := keys.Parse(input)
+	if !ok || k.Char("c") {
+		return None, false
+	}
+
+	if k.Release {
+		return None, true
+	}
+
+	if k.Plain() {
+		return v.plain(k.Text), true
+	}
+
+	cmd := dialog.Bind(k)
+
+	if cmd == dialog.CmdClose || (k.Name == keys.Backspace && v.Previewing()) {
+		if v.back() {
+			return Close, true
+		}
+
+		return None, true
+	}
+
+	return v.command(cmd), true
+}
+
+// ShowPruning scrolls the next Render to the Pruning section, which the Pruning command of ctrl+p asks for.
+func (v *View) ShowPruning() { v.pruningOpen, v.jump = true, true }
+
 // preview is the focused category's items.
 func (v *View) preview() []Item {
 	return v.previewCategory().Preview
@@ -399,62 +458,6 @@ func (v *View) readingLines(palette style.Palette, text int) pageLayout {
 	}
 
 	return layout
-}
-
-// Choose focuses the category and shows its preview.
-func (v *View) Choose(index int) {
-	if index < 0 || index >= len(v.Data.Categories) {
-		return
-	}
-
-	id := v.Data.Categories[index].ID
-	if at := slices.IndexFunc(v.items(), func(it entry) bool { return it.row.ID == id }); at >= 0 {
-		v.Cursor = at
-	}
-
-	v.focus, v.item, v.child = index, 0, ""
-	v.Rewind()
-	v.depth.Push()
-}
-
-// Click opens the preview of the item at index.
-func (v *View) Click(index int) {
-	items := v.items()
-	if v.Previewing() || index < 0 || index >= len(items) {
-		return
-	}
-
-	v.Cursor = index
-
-	v.activate()
-}
-
-// Key handles one key press. taken is false for what must reach PiG: terminal replies and ctrl+c.
-func (v *View) Key(input string) (act Action, taken bool) {
-	k, ok := keys.Parse(input)
-	if !ok || k.Char("c") {
-		return None, false
-	}
-
-	if k.Release {
-		return None, true
-	}
-
-	if k.Plain() {
-		return v.plain(k.Text), true
-	}
-
-	cmd := dialog.Bind(k)
-
-	if cmd == dialog.CmdClose || (k.Name == keys.Backspace && v.Previewing()) {
-		if v.back() {
-			return Close, true
-		}
-
-		return None, true
-	}
-
-	return v.command(cmd), true
 }
 
 // plain acts on a typed character: the overlay's own letters, and the reading keys every viewer has.
@@ -660,26 +663,6 @@ func (v *View) headline(palette style.Palette, text int) string {
 	return ansi.Truncate(left+strings.Repeat(" ", gap)+right, text, style.Ellipsis)
 }
 
-// usageHeader is the Usage section's rule with the column labels at its right end, each over its column; the
-// percentages are of the window or of the used tokens, as the w key toggles and the help row says.
-func (v *View) usageHeader(palette style.Palette, text int) string {
-	labels := fmt.Sprintf("%*s%*s", tokenWidth, "tokens", percentWidth, "%")
-	title := "Window usage"
-
-	if v.Basis == OfContent {
-		title = "Content usage"
-	}
-
-	room := text - ansi.StringWidth(title) - 1 - ansi.StringWidth(labels) - 1
-	if room < 1 {
-		return dialog.SectionHeader(palette, title, text)
-	}
-
-	rule := palette.Fg(style.Separator, strings.Repeat(style.SectionSeparator, room))
-
-	return palette.Bold(style.TextMuted, title+" ") + rule + " " + palette.Fg(style.FgMostSubtle, labels)
-}
-
 // shade is a category's colour: one theme token, or halfway between two.
 type shade struct{ from, to style.Token }
 
@@ -715,6 +698,26 @@ const halfway = 50
 
 // cellWidth is the display width of a map glyph.
 const cellWidth = 1
+
+// usageHeader is the Usage section's rule with the column labels at its right end, each over its column; the
+// percentages are of the window or of the used tokens, as the w key toggles and the help row says.
+func (v *View) usageHeader(palette style.Palette, text int) string {
+	labels := fmt.Sprintf("%*s%*s", tokenWidth, "tokens", percentWidth, "%")
+	title := "Window usage"
+
+	if v.Basis == OfContent {
+		title = "Content usage"
+	}
+
+	room := text - ansi.StringWidth(title) - 1 - ansi.StringWidth(labels) - 1
+	if room < 1 {
+		return dialog.SectionHeader(palette, title, text)
+	}
+
+	rule := palette.Fg(style.Separator, strings.Repeat(style.SectionSeparator, room))
+
+	return palette.Bold(style.TextMuted, title+" ") + rule + " " + palette.Fg(style.FgMostSubtle, labels)
+}
 
 // gridShape is the cells across and down for text cells of room: as many as fit the width, a glyph each, and a height
 // that depends on the mode.
@@ -765,18 +768,18 @@ func (v *View) gridLines(palette style.Palette, text int) []string {
 	return append(out, v.cellCaption(palette, cols*rows))
 }
 
+const (
+	previewExcerptLines = 6
+	previewIndent       = 2
+	childIndent         = 4 // two cells in from the parent's label
+)
+
 // cellCaption says what one cell of the grid stands for; the table below names the colours.
 func (v *View) cellCaption(palette style.Palette, cells int) string {
 	size := v.Data.CellTokens(cells)
 
 	return palette.Fg(style.FgMostSubtle, "~"+style.Short(size)+" tokens per cell")
 }
-
-const (
-	previewExcerptLines = 6
-	previewIndent       = 2
-	childIndent         = 4 // two cells in from the parent's label
-)
 
 // previewLines is the preview page: the category's sub-rows, then its biggest items with the start of each.
 func (v *View) previewLines(palette style.Palette, text, hover int) pageLayout {
@@ -829,6 +832,15 @@ func (v *View) previewLines(palette style.Palette, text, hover int) pageLayout {
 	return layout
 }
 
+// wrapRunes wraps s to width cells at word ends, breaking a word only when it is wider than width.
+func wrapRunes(s string, width int) []string {
+	if s == "" {
+		return []string{""}
+	}
+
+	return strings.Split(ansi.Wrap(s, max(width, 1), ""), "\n")
+}
+
 // previewTitle is an item's title row on the preview page: the name and the size, marked as a list's focused row when
 // the keys are on it and lit when the pointer is.
 func (v *View) previewTitle(palette style.Palette, item Item, text, index, hover int) string {
@@ -847,18 +859,6 @@ func (v *View) previewTitle(palette style.Palette, item Item, text, index, hover
 		return row
 	}
 }
-
-// wrapRunes wraps s to width cells at word ends, breaking a word only when it is wider than width.
-func wrapRunes(s string, width int) []string {
-	if s == "" {
-		return []string{""}
-	}
-
-	return strings.Split(ansi.Wrap(s, max(width, 1), ""), "\n")
-}
-
-// ShowPruning scrolls the next Render to the Pruning section, which the Pruning command of ctrl+p asks for.
-func (v *View) ShowPruning() { v.pruningOpen, v.jump = true, true }
 
 // addPruning ends the page with the Pruning section, after a blank line, and notes where it starts.
 func (v *View) addPruning(palette style.Palette, text, hover int, layout *pageLayout) {

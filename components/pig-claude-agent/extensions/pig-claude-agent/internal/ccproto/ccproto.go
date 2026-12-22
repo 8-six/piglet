@@ -361,6 +361,99 @@ func marshalFrame(v any) ([]byte, error) {
 	return bytes.TrimSuffix(buf.Bytes(), []byte("\n")), nil
 }
 
+// Interrupt sends the interrupt control request and returns the raw response payload.
+func (p *Process) Interrupt(ctx context.Context) (json.RawMessage, error) {
+	return p.request(ctx, map[string]any{fieldSubtype: "interrupt", "cancel_queued": true})
+}
+
+// Usage sends get_usage and returns the raw /usage payload: the plan's labelled limit rows, among others.
+func (p *Process) Usage(ctx context.Context) (json.RawMessage, error) {
+	return p.request(ctx, map[string]any{fieldSubtype: "get_usage", "skip_behaviors": true})
+}
+
+// WriteUser sends one user turn.
+func (p *Process) WriteUser(msg UserMessage) error { return p.writeJSON(msg) }
+
+// EndInput closes stdin; later writes are dropped.
+func (p *Process) EndInput() error {
+	p.fmu.Lock()
+	ended := p.stdinEnded
+	p.stdinEnded = true
+	p.fmu.Unlock()
+
+	if ended {
+		return nil
+	}
+
+	return p.stdin.Close()
+}
+
+// Frames delivers every non-control stdout frame in order and closes on stdout EOF.
+func (p *Process) Frames() <-chan json.RawMessage { return p.frames }
+
+// Done is closed once the child has exited.
+func (p *Process) Done() <-chan struct{} { return p.done }
+
+// Wait blocks until exit and returns the SDK's exit error texts (nil for exit 0).
+func (p *Process) Wait() error {
+	<-p.done
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return p.waitErr
+}
+
+// StderrTail returns the last 2048 characters of stderr.
+func (p *Process) StderrTail() string {
+	p.mu.Lock()
+	defer p.mu.Unlock()
+
+	return string(p.tail)
+}
+
+// Close ends stdin, then escalates to SIGTERM after CloseGrace and SIGKILL after a further KillGrace.
+func (p *Process) Close(ctx context.Context) error {
+	p.fmu.Lock()
+	p.closed = true
+	ended := p.stdinEnded
+	p.stdinEnded = true
+	p.fmu.Unlock()
+
+	if !ended {
+		_ = p.stdin.Close() // outside the lock: closing the pipe also unblocks a pending write
+	}
+
+	defer p.abandonFrames()
+
+	for _, step := range []struct {
+		wait time.Duration
+		sig  syscall.Signal
+	}{{CloseGrace, syscall.SIGTERM}, {KillGrace, syscall.SIGKILL}} {
+		timer := time.NewTimer(step.wait)
+		select {
+		case <-p.done:
+			timer.Stop()
+
+			return nil
+		case <-ctx.Done():
+			timer.Stop()
+			// Nothing escalates once Close returns, so a caller that stops waiting must not leave the child running.
+			_ = p.cmd.Process.Kill()
+
+			return ctx.Err()
+		case <-timer.C:
+			_ = p.cmd.Process.Signal(step.sig) // the process may have exited already
+		}
+	}
+
+	select {
+	case <-p.done:
+		return nil
+	case <-ctx.Done():
+		return ctx.Err()
+	}
+}
+
 func (p *Process) writeJSON(v any) error {
 	line, err := marshalFrame(v)
 	if err != nil {
@@ -456,136 +549,6 @@ func (p *Process) failPending() {
 	for _, ch := range pending {
 		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
 		ch <- controlResult{err: errors.New("claude process closed before responding")}
-	}
-}
-
-// Interrupt sends the interrupt control request and returns the raw response payload.
-func (p *Process) Interrupt(ctx context.Context) (json.RawMessage, error) {
-	return p.request(ctx, map[string]any{fieldSubtype: "interrupt", "cancel_queued": true})
-}
-
-// Usage sends get_usage and returns the raw /usage payload: the plan's labelled limit rows, among others.
-func (p *Process) Usage(ctx context.Context) (json.RawMessage, error) {
-	return p.request(ctx, map[string]any{fieldSubtype: "get_usage", "skip_behaviors": true})
-}
-
-func (p *Process) sendSuccess(id string, payload any) {
-	_ = p.writeJSON(map[string]any{fieldType: typeControlResponse, fieldResponse: map[string]any{
-		fieldSubtype: "success", fieldRequestID: id, fieldResponse: payload,
-	}})
-}
-
-func (p *Process) sendError(id, text string) {
-	_ = p.writeJSON(map[string]any{fieldType: typeControlResponse, fieldResponse: map[string]any{
-		fieldSubtype: fieldError, fieldRequestID: id, fieldError: text,
-	}})
-}
-
-// serveRequest starts a goroutine for one inbound control request; duplicate in-flight ids are ignored.
-func (p *Process) serveRequest(h frameHead) {
-	p.mu.Lock()
-	if _, dup := p.inflight[h.RequestID]; dup {
-		p.mu.Unlock()
-
-		return
-	}
-
-	if p.stopping {
-		p.mu.Unlock()
-
-		return
-	}
-
-	ctx, cancel := context.WithCancel(context.Background())
-	p.inflight[h.RequestID] = cancel
-	p.mu.Unlock()
-
-	go func() {
-		defer func() {
-			cancel()
-			p.mu.Lock()
-			delete(p.inflight, h.RequestID)
-			p.mu.Unlock()
-		}()
-		// A panicking handler must not kill the host process; Claude Code is answered instead of left waiting.
-		defer func() {
-			if r := recover(); r != nil {
-				p.sendError(h.RequestID, fmt.Sprintf("claude-bridge: panic serving control request: %v", r))
-			}
-		}()
-
-		p.handleRequest(ctx, h)
-	}()
-}
-
-// cancelAll cancels every in-flight control request and refuses new ones. It is the end of the process's lifetime.
-func (p *Process) cancelAll() {
-	p.mu.Lock()
-	p.stopping = true
-
-	for _, cancel := range p.inflight {
-		cancel()
-	}
-	p.mu.Unlock()
-}
-
-func (p *Process) cancelInflight(id string) {
-	p.mu.Lock()
-	cancel := p.inflight[id]
-	p.mu.Unlock()
-
-	if cancel != nil {
-		cancel()
-	}
-}
-
-func (p *Process) handleRequest(ctx context.Context, h frameHead) {
-	var req struct {
-		Subtype    string          `json:"subtype"`
-		ServerName string          `json:"server_name"` //nolint:tagliatelle // wire format of the Claude Code CLI
-		Message    json.RawMessage `json:"message"`
-		CallbackID string          `json:"callback_id"` //nolint:tagliatelle // wire format of the Claude Code CLI
-	}
-
-	err := json.Unmarshal(h.Request, &req)
-	if err != nil {
-		p.sendError(h.RequestID, "Invalid control request: "+err.Error())
-
-		return
-	}
-
-	switch req.Subtype {
-	case "mcp_message":
-		p.handleMcp(ctx, h.RequestID, req.ServerName, req.Message)
-	case "elicitation":
-		p.sendSuccess(h.RequestID, map[string]string{"action": "decline"})
-	case "can_use_tool":
-		p.sendError(h.RequestID, "canUseTool callback is not provided.")
-	case "hook_callback":
-		p.sendError(h.RequestID, "No hook callback found for ID: "+req.CallbackID)
-	case "request_user_dialog", "remote_tool_call", "remote_plumbing_call", "remote_tools_probe",
-		"remote_tools_reannounce":
-		// left unanswered, as the SDK leaves them (reference 2 and 2.7)
-	default:
-		p.sendError(h.RequestID, "Unsupported control request subtype: "+req.Subtype)
-	}
-}
-
-func (p *Process) handleMcp(ctx context.Context, id, server string, message json.RawMessage) {
-	if p.handlers.OnMcpMessage == nil {
-		p.sendError(id, "SDK MCP server not found: "+server)
-
-		return
-	}
-
-	reply, hasReply, err := p.handlers.OnMcpMessage(ctx, server, message)
-	switch {
-	case err != nil:
-		p.sendError(id, err.Error())
-	case hasReply:
-		p.sendSuccess(id, map[string]json.RawMessage{"mcp_response": reply})
-	default:
-		p.sendSuccess(id, map[string]json.RawMessage{"mcp_response": json.RawMessage(`{"jsonrpc":"2.0","result":{},"id":0}`)})
 	}
 }
 
@@ -939,6 +902,126 @@ func Start(ctx context.Context, o Options, h Handlers) (*Process, error) { //nol
 	}
 }
 
+func (p *Process) sendSuccess(id string, payload any) {
+	_ = p.writeJSON(map[string]any{fieldType: typeControlResponse, fieldResponse: map[string]any{
+		fieldSubtype: "success", fieldRequestID: id, fieldResponse: payload,
+	}})
+}
+
+func (p *Process) sendError(id, text string) {
+	_ = p.writeJSON(map[string]any{fieldType: typeControlResponse, fieldResponse: map[string]any{
+		fieldSubtype: fieldError, fieldRequestID: id, fieldError: text,
+	}})
+}
+
+// serveRequest starts a goroutine for one inbound control request; duplicate in-flight ids are ignored.
+func (p *Process) serveRequest(h frameHead) {
+	p.mu.Lock()
+	if _, dup := p.inflight[h.RequestID]; dup {
+		p.mu.Unlock()
+
+		return
+	}
+
+	if p.stopping {
+		p.mu.Unlock()
+
+		return
+	}
+
+	ctx, cancel := context.WithCancel(context.Background())
+	p.inflight[h.RequestID] = cancel
+	p.mu.Unlock()
+
+	go func() {
+		defer func() {
+			cancel()
+			p.mu.Lock()
+			delete(p.inflight, h.RequestID)
+			p.mu.Unlock()
+		}()
+		// A panicking handler must not kill the host process; Claude Code is answered instead of left waiting.
+		defer func() {
+			if r := recover(); r != nil {
+				p.sendError(h.RequestID, fmt.Sprintf("claude-bridge: panic serving control request: %v", r))
+			}
+		}()
+
+		p.handleRequest(ctx, h)
+	}()
+}
+
+// cancelAll cancels every in-flight control request and refuses new ones. It is the end of the process's lifetime.
+func (p *Process) cancelAll() {
+	p.mu.Lock()
+	p.stopping = true
+
+	for _, cancel := range p.inflight {
+		cancel()
+	}
+	p.mu.Unlock()
+}
+
+func (p *Process) cancelInflight(id string) {
+	p.mu.Lock()
+	cancel := p.inflight[id]
+	p.mu.Unlock()
+
+	if cancel != nil {
+		cancel()
+	}
+}
+
+func (p *Process) handleRequest(ctx context.Context, h frameHead) {
+	var req struct {
+		Subtype    string          `json:"subtype"`
+		ServerName string          `json:"server_name"` //nolint:tagliatelle // wire format of the Claude Code CLI
+		Message    json.RawMessage `json:"message"`
+		CallbackID string          `json:"callback_id"` //nolint:tagliatelle // wire format of the Claude Code CLI
+	}
+
+	err := json.Unmarshal(h.Request, &req)
+	if err != nil {
+		p.sendError(h.RequestID, "Invalid control request: "+err.Error())
+
+		return
+	}
+
+	switch req.Subtype {
+	case "mcp_message":
+		p.handleMcp(ctx, h.RequestID, req.ServerName, req.Message)
+	case "elicitation":
+		p.sendSuccess(h.RequestID, map[string]string{"action": "decline"})
+	case "can_use_tool":
+		p.sendError(h.RequestID, "canUseTool callback is not provided.")
+	case "hook_callback":
+		p.sendError(h.RequestID, "No hook callback found for ID: "+req.CallbackID)
+	case "request_user_dialog", "remote_tool_call", "remote_plumbing_call", "remote_tools_probe",
+		"remote_tools_reannounce":
+		// left unanswered, as the SDK leaves them (reference 2 and 2.7)
+	default:
+		p.sendError(h.RequestID, "Unsupported control request subtype: "+req.Subtype)
+	}
+}
+
+func (p *Process) handleMcp(ctx context.Context, id, server string, message json.RawMessage) {
+	if p.handlers.OnMcpMessage == nil {
+		p.sendError(id, "SDK MCP server not found: "+server)
+
+		return
+	}
+
+	reply, hasReply, err := p.handlers.OnMcpMessage(ctx, server, message)
+	switch {
+	case err != nil:
+		p.sendError(id, err.Error())
+	case hasReply:
+		p.sendSuccess(id, map[string]json.RawMessage{"mcp_response": reply})
+	default:
+		p.sendSuccess(id, map[string]json.RawMessage{"mcp_response": json.RawMessage(`{"jsonrpc":"2.0","result":{},"id":0}`)})
+	}
+}
+
 // failStart tears the child down and, when it exited on its own, appends its exit text (with the stderr tail).
 func (p *Process) failStart(err error) error {
 	err = fmt.Errorf("initialize: %w", err)
@@ -995,89 +1078,6 @@ func (p *Process) write(line []byte) error {
 	}
 
 	return nil
-}
-
-// WriteUser sends one user turn.
-func (p *Process) WriteUser(msg UserMessage) error { return p.writeJSON(msg) }
-
-// EndInput closes stdin; later writes are dropped.
-func (p *Process) EndInput() error {
-	p.fmu.Lock()
-	ended := p.stdinEnded
-	p.stdinEnded = true
-	p.fmu.Unlock()
-
-	if ended {
-		return nil
-	}
-
-	return p.stdin.Close()
-}
-
-// Frames delivers every non-control stdout frame in order and closes on stdout EOF.
-func (p *Process) Frames() <-chan json.RawMessage { return p.frames }
-
-// Done is closed once the child has exited.
-func (p *Process) Done() <-chan struct{} { return p.done }
-
-// Wait blocks until exit and returns the SDK's exit error texts (nil for exit 0).
-func (p *Process) Wait() error {
-	<-p.done
-	p.mu.Lock()
-	defer p.mu.Unlock()
-
-	return p.waitErr
-}
-
-// StderrTail returns the last 2048 characters of stderr.
-func (p *Process) StderrTail() string {
-	p.mu.Lock()
-	defer p.mu.Unlock()
-
-	return string(p.tail)
-}
-
-// Close ends stdin, then escalates to SIGTERM after CloseGrace and SIGKILL after a further KillGrace.
-func (p *Process) Close(ctx context.Context) error {
-	p.fmu.Lock()
-	p.closed = true
-	ended := p.stdinEnded
-	p.stdinEnded = true
-	p.fmu.Unlock()
-
-	if !ended {
-		_ = p.stdin.Close() // outside the lock: closing the pipe also unblocks a pending write
-	}
-
-	defer p.abandonFrames()
-
-	for _, step := range []struct {
-		wait time.Duration
-		sig  syscall.Signal
-	}{{CloseGrace, syscall.SIGTERM}, {KillGrace, syscall.SIGKILL}} {
-		timer := time.NewTimer(step.wait)
-		select {
-		case <-p.done:
-			timer.Stop()
-
-			return nil
-		case <-ctx.Done():
-			timer.Stop()
-			// Nothing escalates once Close returns, so a caller that stops waiting must not leave the child running.
-			_ = p.cmd.Process.Kill()
-
-			return ctx.Err()
-		case <-timer.C:
-			_ = p.cmd.Process.Signal(step.sig) // the process may have exited already
-		}
-	}
-
-	select {
-	case <-p.done:
-		return nil
-	case <-ctx.Done():
-		return ctx.Err()
-	}
 }
 
 func (p *Process) readStdout(r io.Reader) {

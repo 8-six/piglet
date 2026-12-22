@@ -49,11 +49,15 @@ import (
 type truffle struct{}
 
 // Frontend is the factory PiG calls.
+//
+//nolint:ireturn // the SDK interface requires this return type
 func Frontend() fe.Frontend {
 	return truffle{}
 }
 
 // Open starts the Truffle session on the alternate screen.
+//
+//nolint:ireturn // the SDK interface requires this return type
 func (truffle) Open(env fe.Env) (fe.Session, error) {
 	return newSession(env), nil
 }
@@ -270,6 +274,64 @@ const nextModeCommand = "/agent"
 // backgroundCommand is pig-durable' command that moves the subagents the main session waits on to the background.
 const backgroundCommand = "/agent-bg"
 
+// HandleInput takes mouse reports, the chat's scroll keys and a space that expands the focused card; every other key
+// stays with PiG's editor and selectors, which report the result in the next frame.
+func (s *session) HandleInput(input string) bool {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	if !keys.IsTerminalReply(input) {
+		s.chat.FinishStartup()
+	}
+
+	if events, ok := mouseParse(input); ok {
+		s.handleMouse(events)
+
+		return true
+	}
+
+	if s.overlayOpen() {
+		return s.overlayInput(input)
+	}
+
+	if _, ok := s.dockedOverlay(); ok {
+		return false
+	}
+
+	if _, _, open := s.pickerNode(); open {
+		taken := s.pickerInput(input)
+		if taken {
+			_ = s.paint() // a failed repaint is retried by the next one
+		}
+
+		return taken
+	}
+
+	if s.workKey(input) {
+		return true
+	}
+
+	if s.focusedCardKey(input) {
+		return true
+	}
+
+	if s.shortcut(input) {
+		return true
+	}
+
+	s.typedAt = time.Now()
+
+	ed, hasEditor := editorNode(s.dock)
+
+	if hasEditor && s.composerKey(input, ed) {
+		return true
+	}
+
+	s.sel = composerSel{}
+
+	return s.editOrScroll(input)
+}
+
 // syncAgents gives the overlay the live file's report and the clock its times are counted against.
 func (s *session) syncAgents() {
 	if d := s.live.state.Agents; d != nil {
@@ -328,6 +390,17 @@ func (s *session) agentsInput(input string) bool {
 	return true
 }
 
+// workingNode is the indicator PiG mounted in the dock while something runs.
+func workingNode(dock nodes) (fe.Working, bool) {
+	for _, e := range dock {
+		if w, ok := e.node.(fe.Working); ok {
+			return w, true
+		}
+	}
+
+	return fe.Working{}, false
+}
+
 // agentsClick opens the page of the clicked row.
 func (s *session) agentsClick(at mousePoint) bool {
 	index, err := strconv.Atoi(s.hotName(at, kindRow))
@@ -338,17 +411,6 @@ func (s *session) agentsClick(at mousePoint) bool {
 	s.agents.Click(index)
 
 	return true
-}
-
-// workingNode is the indicator PiG mounted in the dock while something runs.
-func workingNode(dock nodes) (fe.Working, bool) {
-	for _, e := range dock {
-		if w, ok := e.node.(fe.Working); ok {
-			return w, true
-		}
-	}
-
-	return fe.Working{}, false
 }
 
 // workingRow is the animated indicator row for the current frame, "" while PiG is idle.
@@ -438,23 +500,6 @@ func (s *session) hoverBlockAt(at mousePoint) bool {
 	return true
 }
 
-// clickBlock selects the image block under a click as one unit, so backspace, delete or typing act on all of it.
-func (s *session) clickBlock(p pane, at mousePoint) bool {
-	b, ok := s.blockAt(p, at)
-	ed, hasEditor := editorNode(s.dock)
-
-	if !ok || !hasEditor || s.env.Edit == nil {
-		return false
-	}
-
-	field := editor.FieldAt(ed.Text, b.To, b.From)
-	field.Blocks = true
-	field.Cursor, field.Anchor = b.RuneTo, b.RuneFrom
-	s.applyField(ed.Text, field)
-
-	return true
-}
-
 // The commands PiG itself runs to switch the model and the thinking level without opening anything.
 const (
 	modelCommand    = "/model "
@@ -478,20 +523,21 @@ type chooser struct {
 	slideAt  int    // frame when that row first took focus
 }
 
-// entries are the rows of the open overlay for the filter text.
-func (s *session) entries() []modelpicker.Entry {
-	list, query := s.chooseList(), s.choose.filter.String()
+// clickBlock selects the image block under a click as one unit, so backspace, delete or typing act on all of it.
+func (s *session) clickBlock(p pane, at mousePoint) bool {
+	b, ok := s.blockAt(p, at)
+	ed, hasEditor := editorNode(s.dock)
 
-	switch s.choose.kind {
-	case modelpicker.PickThinking:
-		return list.LevelEntries(query)
-	case modePick:
-		return s.modeEntries(query)
-	case palettePick:
-		return paletteEntries(query, s.live.view().Commands)
-	default:
-		return modelRows(list.Entries(query))
+	if !ok || !hasEditor || s.env.Edit == nil {
+		return false
 	}
+
+	field := editor.FieldAt(ed.Text, b.To, b.From)
+	field.Blocks = true
+	field.Cursor, field.Anchor = b.RuneTo, b.RuneFrom
+	s.applyField(ed.Text, field)
+
+	return true
 }
 
 // modelRows inserts group labels without changing the model order used for cycling.
@@ -518,6 +564,27 @@ func modelRows(entries []modelpicker.Entry) []modelpicker.Entry {
 	return rows
 }
 
+// entries are the rows of the open overlay for the filter text.
+func (s *session) entries() []modelpicker.Entry {
+	list, query := s.chooseList(), s.choose.filter.String()
+
+	switch s.choose.kind {
+	case modelpicker.PickThinking:
+		return list.LevelEntries(query)
+	case modePick:
+		return s.modeEntries(query)
+	case palettePick:
+		return paletteEntries(query, s.live.view().Commands)
+	default:
+		return modelRows(list.Entries(query))
+	}
+}
+
+const (
+	modePick    = "mode"
+	modeCommand = "/agent "
+)
+
 // chooseList is the live file's models with the pins of the settings file.
 func (s *session) chooseList() modelpicker.List {
 	list := modelpicker.List{}
@@ -529,11 +596,6 @@ func (s *session) chooseList() modelpicker.List {
 
 	return list
 }
-
-const (
-	modePick    = "mode"
-	modeCommand = "/agent "
-)
 
 // modeEntries lists the session default and the modes that can run as the primary agent.
 func (s *session) modeEntries(query string) []modelpicker.Entry {
@@ -561,6 +623,38 @@ func (s *session) modeEntries(query string) []modelpicker.Entry {
 
 		return !match
 	})
+}
+
+// chooserRow is the row of one chooser entry: the model pins and puts the current check after the model id.
+func chooserRow(kind string, e modelpicker.Entry, query string) dialog.Row {
+	row := dialog.Row{Title: e.Title, Info: e.Info, Header: e.Header, Match: dialog.Matches(e.Title, query)}
+	if kind == palettePick {
+		row.Info = e.Detail
+	}
+
+	if e.Default {
+		row.InfoTag = "default"
+	}
+
+	if kind != modelpicker.PickModel || e.Header {
+		if e.Current {
+			row.Note = style.Check
+		}
+
+		return row
+	}
+
+	row.Pin = dialog.PinOff
+	if e.Tag == modelpicker.PinnedTag {
+		row.Pin = dialog.PinOn
+	}
+
+	if e.Current {
+		id, rest, _ := strings.Cut(e.Info, " ")
+		row.Info = strings.TrimSpace(id + " " + style.Check + " " + rest)
+	}
+
+	return row
 }
 
 // openChooser opens a picker; without the extension's data it says so.
@@ -595,37 +689,10 @@ func (s *session) openChooser(kind string) {
 	s.clearHover()
 }
 
-// chooserRow is the row of one chooser entry: the model pins and puts the current check after the model id.
-func chooserRow(kind string, e modelpicker.Entry, query string) dialog.Row {
-	row := dialog.Row{Title: e.Title, Info: e.Info, Header: e.Header, Match: dialog.Matches(e.Title, query)}
-	if kind == palettePick {
-		row.Info = e.Detail
-	}
-
-	if e.Default {
-		row.InfoTag = "default"
-	}
-
-	if kind != modelpicker.PickModel || e.Header {
-		if e.Current {
-			row.Note = style.Check
-		}
-
-		return row
-	}
-
-	row.Pin = dialog.PinOff
-	if e.Tag == modelpicker.PinnedTag {
-		row.Pin = dialog.PinOn
-	}
-
-	if e.Current {
-		id, rest, _ := strings.Cut(e.Info, " ")
-		row.Info = strings.TrimSpace(id + " " + style.Check + " " + rest)
-	}
-
-	return row
-}
+const (
+	modelPickerWidth  = 104
+	modelPickerHeight = 28
+)
 
 // chooserBlock draws the open overlay.
 func (s *session) chooserBlock() dialog.Block {
@@ -664,11 +731,6 @@ func (s *session) chooserBlock() dialog.Block {
 
 	return s.modal.Choose(s.palette, chooserID, choice, s.dialogArea())
 }
-
-const (
-	modelPickerWidth  = 104
-	modelPickerHeight = 28
-)
 
 // slideModel animates the hovered model, or the keyboard selection when the pointer is elsewhere.
 func (s *session) slideModel(entries []modelpicker.Entry, rows []dialog.Row, selected int) {
@@ -779,6 +841,16 @@ func (s *session) togglePin(entries []modelpicker.Entry, at int) {
 	s.choose.selected = max(0, slices.IndexFunc(s.entries(), func(e modelpicker.Entry) bool { return e.Value == spec }))
 }
 
+func firstChoice(entries []modelpicker.Entry) int {
+	for i, entry := range entries {
+		if !entry.Header {
+			return i
+		}
+	}
+
+	return -1
+}
+
 // chooserFilter edits the filter field with a key and reports whether the field took it.
 func (s *session) chooserFilter(key keys.Key) bool {
 	f := &s.choose.filter
@@ -794,16 +866,6 @@ func (s *session) chooserFilter(key keys.Key) bool {
 	}
 
 	return true
-}
-
-func firstChoice(entries []modelpicker.Entry) int {
-	for i, entry := range entries {
-		if !entry.Header {
-			return i
-		}
-	}
-
-	return -1
 }
 
 func (s *session) chooserMove(cmd dialog.Command, total int) {
@@ -892,16 +954,6 @@ func (s *session) onStar(at mousePoint) bool {
 	return at.Col >= left && at.Col < left+dialog.PinCells
 }
 
-// closeChooser closes the overlay and reports whether it was open.
-func (s *session) closeChooser() bool {
-	was := s.choose.open
-	s.dismissNative()
-	s.choose = chooser{}
-	s.clearHover()
-
-	return was
-}
-
 // chooserWheelCommand is the move a wheel turn makes: one row per notch.
 func chooserWheelCommand(delta int) dialog.Command {
 	if delta < 0 {
@@ -911,8 +963,15 @@ func chooserWheelCommand(delta int) dialog.Command {
 	return dialog.CmdDown
 }
 
-// overlayOpen reports an overlay the frontend owns: a viewer or the model overlay.
-func (s *session) overlayOpen() bool { return s.viewerOpen() || s.choose.open }
+// closeChooser closes the overlay and reports whether it was open.
+func (s *session) closeChooser() bool {
+	was := s.choose.open
+	s.dismissNative()
+	s.choose = chooser{}
+	s.clearHover()
+
+	return was
+}
 
 // The titles PiG gives the selectors that /model and /thinking open; a selector has no kind, so its title tells them
 // apart.
@@ -932,6 +991,9 @@ func nativeKind(n fe.Selector) string {
 		return ""
 	}
 }
+
+// overlayOpen reports an overlay the frontend owns: a viewer or the model overlay.
+func (s *session) overlayOpen() bool { return s.viewerOpen() || s.choose.open }
 
 // adoptNative swaps PiG's model or thinking selector for our overlay, so a bare /model or /thinking looks and behaves
 // like a click on the model and ctrl+l.
@@ -974,17 +1036,6 @@ func (s *session) adoptNative() {
 
 // drawsNative reports that our overlay stands in for the selector with this id, or has just dismissed it.
 func (s *session) drawsNative(id string) bool { return s.choose.native == id || s.hideNative == id }
-
-// dismissNative closes PiG's selector behind our overlay, if there is one.
-func (s *session) dismissNative() {
-	id := s.choose.native
-	if id == "" || s.env.Act == nil {
-		return
-	}
-
-	s.skipNative, s.hideNative = id, id
-	s.act(fe.Action{Node: id, Kind: fe.Dismiss})
-}
 
 const copyTimeout = 3 * time.Second
 
@@ -1049,6 +1100,17 @@ func commandActions() map[string]func(*session) {
 	}
 }
 
+// dismissNative closes PiG's selector behind our overlay, if there is one.
+func (s *session) dismissNative() {
+	id := s.choose.native
+	if id == "" || s.env.Act == nil {
+		return
+	}
+
+	s.skipNative, s.hideNative = id, id
+	s.act(fe.Action{Node: id, Kind: fe.Dismiss})
+}
+
 // runCommand carries out the command with the id.
 func (s *session) runCommand(id string) {
 	if act, ok := commandActions()[id]; ok {
@@ -1083,12 +1145,6 @@ func (s *session) sendCommand(text string) {
 	}
 
 	s.env.Send(text)
-}
-
-// openCommands opens the commands overlay.
-func (s *session) openCommands() {
-	s.openChooser(palettePick)
-	_ = s.paint() // a failed repaint is retried by the next one
 }
 
 // palettePick is the kind of the chooser that lists the commands, opened by ctrl+p.
@@ -1250,6 +1306,15 @@ func contextData(live livefile.Live) ctxwindow.Data {
 	return *live.Context
 }
 
+// openCommands opens the commands overlay.
+func (s *session) openCommands() {
+	s.openChooser(palettePick)
+	_ = s.paint() // a failed repaint is retried by the next one
+}
+
+// contextTarget names the hot target of the box's context chip.
+const contextTarget = "chip"
+
 // syncContext gives the overlay the live file's figures and the clock its cache age is counted against.
 func (s *session) syncContext() {
 	s.ctx.Data, s.ctx.Grid = contextData(s.live.state), s.live.cfg.Grid()
@@ -1257,9 +1322,6 @@ func (s *session) syncContext() {
 	s.syncQuota()
 	s.ctx.Quota = s.quota
 }
-
-// contextTarget names the hot target of the box's context chip.
-const contextTarget = "chip"
 
 // openContext shows the Context overlay.
 func (s *session) openContext() {
@@ -1314,6 +1376,9 @@ func (s *session) contextInput(input string) bool {
 	return true
 }
 
+// itemReadLimit is the most of an item's file the reading page shows, in bytes; a longer file is cut with a note.
+const itemReadLimit = 1 << 20
+
 // contextClick opens the preview of the clicked category, or on the preview the reading page of the clicked item.
 func (s *session) contextClick(at mousePoint) bool {
 	index, err := strconv.Atoi(s.hotName(at, kindRow))
@@ -1332,28 +1397,6 @@ func (s *session) contextClick(at mousePoint) bool {
 	}
 
 	return true
-}
-
-// itemReadLimit is the most of an item's file the reading page shows, in bytes; a longer file is cut with a note.
-const itemReadLimit = 1 << 20
-
-// openContextItem reads the focused preview item's file and opens its reading page, or says why it cannot.
-func (s *session) openContextItem() {
-	path, ok := s.ctx.ItemPath()
-	if !ok {
-		s.showLevelToast("No saved text for this item", fe.ToastWarning)
-
-		return
-	}
-
-	text, err := readItem(path)
-	if err != nil {
-		s.showLevelToast("Cannot read the item: "+err.Error(), fe.ToastError)
-
-		return
-	}
-
-	s.ctx.ShowItem(text)
 }
 
 // readItem is the text of an item's file, cut at itemReadLimit.
@@ -1376,14 +1419,23 @@ func readItem(path string) (string, error) {
 	return string(data), nil
 }
 
-// hotIndex is the number the hovered dialog row names, -1 when none is hovered or it is not a number.
-func (s *session) hotIndex() int {
-	index, err := strconv.Atoi(s.hot.HoverOf(kindRow))
-	if err != nil {
-		return -1
+// openContextItem reads the focused preview item's file and opens its reading page, or says why it cannot.
+func (s *session) openContextItem() {
+	path, ok := s.ctx.ItemPath()
+	if !ok {
+		s.showLevelToast("No saved text for this item", fe.ToastWarning)
+
+		return
 	}
 
-	return index
+	text, err := readItem(path)
+	if err != nil {
+		s.showLevelToast("Cannot read the item: "+err.Error(), fe.ToastError)
+
+		return
+	}
+
+	s.ctx.ShowItem(text)
 }
 
 func editorNode(dock nodes) (fe.Editor, bool) {
@@ -1402,6 +1454,16 @@ func isWorking(dock nodes) bool {
 
 		return ok
 	})
+}
+
+// hotIndex is the number the hovered dialog row names, -1 when none is hovered or it is not a number.
+func (s *session) hotIndex() int {
+	index, err := strconv.Atoi(s.hot.HoverOf(kindRow))
+	if err != nil {
+		return -1
+	}
+
+	return index
 }
 
 func (s *session) editorState() editor.State {
@@ -1429,6 +1491,25 @@ func (s *session) capturingOverlay() bool {
 	}
 
 	return false
+}
+
+// quietRows are the dock's rows above the editor without PiG's status after ctrl+o or ctrl+t, "Tool output: expanded",
+// in the mixed look: the change itself shows in the chat.
+func quietRows(lines []string) []string {
+	if !slices.ContainsFunc(lines, chat.ToggleNoticeRow) {
+		return lines
+	}
+
+	return slices.DeleteFunc(slices.Clone(lines), chat.ToggleNoticeRow)
+}
+
+// dockedAnchor is the anchor of an extension overlay that takes the editor's place, as the ask dialog does, instead of
+// floating over the chat. While one shows, the composer is hidden and every key goes to the overlay through PiG.
+const dockedAnchor = "bottom-center"
+
+// isDocked reports whether o takes the editor's place, framed at the editor's width, rather than floating.
+func isDocked(o fe.Overlay) bool {
+	return o.Anchor == dockedAnchor && !o.NonCapturing && !o.Fullscreen
 }
 
 // dockView lays the dock's nodes out top to bottom in width cells.
@@ -1467,23 +1548,13 @@ func (s *session) dockView(width int) (rows, popup []string) {
 	return rows, layout.ClipPopup(popup)
 }
 
-// quietRows are the dock's rows above the editor without PiG's status after ctrl+o or ctrl+t, "Tool output: expanded",
-// in the mixed look: the change itself shows in the chat.
-func quietRows(lines []string) []string {
-	if !slices.ContainsFunc(lines, chat.ToggleNoticeRow) {
-		return lines
-	}
-
-	return slices.DeleteFunc(slices.Clone(lines), chat.ToggleNoticeRow)
-}
-
-// dockedAnchor is the anchor of an extension overlay that takes the editor's place, as the ask dialog does, instead of
-// floating over the chat. While one shows, the composer is hidden and every key goes to the overlay through PiG.
-const dockedAnchor = "bottom-center"
-
-// isDocked reports whether o takes the editor's place, framed at the editor's width, rather than floating.
-func isDocked(o fe.Overlay) bool {
-	return o.Anchor == dockedAnchor && !o.NonCapturing && !o.Fullscreen
+// redoState remembers the text an undo took away, so ctrl+shift+z can put it back while nothing else was typed: PiG's
+// editor has an undo and no redo.
+type redoState struct {
+	before  string // the text before the undo
+	after   string // the text the undo left
+	pending bool   // the undo is not yet seen in a frame
+	ready   bool   // after is known
 }
 
 // dockedOverlay is the overlay that replaces the editor, if one shows.
@@ -1495,15 +1566,6 @@ func (s *session) dockedOverlay() (fe.Overlay, bool) {
 	}
 
 	return fe.Overlay{}, false
-}
-
-// redoState remembers the text an undo took away, so ctrl+shift+z can put it back while nothing else was typed: PiG's
-// editor has an undo and no redo.
-type redoState struct {
-	before  string // the text before the undo
-	after   string // the text the undo left
-	pending bool   // the undo is not yet seen in a frame
-	ready   bool   // after is known
 }
 
 // editAction carries out an editing key PiG's editor lacks: word deletes, document start and end, undo and redo.
@@ -1568,6 +1630,10 @@ func (s *session) blockEdit(action editor.Action, ed fe.Editor) bool {
 	return true
 }
 
+// legacyEscapeCtrlU is what a legacy terminal sends when Escape is pressed right before ctrl+u: ESC and the control
+// byte 0x15 in one sequence, which PiG reads as alt+ctrl+u.
+const legacyEscapeCtrlU = "\x1b\x15"
+
 // noteUndo records what an undo left once a frame shows it.
 func (s *session) noteUndo() {
 	if !s.redo.pending {
@@ -1579,10 +1645,6 @@ func (s *session) noteUndo() {
 	}
 }
 
-// legacyEscapeCtrlU is what a legacy terminal sends when Escape is pressed right before ctrl+u: ESC and the control
-// byte 0x15 in one sequence, which PiG reads as alt+ctrl+u.
-const legacyEscapeCtrlU = "\x1b\x15"
-
 // escapeCtrlU carries out Escape then ctrl+u when a legacy terminal sends both keys in one sequence.
 func (s *session) escapeCtrlU(input string, ed fe.Editor) bool {
 	if input != legacyEscapeCtrlU {
@@ -1592,36 +1654,6 @@ func (s *session) escapeCtrlU(input string, ed fe.Editor) bool {
 	base, field := s.composerField(ed)
 	field.Press(keys.Key{Name: keys.Text, Text: "u", Ctrl: true})
 	s.applyField(base, field)
-
-	return true
-}
-
-// editOrScroll gives a key to the frontend's editing keys, or to the chat's scroll keys: ctrl+home and ctrl+end scroll
-// the chat while the editor is empty and move the cursor otherwise.
-func (s *session) editOrScroll(input string) bool {
-	ed, hasEditor := editorNode(s.dock)
-
-	if hasEditor && s.escapeCtrlU(input, ed) {
-		return true
-	}
-
-	if key, ok := chat.DecodeKey(input); ok && (key == chat.KeyTop || key == chat.KeyBottom) &&
-		(!hasEditor || ed.Text == "") {
-		s.chat.Press(key)
-		_ = s.paint() // a failed repaint is retried by the next one
-
-		return true
-	}
-
-	if hasEditor && s.editAction(input, ed) {
-		return true
-	}
-
-	if !s.chat.HandleKey(input) {
-		return false
-	}
-
-	_ = s.paint() // a failed repaint is retried by the next one
 
 	return true
 }
@@ -1743,62 +1775,34 @@ func (m *hotMap) Paint(p style.Palette, id string, token style.Token, text strin
 	return p.Fg(token, text)
 }
 
-// HandleInput takes mouse reports, the chat's scroll keys and a space that expands the focused card; every other key
-// stays with PiG's editor and selectors, which report the result in the next frame.
-func (s *session) HandleInput(input string) bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
+// editOrScroll gives a key to the frontend's editing keys, or to the chat's scroll keys: ctrl+home and ctrl+end scroll
+// the chat while the editor is empty and move the cursor otherwise.
+func (s *session) editOrScroll(input string) bool {
+	ed, hasEditor := editorNode(s.dock)
 
-	if !keys.IsTerminalReply(input) {
-		s.chat.FinishStartup()
+	if hasEditor && s.escapeCtrlU(input, ed) {
+		return true
 	}
 
-	if events, ok := mouseParse(input); ok {
-		s.handleMouse(events)
+	if key, ok := chat.DecodeKey(input); ok && (key == chat.KeyTop || key == chat.KeyBottom) &&
+		(!hasEditor || ed.Text == "") {
+		s.chat.Press(key)
+		_ = s.paint() // a failed repaint is retried by the next one
 
 		return true
 	}
 
-	if s.overlayOpen() {
-		return s.overlayInput(input)
+	if hasEditor && s.editAction(input, ed) {
+		return true
 	}
 
-	if _, ok := s.dockedOverlay(); ok {
+	if !s.chat.HandleKey(input) {
 		return false
 	}
 
-	if _, _, open := s.pickerNode(); open {
-		taken := s.pickerInput(input)
-		if taken {
-			_ = s.paint() // a failed repaint is retried by the next one
-		}
+	_ = s.paint() // a failed repaint is retried by the next one
 
-		return taken
-	}
-
-	if s.workKey(input) {
-		return true
-	}
-
-	if s.focusedCardKey(input) {
-		return true
-	}
-
-	if s.shortcut(input) {
-		return true
-	}
-
-	s.typedAt = time.Now()
-
-	ed, hasEditor := editorNode(s.dock)
-
-	if hasEditor && s.composerKey(input, ed) {
-		return true
-	}
-
-	s.sel = composerSel{}
-
-	return s.editOrScroll(input)
+	return true
 }
 
 // focusedCardKey expands the clicked card on space and clears the card focus on any other key; it reports whether it
@@ -4070,6 +4074,8 @@ func isPickerEntry(e entry) bool {
 }
 
 // pickerNode is the dock's selector or settings node.
+//
+//nolint:ireturn // nodes are an SDK interface
 func (s *session) pickerNode() (id string, node fe.Node, ok bool) {
 	for _, e := range s.dock {
 		switch e.node.(type) {
@@ -6161,6 +6167,8 @@ var readingKeys = map[string]dialog.Command{
 
 // scroller is the open viewer, which scrolls the same way whichever it is; a viewer that does not scroll while none
 // is open.
+//
+//nolint:ireturn // the open overlay picks the implementation
 func (s *session) scroller() scroller {
 	if v, ok := s.viewerOf(s.viewer); ok && v.Scroll != nil {
 		return v.Scroll

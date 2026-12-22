@@ -65,18 +65,6 @@ func (s *State) SetClock(now func() time.Time) {
 	s.clock = now
 }
 
-func (s *State) now() time.Time {
-	s.clockMu.RLock()
-	now := s.clock
-	s.clockMu.RUnlock()
-
-	if now == nil {
-		return time.Now()
-	}
-
-	return now()
-}
-
 // UseSettings reads the global file in agentDir and the project file in cwd, and again whenever one changes.
 func (s *State) UseSettings(agentDir, cwd string) { s.cfg.use(settingsPaths(agentDir, cwd)) }
 
@@ -104,17 +92,6 @@ func (s *State) RecallEnabled() bool { return s.cfg.get().Recall.Enabled }
 // ProtectedToolNames returns the built-in and settings-added protected tool names.
 func (s *State) ProtectedToolNames() []string { return s.cfg.get().ProtectedToolNames() }
 
-func modelKey(provider, id string) string {
-	return strings.ToLower(provider + "\x00" + id)
-}
-
-func (s *State) observedTTLFor(model Model) time.Duration {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return s.ttls[modelKey(model.Provider, model.ID)]
-}
-
 // SelectModel re-keys the active model to the model a model_select handler sees and re-resolves its cached profile
 // from that provider/modelId's observed TTL, so the previous model's TTL is not carried to the new one.
 func (s *State) SelectModel(model Model) {
@@ -126,6 +103,10 @@ func (s *State) SelectModel(model Model) {
 	s.lastModel = model
 	s.prof = resolve(model, s.ttls[modelKey(model.Provider, model.ID)])
 	s.mu.Unlock()
+}
+
+func modelKey(provider, id string) string {
+	return strings.ToLower(provider + "\x00" + id)
 }
 
 // Restore resets the state and rebuilds the ledger, queue and nudges from the session's entries (SDK entries as raw
@@ -157,6 +138,54 @@ func (s *State) Restore(raws []json.RawMessage) {
 	s.lastAt, s.prevPrompt = usage.lastAt, usage.prevPrompt
 	s.ttls = usage.ttls
 	s.mu.Unlock()
+}
+
+// Invalidate records that the cached prefix is lost anyway (a compaction, a model change, a restore or a hand prune),
+// so pending prunes ride along on the next request.
+func (s *State) Invalidate() {
+	s.mu.Lock()
+	s.invalidated = true
+	s.mu.Unlock()
+}
+
+// MessageEnd learns the cache TTL in use for the response's provider and model from its usage, and records the
+// response time for cache ageing.
+func (s *State) MessageEnd(data map[string]any) {
+	msg := object(data["message"])
+	if value.As[string](msg["role"]) != roleAssistant {
+		return
+	}
+
+	at := s.now()
+	if ms, ok := number(msg["timestamp"]); ok && ms > 0 {
+		at = time.UnixMilli(int64(ms))
+	}
+
+	provider := value.As[string](msg["provider"])
+	modelID := value.As[string](msg["model"])
+
+	s.mu.Lock()
+	if provider == "" {
+		provider = s.lastModel.Provider
+	}
+
+	if modelID == "" {
+		modelID = s.lastModel.ID
+	}
+
+	s.lastAt = at
+	s.mu.Unlock()
+
+	usage := object(msg["usage"])
+	tokens := parseUsage(usage)
+
+	if observed, ok := tokens.observedTTL(); ok && modelID != "" {
+		s.mu.Lock()
+		s.ttls[modelKey(provider, modelID)] = observed
+		s.mu.Unlock()
+	}
+
+	s.recordUsage(tokens)
 }
 
 // restoredLog are the entries, latest stats, latest queue and all nudges found in a session log.
@@ -214,57 +243,28 @@ func collectRestore(raws []json.RawMessage) (restoredLog, usageSnapshot) {
 	return log, usage
 }
 
-// Invalidate records that the cached prefix is lost anyway (a compaction, a model change, a restore or a hand prune),
-// so pending prunes ride along on the next request.
-func (s *State) Invalidate() {
-	s.mu.Lock()
-	s.invalidated = true
-	s.mu.Unlock()
-}
-
-// MessageEnd learns the cache TTL in use for the response's provider and model from its usage, and records the
-// response time for cache ageing.
-func (s *State) MessageEnd(data map[string]any) {
-	msg := object(data["message"])
-	if value.As[string](msg["role"]) != roleAssistant {
-		return
-	}
-
-	at := s.now()
-	if ms, ok := number(msg["timestamp"]); ok && ms > 0 {
-		at = time.UnixMilli(int64(ms))
-	}
-
-	provider := value.As[string](msg["provider"])
-	modelID := value.As[string](msg["model"])
-
-	s.mu.Lock()
-	if provider == "" {
-		provider = s.lastModel.Provider
-	}
-
-	if modelID == "" {
-		modelID = s.lastModel.ID
-	}
-
-	s.lastAt = at
-	s.mu.Unlock()
-
-	usage := object(msg["usage"])
-	tokens := parseUsage(usage)
-
-	if observed, ok := tokens.observedTTL(); ok && modelID != "" {
-		s.mu.Lock()
-		s.ttls[modelKey(provider, modelID)] = observed
-		s.mu.Unlock()
-	}
-
-	s.recordUsage(tokens)
-}
-
 // StatsToSave are the cumulative statistics to store once per agent run; ok is false before any request.
 func (s *State) StatsToSave() (stats Stats, ok bool) {
 	st := s.ledger.snapshot()
 
 	return st, st.Requests > 0
+}
+
+func (s *State) now() time.Time {
+	s.clockMu.RLock()
+	now := s.clock
+	s.clockMu.RUnlock()
+
+	if now == nil {
+		return time.Now()
+	}
+
+	return now()
+}
+
+func (s *State) observedTTLFor(model Model) time.Duration {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	return s.ttls[modelKey(model.Provider, model.ID)]
 }

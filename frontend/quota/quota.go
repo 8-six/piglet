@@ -146,6 +146,49 @@ func (v *View) SummaryLines(palette style.Palette, width int) []string {
 	return lines
 }
 
+// Click opens the detail page of the item at index.
+func (v *View) Click(index int) {
+	items := v.items()
+	if v.Detailed() || index < 0 || index >= len(items) {
+		return
+	}
+
+	v.Cursor = index
+	v.activate()
+}
+
+// Key handles one key press. taken is false for what must reach PiG: terminal replies and ctrl+c.
+func (v *View) Key(input string) (act Action, taken bool) {
+	k, ok := keys.Parse(input)
+	if !ok || k.Char("c") {
+		return None, false
+	}
+
+	if k.Release {
+		return None, true
+	}
+
+	if k.Plain() {
+		return v.plain(k.Text), true
+	}
+
+	cmd := dialog.Bind(k)
+
+	if cmd == dialog.CmdClose || (k.Name == keys.Backspace && v.Detailed()) {
+		if v.back() {
+			return Close, true
+		}
+
+		return None, true
+	}
+
+	v.command(cmd)
+
+	return None, true
+}
+
+const stampLayout = "Mon 02 Jan 15:04"
+
 // titleInfo is the provider and plan right of the title.
 func (v *View) titleInfo(palette style.Palette) string {
 	name := Title(v.Data.Provider)
@@ -202,7 +245,11 @@ func (v *View) detailLines(palette style.Palette, _ int) []string {
 	return lines
 }
 
-const stampLayout = "Mon 02 Jan 15:04"
+func kv(palette style.Palette, key, value string, keyWidth int) string {
+	return dialog.KeyValue(palette, key, value, keyWidth)
+}
+
+const kvWidth = 10
 
 // windowDetail adds the figures of one window.
 func (v *View) windowDetail(add func(key, value string), windows []Window, index int) {
@@ -243,53 +290,6 @@ func (v *View) seriesDetail(palette style.Palette) []string {
 	}
 
 	return lines
-}
-
-func kv(palette style.Palette, key, value string, keyWidth int) string {
-	return dialog.KeyValue(palette, key, value, keyWidth)
-}
-
-const kvWidth = 10
-
-// Click opens the detail page of the item at index.
-func (v *View) Click(index int) {
-	items := v.items()
-	if v.Detailed() || index < 0 || index >= len(items) {
-		return
-	}
-
-	v.Cursor = index
-	v.activate()
-}
-
-// Key handles one key press. taken is false for what must reach PiG: terminal replies and ctrl+c.
-func (v *View) Key(input string) (act Action, taken bool) {
-	k, ok := keys.Parse(input)
-	if !ok || k.Char("c") {
-		return None, false
-	}
-
-	if k.Release {
-		return None, true
-	}
-
-	if k.Plain() {
-		return v.plain(k.Text), true
-	}
-
-	cmd := dialog.Bind(k)
-
-	if cmd == dialog.CmdClose || (k.Name == keys.Backspace && v.Detailed()) {
-		if v.back() {
-			return Close, true
-		}
-
-		return None, true
-	}
-
-	v.command(cmd)
-
-	return None, true
 }
 
 func (v *View) plain(text string) Action {

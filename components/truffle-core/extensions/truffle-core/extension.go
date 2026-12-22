@@ -1146,7 +1146,7 @@ func storeItemTexts(dir string, c *contextFile) error {
 
 	keep := map[string]bool{}
 
-	store := func(preview []contextItem) error {
+	for _, preview := range previews(c) {
 		for i := range preview {
 			item := &preview[i]
 			if item.text == "" {
@@ -1157,27 +1157,29 @@ func storeItemTexts(dir string, c *contextFile) error {
 			keep[name] = true
 			item.Path = filepath.Join(dir, name)
 
-			if err := writeItem(item.Path, item.text); err != nil {
-				return err
-			}
-		}
-
-		return nil
-	}
-
-	for _, cat := range c.Categories {
-		if err := store(cat.Preview); err != nil {
-			return err
-		}
-
-		for _, child := range cat.Children {
-			if err := store(child.Preview); err != nil {
+			err = writeItem(item.Path, item.text)
+			if err != nil {
 				return err
 			}
 		}
 	}
 
 	return pruneItems(dir, keep)
+}
+
+// previews lists the preview of every category of c and of each category's children; they share their items with c.
+func previews(c *contextFile) [][]contextItem {
+	var out [][]contextItem
+
+	for _, cat := range c.Categories {
+		out = append(out, cat.Preview)
+
+		for _, child := range cat.Children {
+			out = append(out, child.Preview)
+		}
+	}
+
+	return out
 }
 
 // itemFileName names a text by the first 16 bytes of its SHA-256.

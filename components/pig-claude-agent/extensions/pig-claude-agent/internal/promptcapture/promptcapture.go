@@ -159,6 +159,22 @@ func (c *Captures) Resolve(systemPrompt string) (*Capture, bool) {
 	return capture, ok
 }
 
+// ResolveOrDerive returns the capture to project for one query.
+func (c *Captures) ResolveOrDerive(systemPrompt string) (*Capture, error) {
+	if systemPrompt == "" {
+		//nolint:nilnil // nil means there is nothing to return, and the callers check for it
+		return nil, nil
+	}
+
+	capture, diagnostic, err := c.resolveOrDerive(systemPrompt)
+	if diagnostic != nil {
+		// Outside c.mu: the callback may do slow I/O, or resolve and project itself.
+		c.onDiagnose(*diagnostic)
+	}
+
+	return capture, err
+}
+
 // touch makes the key the most recently used and trims to the limit.
 func (c *Captures) touch(systemPrompt string, capture *Capture) {
 	if _, ok := c.byKey[systemPrompt]; ok {
@@ -178,22 +194,6 @@ func (c *Captures) touch(systemPrompt string, capture *Capture) {
 		delete(c.byKey, c.order[0])
 		c.order = c.order[1:]
 	}
-}
-
-// ResolveOrDerive returns the capture to project for one query.
-func (c *Captures) ResolveOrDerive(systemPrompt string) (*Capture, error) {
-	if systemPrompt == "" {
-		//nolint:nilnil // nil means there is nothing to return, and the callers check for it
-		return nil, nil
-	}
-
-	capture, diagnostic, err := c.resolveOrDerive(systemPrompt)
-	if diagnostic != nil {
-		// Outside c.mu: the callback may do slow I/O, or resolve and project itself.
-		c.onDiagnose(*diagnostic)
-	}
-
-	return capture, err
 }
 
 //nolint:funlen,gocognit,revive // port of the reference; its control flow and names stay comparable

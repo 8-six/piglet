@@ -472,19 +472,6 @@ func Struck(s string) string {
 	return "\x1b[9m" + s + "\x1b[29m"
 }
 
-func (p Palette) rgb(token Token) ([3]int, bool) {
-	var rgb [3]int
-
-	hex := p.Color(token)
-	if hex == "" {
-		return rgb, false
-	}
-
-	_, err := fmt.Sscanf(hex, "#%02x%02x%02x", &rgb[0], &rgb[1], &rgb[2])
-
-	return rgb, err == nil
-}
-
 // Gradient paints s with a colour ramp from one token to another, one cell at a time; without both colours it falls
 // back to the first token's plain paint.
 func (p Palette) Gradient(from, to Token, s string) string {
@@ -518,16 +505,6 @@ func (p Palette) Gradient(from, to Token, s string) string {
 	return out.String()
 }
 
-func lerp(from, to int, t float64) int {
-	return from + int(math.Round(float64(to-from)*t))
-}
-
-// hoverShare is how far, in percent, a hovered token moves toward fgBase: enough to notice, not enough to read as
-// another colour.
-const hoverShare = 35
-
-const percent = 100
-
 // FgHover is Fg with the token's colour shifted toward fgBase (toward primary for fgBase itself), how a clickable thing
 // looks under the pointer. A colour left at the terminal's paints as Fg does.
 func (p Palette) FgHover(token Token, s string) string {
@@ -552,6 +529,16 @@ func (p Palette) FgHover(token Token, s string) string {
 	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s\x1b[39m", shifted[0], shifted[1], shifted[2], s)
 }
 
+func lerp(from, to int, t float64) int {
+	return from + int(math.Round(float64(to-from)*t))
+}
+
+// hoverShare is how far, in percent, a hovered token moves toward fgBase: enough to notice, not enough to read as
+// another colour.
+const hoverShare = 35
+
+const percent = 100
+
 // Mix paints s in the colour that is share percent of the way from one token to another; without both colours it paints
 // as the first token does.
 func (p Palette) Mix(from, to Token, share int, s string) string {
@@ -565,27 +552,6 @@ func (p Palette) Mix(from, to Token, share int, s string) string {
 	t := float64(min(max(share, 0), percent)) / percent
 
 	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s\x1b[39m", lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), s)
-}
-
-// dimKey marks a palette that has no colours to mix: its text tokens paint as dim (SGR 2) instead.
-const dimKey Token = "~dim"
-
-// recedeShare is how far, in percent, Recede moves each token toward the background: labels and rules far, accents and
-// the base text less.
-//
-//nolint:gochecknoglobals,mnd // the table of shares
-var recedeShare = map[Token]int{
-	FgBase: 30, FgSubtle: 55, FgMoreSubtle: 62, FgMostSubtle: 70, Separator: 55, Primary: 50, Secondary: 50,
-	Success: 30, Warning: 25, Error: 20, Info: 35,
-}
-
-func recedes(token Token) bool {
-	switch token { //nolint:exhaustive // only text tokens
-	case FgBase, FgSubtle, FgMoreSubtle, FgMostSubtle, Separator, Primary, Secondary:
-		return true
-	default:
-		return false
-	}
 }
 
 // Recede is the palette with its colours moved toward bgBase, so what it paints sits close to the background; the
@@ -624,6 +590,27 @@ func (p Palette) Recede() Palette {
 	return out
 }
 
+// dimKey marks a palette that has no colours to mix: its text tokens paint as dim (SGR 2) instead.
+const dimKey Token = "~dim"
+
+// recedeShare is how far, in percent, Recede moves each token toward the background: labels and rules far, accents and
+// the base text less.
+//
+//nolint:gochecknoglobals,mnd // the table of shares
+var recedeShare = map[Token]int{
+	FgBase: 30, FgSubtle: 55, FgMoreSubtle: 62, FgMostSubtle: 70, Separator: 55, Primary: 50, Secondary: 50,
+	Success: 30, Warning: 25, Error: 20, Info: 35,
+}
+
+func recedes(token Token) bool {
+	switch token { //nolint:exhaustive // only text tokens
+	case FgBase, FgSubtle, FgMoreSubtle, FgMostSubtle, Separator, Primary, Secondary:
+		return true
+	default:
+		return false
+	}
+}
+
 // Track paints the unfilled part of a bar: the separator colour, or dim where the theme has none.
 func (p Palette) Track(s string) string {
 	if _, ok := p.rgb(Separator); ok || s == "" {
@@ -631,6 +618,11 @@ func (p Palette) Track(s string) string {
 	}
 
 	return "\x1b[2m" + s + "\x1b[22m"
+}
+
+// Color returns the token's "#rrggbb", or "" for the terminal's own colour.
+func (p Palette) Color(token Token) string {
+	return p[token]
 }
 
 // Swatch is one "■" per colour, each in its own "#rrggbb" (a colour that does not parse is skipped), for showing
@@ -712,14 +704,17 @@ func (b Scrollbar) Cells(p Palette, active bool) []string {
 	return cells
 }
 
-// quiet paints s a share percent of the way from the background to the subtle text; a palette without colours paints it
-// dim.
-func (p Palette) quiet(share int, s string) string {
-	if _, ok := p.rgb(BgBase); !ok {
-		return "\x1b[2m" + s + "\x1b[22m"
+func (p Palette) rgb(token Token) ([3]int, bool) {
+	var rgb [3]int
+
+	hex := p.Color(token)
+	if hex == "" {
+		return rgb, false
 	}
 
-	return p.Mix(BgBase, FgSubtle, share, s)
+	_, err := fmt.Sscanf(hex, "#%02x%02x%02x", &rgb[0], &rgb[1], &rgb[2])
+
+	return rgb, err == nil
 }
 
 // Append joins a cell to the right of row, padding the row to width cells first so the bar always sits in one column.
@@ -860,7 +855,12 @@ func Resolve(theme *fe.Theme) Palette {
 	return NewStyles(theme).Palette
 }
 
-// Color returns the token's "#rrggbb", or "" for the terminal's own colour.
-func (p Palette) Color(token Token) string {
-	return p[token]
+// quiet paints s a share percent of the way from the background to the subtle text; a palette without colours paints it
+// dim.
+func (p Palette) quiet(share int, s string) string {
+	if _, ok := p.rgb(BgBase); !ok {
+		return "\x1b[2m" + s + "\x1b[22m"
+	}
+
+	return p.Mix(BgBase, FgSubtle, share, s)
 }

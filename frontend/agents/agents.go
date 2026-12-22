@@ -97,6 +97,46 @@ func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog
 	return dialog.Block{Lines: lines, X: x, Y: y, List: v.hits(page)}
 }
 
+// Click focuses the row at index and opens its page.
+func (v *View) Click(index int) {
+	if v.Detailed() || index < 0 || index >= len(v.items()) {
+		return
+	}
+
+	v.Cursor = index
+	v.activate()
+}
+
+// Key handles one key press. taken is false for what must reach PiG: terminal replies and ctrl+c.
+func (v *View) Key(input string) (act Action, taken bool) {
+	k, ok := keys.Parse(input)
+	if !ok || k.Char("c") {
+		return None, false
+	}
+
+	if k.Release {
+		return None, true
+	}
+
+	if k.Plain() {
+		return v.plain(k.Text), true
+	}
+
+	cmd := dialog.Bind(k)
+
+	if cmd == dialog.CmdClose || (k.Name == keys.Backspace && v.Detailed()) {
+		if v.back() {
+			return Close, true
+		}
+
+		return None, true
+	}
+
+	v.command(cmd)
+
+	return None, true
+}
+
 // items are the rows that take the focus: the runs newest first, then the modes.
 func (v *View) items() []item {
 	out := make([]item, 0, len(v.Data.Runs)+len(v.Data.Modes))
@@ -140,6 +180,20 @@ func (v *View) activate() {
 	v.depth.Push()
 }
 
+// layout is what the page's lines came to: the rows, and which line holds which item.
+type layout struct {
+	lines    []string
+	itemLine []int    // line of each item
+	rowAt    []string // item index of each line, "" for lines with none
+}
+
+const keyWidth = 9
+
+const (
+	runPageRows  = 24 // the detail lines before the task and the report
+	modePageRows = 16
+)
+
 // back leaves the page of an item, and reports true on the list page, where esc closes the overlay.
 func (v *View) back() (closed bool) {
 	if v.depth.Back() {
@@ -158,71 +212,6 @@ func (v *View) titleInfo(palette style.Palette) string {
 	}
 
 	return " " + palette.Fg(style.FgMostSubtle, v.Data.Summary())
-}
-
-// layout is what the page's lines came to: the rows, and which line holds which item.
-type layout struct {
-	lines    []string
-	itemLine []int    // line of each item
-	rowAt    []string // item index of each line, "" for lines with none
-}
-
-const keyWidth = 9
-
-const (
-	runPageRows  = 24 // the detail lines before the task and the report
-	modePageRows = 16
-)
-
-// detailLines is the page of the focused item.
-func (v *View) detailLines(palette style.Palette, text int) layout {
-	it, ok := v.current()
-	if !ok {
-		return layout{}
-	}
-
-	if it.isRun {
-		return layout{lines: v.runPage(palette, it.run, text)}
-	}
-
-	return layout{lines: modePage(palette, it.mode, text)}
-}
-
-func (v *View) runPage(palette style.Palette, r Run, text int) []string {
-	kv := func(key, value string) string {
-		return dialog.KeyValue(palette, key, dialog.Cut(value, text-keyWidth-1), keyWidth)
-	}
-
-	lines := make([]string, 0, runPageRows)
-	lines = append(lines,
-		kv("Run", r.ID+" ("+r.Mode+")"),
-		kv("Status", r.Status+" "+style.DetailSeparator+" "+Plural(r.Turns, "turn")+limit(r.MaxTurns)),
-		kv("Time", elapsedText(v, r)),
-		kv("Model", ModelName(r.Model, r.Thinking)),
-		kv("Tokens", tokensText(r)),
-	)
-
-	if r.Tool != "" {
-		lines = append(lines, kv("Tool", r.Tool))
-	}
-
-	if r.Branch != "" {
-		lines = append(lines, kv("Branch", r.Branch))
-	}
-
-	if r.Error != "" {
-		lines = append(lines, kv("Error", r.Error))
-	}
-
-	lines = append(lines, "", dialog.SectionHeader(palette, "Task", text))
-	lines = append(lines, wrapped(palette, style.FgBase, firstText(r.Prompt, r.Description), text)...)
-	lines = append(lines, "", dialog.SectionHeader(palette, "Report", text))
-
-	if r.Report == "" {
-		return append(lines, palette.Fg(emptyDim, "No report yet."))
-	}
-
-	return append(lines, wrapped(palette, style.FgBase, r.Report, text)...)
 }
 
 func modePage(palette style.Palette, m Mode, text int) []string {
@@ -318,44 +307,55 @@ var (
 	scrollHint = []dialog.Hint{dialog.HintScroll, dialog.HintPages, dialog.HintBack}
 )
 
-// Click focuses the row at index and opens its page.
-func (v *View) Click(index int) {
-	if v.Detailed() || index < 0 || index >= len(v.items()) {
-		return
+// detailLines is the page of the focused item.
+func (v *View) detailLines(palette style.Palette, text int) layout {
+	it, ok := v.current()
+	if !ok {
+		return layout{}
 	}
 
-	v.Cursor = index
-	v.activate()
+	if it.isRun {
+		return layout{lines: v.runPage(palette, it.run, text)}
+	}
+
+	return layout{lines: modePage(palette, it.mode, text)}
 }
 
-// Key handles one key press. taken is false for what must reach PiG: terminal replies and ctrl+c.
-func (v *View) Key(input string) (act Action, taken bool) {
-	k, ok := keys.Parse(input)
-	if !ok || k.Char("c") {
-		return None, false
+func (v *View) runPage(palette style.Palette, r Run, text int) []string {
+	kv := func(key, value string) string {
+		return dialog.KeyValue(palette, key, dialog.Cut(value, text-keyWidth-1), keyWidth)
 	}
 
-	if k.Release {
-		return None, true
+	lines := make([]string, 0, runPageRows)
+	lines = append(lines,
+		kv("Run", r.ID+" ("+r.Mode+")"),
+		kv("Status", r.Status+" "+style.DetailSeparator+" "+Plural(r.Turns, "turn")+limit(r.MaxTurns)),
+		kv("Time", elapsedText(v, r)),
+		kv("Model", ModelName(r.Model, r.Thinking)),
+		kv("Tokens", tokensText(r)),
+	)
+
+	if r.Tool != "" {
+		lines = append(lines, kv("Tool", r.Tool))
 	}
 
-	if k.Plain() {
-		return v.plain(k.Text), true
+	if r.Branch != "" {
+		lines = append(lines, kv("Branch", r.Branch))
 	}
 
-	cmd := dialog.Bind(k)
-
-	if cmd == dialog.CmdClose || (k.Name == keys.Backspace && v.Detailed()) {
-		if v.back() {
-			return Close, true
-		}
-
-		return None, true
+	if r.Error != "" {
+		lines = append(lines, kv("Error", r.Error))
 	}
 
-	v.command(cmd)
+	lines = append(lines, "", dialog.SectionHeader(palette, "Task", text))
+	lines = append(lines, wrapped(palette, style.FgBase, firstText(r.Prompt, r.Description), text)...)
+	lines = append(lines, "", dialog.SectionHeader(palette, "Report", text))
 
-	return None, true
+	if r.Report == "" {
+		return append(lines, palette.Fg(emptyDim, "No report yet."))
+	}
+
+	return append(lines, wrapped(palette, style.FgBase, r.Report, text)...)
 }
 
 // plain handles a printable key: the actions, q to leave and the reading keys.

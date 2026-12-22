@@ -8,27 +8,24 @@ linters:
   default: all
 
   disable:
-    - depguard # no import allow-list in this project
-    - exhaustruct # zero values are the default style (AGENTS.md)
-    - exhaustruct_v5 # same linter, v5 name
-    - funcorder # a package is one file ordered by topic, not by receiver
-    - gomodguard # deprecated; no module deny-list here
-    - ireturn # Frontend() must return the SDK interface
+    - depguard
+    - exhaustruct
+    - exhaustruct_v5
+    - gomodguard
     - nonamedreturns
     - paralleltest
-    - testpackage # tests may sit next to unexported code
+    - testpackage
     - tparallel
-    - varnamelen # short loop variables are idiomatic; long names are enforced by review
-    - wsl # replaced by wsl_v5
-    - wrapcheck # errors are wrapped where context is added, not at every boundary
+    - varnamelen
+    - wrapcheck
+    - wsl
 
   settings:
     mnd:
-      ignored-functions: [^os\.(MkdirAll|WriteFile|OpenFile|Chmod|Mkdir)$] # file modes are octal literals
+      ignored-functions: [^os\.(MkdirAll|WriteFile|OpenFile|Chmod|Mkdir)$]
     gomoddirectives:
       # pig-kit is a sibling module of this repo, reached through a local replace.
       replace-local: true
-
     cyclop:
       max-complexity: 12
 
@@ -62,7 +59,7 @@ linters:
           disabled: true
         - name: unchecked-type-assertion
           arguments:
-            - acceptIgnoredAssertionResult: true # `v, _ := x.(T)` states that the failure is ignored
+            - acceptIgnoredAssertionResult: true
         - name: unused-receiver
           disabled: true
 
@@ -70,6 +67,19 @@ linters:
       allow-first-in-block: true
       allow-whole-block: false
       branch-max-lines: 2
+
+  exclusions:
+    rules:
+      - path: _test\.go
+        linters: [dupl, funlen, goconst, maintidx]
+
+      - path: gorun/
+        linters: [gosec]
+        text: ^(G204|G304|G306|G702|G703)
+
+      - path: upgrade/
+        linters: [gosec]
+        text: ^(G204|G304|G306)
 
 formatters:
   enable:

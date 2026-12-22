@@ -134,6 +134,7 @@ type timerScheduler interface {
 
 type wallClock struct{}
 
+//nolint:ireturn // the clock interface lets tests fire timers
 func (wallClock) AfterFunc(delay time.Duration, fn func()) timerHandle {
 	return wallTimer{timer: time.AfterFunc(delay, fn)}
 }

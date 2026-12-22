@@ -1,4 +1,3 @@
-//nolint:goconst // test fixtures repeat literal keys, model names and tool names
 package engine
 
 import (

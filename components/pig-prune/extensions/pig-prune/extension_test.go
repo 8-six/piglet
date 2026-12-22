@@ -1,4 +1,3 @@
-//nolint:goconst // test fixtures repeat literal keys and model names
 package pigprune
 
 import (
@@ -230,6 +229,7 @@ type fakeClock struct {
 	timers []*fakeTimer
 }
 
+//nolint:ireturn // it implements the clock interface
 func (c *fakeClock) AfterFunc(delay time.Duration, fn func()) timerHandle {
 	c.mu.Lock()
 	defer c.mu.Unlock()

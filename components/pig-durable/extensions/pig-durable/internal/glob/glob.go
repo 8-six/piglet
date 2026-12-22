@@ -478,6 +478,8 @@ func (p *parser) construct(r rune, opensGroup bool) ([]node, bool) {
 }
 
 // stars reads a run of `*`. Two or more stars that fill a whole path segment are a globstar.
+//
+//nolint:ireturn // the parser builds a tree of node implementations
 func (p *parser) stars() node {
 	start := p.pos
 
@@ -531,6 +533,8 @@ func (p *parser) group(stop stopSet) ([][]node, bool) {
 }
 
 // extglob parses an extglob group such as @(a|b) at pos; false when it is not one, and it is literal text.
+//
+//nolint:ireturn // the parser builds a tree of node implementations
 func (p *parser) extglob(kind rune) (node, bool) {
 	save := p.pos
 	p.pos += 2
@@ -596,6 +600,8 @@ const (
 )
 
 // braceRange reads `{1..5}`, `{a..e}` or `{1..9..2}`.
+//
+//nolint:ireturn // the parser builds a tree of node implementations
 func (p *parser) braceRange() (node, bool) {
 	end := p.braceEnd()
 	if end < 0 {
@@ -713,6 +719,8 @@ func posixClasses() map[string]func(rune) bool {
 }
 
 // class parses a [...] class at pos; false when it is unclosed, and it is literal text.
+//
+//nolint:ireturn // the parser builds a tree of node implementations
 func (p *parser) class() (node, bool) {
 	i := p.pos + 1
 	c := class{}

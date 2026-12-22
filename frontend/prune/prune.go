@@ -251,47 +251,6 @@ func (r *Restore) Render(palette style.Palette, area dialog.Area, hover int) dia
 	return dialog.Block{Lines: lines, X: x, Y: y, List: hit}
 }
 
-// rows are the calls newest first.
-func (r *Restore) rows() []Call {
-	calls := slices.Clone(r.Calls)
-	slices.Reverse(calls)
-
-	return calls
-}
-
-// callTitle is "turn 3 read src/main.go": the turn, the tool and the file it touched.
-func callTitle(c Call) string {
-	title := "turn " + strconv.Itoa(c.Turn) + " " + c.Tool
-	if c.Target != "" {
-		title += " " + c.Target
-	}
-
-	return title
-}
-
-// rowIDs are the mouse targets of the drawn rows: their indexes.
-func rowIDs(from, to int) []string {
-	ids := make([]string, 0, to-from)
-	for i := from; i < to; i++ {
-		ids = append(ids, strconv.Itoa(i))
-	}
-
-	return ids
-}
-
-// Action is what a key asks of the frontend.
-type Action int
-
-// The actions of [Restore.Key].
-const (
-	None Action = iota
-	Close
-	Bring
-)
-
-//nolint:gochecknoglobals // fixed hints
-var restoreHints = []dialog.Hint{dialog.HintChoose, {Key: "enter", Desc: "restore"}, dialog.HintClose}
-
 // Key handles one key press. taken is false for what must reach PiG: terminal replies and ctrl+c.
 func (r *Restore) Key(input string) (act Action, taken bool) {
 	k, ok := keys.Parse(input)
@@ -329,6 +288,39 @@ func (r *Restore) Key(input string) (act Action, taken bool) {
 	return None, true
 }
 
+// callTitle is "turn 3 read src/main.go": the turn, the tool and the file it touched.
+func callTitle(c Call) string {
+	title := "turn " + strconv.Itoa(c.Turn) + " " + c.Tool
+	if c.Target != "" {
+		title += " " + c.Target
+	}
+
+	return title
+}
+
+// rowIDs are the mouse targets of the drawn rows: their indexes.
+func rowIDs(from, to int) []string {
+	ids := make([]string, 0, to-from)
+	for i := from; i < to; i++ {
+		ids = append(ids, strconv.Itoa(i))
+	}
+
+	return ids
+}
+
+// Action is what a key asks of the frontend.
+type Action int
+
+// The actions of [Restore.Key].
+const (
+	None Action = iota
+	Close
+	Bring
+)
+
+//nolint:gochecknoglobals // fixed hints
+var restoreHints = []dialog.Hint{dialog.HintChoose, {Key: "enter", Desc: "restore"}, dialog.HintClose}
+
 // Click focuses the row at index and reports whether one is there, to restore.
 func (r *Restore) Click(index int) bool {
 	if index < 0 || index >= len(r.Calls) {
@@ -351,6 +343,14 @@ func (r *Restore) Top() { r.Cursor = 0 }
 
 // Bottom focuses the oldest call.
 func (r *Restore) Bottom() { r.Cursor = max(len(r.Calls)-1, 0) }
+
+// rows are the calls newest first.
+func (r *Restore) rows() []Call {
+	calls := slices.Clone(r.Calls)
+	slices.Reverse(calls)
+
+	return calls
+}
 
 func (r *Restore) move(cmd dialog.Command) {
 	switch cmd { //nolint:exhaustive // only the moves act
@@ -457,6 +457,18 @@ func profileLine(p Profile) string {
 	return line
 }
 
+// Status is whether pruning acts now, in words.
+func (d Data) Status() string {
+	switch {
+	case d.Paused:
+		return "paused (/prune on to resume)"
+	case !d.Enabled:
+		return "off"
+	default:
+		return "on"
+	}
+}
+
 func (d Data) decisionNumbers() string {
 	dec := d.Decision
 	if dec.Horizon == 0 && dec.Removed == 0 && dec.Tail == 0 && dec.Saving == 0 && dec.Rebuild == 0 {
@@ -478,18 +490,6 @@ func (d Data) settingsErrors() string {
 	}
 
 	return strings.Join(d.Settings.UnknownKeys, "; ")
-}
-
-// Status is whether pruning acts now, in words.
-func (d Data) Status() string {
-	switch {
-	case d.Paused:
-		return "paused (/prune on to resume)"
-	case !d.Enabled:
-		return "off"
-	default:
-		return "on"
-	}
 }
 
 // capLines are the cap's figures and its bar, filled to the share of the cap in use and coloured like any limit.

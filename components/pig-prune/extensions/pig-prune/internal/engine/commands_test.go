@@ -1,4 +1,3 @@
-//nolint:goconst // test fixtures repeat literal keys, model names and tool names
 package engine
 
 import (
@@ -82,7 +81,7 @@ func TestCompletionsAndCommand(t *testing.T) {
 	}
 }
 
-//nolint:gocognit,cyclop,funlen // covers hand target checks, hand prune, stats and restore
+//nolint:gocognit,cyclop // covers hand target checks, hand prune, stats and restore
 func TestHandTargetAndPruneWarmThenRestore(t *testing.T) {
 	cfg := testSettings()
 	messages := testMessages(4000, "u", "c:a:read:a.txt", "c:b:edit:b.txt", "u")

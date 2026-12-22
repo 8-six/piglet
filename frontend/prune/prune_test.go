@@ -1,4 +1,3 @@
-//nolint:goconst // test fixtures repeat literal keys and kind names
 package prune
 
 import (

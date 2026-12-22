@@ -246,23 +246,16 @@ func (c *Chat) Started() bool {
 	})
 }
 
-// hidden reports whether e stays out of the list: PiG's startup lines (before FinishStartup and the ones recorded
-// then), blank lines before anything has drawn, and toasts until the transcript has something else drawing.
-func (c *Chat) hidden(e entry, drawing bool) bool {
-	if toggleNotice(e.node) { // the change itself shows; the notice would only push the chat up
-		return true
-	}
-
-	switch n := e.node.(type) {
-	case fe.Lines:
-		starting := !c.startupOver && !drawing && !talks(n) // after a drawn message, lines are the replayed transcript
-
-		return starting || c.banners[e.id] || resourceListing(n) || (blankLines(n) && !drawing)
-	case fe.Toast:
-		return !c.Started() || c.banners[e.id]
-	default:
+// HandleKey scrolls on PageUp and PageDown and reports whether it took the key; a release of one is taken and ignored.
+func (c *Chat) HandleKey(input string) bool {
+	key, ok := DecodeKey(input)
+	if !ok || key == KeyTop || key == KeyBottom {
 		return false
 	}
+
+	c.Press(key)
+
+	return true
 }
 
 // talks reports whether node is part of the conversation rather than a line of PiG's own: a message, a card or a "!"
@@ -295,11 +288,21 @@ func resourceListing(n fe.Lines) bool {
 	}
 }
 
-// spacesNotice reports whether the entry at i is the blank row PiG mounts above a toggle notice, which goes with it.
-func (c *Chat) spacesNotice(i int) bool {
-	n, ok := c.entries[i].node.(fe.Lines)
+// Press scrolls for a decoded key: a page, or all the way to the top or the bottom.
+func (c *Chat) Press(key Key) {
+	page := max(1, c.height-1)
 
-	return ok && blankLines(n) && i+1 < len(c.entries) && toggleNotice(c.entries[i+1].node)
+	switch key {
+	case KeyPageUp:
+		c.Scroll(-page)
+	case KeyPageDown:
+		c.Scroll(page)
+	case KeyTop:
+		c.Scroll(-c.total)
+	case KeyBottom:
+		c.Scroll(c.total)
+	default:
+	}
 }
 
 // toggleNotices are PiG's notices after a key that shows or hides part of every card, "Tool output: expanded".
@@ -343,63 +346,50 @@ const (
 	levelFull
 )
 
-// isCompact reports whether a card draws as a one-line header.
-func (c *Chat) isCompact(card fe.ToolCard) bool {
-	return !c.look.Full && compactTools[card.Name]
-}
-
-// level is how much of a compact card shows: errors start cut open, a click steps to the next level.
-func (c *Chat) level(id string, card fe.ToolCard) int {
-	if card.Expanded {
-		return levelFull
+// Render draws the visible rows of a list width cells wide in height rows, plus a scrollbar cell when the list
+// overflows. The list starts at the top and follows the bottom until the user scrolls up.
+func (c *Chat) Render(width, height int) []string {
+	if width <= 0 || height <= 0 {
+		return nil
 	}
 
-	if level, ok := c.levels[id]; ok {
-		return level
-	}
+	all, targets := c.rows(width)
 
-	if card.Status == fe.ToolError {
-		return levelCut
-	}
+	c.total, c.height, c.targets = len(all), height, targets
 
-	return levelHeader
-}
+	top := c.view.top(c.total, height)
+	c.top = top
+	visible := all[top:min(len(all), top+height)]
 
-// nextLevel is the level a click on a compact card leads to; the full level is skipped when the cut hides nothing.
-func (c *Chat) nextLevel(id string, card fe.ToolCard) int {
-	switch c.level(id, card) {
-	case levelHeader:
-		return levelCut
-	case levelCut:
-		if _, hidden := collapse(toolBody(card), limit(c.toolRows)); hidden > 0 {
-			return levelFull
+	if c.total <= height {
+		if c.welcoming { // the welcome sits on the composer, one blank row above it
+			pad := make([]string, max(0, height-len(visible)-1), height)
+
+			return append(pad, visible...)
 		}
 
-		return levelHeader
-	default:
-		return levelHeader
+		return visible
 	}
+
+	return c.withScrollbar(visible, width, top)
 }
 
-// toggleCompact steps a compact tool card to its next level and reports whether id was one.
-func (c *Chat) toggleCompact(id string) bool {
-	for i := range c.entries {
-		card, ok := c.entries[i].node.(fe.ToolCard)
-		if c.entries[i].id != id || !ok || !c.isCompact(card) {
-			continue
-		}
+// Scroll moves the view by delta rows; a negative delta scrolls up and leaves follow mode.
+func (c *Chat) Scroll(delta int) {
+	c.view.scroll(delta, c.total, c.height)
+}
 
-		if c.levels == nil {
-			c.levels = map[string]int{}
-		}
+// Top is the list row shown on the first row of the last render.
+func (c *Chat) Top() int { return c.top }
 
-		c.levels[id] = c.nextLevel(id, card)
-		c.entries[i].lines = nil
-
-		return true
+// Target is the entry a click on row of the last render toggles, if any.
+func (c *Chat) Target(row int) (id string, ok bool) {
+	at := c.top + row
+	if at < 0 || at >= len(c.targets) || c.targets[at] == "" {
+		return "", false
 	}
 
-	return false
+	return c.targets[at], true
 }
 
 // statusBg is Pi's background for a tool result in the card's status: green when it worked, red when it failed.
@@ -416,50 +406,61 @@ func statusBg(card fe.ToolCard) style.Token {
 	}
 }
 
-// diffTail is ` +12 −3`, the added count green and the removed count red; empty for a call with no change.
-func (c *Chat) diffTail(sum summary, fg painter) string {
-	var out strings.Builder
-
-	if sum.added > 0 {
-		// Writes to a [strings.Builder] cannot fail.
-		_, _ = out.WriteString(" " + fg(style.Success, "+"+strconv.Itoa(sum.added)))
+// SetHover marks the entry under the pointer, "" for none, and reports whether that changed what is drawn.
+func (c *Chat) SetHover(id string) bool {
+	if id == c.hover {
+		return false
 	}
 
-	if sum.gone > 0 {
-		_, _ = out.WriteString(" " + fg(style.Error, style.Minus+strconv.Itoa(sum.gone)))
+	for i := range c.entries {
+		if c.entries[i].id == id || c.entries[i].id == c.hover {
+			c.entries[i].lines = nil
+		}
 	}
 
-	return out.String()
+	c.hover = id
+
+	return true
 }
 
 var imageToken = regexp.MustCompile(regexp.QuoteMeta(style.ImageIcon) + `\x{a0}image\x{a0}#\d+`)
 
-// chipText swaps the pasted image paths of a user message for tokens the renderer keeps whole.
-func (c *Chat) chipText(text string) string {
-	if !c.look.ImageBlocks {
-		return text
+// Toggle expands or collapses a tool card or thinking box by node id.
+func (c *Chat) Toggle(id string) {
+	if c.toggleCompact(id) {
+		return
 	}
 
-	return editor.ReplaceBlocks(text, editor.Block.Token)
+	if c.expanded == nil {
+		c.expanded = map[string]bool{}
+	}
+
+	c.expanded[id] = !c.expanded[id]
+
+	for i := range c.entries {
+		if c.entries[i].id == id {
+			c.entries[i].lines = nil
+		}
+	}
 }
 
-// chipLines paints the tokens left in rendered lines as image chips, drawn like the composer's.
-func (c *Chat) chipLines(lines []string) []string {
-	if !c.look.ImageBlocks {
-		return lines
+// hidden reports whether e stays out of the list: PiG's startup lines (before FinishStartup and the ones recorded
+// then), blank lines before anything has drawn, and toasts until the transcript has something else drawing.
+func (c *Chat) hidden(e entry, drawing bool) bool {
+	if toggleNotice(e.node) { // the change itself shows; the notice would only push the chat up
+		return true
 	}
 
-	out := make([]string, len(lines))
+	switch n := e.node.(type) {
+	case fe.Lines:
+		starting := !c.startupOver && !drawing && !talks(n) // after a drawn message, lines are the replayed transcript
 
-	for i, line := range lines {
-		out[i] = imageToken.ReplaceAllStringFunc(line, func(token string) string {
-			chip := " " + strings.ReplaceAll(token, " ", " ") + " "
-
-			return c.palette.Bg(style.Chip, c.palette.Fg(style.OnPrimary, chip))
-		})
+		return starting || c.banners[e.id] || resourceListing(n) || (blankLines(n) && !drawing)
+	case fe.Toast:
+		return !c.Started() || c.banners[e.id]
+	default:
+		return false
 	}
-
-	return out
 }
 
 // Key is a chat scroll key.
@@ -543,33 +544,16 @@ func decodeCode(final byte, code string) Key {
 	}
 }
 
-// HandleKey scrolls on PageUp and PageDown and reports whether it took the key; a release of one is taken and ignored.
-func (c *Chat) HandleKey(input string) bool {
-	key, ok := DecodeKey(input)
-	if !ok || key == KeyTop || key == KeyBottom {
-		return false
-	}
+// spacesNotice reports whether the entry at i is the blank row PiG mounts above a toggle notice, which goes with it.
+func (c *Chat) spacesNotice(i int) bool {
+	n, ok := c.entries[i].node.(fe.Lines)
 
-	c.Press(key)
-
-	return true
+	return ok && blankLines(n) && i+1 < len(c.entries) && toggleNotice(c.entries[i+1].node)
 }
 
-// Press scrolls for a decoded key: a page, or all the way to the top or the bottom.
-func (c *Chat) Press(key Key) {
-	page := max(1, c.height-1)
-
-	switch key {
-	case KeyPageUp:
-		c.Scroll(-page)
-	case KeyPageDown:
-		c.Scroll(page)
-	case KeyTop:
-		c.Scroll(-c.total)
-	case KeyBottom:
-		c.Scroll(c.total)
-	default:
-	}
+// isCompact reports whether a card draws as a one-line header.
+func (c *Chat) isCompact(card fe.ToolCard) bool {
+	return !c.look.Full && compactTools[card.Name]
 }
 
 const (
@@ -582,81 +566,110 @@ func textWidth(width int) int {
 	return max(1, min(width-messagePad, maxText))
 }
 
-// drawText draws a message on its own, outside a turn: an assistant message always takes its header.
-func (c *Chat) drawText(text fe.MarkdownText, width int) []string {
-	return c.turnText(text, width, c.assistantHeader())
-}
-
-func (c *Chat) markdown(width int, src string) []string {
-	out, err := c.md.Render(c.theme, width, src)
-	if err != nil {
-		return strings.Split(ansi.Wrap(src, width, ""), "\n")
+// level is how much of a compact card shows: errors start cut open, a click steps to the next level.
+func (c *Chat) level(id string, card fe.ToolCard) int {
+	if card.Expanded {
+		return levelFull
 	}
 
-	return strings.Split(out, "\n")
-}
-
-// userLines draws the user's message: behind an accent "›", with no background.
-func (c *Chat) userLines(text string, width int) []string {
-	goal, ok := parseGoalPrompt(text)
-	if ok {
-		return c.mixGoal(goal, width)
+	if level, ok := c.levels[id]; ok {
+		return level
 	}
 
-	return c.mixUser(text, width)
-}
-
-// assistantHeader is the `│ Assistant` header row of an assistant block.
-func (c *Chat) assistantHeader() string {
-	return ""
-}
-
-// assistantBody is the text of an assistant block, under the label of its header.
-func (c *Chat) assistantBody(text string, width int) []string {
-	return c.mixAssistant(text, width)
-}
-
-func (c *Chat) errorLines(lines []string, width int) []string {
-	if len(lines) == 0 {
-		return nil
+	if card.Status == fe.ToolError {
+		return levelCut
 	}
 
-	return states.Error(c.palette, "Error", strings.Join(lines, "\n"), max(1, textWidth(width)))
+	return levelHeader
+}
+
+// nextLevel is the level a click on a compact card leads to; the full level is skipped when the cut hides nothing.
+func (c *Chat) nextLevel(id string, card fe.ToolCard) int {
+	switch c.level(id, card) {
+	case levelHeader:
+		return levelCut
+	case levelCut:
+		if _, hidden := collapse(toolBody(card), limit(c.toolRows)); hidden > 0 {
+			return levelFull
+		}
+
+		return levelHeader
+	default:
+		return levelHeader
+	}
+}
+
+// toggleCompact steps a compact tool card to its next level and reports whether id was one.
+func (c *Chat) toggleCompact(id string) bool {
+	for i := range c.entries {
+		card, ok := c.entries[i].node.(fe.ToolCard)
+		if c.entries[i].id != id || !ok || !c.isCompact(card) {
+			continue
+		}
+
+		if c.levels == nil {
+			c.levels = map[string]int{}
+		}
+
+		c.levels[id] = c.nextLevel(id, card)
+		c.entries[i].lines = nil
+
+		return true
+	}
+
+	return false
+}
+
+// diffTail is ` +12 −3`, the added count green and the removed count red; empty for a call with no change.
+func (c *Chat) diffTail(sum summary, fg painter) string {
+	var out strings.Builder
+
+	if sum.added > 0 {
+		// Writes to a [strings.Builder] cannot fail.
+		_, _ = out.WriteString(" " + fg(style.Success, "+"+strconv.Itoa(sum.added)))
+	}
+
+	if sum.gone > 0 {
+		_, _ = out.WriteString(" " + fg(style.Error, style.Minus+strconv.Itoa(sum.gone)))
+	}
+
+	return out.String()
+}
+
+// chipText swaps the pasted image paths of a user message for tokens the renderer keeps whole.
+func (c *Chat) chipText(text string) string {
+	if !c.look.ImageBlocks {
+		return text
+	}
+
+	return editor.ReplaceBlocks(text, editor.Block.Token)
+}
+
+// chipLines paints the tokens left in rendered lines as image chips, drawn like the composer's.
+func (c *Chat) chipLines(lines []string) []string {
+	if !c.look.ImageBlocks {
+		return lines
+	}
+
+	out := make([]string, len(lines))
+
+	for i, line := range lines {
+		out[i] = imageToken.ReplaceAllStringFunc(line, func(token string) string {
+			chip := " " + strings.ReplaceAll(token, " ", " ") + " "
+
+			return c.palette.Bg(style.Chip, c.palette.Fg(style.OnPrimary, chip))
+		})
+	}
+
+	return out
 }
 
 // extensionErrorPrefix is the start of PiG's themed notice for an extension handler error.
 var extensionErrorPrefix = regexp.MustCompile(`^Extension "[^"]+" error: (.+)$`)
 
-// noticeLines draws PiG's own lines: an extension error becomes the shared error block with its path shortened, a
-// skill invocation whose source reaches us is Markdown, collapsed like a tool body, and anything else is n.Lines.
-func (c *Chat) noticeLines(n fe.Lines, width int) []string {
-	if message, ok := extensionErrorMessage(n.Lines); ok {
-		inner := max(1, textWidth(width))
-
-		return states.Error(c.palette, "Error", shortenErrorPath(message, max(1, inner-errorPad)), inner)
-	}
-
-	run, isShell := parseShellRun(n.Lines)
-	if isShell {
-		return c.mixShell(run, width)
-	}
-
-	name, content, ok := skillSource(n)
-	if !ok {
-		return n.Lines
-	}
-
-	lines := c.skillLines(width, name, content)
-	if n.View.Root.Expanded {
-		return lines
-	}
-
-	kept, hidden := collapse(lines, limit(c.toolRows))
-	if hidden > 0 {
-		kept = append(kept, "  "+c.palette.Fg(style.FgMostSubtle, hiddenHint(hidden)))
-	}
-
-	return kept
+// drawText draws a message on its own, outside a turn: an assistant message always takes its header.
+func (c *Chat) drawText(text fe.MarkdownText, width int) []string {
+	return c.turnText(text, width, c.assistantHeader())
 }
 
 // extensionErrorMessage joins PiG's wrapped extension error notice lines and returns the message without its prefix.
@@ -698,32 +711,93 @@ func prefixed(lines []string, prefix string) []string {
 	return out
 }
 
-// Render draws the visible rows of a list width cells wide in height rows, plus a scrollbar cell when the list
-// overflows. The list starts at the top and follows the bottom until the user scrolls up.
-func (c *Chat) Render(width, height int) []string {
-	if width <= 0 || height <= 0 {
+func (c *Chat) markdown(width int, src string) []string {
+	out, err := c.md.Render(c.theme, width, src)
+	if err != nil {
+		return strings.Split(ansi.Wrap(src, width, ""), "\n")
+	}
+
+	return strings.Split(out, "\n")
+}
+
+// userLines draws the user's message: behind an accent "›", with no background.
+func (c *Chat) userLines(text string, width int) []string {
+	goal, ok := parseGoalPrompt(text)
+	if ok {
+		return c.mixGoal(goal, width)
+	}
+
+	return c.mixUser(text, width)
+}
+
+const (
+	statusRunning = "running"
+	// statusInterrupted is a call with no result while nothing runs: a restart or a crash cut it off.
+	statusInterrupted = "interrupted"
+	welcomeCwdMin     = 8
+	welcomeCwdMax     = 32
+	errorPad          = 2
+	minErrorPath      = 12
+	errorPathGap      = 2
+)
+
+// assistantHeader is the `│ Assistant` header row of an assistant block.
+func (c *Chat) assistantHeader() string {
+	return ""
+}
+
+func isNotice(node fe.Node) bool {
+	switch node.(type) {
+	case fe.Lines, fe.Toast:
+		return true
+	default:
+		return false
+	}
+}
+
+// assistantBody is the text of an assistant block, under the label of its header.
+func (c *Chat) assistantBody(text string, width int) []string {
+	return c.mixAssistant(text, width)
+}
+
+func (c *Chat) errorLines(lines []string, width int) []string {
+	if len(lines) == 0 {
 		return nil
 	}
 
-	all, targets := c.rows(width)
+	return states.Error(c.palette, "Error", strings.Join(lines, "\n"), max(1, textWidth(width)))
+}
 
-	c.total, c.height, c.targets = len(all), height, targets
+// noticeLines draws PiG's own lines: an extension error becomes the shared error block with its path shortened, a
+// skill invocation whose source reaches us is Markdown, collapsed like a tool body, and anything else is n.Lines.
+func (c *Chat) noticeLines(n fe.Lines, width int) []string {
+	if message, ok := extensionErrorMessage(n.Lines); ok {
+		inner := max(1, textWidth(width))
 
-	top := c.view.top(c.total, height)
-	c.top = top
-	visible := all[top:min(len(all), top+height)]
-
-	if c.total <= height {
-		if c.welcoming { // the welcome sits on the composer, one blank row above it
-			pad := make([]string, max(0, height-len(visible)-1), height)
-
-			return append(pad, visible...)
-		}
-
-		return visible
+		return states.Error(c.palette, "Error", shortenErrorPath(message, max(1, inner-errorPad)), inner)
 	}
 
-	return c.withScrollbar(visible, width, top)
+	run, isShell := parseShellRun(n.Lines)
+	if isShell {
+		return c.mixShell(run, width)
+	}
+
+	name, content, ok := skillSource(n)
+	if !ok {
+		return n.Lines
+	}
+
+	lines := c.skillLines(width, name, content)
+	if n.View.Root.Expanded {
+		return lines
+	}
+
+	kept, hidden := collapse(lines, limit(c.toolRows))
+	if hidden > 0 {
+		kept = append(kept, "  "+c.palette.Fg(style.FgMostSubtle, hiddenHint(hidden)))
+	}
+
+	return kept
 }
 
 // rows is every row of the list, one blank row between items, and the entry each row toggles.
@@ -791,106 +865,9 @@ func (c *Chat) rows(width int) (rows, targets []string) {
 	return rows, targets
 }
 
-const (
-	statusRunning = "running"
-	// statusInterrupted is a call with no result while nothing runs: a restart or a crash cut it off.
-	statusInterrupted = "interrupted"
-	welcomeCwdMin     = 8
-	welcomeCwdMax     = 32
-	errorPad          = 2
-	minErrorPath      = 12
-	errorPathGap      = 2
-)
-
 // welcome is the empty-chat block: PiG, the short working directory and the first keys.
 func (c *Chat) welcome(width int) []string {
 	return c.mixWelcome(width)
-}
-
-func isNotice(node fe.Node) bool {
-	switch node.(type) {
-	case fe.Lines, fe.Toast:
-		return true
-	default:
-		return false
-	}
-}
-
-// endsPrompt reports whether the turn at index i is the last one before the next prompt: no tool call follows it.
-func (c *Chat) endsPrompt(i int) bool {
-	if turn, ok := c.entries[i].node.(fe.AssistantTurn); !ok || turn.Streaming {
-		return false
-	}
-
-	for _, e := range c.entries[i+1:] {
-		switch n := e.node.(type) {
-		case fe.ToolCard, fe.AssistantTurn:
-			return false
-		case fe.MarkdownText:
-			if n.Role == fe.RoleUser {
-				return true
-			}
-		default:
-		}
-	}
-
-	return true
-}
-
-func (c *Chat) cached(e *entry, width int) []string {
-	if e.lines != nil && e.width == width {
-		return e.lines
-	}
-
-	e.width = width
-	e.lines = c.draw(e.id, e.node, width)
-	e.clicks = clickRows(e.node, e.lines)
-
-	if e.lines == nil {
-		e.lines = []string{}
-	}
-
-	return e.lines
-}
-
-func (c *Chat) dropRenderings() {
-	for i := range c.entries {
-		c.entries[i].lines = nil
-	}
-}
-
-func (c *Chat) draw(id string, node fe.Node, width int) []string {
-	switch n := node.(type) {
-	case fe.MarkdownText:
-		return c.drawText(n, width)
-	case fe.Thinking:
-		return c.thinkingLines(id, n, width, 0)
-	case fe.ToolCard:
-		return c.toolLines(id, n, width)
-	case fe.AssistantTurn:
-		return c.turnLines(id, n, width)
-	case fe.Lines:
-		return c.noticeLines(n, width)
-	case fe.Toast:
-		return c.toastLines(n, width)
-	default:
-		return nil
-	}
-}
-
-// toastLines draws a toast: the /goal status notice as the shared key/value block, anything else as a dim notice.
-func (c *Chat) toastLines(n fe.Toast, width int) []string {
-	inner := max(1, textWidth(width)-messagePad)
-	if lines, ok := goalStatusRows(c.palette, n.Text, inner); ok {
-		return prefixed(lines, strings.Repeat(" ", messagePad))
-	}
-
-	lines := strings.Split(ansi.Wrap(n.Text, inner, ""), "\n")
-	for i := range lines {
-		lines[i] = c.palette.Fg(style.FgSubtle, lines[i])
-	}
-
-	return prefixed(lines, strings.Repeat(" ", messagePad))
 }
 
 // goalStatusRows lays out the /goal status notice as S13 key/value rows wrapped in width cells.
@@ -1027,33 +1004,47 @@ func (v *viewport) scroll(delta, total, height int) {
 	v.detached = next < limit
 }
 
-// Scroll moves the view by delta rows; a negative delta scrolls up and leaves follow mode.
-func (c *Chat) Scroll(delta int) {
-	c.view.scroll(delta, c.total, c.height)
+// endsPrompt reports whether the turn at index i is the last one before the next prompt: no tool call follows it.
+func (c *Chat) endsPrompt(i int) bool {
+	if turn, ok := c.entries[i].node.(fe.AssistantTurn); !ok || turn.Streaming {
+		return false
+	}
+
+	for _, e := range c.entries[i+1:] {
+		switch n := e.node.(type) {
+		case fe.ToolCard, fe.AssistantTurn:
+			return false
+		case fe.MarkdownText:
+			if n.Role == fe.RoleUser {
+				return true
+			}
+		default:
+		}
+	}
+
+	return true
 }
 
-// Top is the list row shown on the first row of the last render.
-func (c *Chat) Top() int { return c.top }
-
-// withScrollbar pads rows to width and appends the scrollbar cell of each row.
-func (c *Chat) withScrollbar(rows []string, width, top int) []string {
-	cells := style.Scrollbar{Total: c.total, View: c.height, Offset: top, Track: len(rows)}.Cells(c.palette, false)
-	if top+c.height >= c.total { // the bar shows only once the view leaves the bottom
-		cells = nil
+func (c *Chat) cached(e *entry, width int) []string {
+	if e.lines != nil && e.width == width {
+		return e.lines
 	}
 
-	out := make([]string, len(rows))
+	e.width = width
+	e.lines = c.draw(e.id, e.node, width)
+	e.clicks = clickRows(e.node, e.lines)
 
-	for i, row := range rows {
-		cell := " "
-		if i < len(cells) {
-			cell = cells[i]
-		}
-
-		out[i] = style.Scrollbar{}.Append(ansi.Truncate(row, width, ""), width, cell)
+	if e.lines == nil {
+		e.lines = []string{}
 	}
 
-	return out
+	return e.lines
+}
+
+func (c *Chat) dropRenderings() {
+	for i := range c.entries {
+		c.entries[i].lines = nil
+	}
 }
 
 // compactTools are the tools whose finished calls collapse to one header line.
@@ -1215,50 +1206,59 @@ func diffStat(card fe.ToolCard) (added, removed int) {
 	return added, removed
 }
 
-// Target is the entry a click on row of the last render toggles, if any.
-func (c *Chat) Target(row int) (id string, ok bool) {
-	at := c.top + row
-	if at < 0 || at >= len(c.targets) || c.targets[at] == "" {
-		return "", false
+func (c *Chat) draw(id string, node fe.Node, width int) []string {
+	switch n := node.(type) {
+	case fe.MarkdownText:
+		return c.drawText(n, width)
+	case fe.Thinking:
+		return c.thinkingLines(id, n, width, 0)
+	case fe.ToolCard:
+		return c.toolLines(id, n, width)
+	case fe.AssistantTurn:
+		return c.turnLines(id, n, width)
+	case fe.Lines:
+		return c.noticeLines(n, width)
+	case fe.Toast:
+		return c.toastLines(n, width)
+	default:
+		return nil
 	}
-
-	return c.targets[at], true
 }
 
-// SetHover marks the entry under the pointer, "" for none, and reports whether that changed what is drawn.
-func (c *Chat) SetHover(id string) bool {
-	if id == c.hover {
-		return false
+// toastLines draws a toast: the /goal status notice as the shared key/value block, anything else as a dim notice.
+func (c *Chat) toastLines(n fe.Toast, width int) []string {
+	inner := max(1, textWidth(width)-messagePad)
+	if lines, ok := goalStatusRows(c.palette, n.Text, inner); ok {
+		return prefixed(lines, strings.Repeat(" ", messagePad))
 	}
 
-	for i := range c.entries {
-		if c.entries[i].id == id || c.entries[i].id == c.hover {
-			c.entries[i].lines = nil
-		}
+	lines := strings.Split(ansi.Wrap(n.Text, inner, ""), "\n")
+	for i := range lines {
+		lines[i] = c.palette.Fg(style.FgSubtle, lines[i])
 	}
 
-	c.hover = id
-
-	return true
+	return prefixed(lines, strings.Repeat(" ", messagePad))
 }
 
-// Toggle expands or collapses a tool card or thinking box by node id.
-func (c *Chat) Toggle(id string) {
-	if c.toggleCompact(id) {
-		return
+// withScrollbar pads rows to width and appends the scrollbar cell of each row.
+func (c *Chat) withScrollbar(rows []string, width, top int) []string {
+	cells := style.Scrollbar{Total: c.total, View: c.height, Offset: top, Track: len(rows)}.Cells(c.palette, false)
+	if top+c.height >= c.total { // the bar shows only once the view leaves the bottom
+		cells = nil
 	}
 
-	if c.expanded == nil {
-		c.expanded = map[string]bool{}
-	}
+	out := make([]string, len(rows))
 
-	c.expanded[id] = !c.expanded[id]
-
-	for i := range c.entries {
-		if c.entries[i].id == id {
-			c.entries[i].lines = nil
+	for i, row := range rows {
+		cell := " "
+		if i < len(cells) {
+			cell = cells[i]
 		}
+
+		out[i] = style.Scrollbar{}.Append(ansi.Truncate(row, width, ""), width, cell)
 	}
+
+	return out
 }
 
 // thinkingLines draws reasoning as a collapsed transcript block: a muted `Thought for 1s` header and muted body behind

@@ -1063,6 +1063,159 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area
 	}), area)
 }
 
+// Settings draws PiG's settings list the same way, each value in the info column, centred in area.
+func (m *Modal) Settings(palette style.Palette, id string, set fe.Settings, area Area) Block {
+	list := make([]Row, 0, len(set.Items))
+	ids := make([]string, 0, len(set.Items))
+
+	for _, item := range set.Items {
+		list = append(list, Row{Title: item.Label, Info: item.Value, Match: Matches(item.Label, set.Query)})
+		ids = append(ids, item.ID)
+	}
+
+	selected := slices.IndexFunc(set.Items, func(item fe.Setting) bool { return item.ID == set.Selected })
+
+	return m.picker(palette, id, picker{
+		node: id, ids: ids, title: "Settings", searchable: set.Searchable, query: set.Query, rows: list,
+		selected: selected, hints: []Hint{HintChoose, {KeyEnter, "change"}, HintClose},
+	}, area)
+}
+
+// Prompt draws p in the shared dialog frame, centred in area.
+func (m *Modal) Prompt(palette style.Palette, id string, p Prompt, area Area) Block {
+	if m.id != id {
+		m.id, m.scroll = id, Scroll{}
+	}
+
+	width := frameWidth(area)
+	inner := max(0, width-BorderCells)
+	row := " " + palette.Fg(style.Primary, ">") + " " + p.Input.view(palette, max(0, inner-promptCells))
+	lines := Render(palette, width, Frame{
+		Title: p.Title, Parts: []string{"", row, ""}, Help: HelpLine(palette, p.Hints, inner),
+	})
+
+	x, y := Place("", area, width, len(lines))
+
+	return Block{Lines: lines, X: x, Y: y}
+}
+
+// picker is everything a list dialog shows.
+type picker struct {
+	node        string
+	ids         []string // item id of each row
+	title, info string
+	heading     []string
+	searchable  bool
+	query       string
+	rows        []Row
+	selected    int
+	loading     bool
+	hints       []Hint
+	dim         bool // the rows recede: the keys are elsewhere
+	settings    bool
+	below       []string
+	maxWidth    int
+	maxHeight   int
+}
+
+// Tabs draws t as Crush's picker dialog with a tab strip under the title, centred in area.
+func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, area Area) Block {
+	ids := make([]string, len(t.Rows))
+	for i := range ids {
+		ids[i] = strconv.Itoa(i)
+	}
+
+	width := max(0, frameWidth(area)-BorderCells)
+	strip, spans := TabStrip(palette, t.Names, t.Current, t.Done, t.OnTabs, width, m.TabHover)
+	heading := []string{strip}
+
+	statusToken := style.FgMostSubtle
+	description := t.Note
+
+	if t.Status != "" {
+		statusToken, description = style.Warning, t.Status
+	}
+
+	below := descriptionBox(palette, description, width, statusToken)
+
+	query := ""
+	m.Query = t.Filter
+
+	if t.Filter != nil {
+		query = t.Filter.Text
+	}
+
+	block := m.picker(palette, id, picker{
+		ids: ids, title: t.Title, heading: heading, searchable: t.Filter != nil, query: query, rows: t.Rows,
+		selected: t.Selected, hints: t.Hints, dim: t.OnTabs, settings: true, below: below,
+	}, area)
+
+	// The strip follows the top border, the title and a blank row, then the filter row and a blank row when there is
+	// one.
+	block.TabRow = FrameTop
+	if t.Title == "" {
+		block.TabRow--
+	}
+
+	if t.Filter != nil {
+		block.TabRow += 2
+	}
+
+	for i := range spans {
+		if spans[i][1] > spans[i][0] {
+			spans[i][0]++ // the left border
+			spans[i][1]++
+		}
+	}
+
+	block.Tabs = spans
+
+	return block
+}
+
+// blankRows are n empty rows, padding a settings list to its steady height.
+func blankRows(n int) []string {
+	if n <= 0 {
+		return nil
+	}
+
+	rows := make([]string, n)
+
+	return rows
+}
+
+// rowPalette is the palette the rows are painted in: receded while the keys are elsewhere.
+func (p picker) rowPalette(palette style.Palette) style.Palette {
+	if p.dim {
+		return palette.Recede()
+	}
+
+	return palette
+}
+
+// hit describes the drawn rows for clicks; listTop is the first row among the parts, -1 when no list shows.
+func (p picker) hit(listTop, offset, height int) *ListHit {
+	if listTop < 0 {
+		return nil
+	}
+
+	top := listTop + 1 // the top border
+	if p.title != "" {
+		top = listTop + FrameTop - 1 // Render absorbs the first blank part into the frame spacer.
+	}
+
+	ids := slices.Clone(p.ids)
+	for i, row := range p.rows {
+		if row.Header {
+			ids[i] = ""
+		}
+	}
+
+	return &ListHit{
+		Node: p.node, Top: top, Items: ids, Selected: p.selected, Rows: ids[offset:min(len(ids), offset+height)],
+	}
+}
+
 // confirmSelector draws PiG's yes/no confirm selector through the one confirm dialog: destructive title, y confirm key
 // in Error and n cancel, matching the session delete confirmation.
 func (m *Modal) confirmSelector(palette style.Palette, id string, sel fe.Selector, area Area) Block {
@@ -1086,41 +1239,66 @@ func (m *Modal) confirmSelector(palette style.Palette, id string, sel fe.Selecto
 	}, area)
 }
 
-// Settings draws PiG's settings list the same way, each value in the info column, centred in area.
-func (m *Modal) Settings(palette style.Palette, id string, set fe.Settings, area Area) Block {
-	list := make([]Row, 0, len(set.Items))
-	ids := make([]string, 0, len(set.Items))
-
-	for _, item := range set.Items {
-		list = append(list, Row{Title: item.Label, Info: item.Value, Match: Matches(item.Label, set.Query)})
-		ids = append(ids, item.ID)
+// mark is the check of the current choice, drawn before the detail so the detail column ends every row alike.
+func providerLast(detail string) string {
+	parts := strings.Split(detail, detailSep)
+	if len(parts) < minParts {
+		return detail
 	}
 
-	selected := slices.IndexFunc(set.Items, func(item fe.Setting) bool { return item.ID == set.Selected })
-
-	return m.picker(palette, id, picker{
-		node: id, ids: ids, title: "Settings", searchable: set.Searchable, query: set.Query, rows: list,
-		selected: selected, hints: []Hint{HintChoose, {KeyEnter, "change"}, HintClose},
-	}, area)
+	return strings.Join(slices.Concat(parts[1:], parts[:1]), detailSep)
 }
 
-// picker is everything a list dialog shows.
-type picker struct {
-	node        string
-	ids         []string // item id of each row
-	title, info string
-	heading     []string
-	searchable  bool
-	query       string
-	rows        []Row
-	selected    int
-	loading     bool
-	hints       []Hint
-	dim         bool // the rows recede: the keys are elsewhere
-	settings    bool
-	below       []string
-	maxWidth    int
-	maxHeight   int
+func mark(item fe.SelectorItem) string {
+	if item.Checked {
+		return style.Check
+	}
+
+	return ""
+}
+
+// notes are the lines between the title and the list: the description, the status, and an open confirm question.
+func notes(palette style.Palette, sel fe.Selector) []string {
+	var out []string
+
+	for _, text := range []string{sel.Description, sel.Status} {
+		if text != "" {
+			out = append(out, palette.Fg(style.FgSubtle, " "+text))
+		}
+	}
+
+	if sel.Confirm != "" {
+		out = append(out, palette.Fg(style.Warning, " "+sel.Confirm+" (y/n)"))
+	}
+
+	return out
+}
+
+// radios is the tab strip Crush puts right of the commands title: a filled radio for the open tab.
+func radios(palette style.Palette, tabs []fe.SelectorTab, current string) string {
+	if len(tabs) < minTabs {
+		return ""
+	}
+
+	parts := make([]string, 0, len(tabs))
+
+	for _, tab := range tabs {
+		glyph := style.RadioOff
+		if tab.ID == current {
+			glyph = style.RadioOn
+		}
+
+		parts = append(parts, palette.Fg(style.FgSubtle, " "+glyph+" "+tab.Label))
+	}
+
+	return strings.Join(parts, " ")
+}
+
+// Prompt is a dialog that asks for one line of text, such as a session's new name.
+type Prompt struct {
+	Title string
+	Input Input
+	Hints []Hint
 }
 
 //nolint:cyclop,funlen,gocognit // the shared picker assembles optional chrome and list states in one place
@@ -1230,147 +1408,6 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 	x, y := Place("", area, width, len(lines))
 
 	return Block{Lines: lines, X: x, Y: y, List: p.hit(listTop, offset, height)}
-}
-
-// blankRows are n empty rows, padding a settings list to its steady height.
-func blankRows(n int) []string {
-	if n <= 0 {
-		return nil
-	}
-
-	rows := make([]string, n)
-
-	return rows
-}
-
-// rowPalette is the palette the rows are painted in: receded while the keys are elsewhere.
-func (p picker) rowPalette(palette style.Palette) style.Palette {
-	if p.dim {
-		return palette.Recede()
-	}
-
-	return palette
-}
-
-// hit describes the drawn rows for clicks; listTop is the first row among the parts, -1 when no list shows.
-func (p picker) hit(listTop, offset, height int) *ListHit {
-	if listTop < 0 {
-		return nil
-	}
-
-	top := listTop + 1 // the top border
-	if p.title != "" {
-		top = listTop + FrameTop - 1 // Render absorbs the first blank part into the frame spacer.
-	}
-
-	ids := slices.Clone(p.ids)
-	for i, row := range p.rows {
-		if row.Header {
-			ids[i] = ""
-		}
-	}
-
-	return &ListHit{
-		Node: p.node, Top: top, Items: ids, Selected: p.selected, Rows: ids[offset:min(len(ids), offset+height)],
-	}
-}
-
-// filter is the filter row: a prompt, the query or the placeholder, and the cursor.
-func (m *Modal) filter(palette style.Palette, query string, width int) string {
-	prompt := " " + palette.Fg(style.Primary, ">") + " "
-
-	in := Input{Text: query, Cursor: len([]rune(query)), Anchor: len([]rune(query))}
-	if m.Query != nil {
-		in = *m.Query
-	}
-
-	if in.Text == "" {
-		hint := ansi.Truncate(palette.Fg(style.FgMostSubtle, placeholder), max(0, width-promptCells-cursorCells), "")
-
-		return prompt + style.Reverse(" ") + hint
-	}
-
-	return prompt + in.view(palette, max(0, width-promptCells))
-}
-
-// mark is the check of the current choice, drawn before the detail so the detail column ends every row alike.
-func providerLast(detail string) string {
-	parts := strings.Split(detail, detailSep)
-	if len(parts) < minParts {
-		return detail
-	}
-
-	return strings.Join(slices.Concat(parts[1:], parts[:1]), detailSep)
-}
-
-func mark(item fe.SelectorItem) string {
-	if item.Checked {
-		return style.Check
-	}
-
-	return ""
-}
-
-// notes are the lines between the title and the list: the description, the status, and an open confirm question.
-func notes(palette style.Palette, sel fe.Selector) []string {
-	var out []string
-
-	for _, text := range []string{sel.Description, sel.Status} {
-		if text != "" {
-			out = append(out, palette.Fg(style.FgSubtle, " "+text))
-		}
-	}
-
-	if sel.Confirm != "" {
-		out = append(out, palette.Fg(style.Warning, " "+sel.Confirm+" (y/n)"))
-	}
-
-	return out
-}
-
-// radios is the tab strip Crush puts right of the commands title: a filled radio for the open tab.
-func radios(palette style.Palette, tabs []fe.SelectorTab, current string) string {
-	if len(tabs) < minTabs {
-		return ""
-	}
-
-	parts := make([]string, 0, len(tabs))
-
-	for _, tab := range tabs {
-		glyph := style.RadioOff
-		if tab.ID == current {
-			glyph = style.RadioOn
-		}
-
-		parts = append(parts, palette.Fg(style.FgSubtle, " "+glyph+" "+tab.Label))
-	}
-
-	return strings.Join(parts, " ")
-}
-
-// Prompt is a dialog that asks for one line of text, such as a session's new name.
-type Prompt struct {
-	Title string
-	Input Input
-	Hints []Hint
-}
-
-// Prompt draws p in the shared dialog frame, centred in area.
-func (m *Modal) Prompt(palette style.Palette, id string, p Prompt, area Area) Block {
-	if m.id != id {
-		m.id, m.scroll = id, Scroll{}
-	}
-
-	width := frameWidth(area)
-	inner := max(0, width-BorderCells)
-	row := " " + palette.Fg(style.Primary, ">") + " " + p.Input.view(palette, max(0, inner-promptCells))
-	lines := Render(palette, width, Frame{
-		Title: p.Title, Parts: []string{"", row, ""}, Help: HelpLine(palette, p.Hints, inner),
-	})
-
-	x, y := Place("", area, width, len(lines))
-
-	return Block{Lines: lines, X: x, Y: y}
 }
 
 // Row is one list entry.
@@ -1758,59 +1795,22 @@ type Tabs struct {
 	Hints []Hint
 }
 
-// Tabs draws t as Crush's picker dialog with a tab strip under the title, centred in area.
-func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, area Area) Block {
-	ids := make([]string, len(t.Rows))
-	for i := range ids {
-		ids[i] = strconv.Itoa(i)
+// filter is the filter row: a prompt, the query or the placeholder, and the cursor.
+func (m *Modal) filter(palette style.Palette, query string, width int) string {
+	prompt := " " + palette.Fg(style.Primary, ">") + " "
+
+	in := Input{Text: query, Cursor: len([]rune(query)), Anchor: len([]rune(query))}
+	if m.Query != nil {
+		in = *m.Query
 	}
 
-	width := max(0, frameWidth(area)-BorderCells)
-	strip, spans := TabStrip(palette, t.Names, t.Current, t.Done, t.OnTabs, width, m.TabHover)
-	heading := []string{strip}
+	if in.Text == "" {
+		hint := ansi.Truncate(palette.Fg(style.FgMostSubtle, placeholder), max(0, width-promptCells-cursorCells), "")
 
-	statusToken := style.FgMostSubtle
-	description := t.Note
-
-	if t.Status != "" {
-		statusToken, description = style.Warning, t.Status
+		return prompt + style.Reverse(" ") + hint
 	}
 
-	below := descriptionBox(palette, description, width, statusToken)
-
-	query := ""
-	m.Query = t.Filter
-
-	if t.Filter != nil {
-		query = t.Filter.Text
-	}
-
-	block := m.picker(palette, id, picker{
-		ids: ids, title: t.Title, heading: heading, searchable: t.Filter != nil, query: query, rows: t.Rows,
-		selected: t.Selected, hints: t.Hints, dim: t.OnTabs, settings: true, below: below,
-	}, area)
-
-	// The strip follows the top border, the title and a blank row, then the filter row and a blank row when there is
-	// one.
-	block.TabRow = FrameTop
-	if t.Title == "" {
-		block.TabRow--
-	}
-
-	if t.Filter != nil {
-		block.TabRow += 2
-	}
-
-	for i := range spans {
-		if spans[i][1] > spans[i][0] {
-			spans[i][0]++ // the left border
-			spans[i][1]++
-		}
-	}
-
-	block.Tabs = spans
-
-	return block
+	return prompt + in.view(palette, max(0, width-promptCells))
 }
 
 // TabStrip is Crush's one tab component: the active tab is Accent and underlined, done tabs carry a ✓ prefix,

@@ -1,4 +1,3 @@
-//nolint:goconst // test fixtures repeat literal keys, model names and tool names
 package engine
 
 import (
@@ -7,7 +6,7 @@ import (
 	"time"
 )
 
-//nolint:cyclop,gocognit,funlen // checks restored placeholders, stats and replay determinism
+//nolint:cyclop,gocognit // checks restored placeholders, stats and replay determinism
 func TestRestoreReappliesSamePlaceholdersAndStats(t *testing.T) {
 	cfg := testSettings()
 	model := Model{Provider: "anthropic", ID: "claude-sonnet-5-5"}

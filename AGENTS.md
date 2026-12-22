@@ -4,13 +4,17 @@ PiG is a Go terminal app: a thin `frontend/` and features built as extensions. T
 tools cannot check. Formatting, imports and lint rules live in `.golangci.yml` and `dprint.json`: read those when a rule
 seems missing here.
 
+Go code also follows [`go-style`](.agents/skills/go-style/SKILL.md): read it before you write, edit or review Go. Where
+it differs from this file or from the `go` skill, `go-style` wins, except for what `.golangci.yml` checks: the linter
+decides (`funcorder`, for one, puts a type's exported methods before its unexported ones).
+
 ## Done
 
 A task is done when every item holds:
 
 1. `golangci-lint fmt --diff` is empty and `golangci-lint run` is clean.
-1. `go test -race ./...` is green in every module you touched, and `node --test test/` is green when behavior visible in
-   the terminal changed.
+1. `go test -race -shuffle=on ./...` is green in every module you touched, and `node --test test/` is green when
+   behavior visible in the terminal changed.
 1. Every changed file still matches its name (see "Files"). Report any split you made or think is needed.
 1. Every doc in `docs/` that the task touched is current, and a finished plan is deleted (see "Working docs").
 

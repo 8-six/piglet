@@ -592,6 +592,53 @@ func (s *Session) AddAttachment(att map[string]any) error {
 	})
 }
 
+// Save writes pending records: a new file on first save, an append afterwards.
+func (s *Session) Save() error {
+	if len(s.pending) == 0 {
+		return nil
+	}
+
+	//nolint:gosec // G301: Claude Code reads these directories as the user, so the CLI's own mode stays
+	err := os.MkdirAll(filepath.Dir(s.path), 0o755)
+	if err != nil {
+		return fmt.Errorf("ccsession: save: %w", err)
+	}
+
+	var data []byte
+	for _, r := range s.pending {
+		data = append(append(data, r...), '\n')
+	}
+
+	flags := os.O_WRONLY | os.O_CREATE | os.O_TRUNC
+	if s.fileExists {
+		flags = os.O_WRONLY | os.O_CREATE | os.O_APPEND
+	}
+
+	//nolint:gosec // G302: the CLI's own file mode stays, so Claude Code can read it
+	f, err := os.OpenFile(s.path, flags, 0o644)
+	if err != nil {
+		return fmt.Errorf("ccsession: save: %w", err)
+	}
+
+	_, err = f.Write(data)
+	if err != nil {
+		_ = f.Close()
+
+		return fmt.Errorf("ccsession: save: %w", err)
+	}
+
+	err = f.Close()
+	if err != nil {
+		return fmt.Errorf("ccsession: save: %w", err)
+	}
+
+	s.fileExists = true
+	s.records = append(s.records, s.pending...)
+	s.pending = nil
+
+	return nil
+}
+
 // appendRecord builds a record on the next base fields and stores it through appendRaw.
 func (s *Session) appendRecord(build func(Base) any) error {
 	uuid, err := randomUUID()
@@ -644,53 +691,6 @@ func (s *Session) appendRaw(raw RawRecord) error {
 	s.pending = append(s.pending, raw)
 	uuid := head.UUID
 	s.lastUUID = &uuid
-
-	return nil
-}
-
-// Save writes pending records: a new file on first save, an append afterwards.
-func (s *Session) Save() error {
-	if len(s.pending) == 0 {
-		return nil
-	}
-
-	//nolint:gosec // G301: Claude Code reads these directories as the user, so the CLI's own mode stays
-	err := os.MkdirAll(filepath.Dir(s.path), 0o755)
-	if err != nil {
-		return fmt.Errorf("ccsession: save: %w", err)
-	}
-
-	var data []byte
-	for _, r := range s.pending {
-		data = append(append(data, r...), '\n')
-	}
-
-	flags := os.O_WRONLY | os.O_CREATE | os.O_TRUNC
-	if s.fileExists {
-		flags = os.O_WRONLY | os.O_CREATE | os.O_APPEND
-	}
-
-	//nolint:gosec // G302: the CLI's own file mode stays, so Claude Code can read it
-	f, err := os.OpenFile(s.path, flags, 0o644)
-	if err != nil {
-		return fmt.Errorf("ccsession: save: %w", err)
-	}
-
-	_, err = f.Write(data)
-	if err != nil {
-		_ = f.Close()
-
-		return fmt.Errorf("ccsession: save: %w", err)
-	}
-
-	err = f.Close()
-	if err != nil {
-		return fmt.Errorf("ccsession: save: %w", err)
-	}
-
-	s.fileExists = true
-	s.records = append(s.records, s.pending...)
-	s.pending = nil
 
 	return nil
 }

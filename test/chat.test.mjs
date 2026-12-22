@@ -117,7 +117,9 @@ describe('chat', () => {
     resize(140, 40);
     await sleep(600);
     await submit('reply with exactly: after-resize');
-    await until('the new answer', () => rows().filter((row) => row.includes('after-resize')).length >= 2);
+    // Until the turn ends, the prompt may still stand in the box while the chat already shows it.
+    await until('the new answer', () => !screen().includes('Working') &&
+      rows().filter((row) => row.includes('after-resize')).length >= 2);
     const screenText = screen();
     assert.equal(screenText.split('after-resize').length - 1, 2, screenText);
   });

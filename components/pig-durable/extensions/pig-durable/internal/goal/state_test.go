@@ -163,7 +163,7 @@ func TestParseCommands(t *testing.T) {
 	}
 }
 
-//nolint:cyclop,gocyclo,gocognit,funlen // walks through every command and the persisted report
+//nolint:cyclop,gocyclo,gocognit // walks through every command and the persisted report
 func TestSetViewEditPauseResumeClearDone(t *testing.T) {
 	h := newFakeHost()
 	a := &app{}
@@ -288,7 +288,7 @@ func TestSetViewEditPauseResumeClearDone(t *testing.T) {
 	}
 }
 
-//nolint:cyclop,gocognit,funlen // covers every tool action
+//nolint:cyclop,gocognit // covers every tool action
 func TestToolActionsAndTransitions(t *testing.T) {
 	h := newFakeHost()
 	a := &app{}
@@ -360,7 +360,7 @@ func TestToolActionsAndTransitions(t *testing.T) {
 	}
 }
 
-//nolint:cyclop,funlen // covers restore, reopen, fork and compaction
+//nolint:cyclop // covers restore, reopen, fork and compaction
 func TestSessionRestoreReopenForkAndCompaction(t *testing.T) {
 	h := newFakeHost()
 	a := &app{}
@@ -488,7 +488,7 @@ func TestContinuationTurnAndTokenBudgets(t *testing.T) {
 	}
 }
 
-//nolint:cyclop,gocognit,funlen // walks the abort, error, pause and double-injection paths
+//nolint:cyclop,gocognit // walks the abort, error, pause and double-injection paths
 func TestAbortErrorPauseMidRunAndDoubleInjection(t *testing.T) {
 	h := newFakeHost()
 	a := &app{}

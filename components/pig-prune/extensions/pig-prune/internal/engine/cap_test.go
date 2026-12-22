@@ -1,4 +1,3 @@
-//nolint:goconst // test fixtures repeat literal keys, model names and tool names
 package engine
 
 import (
@@ -115,7 +114,7 @@ func TestCapLimitDerivesFromWindowAndReserve(t *testing.T) {
 	}
 }
 
-//nolint:cyclop,funlen // checks nil tokens, window, cap boundary, fail-closed, duplicate and disabled
+//nolint:cyclop // checks nil tokens, window, cap boundary, fail-closed, duplicate and disabled
 func TestBeginCap(t *testing.T) {
 	s := testState(Defaults())
 	window := 500_000

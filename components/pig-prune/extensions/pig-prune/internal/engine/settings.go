@@ -484,6 +484,44 @@ func stampOf(paths []string) string {
 	return stamp.String()
 }
 
+// Set writes one key in the first settings file (the global prune.json when there is an agent directory).
+func (r *source) Set(key, value string) error {
+	def, ok := settingFields[key]
+	if !ok {
+		return fmt.Errorf("%w %q", ErrUnknownSetting, key)
+	}
+
+	val, err := parseSettingValue(def, value)
+	if err != nil {
+		return fmt.Errorf("%s: %w", key, err)
+	}
+
+	path := r.writePath()
+	if path == "" {
+		return errNoSettingsFile
+	}
+
+	doc := Doc{}
+
+	data, readErr := os.ReadFile(path) //nolint:gosec // the extension's own settings file
+	if readErr == nil {
+		_ = json.Unmarshal(data, &doc) // a broken file is replaced by the new value
+	}
+
+	setDoc(doc, strings.Split(key, "."), val)
+
+	err = writeDoc(path, doc)
+	if err != nil {
+		return err
+	}
+
+	r.mu.Lock()
+	r.refreshLocked()
+	r.mu.Unlock()
+
+	return nil
+}
+
 // use points the source at paths and reads them now.
 func (r *source) use(paths []string) {
 	r.mu.Lock()
@@ -558,44 +596,6 @@ func (r *source) writePath() string {
 	}
 
 	return r.paths[0]
-}
-
-// Set writes one key in the first settings file (the global prune.json when there is an agent directory).
-func (r *source) Set(key, value string) error {
-	def, ok := settingFields[key]
-	if !ok {
-		return fmt.Errorf("%w %q", ErrUnknownSetting, key)
-	}
-
-	val, err := parseSettingValue(def, value)
-	if err != nil {
-		return fmt.Errorf("%s: %w", key, err)
-	}
-
-	path := r.writePath()
-	if path == "" {
-		return errNoSettingsFile
-	}
-
-	doc := Doc{}
-
-	data, readErr := os.ReadFile(path) //nolint:gosec // the extension's own settings file
-	if readErr == nil {
-		_ = json.Unmarshal(data, &doc) // a broken file is replaced by the new value
-	}
-
-	setDoc(doc, strings.Split(key, "."), val)
-
-	err = writeDoc(path, doc)
-	if err != nil {
-		return err
-	}
-
-	r.mu.Lock()
-	r.refreshLocked()
-	r.mu.Unlock()
-
-	return nil
 }
 
 // ErrUnknownSetting reports a /prune set key that prune.json has no such setting for.
