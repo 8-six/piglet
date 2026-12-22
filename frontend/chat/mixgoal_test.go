@@ -19,7 +19,7 @@ func TestParseGoalPrompt(t *testing.T) {
 
 	broken := "Goal: x\nStatus: y\nTurns: a/b\nTokens: 1/2\n\n" + goalPromptLead + "."
 
-	for _, own := range []string{"Goal: ship it", "hello", broken} {
+	for _, own := range []string{"Goal: ship it", plainWord, broken} {
 		if _, ok := parseGoalPrompt(own); ok {
 			t.Errorf("%q is the user's own message", own)
 		}
@@ -53,5 +53,37 @@ func TestInterruptedCall(t *testing.T) {
 
 	if got := c.mixCardStatus(card); got != statusInterrupted || c.mixState(card) != stateWarned {
 		t.Fatalf("status = %q, state = %v", got, c.mixState(card))
+	}
+}
+
+func TestFinishedJobStopsReadingAsRunning(t *testing.T) {
+	c := &Chat{}
+	card := fe.ToolCard{
+		Name: toolBash, Status: fe.ToolDone, Output: "Started background job abc123. Log: /tmp/x.log",
+		Arguments: map[string]any{"command": "sleep 4", "background": true},
+	}
+	c.Apply(fe.Op{Kind: fe.Insert, ID: "1", Node: card})
+	c.SetWork(nil, []string{"sleep 4"})
+
+	if got := c.backgroundStatus(card); got != statusRunning {
+		t.Fatalf("status = %q", got)
+	}
+
+	c.entries[0].lines = []string{"stale"}
+	c.SetWork(nil, nil)
+
+	if c.entries[0].lines != nil {
+		t.Fatal("the card of an ended job must be drawn again")
+	}
+}
+
+func TestStoppedSubagentDoesNotReadAsRunning(t *testing.T) {
+	c := &Chat{}
+	card := fe.ToolCard{Name: toolAgent, Status: fe.ToolDone, Output: "Started subagent a-1 (explore)."}
+
+	c.SetWork(map[string]string{"a-1": "stopped"}, nil)
+
+	if c.mixState(card) != stateWarned || c.mixCardStatus(card) != "stopped" {
+		t.Fatalf("state = %v, status = %q", c.mixState(card), c.mixCardStatus(card))
 	}
 }

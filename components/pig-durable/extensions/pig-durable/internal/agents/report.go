@@ -1,7 +1,6 @@
 package agents
 
 import (
-	"strconv"
 	"strings"
 
 	"github.com/8-six/truffle/extensions/pig-kit/cards"
@@ -47,8 +46,7 @@ func reportCard(p rowtext.Paint, details map[string]any, opts sdk.MessageRenderO
 	}
 
 	turns := number(details[subagent.DetailTurns])
-	seconds := strconv.Itoa(number(details[subagent.DetailSeconds]))
-	figures := status + " in " + seconds + "s · " + rowtext.Plural(turns, "turn")
+	figures := status + " in " + took(number(details[subagent.DetailSeconds])) + " · " + rowtext.Plural(turns, "turn")
 	head := cardPad + p.Do(token, icon) + " " + p.Do(rowtext.TokenAccent, "Subagent") + " " + mode + "  " +
 		p.Do(rowtext.TokenDim, shortID(id)+" · "+figures)
 	rows := []string{head}
@@ -77,7 +75,7 @@ func replyRows(p rowtext.Paint, result string, limit, room int) []string {
 
 	var rows []string
 
-	for _, line := range cards.SplitRows(result) {
+	for _, line := range plainRows(cards.SplitRows(result)) {
 		for _, part := range rowtext.Wrap(line, room) {
 			rows = append(rows, cardIndent+p.Do(rowtext.TokenMuted, part))
 		}

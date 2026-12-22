@@ -149,7 +149,7 @@ func TestGoalStatusNoticeUsesKeyValueBlock(t *testing.T) {
 	plain := ansi.Strip(strings.Join(lines, "\n"))
 	for _, want := range []string{
 		"  Goal        Blocked capture", "  Status      paused", "  Turns       0/20",
-		"  Tokens      1000/200000", "  Stop reason blocked (waiting for review)",
+		"  Tokens      1k/200k", "  Stop reason blocked (waiting for review)",
 	} {
 		if !strings.Contains(plain, want) {
 			t.Fatalf("goal status block missing %q:\n%s", want, plain)

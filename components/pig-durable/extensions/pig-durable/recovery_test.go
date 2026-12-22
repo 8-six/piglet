@@ -34,3 +34,26 @@ func TestInterrupted(t *testing.T) {
 		t.Fatal("empty is wrong")
 	}
 }
+
+// A fork copies the parent's records; its own reopening must find nothing of the parent's to resume.
+func TestAForkOwnsNoneOfItsParentsWork(t *testing.T) {
+	state := journal.State{
+		Agents: []journal.Record{
+			{Kind: journal.KindAgent, ID: "a", Status: journal.StatusRunning},
+			{Kind: journal.KindAgent, ID: "b", Status: journal.StatusDone},
+		},
+		Jobs:        []journal.Record{{Kind: journal.KindJob, ID: "j", Status: journal.StatusRunning}},
+		TurnRunning: true,
+	}
+
+	records := disowned(state)
+	if len(records) != 3 {
+		t.Fatalf("records = %+v", records)
+	}
+
+	for _, r := range records {
+		if r.Unfinished() {
+			t.Errorf("%s stays unfinished", r.ID)
+		}
+	}
+}

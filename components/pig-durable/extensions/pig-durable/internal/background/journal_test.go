@@ -3,10 +3,12 @@ package background
 import (
 	"os/exec"
 	"testing"
+	"time"
 )
 
 func TestAliveMatchesTheCommand(t *testing.T) {
-	cmd := exec.CommandContext(t.Context(), "bash", "-c", "sleep 30")
+	// bash stays running: executing the sleep in its place would change its cmdline.
+	cmd := exec.CommandContext(t.Context(), "bash", "-c", "sleep 30; true")
 
 	err := cmd.Start()
 	if err != nil {
@@ -18,8 +20,14 @@ func TestAliveMatchesTheCommand(t *testing.T) {
 		_ = cmd.Wait()
 	})
 
-	if !alive(cmd.Process.Pid, "sleep 30") {
-		t.Fatal("the running command reads as gone")
+	// The kernel shows an empty cmdline for a moment after the start.
+	deadline := time.Now().Add(5 * time.Second)
+	for !alive(cmd.Process.Pid, "sleep 30") {
+		if time.Now().After(deadline) {
+			t.Fatal("the running command reads as gone")
+		}
+
+		time.Sleep(time.Millisecond)
 	}
 
 	if alive(cmd.Process.Pid, "make test") || alive(0, "sleep 30") {

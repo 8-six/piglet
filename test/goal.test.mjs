@@ -326,7 +326,7 @@ describe('goal', () => {
 
     await submit('/goal');
     await until('the status notice', () => ['Goal        Ship the milestone', 'Status      completed',
-      'Turns       1/20', 'Tokens      2000/200000', 'Stop reason completed', 'milestone shipped']
+      'Turns       1/20', 'Tokens      2k/200k', 'Stop reason completed', 'milestone shipped']
       .every((text) => screen().includes(text)), 10_000);
     assert.ok(!screen().includes('esc close'), `a Goal overlay opened\n${screen()}`);
   });
@@ -472,7 +472,7 @@ describe('goal budgets settings', () => {
     await submit('/goal');
     await until('the configured status notice', () => screen().includes('Goal        Pausable task') &&
       screen().includes('Status      paused') && /Turns       \d+\/3/.test(screen()) &&
-      /Tokens      \d+\/5000/.test(screen()), 10_000);
+      /Tokens      (\d+|[\d.]+k)\/5k/.test(screen()), 10_000);
     assert.ok(!screen().includes('esc close'), `a Goal overlay opened\n${screen()}`);
     await sleep(1800);
 
@@ -489,7 +489,7 @@ describe('goal budgets settings', () => {
     await submit('/goal');
     await until('the budget status notice', () => screen().includes('Goal        Budget task') &&
       screen().includes('Status      budget-exhausted') && /Turns       \d+\/3/.test(screen()) &&
-      /Tokens      \d+\/5000/.test(screen()), 10_000);
+      /Tokens      (\d+|[\d.]+k)\/5k/.test(screen()), 10_000);
   });
 
   after(async () => {

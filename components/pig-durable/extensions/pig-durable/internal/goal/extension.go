@@ -351,17 +351,19 @@ func goalTool(a *app) sdk.ToolDefinition {
 
 // goalBody draws a goal tool card: the action, its reason and what happened.
 func goalBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
-	action := value.As[string](args["action"])
-	rows := []string{p.Do(rowtext.TokenAccent, ToolName) + " " + p.Do(rowtext.TokenText, action)}
-
-	if reason := strings.TrimSpace(value.As[string](args["reason"])); reason != "" {
-		rows = append(rows, p.Do(rowtext.TokenDim, reason))
+	text := strings.TrimSpace(r.Text)
+	if text == "" {
+		text = strings.TrimSpace(value.As[string](args["reason"]))
 	}
 
-	if strings.TrimSpace(r.Text) != "" {
-		for _, line := range cards.SplitRows(r.Text) {
-			rows = append(rows, p.Do(rowtext.TokenDim, line))
-		}
+	// The header already names the tool and the action.
+	var rows []string
+	for _, line := range cards.SplitRows(text) {
+		rows = append(rows, p.Do(rowtext.TokenDim, line))
+	}
+
+	if reason := strings.TrimSpace(value.As[string](args["reason"])); reason != "" && !strings.Contains(text, reason) {
+		rows = append(rows, p.Do(rowtext.TokenDim, reason))
 	}
 
 	return rows

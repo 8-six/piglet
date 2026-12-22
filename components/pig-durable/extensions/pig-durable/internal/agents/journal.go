@@ -28,7 +28,9 @@ func (m *Module) Restore(ctx sdk.Context, state journal.State) error {
 			continue
 		}
 
-		if !record.Unfinished() && record.Agent.Background && !state.Delivered(subagent.Delivery(record.ID)) {
+		// A stopped run was stopped or dismissed by the user: it owes no report.
+		ended := record.Status == journal.StatusDone || record.Status == journal.StatusFailed
+		if ended && record.Agent.Background && !state.Delivered(subagent.Delivery(record.ID)) {
 			errs = append(errs, a.manager.Deliver(ctx, record.ID))
 		}
 	}

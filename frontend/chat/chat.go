@@ -73,10 +73,13 @@ func (c *Chat) FinishStartup() {
 		c.banners = map[string]bool{}
 	}
 
+	// A reopened session replays its transcript during startup: what follows the first message belongs to it.
 	for _, e := range c.entries {
-		if isNotice(e.node) {
-			c.banners[e.id] = true
+		if talks(e.node) {
+			break
 		}
+
+		c.banners[e.id] = true
 	}
 
 	c.startupOver = true
@@ -252,12 +255,27 @@ func (c *Chat) hidden(e entry, drawing bool) bool {
 
 	switch n := e.node.(type) {
 	case fe.Lines:
-		return !c.startupOver || c.banners[e.id] || resourceListing(n) || (blankLines(n) && !drawing)
+		starting := !c.startupOver && !drawing && !talks(n) // after a drawn message, lines are the replayed transcript
+
+		return starting || c.banners[e.id] || resourceListing(n) || (blankLines(n) && !drawing)
 	case fe.Toast:
 		return !c.Started() || c.banners[e.id]
 	default:
 		return false
 	}
+}
+
+// talks reports whether node is part of the conversation rather than a line of PiG's own: a message, a card or a "!"
+// command.
+func talks(node fe.Node) bool {
+	lines, ok := node.(fe.Lines)
+	if !ok {
+		return !isNotice(node)
+	}
+
+	_, shell := parseShellRun(lines.Lines)
+
+	return shell
 }
 
 // resourceListing identifies PiG's resource sections, which may mount after the input loop starts.
@@ -618,6 +636,11 @@ func (c *Chat) noticeLines(n fe.Lines, width int) []string {
 		return states.Error(c.palette, "Error", shortenErrorPath(message, max(1, inner-errorPad)), inner)
 	}
 
+	run, isShell := parseShellRun(n.Lines)
+	if isShell {
+		return c.mixShell(run, width)
+	}
+
 	name, content, ok := skillSource(n)
 	if !ok {
 		return n.Lines
@@ -891,6 +914,10 @@ func goalStatusRows(palette style.Palette, text string, width int) ([]string, bo
 		}
 
 		keys[i], values[i] = key, value
+
+		if key == "Tokens" { // as the box and the goal card write token counts
+			values[i] = tokenUsage(value)
+		}
 	}
 
 	valueWidth := max(1, width-keyWidth-1)
@@ -909,6 +936,16 @@ func goalStatusRows(palette style.Palette, text string, width int) ([]string, bo
 	}
 
 	return rows, true
+}
+
+// tokenUsage writes "1020/200000" as "1k/200k", and anything else as it is.
+func tokenUsage(value string) string {
+	used, limit, ok := usage(value, "")
+	if !ok {
+		return value
+	}
+
+	return format.Tokens(used) + "/" + format.Tokens(limit)
 }
 
 func scalar(value any) string {
@@ -1299,6 +1336,7 @@ const (
 	todoCompleted   = "completed"
 	toolTodo        = "todo"
 	toolAgent       = "agent"
+	toolGoal        = "goal"
 	toolLegacyAgent = "crush_agent"
 	agentTitle      = "Agent"
 )
@@ -1368,7 +1406,7 @@ func toolStatus(card fe.ToolCard) string {
 			return "dismissed"
 		}
 
-		if card.Name == "goal" && (card.Arguments["action"] == "blocked" ||
+		if card.Name == toolGoal && (card.Arguments["action"] == "blocked" ||
 			strings.HasPrefix(strings.TrimSpace(ansi.Strip(card.Output)), "Goal paused as blocked:")) {
 			return "blocked"
 		}
@@ -1466,7 +1504,7 @@ func agentParams(card fe.ToolCard) string {
 		target = firstOf(scalar(card.Arguments["mode"]), scalar(card.Arguments["id"]))
 	}
 
-	return strings.TrimSpace(action + " " + target)
+	return strings.TrimSpace(action + " " + shortID(target))
 }
 
 // summaryParams is the header text of the tools whose arguments Crush sums up instead of listing.

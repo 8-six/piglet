@@ -26,7 +26,7 @@ func Status(status string) StatusSpec {
 		spec = StatusSpec{StatusSuccessGlyph, Success}
 	case "failed", "error", "denied", "rejected", "budget-exhausted":
 		spec = StatusSpec{StatusFailedGlyph, Error}
-	case "cancelled", "canceled", "interrupted", "warning", "blocked", "dismissed", "paused", "queued":
+	case "cancelled", "canceled", "interrupted", "stopped", "warning", "blocked", "dismissed", "paused", "queued":
 		spec = StatusSpec{StatusWarningGlyph, Warning}
 	case "running", "in_progress", "starting", "working", "loading":
 		spec = StatusSpec{StatusRunningGlyph, Info}

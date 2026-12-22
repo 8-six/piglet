@@ -233,12 +233,27 @@ func cardResolver(name string, next func() *sdk.ToolRenderers) *sdk.ToolRenderer
 				return progressRows(painter(ctx), text), nil
 			}
 
+			if action, _ := render.Args["action"].(string); action == actionStatus && strings.HasPrefix(text, "- ") {
+				rows := strings.Split(strings.TrimSpace(text), "\n")
+				for i, row := range rows {
+					rows[i] = listRow(row)
+				}
+
+				return rows, nil
+			}
+
+			if id, _ := render.Args["id"].(string); id != "" { // the header already shows the ID cut short
+				text = strings.ReplaceAll(text, id, shortID(id))
+			}
+
 			return reportRows(painter(ctx), text), nil
 		},
 	}
 }
 
 const (
+	actionStatus = "status"
+
 	tokenDim    = "dim"
 	tokenAccent = "accent"
 	emptyText   = "No reply"
@@ -277,7 +292,7 @@ func reportRows(paint func(token, text string) string, text string) []string {
 		rest, _, _ = strings.Cut(framed, "\n"+subagent.OutputClose)
 	}
 
-	bodyRows := strings.Split(rest, "\n")
+	bodyRows := plainRows(strings.Split(rest, "\n"))
 	rows := make([]string, 0, len(bodyRows)+len([]string{head, ""}))
 	rows = append(rows, paint(tokenDim, headRow(head)), "")
 
@@ -292,6 +307,7 @@ func headRow(head string) string {
 	}
 
 	rest := strings.Replace(words[2], "1 turn(s).", "1 turn", 1)
+	rest = strings.Replace(rest, " after 0s,", " after <1s,", 1)
 
 	return words[0] + " " + shortID(words[1]) + " " + strings.Replace(rest, "turn(s).", "turns", 1)
 }
@@ -1517,7 +1533,7 @@ func agentTool(a *agents) sdk.ToolDefinition {
 	const runAction = "run"
 
 	handlers := map[string]sdk.ToolDefinition{
-		runAction: spawnTool(a), "status": statusTool(a), "steer": steerTool(a), "stop": stopTool(a),
+		runAction: spawnTool(a), actionStatus: statusTool(a), "steer": steerTool(a), "stop": stopTool(a),
 	}
 	required := map[string][]string{runAction: {"prompt"}, "steer": {"id", "message"}, "stop": {"id"}}
 	tool.Execute = func(ctx sdk.Context, params map[string]any) (any, error) {
@@ -1533,7 +1549,7 @@ func agentTool(a *agents) sdk.ToolDefinition {
 		}
 
 		keys := required[action]
-		if action == "status" && cast.As[bool](params["wait"]) {
+		if action == actionStatus && cast.As[bool](params["wait"]) {
 			keys = []string{"id"}
 		}
 

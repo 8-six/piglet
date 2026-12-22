@@ -280,7 +280,7 @@ func sendReport(ctx sdk.Context, id string, exit int, log string, turn bool) err
 
 // messageRenderer draws the completion message as a compact card: the job ID and exit status in the header, then its
 // log path and output, both dim. Without details it falls back to the message content.
-func messageRenderer(ctx sdk.Context, message map[string]any, _ sdk.MessageRenderOptions, _ int) ([]string, error) {
+func messageRenderer(ctx sdk.Context, message map[string]any, _ sdk.MessageRenderOptions, width int) ([]string, error) {
 	details, _ := message["details"].(map[string]any)
 	if details == nil {
 		content, _ := message["content"].(string)
@@ -288,14 +288,14 @@ func messageRenderer(ctx sdk.Context, message map[string]any, _ sdk.MessageRende
 		return strings.Split(content, "\n"), nil
 	}
 
-	return completionRows(cards.Painter(ctx), details), nil
+	return completionRows(cards.Painter(ctx), details, width), nil
 }
 
 const shortIDLen = 8 // of a job ID, as the tool card shows it
 
 // completionRows is the card: a check for a clean exit or a cross for a failure, "Bash job", what happened, then the
 // log path and at most five rows of output.
-func completionRows(p rowtext.Paint, details map[string]any) []string {
+func completionRows(p rowtext.Paint, details map[string]any, width int) []string {
 	id, _ := details["id"].(string)
 	logPath, _ := details["log"].(string)
 	output, _ := details["output"].(string)
@@ -306,11 +306,19 @@ func completionRows(p rowtext.Paint, details map[string]any) []string {
 		icon, token = rowtext.GlyphError, rowtext.TokenError
 	}
 
-	what := id[:min(len(id), shortIDLen)] + " finished (exit " + strconv.Itoa(exit) + ")"
+	outcome := " finished (exit " + strconv.Itoa(exit) + ")"
+	if exit < 0 { // a signal ended the process, as `/bg stop` does: there is no exit status
+		outcome = " was killed"
+	}
+
+	what := id[:min(len(id), shortIDLen)] + outcome
 	rows := []string{cardPad + p.Do(token, icon) + " " + p.Do(rowtext.TokenAccent, "Bash job") + " " + what}
 
 	if logPath != "" {
-		rows = append(rows, cardIndent+p.Do(rowtext.TokenDim, logPath))
+		// The path wraps: the card is the only place the user reads it.
+		for _, part := range rowtext.Wrap(logPath, width-len(cardIndent)-len(cardPad)) {
+			rows = append(rows, cardIndent+p.Do(rowtext.TokenDim, part))
+		}
 	}
 
 	if strings.TrimSpace(output) != "" {

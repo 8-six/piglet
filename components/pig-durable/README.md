@@ -30,9 +30,10 @@ again after a crash, a killed terminal or a quit in the middle of work, a dialog
 
 Limits: a bash job is never run again, and its output stops being collected when the process ends; a response that was
 streaming is lost, so the model is only asked to carry on; open questions and permission prompts are not restored.
-Nested subagents end with their parent. A second PiG on a session that is already open leaves its work alone, and a fork
-does not take over its parent's work. A subagent's `bash` is PiG's own, without background jobs, and it has no `goal`
-tool.
+Subagent transcripts are kept in `<agent dir>/pig-durable/sessions`, apart from your own, so `--continue` and `/resume`
+only offer your sessions. Nested subagents end with their parent. A second PiG on a session that is already open leaves
+its work alone, and a fork does not take over its parent's work. A subagent's `bash` is PiG's own, without background
+jobs, and it has no `goal` tool.
 
 ## Agents and modes
 

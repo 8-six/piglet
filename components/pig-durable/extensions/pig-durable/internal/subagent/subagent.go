@@ -46,6 +46,12 @@ type Handoff struct {
 	Policy permission.Policy `json:"policy"`
 }
 
+// TranscriptDir is where subagent transcripts live: apart from the user's sessions, so that --continue and /resume
+// never open a subagent's.
+func TranscriptDir(agentDir string) string {
+	return filepath.Join(agentDir, "pig-durable", "sessions")
+}
+
 // HandoffDir is where handoff files live: `<agent dir>/pig-agents/agents/children`.
 func HandoffDir(agentDir string) string {
 	if agentDir == "" {
@@ -259,7 +265,7 @@ func (m *Manager) startRun(
 		run.Worktree, cwd = wt, wt.Dir
 	}
 
-	session, err := ctx.CreateAgentSession(m.sessionOptions(ctx, md, run, cwd, model, thinking))
+	session, err := newSession(ctx, m.sessionOptions(ctx, md, run, cwd, model, thinking))
 	if err != nil {
 		cleanupErr := m.discardWorktree(run)
 
@@ -282,6 +288,24 @@ func (m *Manager) startRun(
 	go m.execute(run, req.Prompt)
 
 	return run, nil
+}
+
+// newSession creates the child session with its file among the subagent transcripts. Without an agent directory the
+// file stays where the host puts sessions.
+func newSession(ctx sdk.Context, options sdk.CreateAgentSessionOptions) (*sdk.AgentSession, error) {
+	agentDir, err := sdk.AgentDir()
+	if err == nil && agentDir != "" {
+		dir := TranscriptDir(agentDir)
+
+		transcript, createErr := sdk.SessionManagerCreate(ctx, options.Cwd, &dir, nil)
+		if createErr != nil {
+			return nil, fmt.Errorf("create transcript: %w", createErr)
+		}
+
+		options.SessionManager = &transcript
+	}
+
+	return ctx.CreateAgentSession(options) //nolint:wrapcheck // the caller says what failed
 }
 
 func (m *Manager) failStart(run *Run, err error) (*Run, error) {
@@ -457,7 +481,7 @@ func (r *Run) begin() (*sdk.AgentSession, bool) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
 
-	if r.stopRequest {
+	if r.stopRequest || r.session == nil { // stopped, or removed, while it waited for a slot
 		return nil, false
 	}
 
@@ -470,7 +494,22 @@ func (r *Run) begin() (*sdk.AgentSession, bool) {
 func (m *Manager) finish(run *Run, err error) {
 	result := ""
 
-	state, stateErr := run.session.State()
+	run.mu.Lock()
+	session := run.session
+	run.mu.Unlock()
+
+	// A reload or shutdown removed the run while its prompt returned. Nothing is recorded or sent: the next session
+	// reads it as cut off and offers to resume it.
+	if session == nil {
+		run.mu.Lock()
+		run.status, run.ended = Stopped, time.Now()
+		closeDone(run.done)
+		run.mu.Unlock()
+
+		return
+	}
+
+	state, stateErr := session.State()
 	if stateErr == nil && state.LastAssistantText != nil {
 		result = *state.LastAssistantText
 	}

@@ -25,10 +25,19 @@ func (c *Chat) SetWork(runs map[string]string, jobs []string) {
 		return
 	}
 
+	// A card changes when its work is known before the update or after it: a job that ends drops out of the list.
+	was := make([]string, len(c.entries))
+
+	for i := range c.entries {
+		if card, ok := c.entries[i].node.(fe.ToolCard); ok {
+			was[i] = c.backgroundStatus(card)
+		}
+	}
+
 	c.work = liveWork{runs: maps.Clone(runs), jobs: slices.Clone(jobs)}
 
 	for i := range c.entries {
-		if card, ok := c.entries[i].node.(fe.ToolCard); ok && c.backgroundStatus(card) != "" {
+		if card, ok := c.entries[i].node.(fe.ToolCard); ok && (was[i] != "" || c.backgroundStatus(card) != "") {
 			c.entries[i].lines = nil
 		}
 	}

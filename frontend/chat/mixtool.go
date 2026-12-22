@@ -132,6 +132,8 @@ func mixTarget(card fe.ToolCard) (target, detail string) {
 		}
 
 		return strconv.Itoa(done) + " of " + strconv.Itoa(len(todos)) + " done", ""
+	case card.Name == toolGoal:
+		return scalar(args["action"]), ""
 	case card.Name == toolAsk && (card.Status == fe.ToolPending || card.Status == fe.ToolRunning):
 		return "waiting for your answer", ""
 	case card.Name == toolAsk:

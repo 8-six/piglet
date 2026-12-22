@@ -81,6 +81,14 @@ function answer(res, messages) {
     return; // the first run never answers: it is cut off by the kill
   }
 
+  if (last.role === 'user' && text.startsWith('QUESTION')) {
+    call(['ask', { questions: [{
+      question: 'Pick one?', header: 'Choice',
+      options: [{ label: 'Alpha', description: 'first' }, { label: 'Beta', description: 'second' }],
+    }] }]);
+    return;
+  }
+
   if (last.role === 'user' && text.startsWith('SPAWN')) {
     call(
       ['agent', { action: 'run', run_in_background: true, prompt: 'CHILDTASK look around', subagent_type: 'explore' }],
@@ -269,5 +277,43 @@ describe('resume after a restart', () => {
     await until('the reply', has('OK from the mock.'), 30_000);
     assert.ok(!screen().includes('Resume the last turn?'), screen());
     assert.equal(records('recovery').at(-1)?.attempts ?? 0, 0, 'a settled turn resets the count');
+  });
+
+  it('does not call a question\'s own card interrupted while it waits', async () => {
+    prepare();
+    await launch();
+    await submit('QUESTION');
+    await until('the dialog', has('enter choose'), 30_000);
+    await sleep(500);
+    assert.ok(!screen().includes('interrupted'), screen());
+  });
+
+  it('survives /reload with a subagent running and asks where the question can be seen', async () => {
+    prepare();
+    await launch();
+    await submit('SPAWN');
+    await until('the agent to be idle', () => records('turn').at(-1)?.status === 'done', 40_000);
+    await submit('/reload');
+    await until('the question', has('Resume 1 subagent, 1 bash job?'), 40_000);
+    await sleep(2500);
+    assert.ok(screen().includes('Resume 1 subagent, 1 bash job?'), 'the reload hid the question\n' + screen());
+    key('Escape');
+    await until('the stopped card', () => rows().some((row) => /agent {2}explore.*stopped/.test(row)), 20_000);
+  });
+
+  it('draws the cards of earlier messages and commands when the session is reopened', async () => {
+    prepare();
+    await launch();
+    await submit('SPAWN');
+    await until('the agent to be idle', () => records('turn').at(-1)?.status === 'done', 40_000);
+    await submit('!echo from-the-user');
+    await until('the command card', has('bash  $ echo from-the-user'), 20_000);
+    await until('the job report', has('✓ Bash job'), 50_000);
+    await sleep(1500);
+    stopSession();
+    await launch('--continue');
+    // The reopened session is the user's, never a subagent's transcript.
+    await until('the replayed cards', () => screen().includes('✓ Bash job') &&
+      screen().includes('bash  $ echo from-the-user'), 20_000);
   });
 });

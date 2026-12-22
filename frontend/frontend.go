@@ -3721,7 +3721,9 @@ func (s *session) prepareChat(foot fe.Footer) {
 		s.chat.SetWorking(s.workingRow())
 	}
 
-	s.chat.SetIdle(!isWorking(s.dock) && !s.waitingNow())
+	// A question takes the editor's place and hides the indicator, while the call that asked it still runs.
+	_, composing := editorNode(s.dock)
+	s.chat.SetIdle(composing && !isWorking(s.dock) && !s.waitingNow())
 	s.chat.SetSpinner(s.spinner())
 
 	s.chat.SetWork(runStatuses(s.live.view()), bgCommands(foot))

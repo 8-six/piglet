@@ -3,9 +3,11 @@ package pigdurable
 import (
 	"errors"
 	"path/filepath"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
+	"time"
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
@@ -27,6 +29,9 @@ const (
 	// maxAutomatic is how many times in a row work is resumed without asking before a run settles, so that work which
 	// takes the process down does not come back forever.
 	maxAutomatic = 5
+	// reloadSettle is how long a question waits after /reload. PiG runs session_start while its "Reloading" box holds
+	// the editor and then puts the editor back, over a dialog opened meanwhile. No event says the reload ended.
+	reloadSettle = 2 * time.Second
 )
 
 // recovery offers, when a session opens, the work a restart cut off.
@@ -194,12 +199,30 @@ func (r *recovery) turn(ctx sdk.Context, status string) {
 	}
 }
 
-// start restores what the session recorded and offers what was cut off. A fork copies its parent's records, whose work
-// still belongs to the parent, so it is left alone.
+// disowned closes the unfinished work a fork copied from its parent's records: the work is the parent's, so opening
+// the fork again must not offer it.
+func disowned(state journal.State) []journal.Record {
+	var out []journal.Record
+
+	for _, r := range slices.Concat(state.Agents, state.Jobs) {
+		if r.Unfinished() {
+			r.Status = journal.StatusStopped
+			out = append(out, r)
+		}
+	}
+
+	if state.TurnRunning {
+		out = append(out, journal.Record{Kind: journal.KindTurn, Status: journal.StatusDone})
+	}
+
+	return out
+}
+
+// start restores what the session recorded and offers what was cut off.
 func (r *recovery) start(ctx sdk.Context, data map[string]any) {
 	r.gate.Open()
 
-	if reason, _ := data["reason"].(string); reason == "fork" || !r.lock(ctx) {
+	if !r.lock(ctx) {
 		return
 	}
 
@@ -209,6 +232,15 @@ func (r *recovery) start(ctx sdk.Context, data map[string]any) {
 	}
 
 	state := journal.Replay(branch)
+
+	reason, _ := data["reason"].(string)
+	if reason == "fork" {
+		for _, record := range disowned(state) {
+			_ = ctx.AppendEntry(journal.EntryType, record) // unsaved, the fork only asks about it once more
+		}
+
+		return
+	}
 
 	r.mu.Lock()
 	r.attempts = state.Attempts
@@ -240,7 +272,12 @@ func (r *recovery) start(ctx sdk.Context, data map[string]any) {
 		return
 	}
 
-	go r.ask(ctx, work)
+	var wait time.Duration
+	if reason == "reload" {
+		wait = reloadSettle
+	}
+
+	go r.ask(ctx, work, wait)
 }
 
 // lock takes the session's lock; a session without a file has nothing another process could resume.
@@ -302,9 +339,11 @@ func (r *recovery) resumeAutomatically(ctx sdk.Context, work cutOff) {
 	r.resume(ctx, work)
 }
 
-// ask asks what to do with the interrupted work.
-func (r *recovery) ask(ctx sdk.Context, work cutOff) {
+// ask asks what to do with the interrupted work, after wait.
+func (r *recovery) ask(ctx sdk.Context, work cutOff, wait time.Duration) {
 	defer func() { _ = recover() }() // the session was replaced or reloaded while the question was open
+
+	time.Sleep(wait)
 
 	answer, ok, err := ctx.Select("Resume "+work.summary()+"?", []string{choiceResume, choiceAlways, choiceNo})
 	if err != nil {

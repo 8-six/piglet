@@ -48,7 +48,7 @@ func TestReportRowsKeepTheFramingOut(t *testing.T) {
 	plain := func(_, s string) string { return s }
 
 	got := strings.Join(reportRows(plain, text), "\n")
-	if got != "Subagent explore-MQM3…-1 (explore) done after 0s, 1 turn\n\nfound it" {
+	if got != "Subagent explore-MQM3…-1 (explore) done after <1s, 1 turn\n\nfound it" {
 		t.Fatalf("rows = %q", got)
 	}
 }

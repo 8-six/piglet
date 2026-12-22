@@ -52,7 +52,7 @@ func TestGoalToolMetadataAndBodyRows(t *testing.T) {
 		cards.Result{Text: "Goal paused as blocked: need credentials"})
 
 	joined := strings.Join(rows, "\n")
-	for _, want := range []string{"goal blocked", testCredentials, "Goal paused as blocked"} {
+	for _, want := range []string{testCredentials, "Goal paused as blocked"} {
 		if !strings.Contains(joined, want) {
 			t.Errorf("goal body missing %q\n%s", want, joined)
 		}
