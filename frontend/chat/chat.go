@@ -55,6 +55,7 @@ type Chat struct {
 	look                   Look
 	levels                 map[string]int // compact tool cards the user stepped, by entry id
 	spinner                string         // glyph of a running tool call
+	idle                   bool           // the agent neither works nor waits, so a call without a result was cut off
 
 	total, height int      // size of the last render, which scrolling needs
 	top           int      // first row drawn by the last render
@@ -188,6 +189,22 @@ func (c *Chat) SetWaiting(tool string) {
 
 	for i := range c.entries {
 		if card, ok := c.entries[i].node.(fe.ToolCard); ok && running(card) {
+			c.entries[i].lines = nil
+		}
+	}
+}
+
+// SetIdle tells whether the agent is at rest; cards of calls without a result are then drawn as interrupted.
+func (c *Chat) SetIdle(idle bool) { //nolint:revive // the flag is the state being set
+	if idle == c.idle {
+		return
+	}
+
+	c.idle = idle
+
+	for i := range c.entries {
+		card, ok := c.entries[i].node.(fe.ToolCard)
+		if ok && (card.Status == fe.ToolPending || card.Status == fe.ToolRunning) {
 			c.entries[i].lines = nil
 		}
 	}
@@ -563,6 +580,11 @@ func (c *Chat) markdown(width int, src string) []string {
 
 // userLines draws the user's message: behind an accent "›", with no background.
 func (c *Chat) userLines(text string, width int) []string {
+	goal, ok := parseGoalPrompt(text)
+	if ok {
+		return c.mixGoal(goal, width)
+	}
+
 	return c.mixUser(text, width)
 }
 
@@ -748,11 +770,13 @@ func (c *Chat) rows(width int) (rows, targets []string) {
 
 const (
 	statusRunning = "running"
-	welcomeCwdMin = 8
-	welcomeCwdMax = 32
-	errorPad      = 2
-	minErrorPath  = 12
-	errorPathGap  = 2
+	// statusInterrupted is a call with no result while nothing runs: a restart or a crash cut it off.
+	statusInterrupted = "interrupted"
+	welcomeCwdMin     = 8
+	welcomeCwdMax     = 32
+	errorPad          = 2
+	minErrorPath      = 12
+	errorPathGap      = 2
 )
 
 // welcome is the empty-chat block: PiG, the short working directory and the first keys.

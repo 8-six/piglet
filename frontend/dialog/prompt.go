@@ -38,7 +38,7 @@ type Ask struct {
 	Tool, Subject string
 }
 
-// ParseAsk reads the call from the title of pig-agents' permission selector, "Allow bash? git push (rule bash git *)".
+// ParseAsk reads the call from the title of pig-durable' permission selector, "Allow bash? git push (rule bash git *)".
 func ParseAsk(title string) (Ask, bool) {
 	m := permissionTitle.FindStringSubmatch(title)
 	if m == nil {
@@ -48,7 +48,7 @@ func ParseAsk(title string) (Ask, bool) {
 	return Ask{Tool: m[1], Subject: callSubject(m[1], strings.ReplaceAll(m[2], "\n", "^J"))}, true
 }
 
-// noArguments is the subject pig-agents writes for a call it has nothing to show of.
+// noArguments is the subject pig-durable writes for a call it has nothing to show of.
 const noArguments = "(no arguments)"
 
 // callSubject is what a permission prompt names a call by: its subject, or the tool for a call with no arguments.
@@ -60,13 +60,13 @@ func callSubject(tool, subject string) string {
 	return subject
 }
 
-// IsPermission reports whether sel is pig-agents' permission prompt, which the box layout draws in the composer's
+// IsPermission reports whether sel is pig-durable' permission prompt, which the box layout draws in the composer's
 // place.
 func IsPermission(sel fe.Selector) bool {
 	return sel.Confirm == "" && permissionTitle.MatchString(sel.Title)
 }
 
-// reasonTitle is the question pig-agents asks after "No, and tell the agent what to do instead".
+// reasonTitle is the question pig-durable asks after "No, and tell the agent what to do instead".
 var reasonTitle = regexp.MustCompile(`^\s*Why deny this (\S+) call\?\s*$`)
 
 // ReasonField reads the reason dialog out of the dock's lines, as PiG draws it when no frontend node stands for it:
@@ -131,7 +131,7 @@ const maxNamed = 40
 // choiceLead is the cells before a choice's text: "→ 4. ".
 const choiceLead = 5
 
-// PermissionPrompt draws pig-agents' permission selector for the composer's place, width cells wide: what the call
+// PermissionPrompt draws pig-durable' permission selector for the composer's place, width cells wide: what the call
 // runs in code style, then "Do you want to proceed?" over the numbered choices, the cursor's row marked with →.
 func PermissionPrompt(palette style.Palette, id string, sel fe.Selector, width int, hover string) Waiting {
 	ask, _ := ParseAsk(sel.Title)

@@ -65,6 +65,10 @@ func (c *Chat) backgroundStatus(card fe.ToolCard) string {
 
 // mixCardStatus is the card's status, or the status of the work it started in the background.
 func (c *Chat) mixCardStatus(card fe.ToolCard) string {
+	if c.interrupted(card) {
+		return statusInterrupted
+	}
+
 	if status := c.backgroundStatus(card); status != "" {
 		return status
 	}

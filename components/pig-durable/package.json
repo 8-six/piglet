@@ -1,0 +1,38 @@
+{
+  "name": "@8-six/pig-durable",
+  "version": "0.1.0",
+  "description": "Agent modes, subagents, worktrees, the permission gate, background bash jobs and /goal, offering to resume what a restart cut off.",
+  "keywords": [
+    "pig-package",
+    "truffle",
+    "agents",
+    "subagents",
+    "modes",
+    "permissions",
+    "background",
+    "goal",
+    "resume"
+  ],
+  "license": "GPL-3.0-only",
+  "author": "Mauricio Braz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8-six/piglet.git",
+    "directory": "components/pig-durable"
+  },
+  "homepage": "https://github.com/8-six/piglet/tree/main/components/pig-durable#readme",
+  "files": [
+    "extensions",
+    "README.md",
+    "LICENSE",
+    "provenance.json"
+  ],
+  "pi": {
+    "extensions": [
+      "extensions/pig-durable"
+    ]
+  },
+  "dependencies": {
+    "@8-six/pig-kit": "0.1.0"
+  }
+}

@@ -1,4 +1,4 @@
-// Package agents is the Agents overlay and the pig-agents report behind it.
+// Package agents is the Agents overlay and the pig-durable report behind it.
 package agents
 
 import (
@@ -583,7 +583,7 @@ const (
 
 const (
 	noRuns   = "No subagents yet. The agent tool starts one, or mention a subagent mode with @ in the prompt."
-	noModes  = "pig-agents did not report. It lists the modes it reads from ~/.pig/agent/agents and .pi/agents."
+	noModes  = "pig-durable did not report. It lists the modes it reads from ~/.pig/agent/agents and .pi/agents."
 	emptyDim = style.FgMostSubtle
 )
 

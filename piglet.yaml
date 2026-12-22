@@ -15,11 +15,9 @@ packages:
   pig-base24: local:components/pig-base24
   truffle-quota: local:components/truffle-quota
   pig-todo: local:components/pig-todo
-  pig-agents: local:components/pig-agents
-  pig-background: local:components/pig-background
+  pig-durable: local:components/pig-durable
   pig-claude-agent: local:components/pig-claude-agent
   pig-prune: local:components/pig-prune
-  pig-goal: local:components/pig-goal
 
 extensions:
   - name: truffle-core
@@ -42,13 +40,9 @@ extensions:
     origins: [package:pig-todo]
     tools: [todo]
 
-  - name: pig-agents
-    origins: [package:pig-agents]
-    tools: [agent]
-
-  - name: pig-background
-    origins: [package:pig-background]
-    tools: [bash]
+  - name: pig-durable
+    origins: [package:pig-durable]
+    tools: [agent, bash, goal]
 
   - name: pig-claude-agent
     origins: [package:pig-claude-agent]
@@ -57,10 +51,6 @@ extensions:
   - name: pig-prune
     origins: [package:pig-prune]
     tools: [compress]
-
-  - name: pig-goal
-    origins: [package:pig-goal]
-    tools: [goal]
 
   # Keeps MCP tools in the tool registry: a Piglet with an extensions list removes them without this entry.
   - name: pig-mcp-adapter

@@ -18,7 +18,7 @@ import (
 
 const (
 	mixLabelCells = 7      // "agents " and the other labels, so the rows line up
-	bgStatusLead  = "bg: " // the status pig-background sets while background jobs run
+	bgStatusLead  = "bg: " // the status pig-durable sets while background jobs run
 )
 
 func liveRuns(live livefile.Live) []agents.Run {
@@ -37,7 +37,7 @@ func liveRuns(live livefile.Live) []agents.Run {
 	return out
 }
 
-// bgJobs is the text of pig-background's status line without its lead, "" when no job runs in the background.
+// bgJobs is the text of pig-durable's status line without its lead, "" when no job runs in the background.
 func bgJobs(foot fe.Footer) string {
 	for _, status := range foot.ExtensionStatuses {
 		if rest, ok := strings.CutPrefix(ansi.Strip(status), bgStatusLead); ok {

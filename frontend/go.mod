@@ -40,8 +40,6 @@ require (
 
 replace github.com/8-six/truffle/extensions/truffle-core => ../components/truffle-core/extensions/truffle-core
 
-replace github.com/8-six/truffle/extensions/pig-agents => ../components/pig-agents/extensions/pig-agents
-
-replace github.com/8-six/truffle/extensions/pig-background => ../components/pig-background/extensions/pig-background
+replace github.com/8-six/truffle/extensions/pig-durable => ../components/pig-durable/extensions/pig-durable
 
 replace github.com/8-six/truffle/extensions/pig-kit => ../components/pig-kit

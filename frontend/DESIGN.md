@@ -74,6 +74,10 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
   the box; a docked dialog takes the whole box. The autocomplete popup opens above the box's border, never over it.
 - Chat cards hang on a rail (`chat/mixcard.go`): a coloured left edge and no border. The agent's messages sit on the
   Surface panel; the user's start with `›` in the accent, on no background.
+- A message the program sent is a card, never its raw text: an extension draws its own with `MessageRenderer` (a status
+  glyph, the noun in the accent, then dim rows), and a goal's continuation prompt, a user message, is the `goal` rail
+  card (`chat/mixgoal.go`). Text meant only for the model stays out of the card.
+- A call with no result while the agent neither works nor waits reads `interrupted`, in the warning colour.
 - Every screen fits 80×24 and degrades without breaking at 40 columns and on very wide terminals. The golden screens
   render at 120×40 dark and light, 80×24 and 40×24.
 

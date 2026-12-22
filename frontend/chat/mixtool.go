@@ -116,6 +116,10 @@ func mixTarget(card fe.ToolCard) (target, detail string) {
 			return desc, sum.detail
 		}
 
+		if desc == "" { // no separator with nothing after it
+			return mode, sum.detail
+		}
+
 		return mode + " " + style.DetailSeparator + " " + desc, sum.detail
 	case card.Name == toolTodo:
 		todos, _ := args["todos"].([]any)
@@ -178,7 +182,7 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 	}
 
 	if m := startedJob.FindStringSubmatch(output); m != nil { // the job's work page has the rest
-		return []string{p.Fg(style.TextMuted, "background") + p.Fg(style.FgMoreSubtle, " · "+shortID(m[1]))}
+		return []string{p.Fg(style.TextMuted, "job") + p.Fg(style.FgMoreSubtle, " · "+shortID(m[1]))}
 	}
 
 	body := toolBody(card)
@@ -364,7 +368,7 @@ func (c *Chat) waits(card fe.ToolCard) bool {
 	return c.waitingFor != "" && card.Name == c.waitingFor && running(card)
 }
 
-// deniedPrefix starts the result pig-agents' permission gate gives the model for a call the user denied.
+// deniedPrefix starts the result pig-durable' permission gate gives the model for a call the user denied.
 const deniedPrefix = "The user denied this "
 
 // deniedReason reads a call the user denied at the permission prompt: what they told the agent to do instead, "" when

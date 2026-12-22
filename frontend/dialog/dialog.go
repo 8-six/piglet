@@ -918,7 +918,7 @@ func ItemID(item int) string {
 	return strconv.Itoa(item)
 }
 
-// permissionTitle is the selector title the pig-agents gate asks with, "Allow bash? git push (rule bash git *)".
+// permissionTitle is the selector title the pig-durable gate asks with, "Allow bash? git push (rule bash git *)".
 var permissionTitle = regexp.MustCompile(`(?s)^Allow (\S+)\? (.*) \(rule (.*)\)$`)
 
 // mixChoices are the permission gate's choices as Claude Code words them.
@@ -972,7 +972,7 @@ func permissionKind(tool string) string {
 	}
 }
 
-// permission redraws an approval selector of pig-agents' permission gate as Crush's permission dialog: a "Permission
+// permission redraws an approval selector of pig-durable' permission gate as Crush's permission dialog: a "Permission
 // Required" title and the tool, subject and rule as labelled rows above the choices.
 func permission(palette style.Palette, p picker) picker {
 	m := permissionTitle.FindStringSubmatch(p.title)

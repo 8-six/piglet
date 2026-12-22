@@ -1256,7 +1256,7 @@ const (
 	settingsChannel = settingspage.Channel
 	settingsRequest = settingspage.Request
 
-	// pig-agents publishes its modes and subagent runs on agentsChannel.
+	// pig-durable publishes its modes and subagent runs on agentsChannel.
 	agentsChannel = "truffle:agents"
 	agentsRequest = "truffle:agents:request"
 )
@@ -1277,7 +1277,7 @@ func (s *state) listen(ctx sdk.Context) {
 	})
 }
 
-// listenRelayed follows what other extensions publish for the live file: the reports of pig-prune and pig-agents,
+// listenRelayed follows what other extensions publish for the live file: the reports of pig-prune and pig-durable,
 // and the pages for /settings.
 func (s *state) listenRelayed(ctx sdk.Context) {
 	s.on(ctx, pruneChannel, func(data any) error { return s.storeRaw(&s.prune, "prune report", data) })
@@ -1600,7 +1600,7 @@ type liveFile struct {
 	Prune json.RawMessage `json:"prune,omitempty"`
 	// SettingsTabs are the /settings pages other extensions announced, relayed as they came, sorted by order.
 	SettingsTabs []json.RawMessage `json:"settingsTabs,omitempty"`
-	// Agents is pig-agents' report, relayed as it came (see its report type for the keys).
+	// Agents is pig-durable's report, relayed as it came (see its report type for the keys).
 	Agents json.RawMessage `json:"agents,omitempty"`
 	// Commands are the names of the slash commands extensions registered, so ctrl+p can hide an entry whose extension
 	// is not installed; nil when PiG did not answer.

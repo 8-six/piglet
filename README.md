@@ -15,24 +15,21 @@ Go module in `extensions/<name>/`), so each one also installs on its own with `p
 Piglets under `piglets/` and stages them before a build, because PiG refuses a `local:` path that leaves the Piglet's
 folder; this repository has one Piglet, so `piglet.yaml` stays at the root and needs no staging.
 
-| Package                                                     | Tools      | What it adds                                                                                         |
-| ----------------------------------------------------------- | ---------- | ---------------------------------------------------------------------------------------------------- |
-| [`truffle-core`](components/truffle-core/README.md)         | none       | Crush tool cards, the live file the frontend reads, the context and cost reports, the settings relay |
-| [`pig-agents`](components/pig-agents/README.md)             | `agent`    | agent modes, subagents, worktrees and the single permission gate                                     |
-| [`pig-question`](components/pig-question/README.md)         | `ask`      | structured questions in a docked panel                                                               |
-| [`pig-base24`](components/pig-base24/README.md)             | none       | the Base24 themes                                                                                    |
-| [`pig-background`](components/pig-background/README.md)     | `bash`     | background bash jobs and `/bg`                                                                       |
-| [`pig-prune`](components/pig-prune/README.md)               | `compress` | cache-aware pruning of stale tool output                                                             |
-| [`pig-goal`](components/pig-goal/README.md)                 | `goal`     | `/goal` with turn and token budgets                                                                  |
-| [`pig-claude-agent`](components/pig-claude-agent/README.md) | none       | the `claude` provider through Claude Code                                                            |
-| [`truffle-quota`](components/truffle-quota/README.md)       | none       | plan usage from the providers' usage endpoints                                                       |
-| [`pig-todo`](components/pig-todo/README.md)                 | `todo`     | the to-do list                                                                                       |
+| Package                                                     | Tools                   | What it adds                                                                                         |
+| ----------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| [`truffle-core`](components/truffle-core/README.md)         | none                    | Crush tool cards, the live file the frontend reads, the context and cost reports, the settings relay |
+| [`pig-durable`](components/pig-durable/README.md)           | `agent`, `bash`, `goal` | agent modes, subagents, the permission gate, background jobs, `/goal`, resume after a restart        |
+| [`pig-question`](components/pig-question/README.md)         | `ask`                   | structured questions in a docked panel                                                               |
+| [`pig-base24`](components/pig-base24/README.md)             | none                    | the Base24 themes                                                                                    |
+| [`pig-prune`](components/pig-prune/README.md)               | `compress`              | cache-aware pruning of stale tool output                                                             |
+| [`pig-claude-agent`](components/pig-claude-agent/README.md) | none                    | the `claude` provider through Claude Code                                                            |
+| [`truffle-quota`](components/truffle-quota/README.md)       | none                    | plan usage from the providers' usage endpoints                                                       |
+| [`pig-todo`](components/pig-todo/README.md)                 | `todo`                  | the to-do list                                                                                       |
 
 Names say where a Package runs. A `pig-` Package works in plain PiG too (`pig -e components/<name>/extensions/<name>`):
 its tools, cards, dialogs and widgets use only PiG's public extension API, and its state lives in
 `<agent dir>/<package name>/`. A `truffle-` Package only makes sense inside Truffle: `truffle-core` feeds the frontend's
-screens and settings dialog, and `truffle-quota` publishes plan usage that only the frontend shows. `pig-background` is
-not called `pig-bg-tasks` because the PiG catalog already has a Package of that name.
+screens and settings dialog, and `truffle-quota` publishes plan usage that only the frontend shows.
 
 [`pig-kit`](components/pig-kit/README.md) is a Go library, not an extension: the helpers the extensions share (row text,
 Crush cards, the settings page and its announcer, typed reads of loose JSON values, and the test host).
@@ -98,11 +95,12 @@ The default PiG theme (`system`) has no colours. Set `"theme": "dark"` in PiG's 
 - Overlays (PiG's selectors and settings, the full-screen viewers) share one key decoder and keymap: `up`/`down`,
   `pgup`/`pgdn`, `home`/`end`, `enter`, `esc`, `tab`/`shift+tab`, `left`/`right`; the wheel scrolls them wherever the
   pointer is. Text inputs take word moves, `ctrl+u`, `ctrl+w`, `shift` selection, `ctrl+c` and `ctrl+x`.
-- `/settings` shows ten tabs: General, Display, Images, Truffle, Pruning, Permissions, Agents, Goal, Background tasks
-  and Claude Code. `tab`/`shift+tab` switches tabs and typing filters the rows. While the filter is empty, on truffle's
-  and the extensions' pages `left`/`right` step a value, `space` toggles a boolean, `enter` toggles a boolean or opens
-  the input of a number or text, and `ctrl+r` resets a row; changed rows show `*` and each change is written to that
-  tab's file at once (`settings.json` for the Truffle tab). On PiG's rows `enter` opens a submenu or changes the value.
+- `/settings` shows eleven tabs: General, Display, Images, Truffle, Pruning, Permissions, Agents, Goal, Resume,
+  Background tasks and Claude Code. `tab`/`shift+tab` switches tabs and typing filters the rows. While the filter is
+  empty, on truffle's and the extensions' pages `left`/`right` step a value, `space` toggles a boolean, `enter` toggles
+  a boolean or opens the input of a number or text, and `ctrl+r` resets a row; changed rows show `*` and each change is
+  written to that tab's file at once (`settings.json` for the Truffle tab). On PiG's rows `enter` opens a submenu or
+  changes the value.
 - `shift+tab` (or `alt+a`) switches the main session to the next agent mode: default, `plan`, `explore`, as in Claude
   Code. Click the current mode on the bottom border to pick a mode directly. `ctrl+b` moves a subagent the session waits
   on to the background (and moves the cursor left when none runs), and `ctrl+shift+b` a running bash command.

@@ -127,7 +127,7 @@ func (s *session) todoDone(live livefile.Live) string {
 	return strconv.Itoa(done) + " of " + strconv.Itoa(len(live.Tasks))
 }
 
-// bgCommands are the commands pig-background's status names, one per running job.
+// bgCommands are the commands pig-durable's status names, one per running job.
 func bgCommands(foot fe.Footer) []string {
 	text := bgJobs(foot)
 	if text == "" {

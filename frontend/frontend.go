@@ -264,10 +264,10 @@ func (s *session) Close() error {
 // hostSource is the Toast source of PiG's own notices.
 const hostSource = "host"
 
-// nextModeCommand is pig-agents' command that, without a mode name, switches to the next primary mode.
+// nextModeCommand is pig-durable' command that, without a mode name, switches to the next primary mode.
 const nextModeCommand = "/agent"
 
-// backgroundCommand is pig-agents' command that moves the subagents the main session waits on to the background.
+// backgroundCommand is pig-durable' command that moves the subagents the main session waits on to the background.
 const backgroundCommand = "/agent-bg"
 
 // syncAgents gives the overlay the live file's report and the clock its times are counted against.
@@ -3721,6 +3721,7 @@ func (s *session) prepareChat(foot fe.Footer) {
 		s.chat.SetWorking(s.workingRow())
 	}
 
+	s.chat.SetIdle(!isWorking(s.dock) && !s.waitingNow())
 	s.chat.SetSpinner(s.spinner())
 
 	s.chat.SetWork(runStatuses(s.live.view()), bgCommands(foot))

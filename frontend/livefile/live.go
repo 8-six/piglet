@@ -66,7 +66,7 @@ type Live struct {
 	SystemPrompt string `json:"systemPrompt,omitempty"`
 	// Prune is the pig-prune report; nil until that extension published one.
 	Prune *prune.Data `json:"prune,omitempty"`
-	// Agents is the pig-agents report; nil until that extension published one.
+	// Agents is the pig-durable report; nil until that extension published one.
 	Agents *agents.Data `json:"agents,omitempty"`
 	// Commands are the slash commands extensions registered; nil until truffle-core wrote them.
 	Commands []string `json:"commands,omitempty"`
