@@ -1,4 +1,5 @@
-// Package piglincore is piglin's core extension: tool card bodies, the live file, /sessions and the report screens.
+// Package piglincore is piglin's core extension: tool card bodies, the live file, /sessions and the commands that
+// open the frontend's screens.
 package piglincore
 
 import (
@@ -34,9 +35,9 @@ func Extension() *sdk.Extension {
 
 	e.Command("sessions", "List and switch to another session of this workspace", sessionsCommand)
 	e.Command("context", "What fills the context window: breakdown, plan usage, session tokens and cost",
-		screenCommand(live, "Context", contextRows))
-	e.Command("tools", "Every tool by source, with declaration size and calls", screenCommand(live, "Tools", toolRows))
-	e.Command("cost", "Session tokens and cost by kind", screenCommand(live, "Cost", costRows))
+		overlayCommand(live, "Context"))
+	e.Command("tools", "Every tool by source, with declaration size and calls", overlayCommand(live, "Tools"))
+	e.Command("cost", "Session tokens and cost by kind", overlayCommand(live, "Cost"))
 	e.Command("agents", "Primary modes and subagent runs", overlayCommand(live, "Agents"))
 	e.Command("todo", "The to-do list", overlayCommand(live, todoTitle))
 	e.Command("pruned", "Pruned tool output available to restore", overlayCommand(live, "Pruned Results"))
@@ -46,7 +47,7 @@ func Extension() *sdk.Extension {
 			func(ctx sdk.Context) error { return shortcut.run(ctx, "") })
 	}
 
-	e.Command("prompts", "The system prompt", promptsCommand(live))
+	e.Command("prompts", "The system prompt", overlayCommand(live, "Prompts"))
 	e.OnSessionStart(sessionStart(live))
 
 	onLiveEvents(e, live)

@@ -2,6 +2,7 @@
 package background
 
 import (
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-durable/internal/background/settings"
@@ -36,7 +37,9 @@ func Register(e *sdk.Extension, gate *journal.Gate, isChild func(sdk.Context) bo
 			gate.Close()
 		}
 
-		shutdownJobs(r)
+		if n := shutdownJobs(r); n > 0 && ctx.HasUI() {
+			ctx.Notify("Stopped "+rowtext.Plural(n, "background job")+" of the session that ended.", "warning")
+		}
 
 		return struct{}{}, nil
 	})

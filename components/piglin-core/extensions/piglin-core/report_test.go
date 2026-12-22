@@ -17,18 +17,3 @@ func TestReport_CostAddsExtensionUsage(t *testing.T) {
 		t.Errorf("cost = %v", r.cost())
 	}
 }
-
-func TestReport_BreakdownFillsTheWindow(t *testing.T) {
-	t.Parallel()
-
-	total := 0
-
-	r := report{Window: 100, Used: 40, Known: true, Prompt: prompt{tools: []tool{{Active: true, Tokens: 10}}}}
-	for _, p := range r.breakdown() {
-		total += p.Tokens
-	}
-
-	if total != r.Window {
-		t.Errorf("total = %d", total)
-	}
-}

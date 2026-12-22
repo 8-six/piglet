@@ -2,15 +2,22 @@
 package digest
 
 import (
+	"cmp"
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
 	"hash"
+	"slices"
 
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 )
 
 type part struct{ typ, text, data, mimeType string }
+
+// hashed reports a block that has something to hash: text, or an image with its type.
+func (p part) hashed() bool {
+	return p.typ == blockText && p.text != "" || p.typ == blockImage && p.data != "" && p.mimeType != ""
+}
 
 func parts(content any) ([]part, bool) {
 	var raw []any
@@ -43,16 +50,11 @@ func str(v any) string {
 	return s
 }
 
-//nolint:cyclop // port of the reference; its control flow stays comparable
 func writeUser(h hash.Hash, m map[string]any) {
 	if s, ok := m["content"].(string); ok {
 		_, _ = h.Write([]byte("user:string:"))
 
-		if s == "" {
-			s = "[empty]"
-		}
-
-		writeString(h, s)
+		writeString(h, cmp.Or(s, "[empty]"))
 
 		return
 	}
@@ -65,13 +67,7 @@ func writeUser(h hash.Hash, m map[string]any) {
 		return
 	}
 
-	hasParts := false
-	for _, b := range content {
-		hasParts = hasParts || (b.typ == blockText && b.text != "") ||
-			(b.typ == blockImage && b.data != "" && b.mimeType != "")
-	}
-
-	if !hasParts {
+	if !slices.ContainsFunc(content, part.hashed) {
 		_, _ = h.Write([]byte("user:fallback:"))
 		writeString(h, "[image]")
 
@@ -81,17 +77,24 @@ func writeUser(h hash.Hash, m map[string]any) {
 	_, _ = h.Write([]byte("user:blocks["))
 
 	for _, b := range content {
-		if b.typ == blockText && b.text != "" {
-			_, _ = h.Write([]byte("text:"))
-			writeString(h, b.text)
-		} else if b.typ == blockImage && b.data != "" && b.mimeType != "" {
-			_, _ = h.Write([]byte("image:"))
-			writeString(h, b.mimeType)
-			writeString(h, b.data)
-		}
+		writeUserPart(h, b)
 	}
 
 	_, _ = h.Write([]byte("]user"))
+}
+
+// writeUserPart hashes a text or image block of a user message.
+func writeUserPart(h hash.Hash, b part) {
+	switch {
+	case !b.hashed():
+	case b.typ == blockText:
+		_, _ = h.Write([]byte("text:"))
+		writeString(h, b.text)
+	default:
+		_, _ = h.Write([]byte("image:"))
+		writeString(h, b.mimeType)
+		writeString(h, b.data)
+	}
 }
 
 //nolint:cyclop // port of the reference; its control flow stays comparable

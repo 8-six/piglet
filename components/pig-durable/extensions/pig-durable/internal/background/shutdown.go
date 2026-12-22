@@ -40,8 +40,8 @@ func cleanupLogs() {
 
 const stopGrace = time.Second
 
-// shutdownJobs stops all jobs, so no process is left behind.
-func shutdownJobs(r *jobs.Registry) {
+// shutdownJobs stops all jobs, so no process is left behind, and returns how many were running.
+func shutdownJobs(r *jobs.Registry) (stopped int) {
 	const shutdownWait = 2 * time.Second
 
 	deadline := time.NewTimer(shutdownWait)
@@ -60,7 +60,9 @@ func shutdownJobs(r *jobs.Registry) {
 		select {
 		case <-job.Done():
 		case <-deadline.C:
-			return
+			return len(running)
 		}
 	}
+
+	return len(running)
 }

@@ -1,10 +1,6 @@
 package piglincore
 
 import (
-	"slices"
-	"time"
-
-	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/piglin-core/internal/stats"
@@ -15,20 +11,18 @@ const (
 	percentOf  = 100
 )
 
-// report is everything the /context, /tools and /cost screens show.
+// report is what the live file's context and cost objects are built from.
 type report struct {
-	Model, Provider, Thinking string
+	Model string
 	// Used is PiG's token count in context, Window the model's window; Known is false while PiG lacks the count.
 	Used, Window int
 	Known        bool
 
 	Prompt prompt
-	Quota  *quotaEntry
 	Totals stats.Totals
 	Rates  rates
 	Calls  map[string]int // tool calls on the branch, by tool name
 	Extra  []stats.Extra  // model usage extensions recorded on the branch, such as subagents
-	Now    time.Time
 }
 
 // rates are the model's prices in dollars per million tokens; all zero for a model billed by plan.
@@ -56,77 +50,6 @@ func (r report) extraCost() float64 {
 	}
 
 	return sum
-}
-
-// part is one category of the context window.
-type part struct {
-	Label  string
-	Tokens int
-	Token  string // theme token of its dot
-}
-
-// breakdown splits the window into categories.
-func (r report) breakdown() []part {
-	var system, mcp int
-
-	for _, t := range r.Prompt.tools {
-		switch {
-		case !t.Active:
-		case t.MCP:
-			mcp += t.Tokens
-		default:
-			system += t.Tokens
-		}
-	}
-
-	prompt := max(estimate(r.Prompt.text)-r.Prompt.skillTokens-r.Prompt.memory, 0)
-	fixed := prompt + system + mcp + r.Prompt.skillTokens + r.Prompt.memory
-
-	used := fixed
-	if r.Known {
-		used = r.Used
-	}
-
-	parts := []part{
-		{"Messages", max(used-fixed, 0), rowtext.TokenAccent},
-		{"System tools", system, rowtext.TokenText},
-		{"System prompt", prompt, rowtext.TokenSuccess},
-		{"Skills", r.Prompt.skillTokens, rowtext.TokenAccent},
-		{"MCP server tools", mcp, rowtext.TokenMuted},
-		{"Memory files", r.Prompt.memory, rowtext.TokenMuted},
-	}
-
-	if r.Window > 0 {
-		parts = append(parts, part{"Free space", max(r.Window-max(used, fixed), 0), rowtext.TokenDim})
-	}
-
-	return slices.DeleteFunc(parts, func(s part) bool { return s.Tokens == 0 })
-}
-
-// gather reads the report's data from PiG.
-func gather(ctx sdk.Context, live *state) report {
-	r := report{
-		Model: ctx.Model(), Provider: ctx.ModelProvider(), Prompt: readPrompt(ctx),
-		Calls: map[string]int{}, Now: time.Now(),
-	}
-
-	r.Thinking, _ = ctx.GetThinkingLevel()
-
-	r.Window, r.Used, r.Known = contextUsage(ctx)
-
-	r.Rates = modelRates(ctx)
-
-	branch, err := ctx.GetBranch()
-	if err == nil {
-		r.Totals, r.Calls = branchTotals(branch)
-		r.Extra = (&extraLog{}).read(ctx, branch)
-	}
-
-	live.mu.Lock()
-	r.Quota = pickQuota(live.quotas, ctx.ModelProvider())
-	live.mu.Unlock()
-
-	return r
 }
 
 // modelRates reads the current model's prices per million tokens; all zero when PiG has none.

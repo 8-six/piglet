@@ -14,5 +14,6 @@ Needs [`pig-kit`](../pig-kit/README.md) beside it, as in a checkout.
 
 - Crush tool cards.
 - The live file the piglin frontend reads.
-- `/context`, `/tools`, `/cost` and `/prompts`. `/cost` includes what subagents spent.
+- The data of `/context`, `/tools`, `/cost` and `/prompts`, which the frontend draws. `/cost` includes what subagents
+  spent.
 - The settings pages relay.
