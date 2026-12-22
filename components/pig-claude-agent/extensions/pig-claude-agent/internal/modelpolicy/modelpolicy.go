@@ -243,7 +243,7 @@ const (
 )
 
 // pendingJSON holds models Claude Code ships before pi-ai's catalog does, in pi-ai's entry shape. Drop an entry once a
-// regenerated catalog carries its id; TestPendingEntriesLeaveWithTheCatalog fails until that happens.
+// regenerated catalog carries its id; TestPendingEntries_LeaveWithTheCatalog fails until that happens.
 //
 // claude-mythos-5-2 and claude-mythos-5-1: Claude Code 2.1.328's catalog, the Fable entries of the same version under
 // the Mythos id (5.1 defaults to 64K output). Both answered a live probe; claude-mythos-5 was refused, so it is not
