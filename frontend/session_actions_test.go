@@ -1,0 +1,49 @@
+package frontend
+
+import (
+	"slices"
+	"testing"
+)
+
+func TestSessionsInput_RenameDeleteAndSwitch(t *testing.T) {
+	for _, tt := range []struct {
+		inputs []string
+		want   string
+	}{
+		{[]string{"\x1b[B", "r", "a", "b", "\r"}, "/sessions rename 1 ab"},
+		{[]string{"\x1b[B", "\x1b[B", "d", "y"}, "/sessions delete 2"},
+		{[]string{"\x1b[B", "\x1b[B", "\r"}, "/sessions switch 2"},
+		{[]string{"\r"}, "/new"},
+	} {
+		s, h := testSession(t)
+		withEditor(s, "")
+		twoSessions(s)
+		s.sessions.selected = 0
+
+		for _, input := range tt.inputs {
+			if !s.sessionsInput(input) {
+				t.Errorf("%q was not taken", input)
+			}
+		}
+
+		if !slices.Equal(h.sent, []string{tt.want}) || s.viewerOpen() {
+			t.Errorf("%q sent %q", tt.inputs, h.sent)
+		}
+	}
+}
+
+func TestSessionsInput_KeepsTheCurrentSession(t *testing.T) {
+	s, h := testSession(t)
+	twoSessions(s)
+	s.sessions.selected = 1
+
+	s.sessionsInput("d")
+
+	if s.sessions.confirm != nil || s.mouse.toast == "" || len(h.sent) != 0 {
+		t.Error("the current session can be deleted")
+	}
+
+	if !s.sessionsInput("\x1b") || s.viewerOpen() || s.sessionsClick(mousePoint{}) {
+		t.Error("esc did not close")
+	}
+}
