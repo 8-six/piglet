@@ -148,7 +148,7 @@ func (l *LiveRecording) Divergence(messages []map[string]any) (Divergence, error
 			return Divergence{Diverged: true, Index: i}, nil
 		}
 
-		message := messages[i]
+		message := messages[i] //nolint:gosec // G602: the length is checked above
 
 		got, err := digest.Message(message)
 		if err != nil {
