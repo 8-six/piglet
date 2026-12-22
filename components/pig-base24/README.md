@@ -21,7 +21,7 @@ PiG, so `{"theme": "base24-catppuccin-mocha"}` in PiG's `settings.json` works (a
 start, because PiG reads the setting before any extension runs). In `/settings`, Theme lists automatic, system, dark and
 light first, then the Base24 themes by scheme name with the author and a swatch on the right.
 
-Mapping (base24 slot, Crush role, PiG tokens; the table lives in `extensions/pig-base24/extension.go`): base05 is
+Mapping (base24 slot, Crush role, PiG tokens; the table lives in `extensions/pig-base24/palette.go`): base05 is
 `fgBase` (`text`), base04 `fgSubtle` (`muted`, comments), base04 and base03 mixed `fgMoreSubtle` (`dim`), base03
 `fgMostSubtle` and the separator, base00 `bgBase` (`pageBg`), base01 `bgLeastVisible` (`cardBg`, code blocks), base02
 `bgLessVisible` (`toolPendingBg`), base03 or base02 `bgMostVisible` (`selectedBg`), base0E `primary` (`accent`), base0D
