@@ -4,6 +4,7 @@ import (
 	"os"
 	"path/filepath"
 	"strings"
+	"sync"
 	"testing"
 )
 
@@ -15,6 +16,11 @@ func TestEvent_WritesOnlyWhenEnabled(t *testing.T) {
 	}
 
 	Event("ignored", nil)
+
+	// The recorder is opened once per process; start a new one for this run.
+	reset := func() { once, rec = sync.Once{}, nil }
+	reset()
+	t.Cleanup(reset)
 
 	root := t.TempDir()
 	t.Setenv(EnvDir, root)
