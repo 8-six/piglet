@@ -1,0 +1,86 @@
+package agents
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"testing"
+
+	"github.com/8-six/truffle/extensions/pig-durable/internal/permission"
+)
+
+// askAbout writes permission rules that ask before a bash call.
+func askAbout(t *testing.T, dir string) {
+	t.Helper()
+
+	path := permission.Path(dir)
+
+	err := os.MkdirAll(filepath.Dir(path), 0o750)
+	if err == nil {
+		err = os.WriteFile(path, []byte(`{"enabled":true,"permission":{"bash":"ask"}}`), 0o600)
+	}
+
+	if err != nil {
+		t.Fatal(err)
+	}
+}
+
+func callTool(t *testing.T, s served) map[string]any {
+	t.Helper()
+
+	res := s.Emit("tool_call", map[string]any{"toolName": bashTool, "input": shellLS()})
+	m, _ := res.(map[string]any)
+
+	return m
+}
+
+func TestGate_AsksAndRemembersTheSessionGrant(t *testing.T) {
+	s := serve(t)
+	askAbout(t, s.dir)
+	s.Answer("ui.select", map[string]any{"ok": true, "selected": permission.AllowSession})
+
+	for range 2 {
+		if res := callTool(t, s); res != nil {
+			t.Fatalf("result = %v", res)
+		}
+	}
+
+	if got := len(s.Called("ui.select")); got != 1 {
+		t.Errorf("asked %d times", got)
+	}
+}
+
+func TestGate_DenialCarriesTheReason(t *testing.T) {
+	s := serve(t)
+	askAbout(t, s.dir)
+	s.Answer("ui.select", map[string]any{"ok": true, "selected": permission.DenyReason})
+	s.Answer("ui.input", map[string]any{"ok": true, "text": " use rg "})
+
+	if reason := blockReason(t, callTool(t, s)); !strings.HasSuffix(reason, "call: use rg") {
+		t.Errorf("reason = %q", reason)
+	}
+
+	s.Answer("ui.select", map[string]any{"ok": false})
+
+	if reason := blockReason(t, callTool(t, s)); !strings.Contains(reason, "Ask them how to proceed") {
+		t.Errorf("dismissed = %q", reason)
+	}
+}
+
+func TestDenyReason_NamesTheRule(t *testing.T) {
+	d := permission.Decision{Action: permission.Ask, Rule: &permission.Rule{Tool: "bash", Pattern: "rm *"}}
+
+	if got := unattendedDenyReason("bash", d); !strings.Contains(got, "needs the user's approval") {
+		t.Errorf("ask = %q", got)
+	}
+
+	d.Rule.Reason = "why"
+
+	if got := denyReason("bash", d); got != "Permission denied for bash: why" {
+		t.Errorf("deny = %q", got)
+	}
+
+	if ruleText(permission.Decision{}) != "*" || denyAll().Evaluate("x", nil).Action != permission.Deny {
+		t.Error("defaults are wrong")
+	}
+}

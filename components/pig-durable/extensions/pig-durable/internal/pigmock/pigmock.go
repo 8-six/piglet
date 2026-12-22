@@ -70,7 +70,8 @@ func Start(tb testing.TB, cwd string, build func(e *sdk.Extension)) *Host {
 	})
 
 	h.register = h.receive()
-	h.write(Frame{keyType: "ready", "ready": Frame{"cwd": cwd, "mode": "tui", "width": width}})
+	ready := Frame{"cwd": cwd, "mode": "tui", "width": width, "state": Frame{"hasUI": true}}
+	h.write(Frame{keyType: "ready", "ready": ready})
 
 	return h
 }
@@ -114,7 +115,8 @@ func (h *Host) Tool(name string, params map[string]any) (result any, failure str
 	return h.request(Frame{keyMethod: "tool_call", "tool": name, "tool_call_id": "call", keyArgs: params})
 }
 
-// Emit runs every handler registered for event and returns the last result that is not nil.
+// Emit runs every handler registered for event and returns the last result that is not nil, without the envelope the
+// SDK puts around the result of a tool_call or before_agent_start handler.
 func (h *Host) Emit(event string, data map[string]any) any {
 	h.t.Helper()
 
@@ -136,12 +138,24 @@ func (h *Host) Emit(event string, data map[string]any) any {
 			h.t.Errorf("%s: %s", event, failure)
 		}
 
-		if result != nil {
+		if result = unwrap(result); result != nil {
 			last = result
 		}
 	}
 
 	return last
+}
+
+func unwrap(result any) any {
+	m, _ := result.(map[string]any)
+
+	for _, key := range []string{"_pigToolCallResult", "_pigPromptResult"} {
+		if inner, wrapped := m[key]; wrapped {
+			return inner
+		}
+	}
+
+	return result
 }
 
 // Called returns the arguments of every call to method so far.
