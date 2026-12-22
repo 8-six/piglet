@@ -9,6 +9,8 @@ import (
 	"strings"
 	"sync"
 	"syscall"
+
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 )
 
 const (
@@ -34,7 +36,7 @@ type limitedWriter struct {
 const (
 	retainedTail     = 32 << 10
 	retainedHead     = 1 << 20
-	truncationMarker = "\n" + glyphEllipsis + " output truncated " + glyphEllipsis + "\n"
+	truncationMarker = "\n" + rowtext.GlyphEllipsis + " output truncated " + rowtext.GlyphEllipsis + "\n"
 )
 
 func (w *limitedWriter) Write(p []byte) (int, error) {

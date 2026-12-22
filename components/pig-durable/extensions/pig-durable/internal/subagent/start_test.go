@@ -13,7 +13,7 @@ import (
 func testManager(t *testing.T) *Manager {
 	t.Helper()
 
-	catalog, err := mode.Load()
+	catalog, err := mode.Load(nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}

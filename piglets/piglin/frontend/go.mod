@@ -6,6 +6,7 @@ require (
 	charm.land/bubbles/v2 v2.2.2
 	charm.land/glamour/v2 v2.0.1
 	charm.land/lipgloss/v2 v2.0.6
+	github.com/8-six/piglin/extensions/pig-kit v0.0.0-00010101000000-000000000000
 	github.com/Pi-in-Go/PiG/extensions/sdk v0.9.5
 	github.com/alecthomas/chroma/v2 v2.14.0
 	github.com/charmbracelet/x/ansi v0.11.9

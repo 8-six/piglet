@@ -21,7 +21,7 @@ func TestReport_FencesAndCutsUntrustedOutput(t *testing.T) {
 		t.Errorf("the output could close its fence:\n%s", got)
 	}
 
-	for _, want := range []string{"woken again", "Error: boom", "Notification failed: boom", "cut at 30", `path="/s"`} {
+	for _, want := range []string{"woken again", "Error: boom", "Notification failed: boom", "cut at 30", `"/s"`} {
 		if !strings.Contains(got, want) {
 			t.Errorf("report lacks %q:\n%s", want, got)
 		}

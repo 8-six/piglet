@@ -73,9 +73,11 @@ func TestSubject_SelectionAndShellToolDetection(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			got, kind := Subject(tc.tool, tc.input)
+			c := newCall("", tc.tool, tc.input)
+			got, kind := c.subjects[0].text, c.kind
+
 			if got != tc.want || kind != tc.kind {
-				t.Fatalf("Subject(%s, %v) = %q, %d; want %q, %d", tc.tool, tc.input, got, kind, tc.want, tc.kind)
+				t.Fatalf("newCall(%s, %v) = %q, %d; want %q, %d", tc.tool, tc.input, got, kind, tc.want, tc.kind)
 			}
 		})
 	}

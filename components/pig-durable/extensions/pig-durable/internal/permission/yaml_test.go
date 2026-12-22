@@ -48,8 +48,8 @@ func TestFromNode_MatchesJSONPatternSemantics(t *testing.T) {
 	}
 
 	for _, tc := range cases {
-		modeDecision := modePolicy.Evaluate(tc.tool, tc.input)
-		baseDecision := base.Evaluate(tc.tool, tc.input)
+		modeDecision := modePolicy.Evaluate("", tc.tool, tc.input)
+		baseDecision := base.Evaluate("", tc.tool, tc.input)
 
 		if modeDecision.Action != tc.want || baseDecision.Action != tc.want {
 			t.Fatalf("%s: mode=%+v base=%+v; want %s", tc.tool, modeDecision, baseDecision, tc.want)
@@ -72,7 +72,7 @@ func TestFromNode_ScalarAndErrors(t *testing.T) {
 	}
 
 	p, err := FromNode(&scalar.Permission, "mode")
-	if err != nil || p.Evaluate(toolRead, nil).Action != Deny {
+	if err != nil || p.Evaluate("", toolRead, nil).Action != Deny {
 		t.Fatalf("scalar permission = %+v, %v", p, err)
 	}
 

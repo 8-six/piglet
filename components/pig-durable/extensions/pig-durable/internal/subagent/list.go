@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"time"
+
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 )
 
 // Report is the text the model receives for a finished run, its body cut to limit runes (0: no limit).
@@ -55,7 +57,7 @@ func recall(s Snapshot) string {
 	))
 
 	if s.SessionFile != "" {
-		lines = append(lines, fmt.Sprintf("Its full transcript: read_session path=%q.", s.SessionFile))
+		lines = append(lines, fmt.Sprintf("Its full transcript is the JSONL file %q.", s.SessionFile))
 	}
 
 	return "\n\n" + strings.Join(lines, " ")
@@ -89,11 +91,13 @@ func List(snaps []Snapshot, now time.Time) string {
 
 // Progress is the status line of an unfinished run.
 func Progress(s Snapshot, now time.Time) string {
-	text := fmt.Sprintf("%s (%s) %s "+glyphSeparator+" %d turn(s) "+glyphSeparator+" %s "+glyphSeparator+" %s",
-		s.ID, s.Mode, s.Status, s.Turns, TokenText(s.Tokens), s.Elapsed(now).Round(time.Second))
+	text := strings.Join([]string{
+		fmt.Sprintf("%s (%s) %s", s.ID, s.Mode, s.Status), fmt.Sprintf("%d turn(s)", s.Turns),
+		TokenText(s.Tokens), s.Elapsed(now).Round(time.Second).String(),
+	}, " "+rowtext.GlyphSeparator+" ")
 
 	if s.CurrentTool != "" {
-		text += "\n" + glyphCurrent + " " + s.CurrentTool
+		text += "\n" + rowtext.GlyphCurrent + " " + s.CurrentTool
 	}
 
 	return text

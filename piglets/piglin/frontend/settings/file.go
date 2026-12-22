@@ -5,7 +5,11 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"reflect"
+	"strings"
 	"time"
+
+	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
 )
 
 const (
@@ -59,7 +63,12 @@ func (r *Reader) Read(path string) (Settings, bool) {
 
 // Write replaces the file whole through a temporary file, so a reader never sees half of it.
 func Write(path string, s Settings) error {
-	data, err := json.MarshalIndent(s, "", "  ")
+	err := atomicfile.CheckJSON(path)
+	if err != nil {
+		return err
+	}
+
+	data, err := encode(path, s)
 	if err != nil {
 		return fmt.Errorf("encode settings: %w", err)
 	}
@@ -69,19 +78,29 @@ func Write(path string, s Settings) error {
 		return fmt.Errorf("create %s: %w", filepath.Dir(path), err)
 	}
 
-	tmp := path + ".tmp"
+	return atomicfile.Write(path, append(data, '\n'), fileMode)
+}
 
-	err = os.WriteFile(tmp, append(data, '\n'), fileMode)
-	if err != nil {
-		return fmt.Errorf("write %s: %w", tmp, err)
+// encode is s as JSON, keeping the file's keys that [Settings] does not know.
+func encode(path string, s Settings) ([]byte, error) {
+	doc := LoadDoc(path)
+
+	for field := range reflect.TypeFor[Settings]().Fields() {
+		name, _, _ := strings.Cut(field.Tag.Get("json"), ",")
+		delete(doc, name)
 	}
 
-	err = os.Rename(tmp, path)
+	known, err := json.Marshal(s)
 	if err != nil {
-		return fmt.Errorf("replace %s: %w", path, err)
+		return nil, err
 	}
 
-	return nil
+	err = json.Unmarshal(known, &doc)
+	if err != nil {
+		return nil, err
+	}
+
+	return json.MarshalIndent(doc, "", "  ")
 }
 
 // Load reads the file at path; a missing or broken file is the defaults.

@@ -34,7 +34,7 @@ func AgentDescription(modes []mode.Mode, worktrees bool) string { //nolint:reviv
 		"when it finishes; do not poll. ")
 	_, _ = b.WriteString("Give a complete, self-contained prompt: the subagent sees nothing of this conversation. ")
 	_, _ = b.WriteString("Finished subagents stay available: agent action=status returns a report again, " +
-		"resume continues one with its context, and its transcript path works with read_session.")
+		"resume continues one with its context, and the read tool opens its transcript file.")
 
 	if worktrees {
 		_, _ = b.WriteString(" Set worktree to true for changes that must not touch the user's checkout: " +

@@ -7,6 +7,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
 )
 
 // Page is one tab of /settings. File is the JSON file the fields live in, and Note is a line about where it is saved.
@@ -145,6 +147,11 @@ func deleteAt(m map[string]any, parts []string) {
 
 // WriteDoc replaces the file whole through a temporary file, so a reader never sees half of it.
 func WriteDoc(path string, d Doc) error {
+	err := atomicfile.CheckJSON(path)
+	if err != nil {
+		return err
+	}
+
 	data, err := json.MarshalIndent(d, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode %s: %w", path, err)
@@ -155,17 +162,5 @@ func WriteDoc(path string, d Doc) error {
 		return fmt.Errorf("create %s: %w", filepath.Dir(path), err)
 	}
 
-	tmp := path + ".tmp"
-
-	err = os.WriteFile(tmp, append(data, '\n'), fileMode)
-	if err != nil {
-		return fmt.Errorf("write %s: %w", tmp, err)
-	}
-
-	err = os.Rename(tmp, path)
-	if err != nil {
-		return fmt.Errorf("replace %s: %w", path, err)
-	}
-
-	return nil
+	return atomicfile.Write(path, append(data, '\n'), fileMode)
 }

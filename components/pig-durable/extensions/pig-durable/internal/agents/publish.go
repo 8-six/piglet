@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
+
 	"github.com/8-six/piglin/extensions/pig-durable/internal/mode"
 	"github.com/8-six/piglin/extensions/pig-durable/internal/subagent"
 )
@@ -127,7 +129,7 @@ func cut(s string, n int) string {
 	s = strings.TrimSpace(s)
 
 	if r := []rune(s); len(r) > n {
-		return string(r[:n]) + glyphEllipsis
+		return string(r[:n]) + rowtext.GlyphEllipsis
 	}
 
 	return s

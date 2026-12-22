@@ -57,7 +57,7 @@ func TestNote_DescribesRunsAndModes(t *testing.T) {
 
 	got := Note("@R1 @r2 @explore @nobody", runs, []mode.Mode{{Name: "Explore", Description: "looks"}}, now)
 
-	wanted := []string{`action=steer id="r1"`, `path="/s"`, "1m0s ago", `resume="r2"`, `subagent_type="Explore"`}
+	wanted := []string{`action=steer id="r1"`, `"/s"`, "1m0s ago", `resume="r2"`, `subagent_type="Explore"`}
 	for _, want := range wanted {
 		if !strings.Contains(got, want) {
 			t.Errorf("note lacks %q:\n%s", want, got)

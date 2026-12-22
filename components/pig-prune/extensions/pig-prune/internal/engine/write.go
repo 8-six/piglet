@@ -9,6 +9,8 @@ import (
 	"slices"
 	"strconv"
 	"strings"
+
+	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
 )
 
 // ErrUnknownSetting reports a /prune set key that prune.json has no such setting for.
@@ -101,6 +103,8 @@ func setDoc(d map[string]any, parts []string, value any) {
 	cur[parts[len(parts)-1]] = value
 }
 
+const docMode = 0o600
+
 func writeDoc(path string, d Doc) error {
 	data, err := json.MarshalIndent(d, "", "  ")
 	if err != nil {
@@ -114,17 +118,5 @@ func writeDoc(path string, d Doc) error {
 		return fmt.Errorf("create %s: %w", dir, err)
 	}
 
-	tmp := path + ".tmp"
-
-	err = os.WriteFile(tmp, append(data, '\n'), 0o600)
-	if err != nil {
-		return fmt.Errorf("write %s: %w", tmp, err)
-	}
-
-	err = os.Rename(tmp, path)
-	if err != nil {
-		return fmt.Errorf("replace %s: %w", path, err)
-	}
-
-	return nil
+	return atomicfile.Write(path, append(data, '\n'), docMode)
 }

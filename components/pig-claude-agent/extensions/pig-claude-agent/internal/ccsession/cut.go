@@ -135,14 +135,12 @@ func SavePrefixSession(s *Session, prefix []Record, parentUUID string) (int, err
 		out = append(out, line)
 	}
 
-	//nolint:gosec // G301: Claude Code reads these directories as the user, so the CLI's own mode stays
-	err := os.MkdirAll(filepath.Dir(s.path), 0o755)
+	err := os.MkdirAll(filepath.Dir(s.path), 0o700)
 	if err != nil {
 		return 0, fmt.Errorf("ccsession: save prefix: %w", err)
 	}
 
-	//nolint:gosec // G302: the CLI's own file mode stays, so Claude Code can read it
-	f, err := os.OpenFile(s.path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o644)
+	f, err := os.OpenFile(s.path, os.O_WRONLY|os.O_CREATE|os.O_EXCL, 0o600)
 	if err != nil {
 		return 0, fmt.Errorf("ccsession: save prefix: %w", err)
 	}

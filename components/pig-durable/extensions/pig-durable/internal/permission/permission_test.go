@@ -52,7 +52,7 @@ func pathInput(path string) map[string]any {
 }
 
 func decide(cfg Config, tool string, input map[string]any) Decision {
-	return cfg.Evaluate(tool, input)
+	return cfg.Evaluate("", tool, input)
 }
 
 func TestEvaluate_RuleOrderWildcardDefaultAndReasons(t *testing.T) {
@@ -125,7 +125,7 @@ func TestAction_YoloTurnsAskIntoAllowButKeepsDeny(t *testing.T) {
 		t.Fatalf("yolo deny = %+v; want deny", d)
 	}
 
-	if d := cfg.Policy.Evaluate(toolBash, shellInput("ls")); d.Action != Ask {
+	if d := cfg.Policy.Evaluate("", toolBash, shellInput("ls")); d.Action != Ask {
 		t.Fatalf("raw Policy.Evaluate = %+v; want ask", d)
 	}
 }
@@ -134,8 +134,8 @@ func TestPolicy_MostRestrictiveAndIntersection(t *testing.T) {
 	cfg := permissionConfig(t, `{"bash":{"rm *":"deny","git push *":"ask"}}`)
 
 	d := decide(cfg, toolBash, shellInput("echo ok && git push && rm x"))
-	if d.Action != Deny || d.Subject != "rm x" {
-		t.Fatalf("multiple commands = %+v; want deny on rm x", d)
+	if d.Action != Deny || d.Rule.Pattern != "rm *" {
+		t.Fatalf("multiple commands = %+v; want the rm deny", d)
 	}
 
 	baseAsk := Policy{Rules: []Rule{{Tool: toolBash, Action: Ask, Source: sourceBase}}}
@@ -159,7 +159,7 @@ func TestPolicy_MostRestrictiveAndIntersection(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			d := tc.policy.Evaluate(toolBash, shellInput("ls"))
+			d := tc.policy.Evaluate("", toolBash, shellInput("ls"))
 			if d.Action != tc.want || d.Rule == nil || d.Rule.Source != tc.wantSrc {
 				t.Fatalf("decision = %+v; want %s from %s", d, tc.want, tc.wantSrc)
 			}

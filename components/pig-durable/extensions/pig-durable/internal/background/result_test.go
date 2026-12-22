@@ -21,7 +21,7 @@ func finishedJob(t *testing.T, command string) *jobs.Job {
 		t.Fatalf("Mkdir(%q) error = %v", logs, err)
 	}
 
-	job, err := jobs.New(4).Start(logs, t.TempDir(), command, false)
+	job, err := jobs.New(4).Start(logs, t.TempDir(), command, false, jobs.Shell{})
 	if err != nil {
 		t.Fatalf("Start(%q) error = %v", command, err)
 	}

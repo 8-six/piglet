@@ -31,6 +31,10 @@ func matchesTool(rule, tool string, input map[string]any) bool {
 // matchSubject matches a glob. A trailing " *" also matches the bare command; ~ and $HOME are the home directory.
 func matchSubject(pattern, subject string, kind Kind) bool {
 	pattern = home(pattern)
+	if kind == KindPath {
+		pattern = strings.TrimPrefix(pattern, "./")
+	}
+
 	subject = strings.TrimSpace(subject)
 
 	if kind == KindCommand && strings.HasSuffix(pattern, " *") && subject == strings.TrimSuffix(pattern, " *") {

@@ -43,7 +43,7 @@ func str(v any) string {
 	return s
 }
 
-//nolint:cyclop,gocognit // port of the reference; its control flow stays comparable
+//nolint:cyclop // port of the reference; its control flow stays comparable
 func writeUser(h hash.Hash, m map[string]any) {
 	if s, ok := m["content"].(string); ok {
 		_, _ = h.Write([]byte("user:string:"))

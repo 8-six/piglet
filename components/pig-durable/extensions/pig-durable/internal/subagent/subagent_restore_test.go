@@ -41,7 +41,7 @@ func TestRestore_ShowsCutOffRunsAsStopped(t *testing.T) {
 		t.Fatalf("snapshot = %+v", s)
 	}
 
-	if run.Policy.Evaluate("bash", nil).Action != permission.Deny {
+	if run.Policy.Evaluate("", "bash", nil).Action != permission.Deny {
 		t.Fatal("the recorded policy was lost")
 	}
 

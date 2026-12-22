@@ -8,6 +8,8 @@ import (
 	"reflect"
 	"slices"
 	"strings"
+
+	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
 )
 
 // decodeValidKeys merges a JSON file into cfg, skipping values of the wrong type.
@@ -126,9 +128,11 @@ func setGlobalKey(agentDir, key, value string) error {
 		return err
 	}
 
-	//nolint:gosec // G306: the CLI's own file mode stays, so Claude Code can read it
-	return os.WriteFile(path, out.Bytes(), 0o644)
+	return atomicfile.Write(path, out.Bytes(), claudeFileMode)
 }
+
+// claudeFileMode is the Claude CLI's own, so it can read the file.
+const claudeFileMode = 0o644
 
 // parseObject returns a JSON object's keys in file order, as JavaScript preserves them.
 func parseObject(data []byte) (keys []string, values map[string]json.RawMessage, ok bool) {

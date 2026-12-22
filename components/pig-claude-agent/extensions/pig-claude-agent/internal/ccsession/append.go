@@ -93,8 +93,7 @@ func (s *Session) Save() error {
 		return nil
 	}
 
-	//nolint:gosec // G301: Claude Code reads these directories as the user, so the CLI's own mode stays
-	err := os.MkdirAll(filepath.Dir(s.path), 0o755)
+	err := os.MkdirAll(filepath.Dir(s.path), 0o700)
 	if err != nil {
 		return fmt.Errorf("ccsession: save: %w", err)
 	}
@@ -109,8 +108,7 @@ func (s *Session) Save() error {
 		flags = os.O_WRONLY | os.O_CREATE | os.O_APPEND
 	}
 
-	//nolint:gosec // G302: the CLI's own file mode stays, so Claude Code can read it
-	f, err := os.OpenFile(s.path, flags, 0o644)
+	f, err := os.OpenFile(s.path, flags, 0o600)
 	if err != nil {
 		return fmt.Errorf("ccsession: save: %w", err)
 	}

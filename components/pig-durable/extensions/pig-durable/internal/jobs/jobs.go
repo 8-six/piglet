@@ -4,6 +4,7 @@ package jobs
 import (
 	"crypto/rand"
 	"encoding/hex"
+	"errors"
 	"fmt"
 	"os/exec"
 	"path/filepath"
@@ -11,11 +12,6 @@ import (
 	"sync"
 	"syscall"
 	"time"
-)
-
-// Copies of the frontend glyphs: an extension cannot import the frontend.
-const (
-	glyphEllipsis = "…" // output left out
 )
 
 // Registry keeps running jobs and a bounded number of completed jobs.
@@ -38,8 +34,18 @@ func (r *Registry) SetKeep(keep int) {
 	r.prune()
 }
 
+// Shell is what a command runs in. The zero value is "bash -c" with this process's environment.
+type Shell struct {
+	Path string
+	Args []string
+	Env  []string // added to the environment
+}
+
+// outputWait is how long a finished shell's output may stay open: a process it left behind holds it.
+const outputWait = time.Second
+
 // Start creates a private log and starts command in cwd in its own process group.
-func (r *Registry) Start(dir, cwd, command string, background bool) (*Job, error) {
+func (r *Registry) Start(dir, cwd, command string, background bool, shell Shell) (*Job, error) {
 	var random [12]byte
 
 	_, err := rand.Read(random[:])
@@ -56,7 +62,12 @@ func (r *Registry) Start(dir, cwd, command string, background bool) (*Job, error
 
 	//nolint:gosec,noctx // Commands are requested by the caller and outlive foreground calls when promoted.
 	cmd := exec.Command("bash", "-c", command)
-	cmd.Dir = cwd
+	if shell.Path != "" {
+		cmd = exec.Command(shell.Path, append(slices.Clone(shell.Args), command)...) //nolint:gosec,noctx // as above
+	}
+
+	cmd.Dir, cmd.WaitDelay = cwd, outputWait
+	cmd.Env = append(cmd.Environ(), shell.Env...)
 	cmd.SysProcAttr = &syscall.SysProcAttr{Setpgid: true}
 	w := &limitedWriter{file: f, remaining: logCap}
 
@@ -79,8 +90,12 @@ func (r *Registry) Start(dir, cwd, command string, background bool) (*Job, error
 	r.mu.Unlock()
 
 	go func() {
-		_ = cmd.Wait() // the exit status is read from the process state
-		_ = f.Close()  // nothing to do if close fails after the data is written
+		// The exit status is read from the process state.
+		if errors.Is(cmd.Wait(), exec.ErrWaitDelay) {
+			_, _ = f.WriteString(leftRunning) // best effort
+		}
+
+		_ = f.Close() // nothing to do if close fails after the data is written
 
 		j.mu.Lock()
 		j.code, j.ended = cmd.ProcessState.ExitCode(), time.Now()
@@ -91,6 +106,9 @@ func (r *Registry) Start(dir, cwd, command string, background bool) (*Job, error
 
 	return j, nil
 }
+
+const leftRunning = "\n[A background process kept the output open and is still running; its later output is lost. " +
+	"Use background: true for long-running commands.]\n"
 
 // Get finds a job by ID.
 func (r *Registry) Get(id string) (*Job, bool) {

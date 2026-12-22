@@ -3,6 +3,8 @@ package background
 import (
 	"strings"
 	"testing"
+
+	"github.com/8-six/piglin/extensions/pig-durable/internal/jobs"
 )
 
 func TestBGCommand_PromotesAndStops(t *testing.T) {
@@ -12,7 +14,7 @@ func TestBGCommand_PromotesAndStops(t *testing.T) {
 		t.Errorf("idle = %q, %q", failure, h.Notice())
 	}
 
-	job, err := m.jobs.Start(t.TempDir()+"/l", t.TempDir(), "sleep 30", false)
+	job, err := m.jobs.Start(t.TempDir()+"/l", t.TempDir(), "sleep 30", false, jobs.Shell{})
 	if err != nil {
 		t.Fatal(err)
 	}

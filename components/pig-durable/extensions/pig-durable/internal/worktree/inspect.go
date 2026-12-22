@@ -38,12 +38,21 @@ func git(ctx context.Context, dir string, args ...string) (string, error) {
 
 // gitRaw runs git in dir and returns its stdout; stderr goes in the error.
 func gitRaw(ctx context.Context, dir string, args ...string) ([]byte, error) {
+	return gitEnv(ctx, dir, "", args...)
+}
+
+// gitEnv is gitRaw with one extra environment variable, "" for none.
+func gitEnv(ctx context.Context, dir, env string, args ...string) ([]byte, error) {
 	//nolint:gosec // Arguments are passed directly to git, without a shell.
 	cmd := exec.CommandContext(ctx, "git", append([]string{"-C", dir}, args...)...)
 
 	var stdout, stderr bytes.Buffer
 
 	cmd.Stdout, cmd.Stderr = &stdout, &stderr
+
+	if env != "" {
+		cmd.Env = append(cmd.Environ(), env)
+	}
 
 	err := cmd.Run()
 	if err != nil {

@@ -20,7 +20,7 @@ func (a *agents) checkToolCall(ctx sdk.Context, data map[string]any) (any, error
 
 	child := a.childOf(ctx)
 	if child != nil {
-		return a.checkChild(child, tool, input), nil
+		return a.checkChild(ctx.Cwd(), child, tool, input), nil
 	}
 
 	a.touch(ctx)
@@ -35,7 +35,7 @@ func (a *agents) checkToolCall(ctx sdk.Context, data map[string]any) (any, error
 		current = &m
 	}
 
-	decision := mainDecision(base, current, tool, input)
+	decision := mainDecision(base, current, ctx.Cwd(), tool, input)
 
 	switch decision.Action {
 	case permission.Deny:
@@ -63,9 +63,9 @@ func mainPolicy(base permission.Config, m *mode.Mode) permission.Policy {
 
 // mainDecision applies yolo mode: ask becomes allow, deny stays.
 func mainDecision(
-	base permission.Config, m *mode.Mode, tool string, input map[string]any,
+	base permission.Config, m *mode.Mode, cwd, tool string, input map[string]any,
 ) permission.Decision {
-	d := mainPolicy(base, m).Evaluate(tool, input)
+	d := mainPolicy(base, m).Evaluate(cwd, tool, input)
 	if base.Enabled && base.Yolo && d.Action == permission.Ask {
 		d.Action = permission.Allow
 	}
@@ -76,9 +76,9 @@ func mainDecision(
 // askUser puts an ask decision to the user; a nil result allows the call.
 func (a *agents) askUser(ctx sdk.Context, tool string, decision permission.Decision) (any, error) {
 	sessionID, _ := ctx.SessionManager().GetSessionID()
-	grant := permission.Grant(tool, decision)
+	grants := permission.Grants(tool, decision)
 
-	if a.granted(sessionID, grant) {
+	if a.granted(sessionID, grants) {
 		return nil, nil //nolint:nilnil // a nil result lets the call through
 	}
 
@@ -97,7 +97,7 @@ func (a *agents) askUser(ctx sdk.Context, tool string, decision permission.Decis
 	case ok && choice == permission.AllowOnce:
 		return nil, nil //nolint:nilnil // a nil result lets the call through
 	case ok && choice == permission.AllowSession:
-		a.grant(sessionID, grant)
+		a.grant(sessionID, grants)
 
 		return nil, nil //nolint:nilnil // a nil result lets the call through
 	case ok && choice == permission.DenyReason:
@@ -117,20 +117,16 @@ func (a *agents) denyWithReason(ctx sdk.Context, tool string) (any, error) {
 	return block("The user denied this " + tool + " call. Ask them how to proceed instead of retrying."), nil
 }
 
-// granted reports whether the user allowed grant for the rest of the session.
-func (a *agents) granted(sessionID, grant string) bool {
+// granted reports whether the user allowed every one of grants for the rest of the session.
+func (a *agents) granted(sessionID string, grants []string) bool {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	return grant != "" && a.grants[sessionID][grant]
+	return !slices.ContainsFunc(grants, func(g string) bool { return !a.grants[sessionID][g] })
 }
 
-// grant remembers "Allow for this session" for the tool and subject behind grant.
-func (a *agents) grant(sessionID, grant string) {
-	if grant == "" {
-		return
-	}
-
+// grant remembers "Allow for this session" for each of grants.
+func (a *agents) grant(sessionID string, grants []string) {
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
@@ -142,16 +138,18 @@ func (a *agents) grant(sessionID, grant string) {
 		a.grants[sessionID] = map[string]bool{}
 	}
 
-	a.grants[sessionID][grant] = true
+	for _, g := range grants {
+		a.grants[sessionID][g] = true
+	}
 }
 
 // checkChild applies the handoff policy, with ask as deny, and the depth limit. nil allows the call.
-func (a *agents) checkChild(child *subagent.Handoff, tool string, input map[string]any) any {
+func (a *agents) checkChild(cwd string, child *subagent.Handoff, tool string, input map[string]any) any {
 	if slices.Contains(subagent.ToolNames, tool) && child.Depth > a.settingsNow().Subagents.MaxDepth {
 		return block("Subagents cannot start or control subagents (pig-agents subagents.maxDepth).")
 	}
 
-	decision := child.Policy.Evaluate(tool, input)
+	decision := child.Policy.Evaluate(cwd, tool, input)
 	if decision.Action.Unattended() == permission.Deny {
 		return block(unattendedDenyReason(tool, decision))
 	}

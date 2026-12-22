@@ -3,6 +3,7 @@ package background
 import (
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-durable/internal/jobs"
@@ -46,7 +47,7 @@ func cardRows(text string) []string {
 	const maxRows = 5
 
 	if len(rows) > maxRows {
-		rows = append([]string{rows[0], glyphEllipsis}, rows[len(rows)-3:]...)
+		rows = append([]string{rows[0], rowtext.GlyphEllipsis}, rows[len(rows)-3:]...)
 	}
 
 	return rows

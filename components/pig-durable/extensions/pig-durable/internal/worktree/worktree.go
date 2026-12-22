@@ -66,6 +66,13 @@ func Create(ctx context.Context, cwd, id string) (*Worktree, error) {
 		return nil, errors.Join(err, cleanupErr)
 	}
 
+	err = protect(ctx, wt)
+	if err != nil {
+		cleanupErr := Remove(context.WithoutCancel(ctx), wt, true)
+
+		return nil, errors.Join(err, cleanupErr)
+	}
+
 	wt.Dir = wt.Path
 
 	rel, err := filepath.Rel(top, cwd)
@@ -80,6 +87,9 @@ func Create(ctx context.Context, cwd, id string) (*Worktree, error) {
 func Remove(ctx context.Context, wt *Worktree, deleteBranch bool) error { //nolint:revive
 	_, err := os.Stat(wt.Path)
 	if err == nil {
+		// An error means it was not locked.
+		_, _ = git(ctx, wt.Repo, "worktree", "unlock", wt.Path)
+
 		_, err = git(ctx, wt.Repo, "worktree", "remove", "--force", wt.Path)
 		if err != nil {
 			return err
@@ -122,33 +132,43 @@ func List(ctx context.Context, cwd string) ([]*Worktree, error) {
 		return nil, err
 	}
 
-	var (
-		list []*Worktree
-		cur  *Worktree
-	)
-
-	for line := range strings.SplitSeq(out, "\n") {
-		switch {
-		case strings.HasPrefix(line, "worktree "):
-			cur = nil
-
-			path := strings.TrimPrefix(line, "worktree ")
-			if after, ok := strings.CutPrefix(path, root+string(os.PathSeparator)); ok {
-				cur = &Worktree{ID: after, Path: path, Dir: path, Repo: top}
-				list = append(list, cur)
-			}
-
-		case cur != nil && strings.HasPrefix(line, "branch refs/heads/"):
-			cur.Branch = strings.TrimPrefix(line, "branch refs/heads/")
-		default:
-		}
-	}
+	list := parseList(out, root, top)
 
 	for _, wt := range list {
 		wt.Base, _ = git(ctx, top, "merge-base", "HEAD", wt.Branch)
 	}
 
 	return list, nil
+}
+
+// parseList reads `git worktree list --porcelain`, keeping the worktrees under root.
+func parseList(out, root, top string) []*Worktree {
+	var (
+		list []*Worktree
+		cur  *Worktree
+	)
+
+	for line := range strings.SplitSeq(out, "\n") {
+		key, value, _ := strings.Cut(line, " ")
+
+		switch {
+		case key == "worktree":
+			cur = nil
+
+			if after, ok := strings.CutPrefix(value, root+string(os.PathSeparator)); ok {
+				cur = &Worktree{ID: after, Path: value, Dir: value, Repo: top}
+				list = append(list, cur)
+			}
+		case cur == nil:
+		case key == "locked":
+			cur.Lock = value
+		case key == "branch":
+			cur.Branch = strings.TrimPrefix(value, "refs/heads/")
+		default:
+		}
+	}
+
+	return list
 }
 
 // Worktree describes one created worktree.
@@ -168,6 +188,8 @@ type Worktree struct {
 	Method string `json:"method"`
 	// Files counts the files populated.
 	Files int `json:"files"`
+	// Lock is the reason of the git worktree lock, set by [List].
+	Lock string `json:"-"`
 }
 
 // BranchPrefix names the branches of subagent worktrees.

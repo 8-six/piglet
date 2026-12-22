@@ -181,7 +181,7 @@ func runLine(r subagent.Snapshot, now time.Time) string {
 	}
 
 	if r.SessionFile != "" {
-		fmt.Fprintf(&b, " Full transcript: read_session path=%q.", r.SessionFile)
+		fmt.Fprintf(&b, " Full transcript: the JSONL file %q.", r.SessionFile)
 	}
 
 	return b.String()

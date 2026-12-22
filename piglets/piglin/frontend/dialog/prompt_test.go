@@ -93,3 +93,27 @@ func TestPermission_PromptRows(t *testing.T) {
 		t.Errorf("prompt = %q with list %+v, want Bash command and 4 rows from row 3", w.Title, w.List)
 	}
 }
+
+func TestPermissionPrompt_WrapsALongCommandInsteadOfCuttingIt(t *testing.T) {
+	ask := Ask{Tool: toolBash, Subject: "echo " + strings.Repeat("a", 90) + " && rm -rf /tmp/x"}
+
+	rows := subjectRows(style.Palette{}, ask, 40)
+
+	var text strings.Builder
+
+	for _, row := range rows {
+		_, _ = text.WriteString(strings.TrimSpace(ansi.Strip(row)))
+	}
+
+	if !strings.Contains(text.String(), "rm -rf /tmp/x") || len(rows) < 3 {
+		t.Fatalf("rows = %q", rows)
+	}
+
+	ask.Subject = strings.Repeat("x ", 600) + "END"
+
+	rows = subjectRows(style.Palette{}, ask, 40)
+	if len(rows) != maxSubjectRows || !strings.Contains(ansi.Strip(rows[subjectHead]), "rows hidden") ||
+		!strings.Contains(ansi.Strip(rows[len(rows)-1]), "END") {
+		t.Fatalf("rows = %q", rows)
+	}
+}

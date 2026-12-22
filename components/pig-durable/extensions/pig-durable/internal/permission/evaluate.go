@@ -1,7 +1,7 @@
 package permission
 
 import (
-	"strings"
+	"os"
 )
 
 // Decision is the outcome of Evaluate.
@@ -11,30 +11,63 @@ type Decision struct {
 	// Rule is the rule that decided; nil when none matched and the call is allowed.
 	Rule *Rule
 
-	// Subject is the command or path that was matched, if any.
+	// Subject is the whole command line or path of the call.
 	Subject string
+
+	// Asked are the subjects that need approval: the parts of a command line, or the path.
+	Asked []string
 }
 
-// Evaluate returns the most restrictive action over the call's subjects. No match allows.
-func (p Policy) Evaluate(tool string, input map[string]any) Decision {
-	subjects, kind := callSubjects(tool, input)
-	worst := Decision{Action: Allow, Subject: strings.Join(subjects, " ; ")}
+// Evaluate returns the most restrictive action over the call's subjects. No match allows. A relative path is resolved
+// against cwd, "" for the process's own.
+func (p Policy) Evaluate(cwd, tool string, input map[string]any) Decision {
+	c := newCall(cwd, tool, input)
+	worst := Decision{Action: Allow, Subject: c.line}
 
-	for _, subject := range subjects {
-		d := p.decide(tool, input, subject, kind)
-		if moreRestrictive(d, worst) {
-			worst = d
+	var (
+		specific bool // a rule with a pattern allowed a part
+		asked    []string
+	)
+
+	for _, s := range c.subjects {
+		d := p.decideAll(c, s)
+		if d.Action == Allow && d.Rule != nil && d.Rule.Pattern != "" && d.Rule.Pattern != "*" {
+			specific = true
 		}
+
+		worst, asked = worst.merge(asked, d, s.text)
 	}
 
-	for _, parent := range p.Parents {
-		d := parent.Evaluate(tool, input)
-		if moreRestrictive(d, worst) {
-			worst = d
+	for _, target := range c.writes {
+		d := p.Evaluate(cwd, "write", map[string]any{"path": target})
+		// A rule that allows "git log *" says nothing about where the output goes.
+		if d.Action == Allow && specific && target != os.DevNull {
+			d.Action, d.Rule = Ask, nil
 		}
+
+		worst, asked = worst.merge(asked, d, "> "+target)
+	}
+
+	if worst.Action == Ask {
+		worst.Asked = asked
 	}
 
 	return worst
+}
+
+// merge returns the stricter of the two decisions and the subjects asked so far.
+func (d Decision) merge(asked []string, other Decision, subject string) (Decision, []string) {
+	if other.Action == Ask {
+		asked = append(asked, subject)
+	}
+
+	if moreRestrictive(other, d) {
+		other.Subject = d.Subject
+
+		return other, asked
+	}
+
+	return d, asked
 }
 
 func moreRestrictive(d, worst Decision) bool {
@@ -54,9 +87,20 @@ func (p Policy) Then(other Policy) Policy {
 	return Policy{Rules: rules}
 }
 
-// Grant is what "Allow for this session" remembers: the tool and subject.
-func Grant(tool string, d Decision) string {
-	return tool + "\x00" + d.Subject
+// Grants are what "Allow for this session" remembers: each subject that was asked, so a longer line that repeats one of
+// them still asks for the rest.
+func Grants(tool string, d Decision) []string {
+	subjects := d.Asked
+	if len(subjects) == 0 {
+		subjects = []string{d.Subject}
+	}
+
+	out := make([]string, len(subjects))
+	for i, s := range subjects {
+		out[i] = tool + "\x00" + s
+	}
+
+	return out
 }
 
 // Rule is one entry. Tool is a glob over tool names; Pattern, when set, a glob over the call's subject.
@@ -84,16 +128,29 @@ func (p Policy) Intersect(other Policy) Policy {
 	return Policy{Parents: []Policy{p, other}}
 }
 
-func (p Policy) decide(tool string, input map[string]any, subject string, kind Kind) Decision {
-	d := Decision{Action: Allow, Subject: subject}
+// decideAll applies the policy and its parents to one subject.
+func (p Policy) decideAll(c call, s subject) Decision {
+	worst := p.decide(c, s)
+
+	for _, parent := range p.Parents {
+		if d := parent.decideAll(c, s); moreRestrictive(d, worst) {
+			worst = d
+		}
+	}
+
+	return worst
+}
+
+func (p Policy) decide(c call, s subject) Decision {
+	d := Decision{Action: Allow}
 
 	for i := range p.Rules {
 		r := &p.Rules[i]
-		if !matchesTool(r.Tool, tool, input) {
+		if !matchesTool(r.Tool, c.tool, c.input) {
 			continue
 		}
 
-		if r.Pattern != "" && (kind == KindNone || !matchSubject(r.Pattern, subject, kind)) {
+		if r.Pattern != "" && (c.kind == KindNone || !s.matches(r.Pattern, c.kind)) {
 			continue
 		}
 

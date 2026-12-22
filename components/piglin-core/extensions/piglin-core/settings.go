@@ -7,6 +7,7 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
@@ -63,6 +64,11 @@ func readSettings(path string) settingsFile {
 
 // writeSettings replaces the file whole, through a temporary file, so the frontend never reads half of it.
 func writeSettings(path string, s settingsFile) error {
+	err := atomicfile.CheckJSON(path)
+	if err != nil {
+		return err
+	}
+
 	data, err := json.MarshalIndent(s, "", "  ")
 	if err != nil {
 		return fmt.Errorf("encode settings: %w", err)
@@ -73,19 +79,7 @@ func writeSettings(path string, s settingsFile) error {
 		return fmt.Errorf("create %s: %w", filepath.Dir(path), err)
 	}
 
-	tmp := path + ".tmp"
-
-	err = os.WriteFile(tmp, append(data, '\n'), settingsMode)
-	if err != nil {
-		return fmt.Errorf("write %s: %w", tmp, err)
-	}
-
-	err = os.Rename(tmp, path)
-	if err != nil {
-		return fmt.Errorf("replace %s: %w", path, err)
-	}
-
-	return nil
+	return atomicfile.Write(path, append(data, '\n'), settingsMode)
 }
 
 // gitInterval is how often the working tree is looked at.

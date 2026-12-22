@@ -167,19 +167,3 @@ func droppedEsc(items, chosen []Item) bool {
 
 	return true
 }
-
-// Plain strips ANSI from rendered hints, for tests.
-func Plain(rendered string) string { return ansi.Strip(rendered) }
-
-// Join joins already painted strings with a separator, skipping empties.
-func Join(sep string, parts ...string) string {
-	kept := make([]string, 0, len(parts))
-
-	for _, p := range parts {
-		if p != "" {
-			kept = append(kept, p)
-		}
-	}
-
-	return strings.Join(kept, sep)
-}

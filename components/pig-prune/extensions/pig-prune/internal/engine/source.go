@@ -7,6 +7,8 @@ import (
 	"slices"
 	"strings"
 	"sync"
+
+	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
 )
 
 // source rereads the settings files when they change.
@@ -50,11 +52,16 @@ func (r *source) Set(key, value string) error {
 		return errNoSettingsFile
 	}
 
+	err = atomicfile.CheckJSON(path)
+	if err != nil {
+		return err
+	}
+
 	doc := Doc{}
 
 	data, readErr := os.ReadFile(path) //nolint:gosec // the extension's own settings file
 	if readErr == nil {
-		_ = json.Unmarshal(data, &doc) // a broken file is replaced by the new value
+		_ = json.Unmarshal(data, &doc) // checked above
 	}
 
 	setDoc(doc, strings.Split(key, "."), val)

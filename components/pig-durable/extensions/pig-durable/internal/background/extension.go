@@ -44,10 +44,5 @@ func Register(e *sdk.Extension, gate *journal.Gate, isChild func(sdk.Context) bo
 	return m
 }
 
-// Copies of the frontend glyphs: an extension cannot import the frontend.
-const (
-	glyphEllipsis = "…" // rows left out
-)
-
 // MessageType identifies the completion messages the extension sends to the session.
 const MessageType = "pig-background"

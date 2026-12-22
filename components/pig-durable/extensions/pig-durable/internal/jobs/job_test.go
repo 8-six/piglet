@@ -9,7 +9,7 @@ import (
 func startJob(t *testing.T, r *Registry, command string) *Job {
 	t.Helper()
 
-	j, err := r.Start(t.TempDir()+"/logs", t.TempDir(), command, false)
+	j, err := r.Start(t.TempDir()+"/logs", t.TempDir(), command, false, Shell{})
 	if err != nil {
 		t.Fatal(err)
 	}

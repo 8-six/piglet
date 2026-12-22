@@ -44,20 +44,20 @@ func Builtins() []Mode {
 //go:embed builtin/*.mode
 var builtinFiles embed.FS
 
-// Dirs returns the mode directories in load order: global, then project. Later ones win.
-func Dirs(agentDir, cwd string) []string {
-	var dirs []string
-
+// Dirs returns the user's mode directories and the project's, in load order. Later ones win.
+func Dirs(agentDir, cwd string) (user, project []string) {
 	if agentDir != "" {
-		dirs = append(dirs, filepath.Join(agentDir, "agents"))
+		user = []string{filepath.Join(agentDir, "agents")}
 	}
 
 	if cwd != "" {
-		dirs = append(dirs, filepath.Join(cwd, ".agents", "agents"), filepath.Join(cwd, ".pi", "agents"))
+		project = []string{filepath.Join(cwd, ".agents", "agents"), filepath.Join(cwd, ".pi", "agents")}
 	}
 
-	return dirs
+	return user, project
 }
+
+var errReplacesBuiltin = errors.New("a project cannot replace the built-in mode")
 
 // Catalog is the merged set of modes.
 type Catalog struct {
@@ -67,37 +67,21 @@ type Catalog struct {
 	order []string
 }
 
-// Load reads the built-ins, then every `*.md` in dirs. Broken files are skipped and reported in the error.
-func Load(dirs ...string) (*Catalog, error) {
+// Load reads the built-ins, then every `*.md` in the user's and the project's directories. A project is whatever
+// repository is open, so it cannot replace a built-in: its "plan" could otherwise edit files. Broken and refused files
+// are skipped and reported in the error.
+func Load(user, project []string) (*Catalog, error) {
 	c := &Catalog{byKey: map[string]Mode{}}
+	builtin := map[string]bool{}
 
 	for _, m := range Builtins() {
 		c.put(m)
+		builtin[Key(m.Name)] = true
 	}
 
-	var errs []error
+	errs := c.loadDirs(user, nil)
 
-	for _, dir := range dirs {
-		entries, err := os.ReadDir(dir)
-		if errors.Is(err, fs.ErrNotExist) {
-			continue
-		}
-
-		if err != nil {
-			errs = append(errs, err)
-
-			continue
-		}
-
-		for _, entry := range entries {
-			err := c.loadEntry(dir, entry)
-			if err != nil {
-				errs = append(errs, err)
-			}
-		}
-	}
-
-	return c, errors.Join(errs...)
+	return c, errors.Join(append(errs, c.loadDirs(project, builtin)...)...)
 }
 
 // Get returns an enabled mode by name.
@@ -128,6 +112,33 @@ func (c *Catalog) Primaries() []Mode { return c.filter(Mode.Primary) }
 // Subagents returns the modes the agent tool can start, sorted by name.
 func (c *Catalog) Subagents() []Mode { return c.filter(Mode.Subagent) }
 
+// loadDirs adds the modes in dirs, except those named in protected.
+func (c *Catalog) loadDirs(dirs []string, protected map[string]bool) []error {
+	var errs []error
+
+	for _, dir := range dirs {
+		entries, err := os.ReadDir(dir)
+		if errors.Is(err, fs.ErrNotExist) {
+			continue
+		}
+
+		if err != nil {
+			errs = append(errs, err)
+
+			continue
+		}
+
+		for _, entry := range entries {
+			err := c.loadEntry(dir, entry, protected)
+			if err != nil {
+				errs = append(errs, err)
+			}
+		}
+	}
+
+	return errs
+}
+
 // filter is the enabled modes keep accepts, sorted by name.
 func (c *Catalog) filter(keep func(Mode) bool) []Mode {
 	var out []Mode
@@ -151,7 +162,7 @@ func (c *Catalog) put(m Mode) {
 	c.byKey[key] = m
 }
 
-func (c *Catalog) loadEntry(dir string, entry fs.DirEntry) error {
+func (c *Catalog) loadEntry(dir string, entry fs.DirEntry, protected map[string]bool) error {
 	if entry.IsDir() || !strings.EqualFold(filepath.Ext(entry.Name()), ".md") {
 		return nil
 	}
@@ -166,6 +177,10 @@ func (c *Catalog) loadEntry(dir string, entry fs.DirEntry) error {
 	m, err := Parse(path, data)
 	if err != nil {
 		return err
+	}
+
+	if protected[Key(m.Name)] {
+		return fmt.Errorf("%s: %w %q", path, errReplacesBuiltin, m.Name)
 	}
 
 	c.put(m)

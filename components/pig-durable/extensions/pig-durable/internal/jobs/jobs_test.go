@@ -31,7 +31,7 @@ func TestRegistry_KeepsOnlyTheNewestFinished(t *testing.T) {
 }
 
 func TestRegistry_StartFailsInAMissingDirectory(t *testing.T) {
-	_, err := New(1).Start(t.TempDir()+"/logs", "/nonexistent", "true", false)
+	_, err := New(1).Start(t.TempDir()+"/logs", "/nonexistent", "true", false, Shell{})
 	if err == nil {
 		t.Error("started in a missing directory")
 	}

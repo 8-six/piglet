@@ -9,12 +9,6 @@ import (
 	"github.com/8-six/piglin/extensions/pig-durable/internal/settings"
 )
 
-// Copies of the frontend glyphs: an extension cannot import the frontend.
-const (
-	glyphSeparator = "·" // between parts of one line
-	glyphCurrent   = "→" // the tool running now
-)
-
 // Manager starts and controls runs.
 type Manager struct {
 	// Registry holds the runs.

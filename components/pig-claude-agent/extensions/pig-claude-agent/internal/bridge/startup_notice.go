@@ -48,12 +48,8 @@ func LongContextSettings(p *config.ProviderConfig) modelpolicy.LongContextSettin
 	return s
 }
 
-// DetectPlan asks Claude Code for the subscription behind its login, for when provider.plan is unset.
-func DetectPlan(ctx context.Context, p *config.ProviderConfig) (string, error) {
-	return DetectPlanIn(ctx, p, "")
-}
-
-// DetectPlanIn is DetectPlan for the login in configDir, an account profile's Claude config directory (pigpen).
+// DetectPlanIn asks Claude Code for the subscription behind the login in configDir ("" for the default), for when
+// provider.plan is unset.
 func DetectPlanIn(ctx context.Context, p *config.ProviderConfig, configDir string) (string, error) {
 	configured := ""
 	if p != nil && p.PathToClaudeCodeExecutable != nil {

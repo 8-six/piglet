@@ -4,6 +4,7 @@ package dialog
 
 import (
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -129,10 +130,7 @@ const choiceLead = 5
 // PermissionPrompt draws the permission selector in place of the composer.
 func PermissionPrompt(palette style.Palette, id string, sel fe.Selector, width int, hover string) Waiting {
 	ask, _ := ParseAsk(sel.Title)
-	rows := []string{ //nolint:prealloc // a few rows, appended in turn
-		subjectRow(palette, ask, width), "",
-		palette.Fg(style.FgBase, "Do you want to proceed?"),
-	}
+	rows := append(subjectRows(palette, ask, width), "", palette.Fg(style.FgBase, "Do you want to proceed?"))
 
 	list := make([]Row, 0, len(sel.Items))
 	ids := make([]string, 0, len(sel.Items))
@@ -163,10 +161,7 @@ func PermissionPrompt(palette style.Palette, id string, sel fe.Selector, width i
 
 // ReasonPrompt is the prompt after "No, and tell the agent what to do instead".
 func ReasonPrompt(palette style.Palette, ask Ask, field Input, width int) Waiting {
-	rows := []string{ //nolint:prealloc // a few rows, appended in turn
-		subjectRow(palette, ask, width), "",
-		palette.Fg(style.FgBase, "Do you want to proceed?"),
-	}
+	rows := append(subjectRows(palette, ask, width), "", palette.Fg(style.FgBase, "Do you want to proceed?"))
 
 	list := []Row{
 		{Title: "1. " + permissionChoices(ask, "Allow", width)},
@@ -192,17 +187,36 @@ func ReasonPrompt(palette style.Palette, ask Ask, field Input, width int) Waitin
 	}
 }
 
-// subjectRow is what the call acts on: a command or a path.
-func subjectRow(palette style.Palette, ask Ask, width int) string {
+// subjectRows are what the call acts on, a command or a path, wrapped rather than cut: what is approved must show. A
+// very long one keeps its first and last rows and says how many are hidden.
+func subjectRows(palette style.Palette, ask Ask, width int) []string {
 	text := ask.Subject
 	if ask.Tool == toolBash {
 		text = "$ " + text
 	}
 
-	text = ansi.Truncate(text, max(1, width-2), style.Ellipsis) //nolint:mnd // the code padding
+	room := max(1, width-2) //nolint:mnd // the code padding
+	lines := strings.Split(ansi.Hardwrap(text, room, true), "\n")
 
-	return palette.Fill(style.BgLeastVisible, style.Secondary, " "+text+" ")
+	if len(lines) > maxSubjectRows {
+		hidden := len(lines) - maxSubjectRows + 1
+		marker := style.Ellipsis + " " + strconv.Itoa(hidden) + " rows hidden"
+		lines = slices.Concat(lines[:subjectHead], []string{marker}, lines[len(lines)-subjectTail:])
+	}
+
+	for i, line := range lines {
+		lines[i] = palette.Fill(style.BgLeastVisible, style.Secondary, " "+ansi.Truncate(line, room, "")+" ")
+	}
+
+	return lines
 }
+
+// The rows of a long subject: the first ones, a marker and the last ones.
+const (
+	subjectHead    = 7
+	subjectTail    = 4
+	maxSubjectRows = subjectHead + 1 + subjectTail
+)
 
 // choiceRows draws the choices as list rows.
 func choiceRows(palette style.Palette, list []Row, selected, width int) []string {

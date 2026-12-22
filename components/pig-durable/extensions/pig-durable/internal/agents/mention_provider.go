@@ -9,11 +9,6 @@ import (
 	"github.com/8-six/piglin/extensions/pig-durable/internal/mention"
 )
 
-// Copies of the frontend glyphs: an extension cannot import the frontend.
-const (
-	glyphEllipsis = "…" // text cut short
-)
-
 // registerMentionCompletion offers @<run id> and @<mode> before file paths.
 func (a *agents) registerMentionCompletion(ctx sdk.Context) error {
 	return ctx.AddAutocompleteProvider(

@@ -8,6 +8,7 @@ import (
 	"os"
 	"path/filepath"
 
+	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
 	"github.com/8-six/piglin/extensions/pig-kit/settingspage"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
@@ -76,14 +77,7 @@ func saveAutoResume(path string) error {
 		return err
 	}
 
-	tmp := path + ".tmp"
-
-	err = os.WriteFile(tmp, append(data, '\n'), settingsMode)
-	if err != nil {
-		return err
-	}
-
-	return os.Rename(tmp, path)
+	return atomicfile.Write(path, append(data, '\n'), settingsMode)
 }
 
 // settingsPage is the Resume page for the global file at path.

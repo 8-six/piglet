@@ -59,7 +59,7 @@ func TestPlanCache_UsesTheStoredPlanAndChecksItInTheBackground(t *testing.T) {
 	}
 }
 
-func TestPlanCache_DoesNotStoreAFailedDetection(t *testing.T) {
+func TestPlanCache_AFailedDetectionWaitsOnlyOnce(t *testing.T) {
 	missing := "/nonexistent/claude"
 	path := filepath.Join(t.TempDir(), "plans.json")
 	c := newPlanCache(&config.ProviderConfig{PathToClaudeCodeExecutable: &missing}, path)
@@ -69,7 +69,16 @@ func TestPlanCache_DoesNotStoreAFailedDetection(t *testing.T) {
 		t.Errorf("lookup = %q, %v", plan, err)
 	}
 
-	if len(c.stored()) != 0 {
-		t.Errorf("stored = %v", c.stored())
+	if stored, ok := c.stored()[""]; !ok || stored != "" {
+		t.Errorf("stored = %v; want an unknown plan", c.stored())
+	}
+
+	next := newPlanCache(c.provider, path)
+
+	plan, err = next.lookup("")
+	next.refresh.Wait()
+
+	if plan != "" || err != nil {
+		t.Errorf("next lookup = %q, %v; want no wait", plan, err)
 	}
 }

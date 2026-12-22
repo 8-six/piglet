@@ -12,53 +12,107 @@ import (
 const maxNesting = 4
 
 // Commands are the simple commands of a shell line, each with its words joined by one space, so "a && b | c" is three.
+// A command with an output redirect also carries it: "echo a > f".
 func Commands(line string) []string {
-	return splitLine(line, 0)
+	commands, _ := parseLine(line)
+
+	return commands
 }
 
-func splitLine(line string, depth int) []string {
+// parseLine returns the commands of a line and the files it redirects output to.
+func parseLine(line string) (commands, writes []string) {
+	p := &parsed{}
+	p.split(line, 0)
+
+	return p.commands, p.writes
+}
+
+type parsed struct{ commands, writes []string }
+
+func (p *parsed) split(line string, depth int) {
 	f, err := syntax.NewParser().Parse(strings.NewReader(line), "")
 	if err != nil {
-		return []string{strings.TrimSpace(line)}
+		p.commands = append(p.commands, strings.TrimSpace(line))
+
+		return
 	}
 
-	var out []string
+	redirected := map[*syntax.CallExpr]string{}
 
 	syntax.Walk(f, func(node syntax.Node) bool {
-		call, ok := node.(*syntax.CallExpr)
-		if !ok || len(call.Args) == 0 {
-			return true
+		switch n := node.(type) {
+		case *syntax.Stmt:
+			p.redirects(line, n, redirected)
+		case *syntax.CallExpr:
+			p.call(line, n, redirected[n], depth)
+		default:
 		}
-
-		words := make([]string, 0, len(call.Args))
-		for _, w := range call.Args {
-			words = append(words, line[w.Pos().Offset():w.End().Offset()])
-		}
-
-		out = append(out, strings.Join(words, " "))
-		out = append(out, unwrapped(call, words, depth)...)
 
 		return true
 	})
-
-	return out
 }
 
-// unwrapped is what a call runs under its wrappers: the bare command, and the commands of a script it runs.
-func unwrapped(call *syntax.CallExpr, words []string, depth int) []string {
+// redirects records the files a statement writes to, and the redirect text of its command.
+func (p *parsed) redirects(line string, stmt *syntax.Stmt, redirected map[*syntax.CallExpr]string) {
+	var text strings.Builder
+
+	for _, r := range stmt.Redirs {
+		if !writesFile(r) {
+			continue
+		}
+
+		target := literal(r.Word)
+		if target == "" {
+			target = line[r.Word.Pos().Offset():r.Word.End().Offset()]
+		}
+
+		p.writes = append(p.writes, target)
+		_, _ = text.WriteString(" " + r.Op.String() + " " + target) // writes to a [strings.Builder] cannot fail
+	}
+
+	if call, ok := stmt.Cmd.(*syntax.CallExpr); ok && text.Len() > 0 {
+		redirected[call] = text.String()
+	}
+}
+
+// writesFile reports whether a redirect writes a file, not another descriptor.
+func writesFile(r *syntax.Redirect) bool {
+	switch r.Op { //nolint:exhaustive // the rest read
+	case syntax.RdrOut, syntax.AppOut, syntax.RdrClob, syntax.AppClob, syntax.RdrAll, syntax.AppAll:
+		return true
+	case syntax.DplOut: // ">&2" copies a descriptor, ">&file" writes
+		target := literal(r.Word)
+
+		return target != "-" && strings.Trim(target, "0123456789") != ""
+	default:
+		return false
+	}
+}
+
+func (p *parsed) call(line string, call *syntax.CallExpr, redirect string, depth int) {
+	if len(call.Args) == 0 {
+		return
+	}
+
+	words := make([]string, 0, len(call.Args))
+	for _, w := range call.Args {
+		words = append(words, line[w.Pos().Offset():w.End().Offset()])
+	}
+
+	p.commands = append(p.commands, strings.Join(words, " ")+redirect)
+	p.unwrapped(call, words, depth)
+}
+
+// unwrapped adds what a call runs under its wrappers: the bare command, and the commands of a script it runs.
+func (p *parsed) unwrapped(call *syntax.CallExpr, words []string, depth int) {
 	inner := strip(words)
-
-	var out []string
-
 	if len(inner) > 0 && !slices.Equal(inner, words) {
-		out = append(out, strings.Join(inner, " "))
+		p.commands = append(p.commands, strings.Join(inner, " "))
 	}
 
 	if script, ok := scriptOf(call, len(words)-len(inner)); ok && depth < maxNesting {
-		out = append(out, splitLine(script, depth+1)...)
+		p.split(script, depth+1)
 	}
-
-	return out
 }
 
 // strip drops the wrappers and their options from the front of words and the directory from the program's name.

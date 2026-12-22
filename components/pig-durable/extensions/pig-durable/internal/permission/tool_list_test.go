@@ -12,16 +12,16 @@ func TestToolListPolicy_AllowListLimitsSubagentActions(t *testing.T) {
 
 	p := ToolListPolicy([]string{"read", "crush_agent_status"}, nil)
 
-	if got := p.Evaluate("agent", map[string]any{"action": "status"}).Action; got != Allow {
+	if got := p.Evaluate("", "agent", map[string]any{"action": "status"}).Action; got != Allow {
 		t.Errorf("status = %s", got)
 	}
 
-	if got := p.Evaluate("agent", map[string]any{"action": "run"}).Action; got != Deny {
+	if got := p.Evaluate("", "agent", map[string]any{"action": "run"}).Action; got != Deny {
 		t.Errorf("run = %s", got)
 	}
 
 	denied := ToolListPolicy(nil, []string{"agent_spawn"})
-	if got := denied.Evaluate("agent", map[string]any{"action": "run"}); got.Action != Deny {
+	if got := denied.Evaluate("", "agent", map[string]any{"action": "run"}); got.Action != Deny {
 		t.Errorf("denied spawn = %+v", got)
 	}
 }

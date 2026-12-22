@@ -105,12 +105,3 @@ func ID(id string) string {
 
 	return End(id, idLength)
 }
-
-// Fit cuts plain or styled text to width without adding an ellipsis, as layout clipping does.
-func Fit(s string, width int) string {
-	if width <= 0 {
-		return ""
-	}
-
-	return ansi.Truncate(s, width, "")
-}

@@ -33,6 +33,7 @@ Limits:
 - Their transcripts are in `<agent dir>/pig-durable/sessions`, so `--continue` and `/resume` skip them.
 - Their model calls count in the session totals and `/cost`.
 - A subagent's `bash` has no background jobs, and it has no `goal` tool.
+- `/agent-clean` keeps worktrees with uncommitted work; `/agent-clean <id> --force` discards one.
 - Commands: `/agent [name]`, `/agent-stop <id>`, `/agent-bg`, `/agent-clean`, `/agent-reload`.
 
 | Mode      | Use                                              |
@@ -41,25 +42,33 @@ Limits:
 | `plan`    | no edits, commands need approval                 |
 | `explore` | read-only search                                 |
 
-A mode is a prompt, a tool list and permission rules. A file of the same name in `<agent dir>/agents/`,
-`.agents/agents/` or `.pi/agents/` replaces it; `disable: true` hides it.
+A mode is a prompt, a tool list and permission rules. A file of the same name in `<agent dir>/agents/` replaces it;
+`disable: true` hides it. A project's `.agents/agents/` or `.pi/agents/` can add modes, not replace a built-in.
 
 - `alt+a` cycles modes. piglin also takes `shift+tab`.
 - `ctrl+b` in piglin moves a waiting subagent to the background (`/agent-bg`). In plain PiG set `backgroundKey`.
 
 ## Permissions
 
+The gate is off until enabled. It guards against mistakes; it is not a sandbox: an allowed command can do anything, and
+a `deny` on `read` does not cover `cat`.
+
 - Rules are in `<agent dir>/pig-agents/permissions.json` (pigpen's format), edited on the "Permissions" page.
 - A missing or disabled file allows everything; a broken one warns and allows.
 - A mode can only tighten the rules.
 - `yoloMode` turns asks into allows in the main session. Denies still deny.
 - A subagent follows the rules it was started with, and an ask is a deny.
-- The dialog offers Allow, Allow for this session, Deny and Deny with a reason.
+- The dialog shows the whole command. "Allow for this session" remembers each part that asked, so a longer line asks for
+  the rest.
+- A command that writes a file through a redirect is not covered by an `allow` with a pattern, and `write` rules apply
+  to the file.
+- Paths are matched cleaned, absolute or relative to the project; symlinks are not followed.
 
 ## Bash
 
 `bash` can run in the background and returns a log path. `/bg` or `ctrl+shift+b` backgrounds a running command,
-`/bg stop <id>` stops a job.
+`/bg stop <id>` stops a job. It uses PiG's `shellPath` and `shellCommandPrefix`. A process the shell leaves running does
+not hold the call.
 
 ## Goal
 

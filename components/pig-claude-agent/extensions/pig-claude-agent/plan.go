@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"sync"
 
+	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
+
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/bridge"
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
 )
@@ -42,7 +44,7 @@ func (c *planCache) forDir(dir string) (string, bool) {
 	return plan, true
 }
 
-// lookup returns dir's plan from memory, the file or Claude Code. A failed detection is not stored.
+// lookup returns dir's plan from memory, the file or Claude Code.
 func (c *planCache) lookup(dir string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -64,10 +66,11 @@ func (c *planCache) lookup(dir string) (string, error) {
 	return plan, err
 }
 
-// detect asks Claude Code and stores its answer.
+// detect asks Claude Code and stores its answer. A failure is stored too, as an unknown plan that replaces none, so
+// later starts do not wait for it again.
 func (c *planCache) detect(dir string) (string, error) {
 	plan, err := bridge.DetectPlanIn(context.Background(), c.provider, dir)
-	if err == nil {
+	if _, known := c.stored()[dir]; err == nil || !known {
 		c.store(dir, plan)
 	}
 
@@ -118,8 +121,5 @@ func (c *planCache) store(dir, plan string) {
 		return
 	}
 
-	tmp := c.path + ".tmp"
-	if os.WriteFile(tmp, data, planFileMode) == nil {
-		_ = os.Rename(tmp, c.path) // the next detection writes it again
-	}
+	_ = atomicfile.Write(c.path, data, planFileMode) // the next detection writes it again
 }

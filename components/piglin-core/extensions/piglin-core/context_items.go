@@ -11,6 +11,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 )
 
@@ -137,21 +138,7 @@ func writeItem(path, text string) error {
 		return nil
 	}
 
-	tmp := path + ".tmp"
-
-	err = os.WriteFile(tmp, []byte(text), itemsFileMode)
-	if err != nil {
-		return fmt.Errorf("write %s: %w", filepath.Base(path), err)
-	}
-
-	err = os.Rename(tmp, path)
-	if err != nil {
-		_ = os.Remove(tmp) // best-effort cleanup; the file may already be gone
-
-		return fmt.Errorf("place %s: %w", filepath.Base(path), err)
-	}
-
-	return nil
+	return atomicfile.Write(path, []byte(text), itemsFileMode)
 }
 
 // pruneItems removes the files of dir that keep does not name.

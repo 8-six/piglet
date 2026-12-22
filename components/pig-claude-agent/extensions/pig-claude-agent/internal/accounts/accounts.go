@@ -10,6 +10,8 @@ import (
 	"path/filepath"
 	"slices"
 	"strings"
+
+	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
 )
 
 // EntryType is the custom session entry that records the profile a session started on.
@@ -226,15 +228,10 @@ func update(from, to string, change func(*Config) error) error {
 		return err
 	}
 
-	tmp := to + ".tmp"
-
-	err = os.WriteFile(tmp, append(data, '\n'), 0o600)
-	if err != nil {
-		return err
-	}
-
-	return os.Rename(tmp, to)
+	return atomicfile.Write(to, append(data, '\n'), accountMode)
 }
+
+const accountMode = 0o600
 
 func readObject(path string) (map[string]json.RawMessage, error) {
 	//nolint:gosec // G304: the path comes from the session or the caller, not from untrusted input

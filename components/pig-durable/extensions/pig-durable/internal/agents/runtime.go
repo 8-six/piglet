@@ -62,7 +62,7 @@ func (a *agents) load(cwd string) {
 	dir, _ := sdk.AgentDir() // without an agent directory the settings keep their defaults
 
 	s, settingsErr := settings.Load(settings.Paths(dir, cwd)...)
-	c, modesErr := mode.Load(mode.Dirs(dir, cwd)...)
+	c, modesErr := mode.Load(mode.Dirs(dir, cwd))
 
 	a.mu.Lock()
 	defer a.mu.Unlock()

@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 )
 
 const (
@@ -40,20 +42,15 @@ func (s *State) StatusText() string {
 	}
 
 	if pending > 0 {
-		text = strings.TrimSpace(text + " " + glyphSeparator + " pending " + Short(pendingToks))
+		text = strings.TrimSpace(text + " " + rowtext.GlyphSeparator + " pending " + Short(pendingToks))
 	}
 
 	if queued := s.queueCopy(); queued.Count() > 0 {
-		text = strings.TrimSpace(text + " " + glyphSeparator + " compress queued " + strconv.Itoa(queued.Count()))
+		text = strings.TrimSpace(text + " " + rowtext.GlyphSeparator + " compress queued " + strconv.Itoa(queued.Count()))
 	}
 
 	return text
 }
-
-// Copies of the frontend glyphs: an extension cannot import the frontend.
-const (
-	glyphSeparator = "·" // between parts of one line
-)
 
 // Figures are what the report publishes, flat.
 type Figures struct {

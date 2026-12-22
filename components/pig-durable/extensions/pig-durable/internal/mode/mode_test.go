@@ -12,9 +12,9 @@ import (
 func TestBuiltins_Roles(t *testing.T) {
 	t.Parallel()
 
-	c, err := Load()
+	c, err := Load(nil, nil)
 	if err != nil {
-		t.Fatalf("Load() error = %v", err)
+		t.Fatalf("Load(nil, nil) error = %v", err)
 	}
 
 	names := func(modes []Mode) []string {
@@ -44,9 +44,9 @@ func TestBuiltins_Roles(t *testing.T) {
 func TestBuiltins_ExploreDeniesEditsAndShell(t *testing.T) {
 	t.Parallel()
 
-	c, err := Load()
+	c, err := Load(nil, nil)
 	if err != nil {
-		t.Fatalf("Load() error = %v", err)
+		t.Fatalf("Load(nil, nil) error = %v", err)
 	}
 
 	explore, ok := c.Get("explore")
@@ -55,13 +55,13 @@ func TestBuiltins_ExploreDeniesEditsAndShell(t *testing.T) {
 	}
 
 	for _, tool := range []string{"edit", "write", "bash"} {
-		got := explore.Permission.Evaluate(tool, map[string]any{"path": "main.go"}).Action
+		got := explore.Permission.Evaluate("", tool, map[string]any{"path": "main.go"}).Action
 		if got != permission.Deny {
 			t.Errorf("explore %s = %s, want deny", tool, got)
 		}
 	}
 
-	if got := explore.Permission.Evaluate("read", map[string]any{"path": "main.go"}).Action; got != permission.Allow {
+	if got := explore.Permission.Evaluate("", "read", map[string]any{"path": "main.go"}).Action; got != permission.Allow {
 		t.Errorf("explore read = %s, want allow", got)
 	}
 }
@@ -76,9 +76,9 @@ func TestLoad_UserFileReplacesBuiltin(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	c, err := Load(dir)
+	c, err := Load([]string{dir}, nil)
 	if err != nil {
-		t.Fatalf("Load() error = %v", err)
+		t.Fatalf("Load(nil, nil) error = %v", err)
 	}
 
 	if _, ok := c.Get("explore"); ok {

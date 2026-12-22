@@ -4,12 +4,13 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 func TestCardRows_KeepsTheHeadAndTail(t *testing.T) {
 	got := cardRows("1\n2\n3\n4\n5\n6\n7\n")
-	if strings.Join(got, "") != "1"+glyphEllipsis+"567" {
+	if strings.Join(got, "") != "1"+rowtext.GlyphEllipsis+"567" {
 		t.Errorf("rows = %v", got)
 	}
 }

@@ -5,6 +5,7 @@ import (
 	"encoding/hex"
 	"errors"
 	"fmt"
+	"os"
 	"path/filepath"
 	"strings"
 	"time"
@@ -113,7 +114,9 @@ func runBash(ctx sdk.Context, params map[string]any, m *Module) (any, error) {
 
 	background := backgroundRequested(params)
 
-	job, err := r.Start(logDir, ctx.Cwd(), command, background)
+	prefix, shell := userShell(ctx, dir)
+
+	job, err := r.Start(logDir, ctx.Cwd(), prefix+command, background, shell)
 	if err != nil {
 		return nil, fmt.Errorf("start bash: %w", err)
 	}
@@ -204,7 +207,7 @@ func follow(ctx sdk.Context, job *jobs.Job, timeout time.Duration, hasUI bool) (
 		case <-ctx.Done():
 			job.Stop(stopGrace)
 
-			return "", errCancelled
+			return "", stopped(job, errCancelled)
 		case <-timer.C:
 			if hasUI {
 				job.Promote()
@@ -214,7 +217,7 @@ func follow(ctx sdk.Context, job *jobs.Job, timeout time.Duration, hasUI bool) (
 
 			job.Stop(stopGrace)
 
-			return "", errTimeout
+			return "", stopped(job, errTimeout)
 		case <-ticker.C:
 			tail, err := jobs.Tail(job.LogPath, foregroundReadSize)
 			if err == nil {
@@ -223,6 +226,43 @@ func follow(ctx sdk.Context, job *jobs.Job, timeout time.Duration, hasUI bool) (
 			}
 		}
 	}
+}
+
+// stopped is the error of a command cut short: what it printed still reaches the model.
+func stopped(job *jobs.Job, cause error) error {
+	tail, err := jobs.Tail(job.LogPath, foregroundReadSize)
+	if err != nil || strings.TrimSpace(tail) == "" {
+		return cause
+	}
+
+	return fmt.Errorf("%w\n\n%s\n\nLog: %s", cause, sdk.TruncateTail(tail, sdk.TruncationOptions{}).Content, job.LogPath)
+}
+
+// userShell applies what PiG's bash tool does with its settings: shellCommandPrefix, returned as a leading line,
+// shellPath and the managed binaries on PATH.
+func userShell(ctx sdk.Context, agentDir string) (prefix string, shell jobs.Shell) {
+	options, err := ctx.GetSettings()
+	if err != nil {
+		options = nil // the plain shell
+	}
+
+	if p, ok := options["shellCommandPrefix"].(string); ok && p != "" {
+		prefix = p + "\n"
+	}
+
+	path, _ := options["shellPath"].(string)
+
+	config, err := sdk.GetShellConfig(path)
+	if err == nil && config.CommandTransport != "stdin" {
+		shell.Path, shell.Args = config.Shell, config.Args
+	} else if path != "" {
+		shell.Path, shell.Args = path, []string{"-c"} // a missing shell fails the start, as in PiG
+	}
+
+	bin := filepath.Join(agentDir, "bin")
+	shell.Env = []string{"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH")}
+
+	return prefix, shell
 }
 
 // backgroundRequested reports whether the call asked for a background job.

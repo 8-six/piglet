@@ -73,14 +73,14 @@ func TestMainDecision_Precedence(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if d := mainDecision(tc.base, tc.m, bashTool, bash); d.Action != tc.want {
+			if d := mainDecision(tc.base, tc.m, "", bashTool, bash); d.Action != tc.want {
 				t.Fatalf("decision = %+v; want %s", d, tc.want)
 			}
 		})
 	}
 
 	toolList := &mode.Mode{ToolPolicy: permission.ToolListPolicy([]string{"read"}, nil)}
-	if d := mainDecision(baseAllow, toolList, "agent", map[string]any{"action": "run"}); d.Action != permission.Deny {
+	if d := mainDecision(baseAllow, toolList, "", "agent", map[string]any{"action": "run"}); d.Action != permission.Deny {
 		t.Fatalf("mode tool list = %+v; want deny", d)
 	}
 }
@@ -95,23 +95,23 @@ func TestMainDecision_Yolo(t *testing.T) {
 		}},
 	}
 
-	if d := mainDecision(base, nil, bashTool, bash); d.Action != permission.Allow {
+	if d := mainDecision(base, nil, "", bashTool, bash); d.Action != permission.Allow {
 		t.Fatalf("yolo ask = %+v; want allow", d)
 	}
 
-	if d := mainDecision(base, nil, writeTool, map[string]any{pathKey: "a.txt"}); d.Action != permission.Deny {
+	if d := mainDecision(base, nil, "", writeTool, map[string]any{pathKey: "a.txt"}); d.Action != permission.Deny {
 		t.Fatalf("yolo deny = %+v; want deny", d)
 	}
 
 	modeAsk := &mode.Mode{Permission: rule(bashTool, permission.Ask, "")}
-	if d := mainDecision(base, modeAsk, bashTool, bash); d.Action != permission.Allow {
+	if d := mainDecision(base, modeAsk, "", bashTool, bash); d.Action != permission.Allow {
 		t.Fatalf("yolo final ask after mode = %+v; want allow", d)
 	}
 
 	disabled := base
 	disabled.Enabled = false
 
-	if d := mainDecision(disabled, modeAsk, bashTool, bash); d.Action != permission.Ask {
+	if d := mainDecision(disabled, modeAsk, "", bashTool, bash); d.Action != permission.Ask {
 		t.Fatalf("disabled base yolo = %+v; want mode ask", d)
 	}
 }
@@ -119,7 +119,7 @@ func TestMainDecision_Yolo(t *testing.T) {
 func TestCheckChild_UnattendedAskAndDepth(t *testing.T) {
 	a := &agents{settings: settings.Settings{Subagents: settings.Subagents{MaxDepth: 0}}}
 	ask := &subagent.Handoff{Depth: 1, Policy: rule(bashTool, permission.Ask, "")}
-	reason := blockReason(t, a.checkChild(ask, bashTool, shellLS()))
+	reason := blockReason(t, a.checkChild("", ask, bashTool, shellLS()))
 
 	if !strings.Contains(reason, "needs the user's approval") || !strings.Contains(reason, bashTool) {
 		t.Fatalf("child ask reason = %q", reason)
@@ -127,25 +127,25 @@ func TestCheckChild_UnattendedAskAndDepth(t *testing.T) {
 
 	deny := &subagent.Handoff{Depth: 1, Policy: rule(writeTool, permission.Deny, ruleDeny)}
 
-	reason = blockReason(t, a.checkChild(deny, writeTool, map[string]any{pathKey: "a.txt"}))
+	reason = blockReason(t, a.checkChild("", deny, writeTool, map[string]any{pathKey: "a.txt"}))
 	if !strings.Contains(reason, ruleDeny) {
 		t.Fatalf("child deny reason = %q; want rule reason", reason)
 	}
 
-	reason = blockReason(t, a.checkChild(ask, subagent.ToolAgent, map[string]any{"action": "run"}))
+	reason = blockReason(t, a.checkChild("", ask, subagent.ToolAgent, map[string]any{"action": "run"}))
 	if !strings.Contains(reason, "maxDepth") {
 		t.Fatalf("child depth reason = %q; want depth block", reason)
 	}
 
 	allowed := &subagent.Handoff{Depth: 1, Policy: rule(bashTool, permission.Allow, "")}
-	if res := a.checkChild(allowed, bashTool, shellLS()); res != nil {
+	if res := a.checkChild("", allowed, bashTool, shellLS()); res != nil {
 		t.Fatalf("allowed child call = %#v; want nil", res)
 	}
 }
 
 func TestGrant_KeyedByToolAndSubject(t *testing.T) {
 	a := &agents{}
-	status := permission.Grant(bashTool, permission.Decision{Subject: "git status"})
+	status := permission.Grants(bashTool, permission.Decision{Subject: "git status"})
 	a.grant("session-1", status)
 
 	if !a.granted("session-1", status) {
@@ -156,11 +156,11 @@ func TestGrant_KeyedByToolAndSubject(t *testing.T) {
 		t.Fatal("grant must not cross sessions")
 	}
 
-	if a.granted("session-1", permission.Grant(bashTool, permission.Decision{Subject: lsCmd})) {
+	if a.granted("session-1", permission.Grants(bashTool, permission.Decision{Subject: lsCmd})) {
 		t.Fatal("grant must be keyed by subject")
 	}
 
-	if a.granted("session-1", permission.Grant(writeTool, permission.Decision{Subject: "git status"})) {
+	if a.granted("session-1", permission.Grants(writeTool, permission.Decision{Subject: "git status"})) {
 		t.Fatal("grant must be keyed by tool")
 	}
 }

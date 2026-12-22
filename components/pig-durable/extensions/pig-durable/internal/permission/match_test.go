@@ -69,11 +69,11 @@ func TestMatchesTool_LegacyAgentToolNames(t *testing.T) {
 	}
 
 	allow := ToolListPolicy([]string{toolRead, "crush_agent_stop"}, nil)
-	if d := allow.Evaluate(toolAgent, map[string]any{"action": "stop"}); d.Action != Allow {
+	if d := allow.Evaluate("", toolAgent, map[string]any{"action": "stop"}); d.Action != Allow {
 		t.Fatalf("allowed legacy stop = %+v; want allow", d)
 	}
 
-	if d := allow.Evaluate(toolAgent, map[string]any{"action": runAction}); d.Action != Deny {
+	if d := allow.Evaluate("", toolAgent, map[string]any{"action": runAction}); d.Action != Deny {
 		t.Fatalf("unlisted run = %+v; want deny", d)
 	}
 

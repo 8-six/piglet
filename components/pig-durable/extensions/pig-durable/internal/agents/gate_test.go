@@ -80,7 +80,7 @@ func TestDenyReason_NamesTheRule(t *testing.T) {
 		t.Errorf("deny = %q", got)
 	}
 
-	if ruleText(permission.Decision{}) != "*" || denyAll().Evaluate("x", nil).Action != permission.Deny {
+	if ruleText(permission.Decision{}) != "*" || denyAll().Evaluate("", "x", nil).Action != permission.Deny {
 		t.Error("defaults are wrong")
 	}
 }

@@ -1,6 +1,9 @@
 package permission
 
 import (
+	"os"
+	"path/filepath"
+	"slices"
 	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-durable/internal/glob"
@@ -27,34 +30,90 @@ func (k Kind) options() glob.Options {
 	return glob.Path
 }
 
-// Subject returns the first subject of a call and its kind, for callers that need the raw subject.
-func Subject(tool string, input map[string]any) (string, Kind) {
-	subjects, kind := callSubjects(tool, input)
-	if len(subjects) == 0 {
-		return "", kind
-	}
-
-	return subjects[0], kind
+// call is a tool call as the rules see it.
+type call struct {
+	tool     string
+	input    map[string]any
+	kind     Kind
+	line     string
+	subjects []subject
+	writes   []string // files a command line redirects output to
 }
 
-func callSubjects(tool string, input map[string]any) ([]string, Kind) {
+// subject is one part of a call: its text, and the forms a rule pattern is matched against.
+type subject struct {
+	text  string
+	forms []string
+}
+
+func (s subject) matches(pattern string, kind Kind) bool {
+	return slices.ContainsFunc(s.forms, func(form string) bool { return matchSubject(pattern, form, kind) })
+}
+
+func newCall(cwd, tool string, input map[string]any) call {
+	c := call{tool: tool, input: input, kind: KindNone}
+
 	if v := firstString(input, []string{"command", "cmd", "script"}); v != "" && isShellTool(tool) {
-		if commands := Commands(v); len(commands) > 0 {
-			return commands, KindCommand
+		commands, writes := parseLine(v)
+		if len(commands) == 0 {
+			commands = []string{v}
 		}
 
-		return []string{v}, KindCommand
+		c.kind, c.line, c.writes = KindCommand, v, writes
+		for _, command := range commands {
+			c.subjects = append(c.subjects, subject{text: command, forms: []string{command}})
+		}
+
+		return c
 	}
 
-	if v := firstString(input, []string{"path", "file_path", "filePath", "file", "pattern", "url", "query"}); v != "" {
-		return []string{v}, KindPath
+	if v := firstString(input, []string{"path", "file_path", "filePath", "file"}); v != "" {
+		c.kind, c.line = KindPath, v
+		c.subjects = []subject{{text: v, forms: pathForms(cwd, v)}}
+
+		return c
+	}
+
+	if v := firstString(input, []string{"pattern", "url", "query"}); v != "" {
+		c.kind, c.line = KindPath, v
+		c.subjects = []subject{{text: v, forms: []string{v}}}
+
+		return c
 	}
 
 	if isShellTool(tool) {
-		return []string{""}, KindCommand
+		c.kind = KindCommand
 	}
 
-	return []string{""}, KindNone
+	c.subjects = []subject{{forms: []string{""}}}
+
+	return c
+}
+
+// pathForms are the canonical spellings of path: absolute, and relative to cwd when inside it. The written form is not
+// one of them, or "src/../x" would match "src/**". Symlinks are not resolved.
+func pathForms(cwd, path string) []string {
+	abs := home(path)
+
+	if cwd == "" {
+		cwd, _ = os.Getwd() // "" leaves a relative path relative
+	}
+
+	if !filepath.IsAbs(abs) {
+		abs = filepath.Join(cwd, abs)
+	}
+
+	abs = filepath.Clean(abs)
+	forms := []string{filepath.ToSlash(abs)}
+
+	rel, err := filepath.Rel(cwd, abs)
+	if err == nil && filepath.IsAbs(abs) && rel != ".." && !strings.HasPrefix(rel, ".."+string(filepath.Separator)) {
+		forms = append(forms, filepath.ToSlash(rel))
+	} else if !filepath.IsAbs(abs) {
+		forms[0] = filepath.ToSlash(abs)
+	}
+
+	return forms
 }
 
 func firstString(input map[string]any, keys []string) string {
