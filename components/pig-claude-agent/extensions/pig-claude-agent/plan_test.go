@@ -1,37 +1,75 @@
 package pigclaudeagent
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
 
 	"github.com/8-six/truffle/extensions/pig-claude-agent/internal/config"
 )
 
-func TestPlanCache_ConfiguredPlanIsNeverAsked(t *testing.T) {
-	c := newPlanCache(nil, true)
+// fakeClaude is a claude CLI that reports plan.
+func fakeClaude(t *testing.T, plan string) *config.ProviderConfig {
+	t.Helper()
+
+	path := filepath.Join(t.TempDir(), "claude")
+	script := "#!/bin/sh\necho '{\"subscriptionType\":\"" + plan + "\"}'\n"
+
+	err := os.WriteFile(path, []byte(script), 0o700) //nolint:gosec // the test runs it
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	return &config.ProviderConfig{PathToClaudeCodeExecutable: &path}
+}
+
+func TestPlanCache_ANilCacheIsOff(t *testing.T) {
+	var c *planCache
 	if _, ok := c.forDir("/x"); ok {
 		t.Error("a configured plan was replaced")
 	}
 }
 
-func TestPlanCache_RemembersEachDirectory(t *testing.T) {
-	plan, missing := "max", "/nonexistent/claude"
-	c := newPlanCache(&config.ProviderConfig{Plan: &plan, PathToClaudeCodeExecutable: &missing}, false)
+func TestPlanCache_StoresWhatClaudeReports(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "sub", "plans.json")
+	c := newPlanCache(fakeClaude(t, "max"), path)
 
 	if got, ok := c.forDir(""); !ok || got != "max" {
-		t.Errorf("startup = %q, %v", got, ok)
+		t.Errorf("plan = %q, %v", got, ok)
 	}
 
-	c.plans["/acct"] = "team"
+	if got := c.stored()[""]; got != "max" {
+		t.Errorf("stored = %q", got)
+	}
+}
 
+func TestPlanCache_UsesTheStoredPlanAndChecksItInTheBackground(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "plans.json")
+	newPlanCache(nil, path).store("/acct", "team")
+
+	c := newPlanCache(fakeClaude(t, "pro"), path)
 	if got, _ := c.forDir("/acct"); got != "team" {
-		t.Errorf("cached = %q", got)
+		t.Errorf("plan = %q, want the stored one", got)
 	}
 
-	if got, ok := c.forDir("/other"); !ok || got != "" {
-		t.Errorf("undetectable = %q, %v", got, ok)
+	c.refresh.Wait()
+
+	if got := c.stored()["/acct"]; got != "pro" {
+		t.Errorf("stored after the check = %q", got)
+	}
+}
+
+func TestPlanCache_DoesNotStoreAFailedDetection(t *testing.T) {
+	missing := "/nonexistent/claude"
+	path := filepath.Join(t.TempDir(), "plans.json")
+	c := newPlanCache(&config.ProviderConfig{PathToClaudeCodeExecutable: &missing}, path)
+
+	plan, err := c.lookup("")
+	if plan != "" || err == nil {
+		t.Errorf("lookup = %q, %v", plan, err)
 	}
 
-	if _, ok := c.plans["/other"]; !ok {
-		t.Error("the answer was not cached")
+	if len(c.stored()) != 0 {
+		t.Errorf("stored = %v", c.stored())
 	}
 }

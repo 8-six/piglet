@@ -14,28 +14,65 @@ import (
 // modelsLife is how long the list of available models is reused before the registry is asked again.
 const modelsLife = time.Minute
 
-// modelsCache keeps the registry's available models for one agent directory.
+// modelsCache keeps the registry's available models for one agent directory. Reading the registry costs a round trip
+// per provider, each carrying every model, so it happens in the background: nothing waits for the list.
 type modelsCache struct {
-	mu     sync.Mutex
-	dir    string
-	models []modelEntry
-	at     time.Time
+	mu      sync.Mutex
+	dir     string
+	models  []modelEntry
+	at      time.Time
+	loading bool
 }
 
 // modelsListCache is this process's models cache; one process serves one agent directory.
 var modelsListCache modelsCache //nolint:gochecknoglobals // shared cache
 
-// list returns the available models for dir, asking the registry again when there is no list for it yet or it is
-// older than modelsLife. It returns nil when the registry cannot be read. The caller must not modify the slice.
-func (c *modelsCache) list(ctx sdk.Context, dir string) []modelEntry {
+// list returns the models it holds for dir without waiting, nil before the first load. The caller must not modify the
+// slice.
+func (c *modelsCache) list(dir string) []modelEntry {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 
-	if c.dir != dir || c.models == nil || time.Since(c.at) > modelsLife {
-		c.dir, c.models, c.at = dir, modelList(ctx), time.Now()
+	if c.dir != dir {
+		return nil
 	}
 
 	return c.models
+}
+
+// refresh runs load in the background when there is no list for dir yet or it is older than modelsLife, and then ready,
+// unless load returned nil; a failed load is tried again on the next call.
+func (c *modelsCache) refresh(dir string, load func() []modelEntry, ready func()) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+
+	if c.dir != dir {
+		c.dir, c.models, c.at = dir, nil, time.Time{}
+	}
+
+	if !c.loading && time.Since(c.at) > modelsLife {
+		c.loading = true
+
+		go c.fill(dir, load, ready)
+	}
+}
+
+// fill stores what load returns, unless the cache moved to another directory meanwhile.
+func (c *modelsCache) fill(dir string, load func() []modelEntry, ready func()) {
+	models := load()
+
+	c.mu.Lock()
+	c.loading = false
+
+	stored := models != nil && c.dir == dir
+	if stored {
+		c.models, c.at = models, time.Now()
+	}
+	c.mu.Unlock()
+
+	if stored {
+		ready()
+	}
 }
 
 // thinkingLevels are PiG's levels from the lowest; the frontend sends the pick to PiG's own /thinking.
@@ -112,11 +149,11 @@ func modelList(ctx sdk.Context) []modelEntry {
 	return entries
 }
 
-// modelFile is the current model and thinking level with the available models, which are asked for again after
-// modelsLife. The caller does not hold s.mu.
+// modelFile is the current model and thinking level with the available models as far as they are loaded. The caller
+// does not hold s.mu.
 func (s *state) modelFile(ctx sdk.Context) *modelFile {
 	dir, _ := sdk.AgentDir()
-	available := modelsListCache.list(ctx, dir)
+	available := modelsListCache.list(dir)
 
 	file := &modelFile{Current: ctx.ModelQualified(), Available: available}
 
@@ -146,4 +183,11 @@ func defaultModel(settings sdk.Settings) string {
 	}
 
 	return provider + "/" + model
+}
+
+// refreshModels loads the model list when it is due and writes the live file again once it is there. It comes after a
+// write: the registry calls would otherwise hold up the host calls of that write.
+func (s *state) refreshModels(ctx sdk.Context) {
+	dir, _ := sdk.AgentDir() // without an agent directory the list is cached under ""
+	modelsListCache.refresh(dir, func() []modelEntry { return modelList(ctx) }, func() { s.write(ctx) })
 }

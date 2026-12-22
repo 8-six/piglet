@@ -41,6 +41,7 @@ type state struct {
 	gitDone     chan struct{} // closed when the git watcher goroutine has returned
 	lastBytes   []byte        // the last file body written, without its time
 	path        string
+	closed      bool // the session ended: a late write must not bring the live file back
 	subscribe   sync.Once
 }
 
@@ -102,10 +103,16 @@ func (s *state) write(ctx sdk.Context) {
 	if err != nil {
 		ctx.Notify(fmt.Sprintf("truffle: live state: %v", err), "warning")
 	}
+
+	s.refreshModels(ctx)
 }
 
 // publish writes live to path unless it equals the file last written there. The caller holds mu.
 func (s *state) publish(path string, live liveFile) error {
+	if s.closed {
+		return nil
+	}
+
 	body, err := json.Marshal(live)
 	if err != nil {
 		return fmt.Errorf("encode live state: %w", err)
@@ -136,11 +143,19 @@ func (s *state) quotaRaw(provider string) json.RawMessage {
 	return nil
 }
 
+// open lets the live file be written again, for a session started after [state.remove].
+func (s *state) open() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	s.closed = false
+}
+
 // remove deletes the live file when the session ends.
 func (s *state) remove() {
 	s.mu.Lock()
 	stop, done := s.stopGit, s.gitDone
-	s.stopGit = nil
+	s.stopGit, s.closed = nil, true
 	s.mu.Unlock()
 
 	if stop != nil {

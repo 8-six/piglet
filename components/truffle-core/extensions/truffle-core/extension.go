@@ -17,6 +17,7 @@ func sessionStart(live *state) func(sdk.Context, map[string]any) (any, error) {
 			ctx.Notify(fmt.Sprintf("truffle: skill completion: %v", err), "warning")
 		}
 
+		live.open()
 		live.listen(ctx)
 		live.watchGit(ctx.Cwd())
 		live.write(ctx)

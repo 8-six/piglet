@@ -30,3 +30,43 @@ func TestDefaultModel_NeedsBothSettings(t *testing.T) {
 		t.Errorf("default = %q", got)
 	}
 }
+
+func TestModelsCache_LoadsInTheBackground(t *testing.T) {
+	t.Parallel()
+
+	var c modelsCache
+
+	release, ready := make(chan struct{}), make(chan struct{})
+	load := func() []modelEntry {
+		<-release
+
+		return []modelEntry{{Provider: "p", ID: "m"}}
+	}
+
+	c.refresh("d", load, func() { close(ready) })
+
+	if got := c.list("d"); got != nil {
+		t.Fatalf("list before the load = %+v", got)
+	}
+
+	c.refresh("d", load, func() { t.Error("a second load started") })
+	close(release)
+	<-ready
+
+	if got := c.list("d"); len(got) != 1 || c.list("other") != nil {
+		t.Errorf("list after the load = %+v", got)
+	}
+}
+
+func TestModelsCache_RetriesAFailedLoad(t *testing.T) {
+	t.Parallel()
+
+	var c modelsCache
+
+	c.dir, c.loading = "d", true
+	c.fill("d", func() []modelEntry { return nil }, func() { t.Error("ready after a failed load") })
+
+	if c.loading || !c.at.IsZero() {
+		t.Errorf("cache = %+v", &c)
+	}
+}

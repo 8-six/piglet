@@ -1,9 +1,9 @@
 package pigclaudeagent
 
 import (
-	"context"
 	"fmt"
 	"os"
+	"path/filepath"
 	"sync"
 	"time"
 
@@ -30,31 +30,56 @@ type app struct {
 	account string     // the session's account profile, "" for the default login
 }
 
-// newApp loads the configuration, detects the plan and builds the bridge.
+// newApp loads the configuration, finds the plan and builds the bridge.
 func newApp() *app {
 	agentDir, _ := sdk.AgentDir()
 	configDirName, _ := sdk.ConfigDirName()
 	cfg := config.Load(agentDir)
 
-	// Detected before the provider registers, since the plan decides which models get 1M.
-	configured := cfg.Provider.Plan != nil
-	if agentDir != "" && !configured {
-		plan, err := bridge.DetectPlan(context.Background(), cfg.Provider)
-		if err != nil {
-			cfg.Problems = append(cfg.Problems, fmt.Sprintf("claude-bridge: plan detection failed: %v", err))
-		}
-
-		if plan != "" {
-			cfg.Provider.Plan = &plan
-		}
-	}
+	// Known before the provider registers, since the plan decides which models get 1M.
+	plans := findPlan(&cfg, agentDir)
 
 	b := bridge.New(bridge.Deps{
 		Config: cfg, AgentDir: agentDir, ConfigDirName: configDirName, Spawn: ccproto.Spawn, Now: time.Now,
 		Debug: os.Getenv("CLAUDE_BRIDGE_DEBUG") == "1",
 	})
 
-	return &app{bridge: b, config: cfg, agentDir: agentDir, plans: newPlanCache(cfg.Provider, configured)}
+	return &app{bridge: b, config: cfg, agentDir: agentDir, plans: plans}
+}
+
+// findPlan fills the plan cfg leaves open and returns the cache that answers for the other account profiles. A
+// configured plan wins for every profile, so there is no cache then. Outside a host nothing is asked.
+func findPlan(cfg *config.Config, agentDir string) *planCache {
+	if cfg.Provider.Plan != nil {
+		return nil
+	}
+
+	plans := newPlanCache(cfg.Provider, planFile(agentDir))
+	if agentDir == "" {
+		plans.plans[""] = ""
+
+		return plans
+	}
+
+	plan, err := plans.lookup("")
+	if err != nil {
+		cfg.Problems = append(cfg.Problems, fmt.Sprintf("claude-bridge: plan detection failed: %v", err))
+	}
+
+	if plan != "" {
+		cfg.Provider.Plan = &plan
+	}
+
+	return plans
+}
+
+// planFile is where the detected plans are kept; "" outside a host.
+func planFile(agentDir string) string {
+	if agentDir == "" {
+		return ""
+	}
+
+	return filepath.Join(filepath.Dir(config.GlobalConfigPath(agentDir)), "plans.json")
 }
 
 // accountsFile is the file the account profiles are written to; "" outside a host.
