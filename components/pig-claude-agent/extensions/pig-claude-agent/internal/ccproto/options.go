@@ -88,7 +88,7 @@ func sdkOption(key, value string) []string {
 }
 
 // BuildArgs returns the argv in the order the Node SDK 0.3.310 emits it for the options the bridge uses (pinned by
-// testdata/sdk-argv-snapshot.json).
+// TestBuildArgs_OrderMatchesTheSDK).
 func BuildArgs(o Options) []string { //nolint:cyclop,funlen,gocognit // port of the reference
 	args := []string{"--output-format", "stream-json", "--verbose", "--input-format", "stream-json"}
 	if o.ThinkingDisabled {
