@@ -8,8 +8,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccsession"
 )
 
-// FormatProjectContext formats the context files Pi loaded, in Pi's order, so Claude receives the same instructions Pi
-// applies.
+// FormatProjectContext formats the context files in PiG's order.
 func FormatProjectContext(files []map[string]any) (string, bool) {
 	if len(files) == 0 {
 		return "", false
@@ -30,8 +29,7 @@ func FormatProjectContext(files []map[string]any) (string, bool) {
 	return prompt.String(), true
 }
 
-// Claude Code expands an `@file` mention itself and writes the expansion as an attachment record pi never sees, so a
-// rebuild from pi's history would keep the prompt text but lose the file.
+// Claude Code stores @file expansions as attachments PiG never sees, so a rebuild must carry them.
 const contentBearingAttachment = "file"
 
 // CarriedAttachment is an attachment plus where its parent prompt sits.
@@ -67,8 +65,7 @@ func promptText(content any) (string, bool) {
 	return text, text != ""
 }
 
-// CollectCarriedAttachments finds the content-bearing attachments in a session, each tagged with its parent's ordinal
-// among the prompts.
+// CollectCarriedAttachments finds file attachments and the prompt each belongs to.
 func CollectCarriedAttachments(records []ccsession.RawRecord) []CarriedAttachment {
 	ordinalOf := map[string]int{}
 	textOf := map[string]string{}
@@ -117,8 +114,7 @@ func CollectCarriedAttachments(records []ccsession.RawRecord) []CarriedAttachmen
 	return carried
 }
 
-// PlaceCarriedAttachments resolves each carried attachment to an index in msgs, the messages after conversion and
-// repair (repair is idempotent, so the indices stay valid through ImportMessages).
+// PlaceCarriedAttachments maps each attachment to a message index.
 func PlaceCarriedAttachments(
 	carried []CarriedAttachment, msgs []ccsession.Message,
 ) (attachments []ccsession.ImportAttachment, skipped []string) {

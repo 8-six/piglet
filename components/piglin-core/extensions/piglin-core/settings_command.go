@@ -10,8 +10,7 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
-// settingsCommand lists the settings; choosing one steps it to its next value and lists them again, until the picker is
-// closed.
+// settingsCommand steps the chosen setting until the picker closes.
 func settingsCommand(ctx sdk.Context, _ string) error {
 	path := settingsPath()
 	if path == "" {

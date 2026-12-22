@@ -1,5 +1,4 @@
-// Package ccproto builds the pure parts of the Claude Code process client: executable resolution, argv, environment and
-// the initialize frame.
+// Package ccproto finds the Claude Code executable and builds its argv, environment and initialize frame.
 package ccproto
 
 import (
@@ -48,7 +47,7 @@ type Client interface {
 	Done() <-chan struct{}
 }
 
-// Spawn is the injection point the bridge uses to start a Client.
+// Spawn starts a Client. Tests replace it.
 //
 //nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var Spawn = func(ctx context.Context, o Options, h Handlers) (Client, error) { return Start(ctx, o, h) }

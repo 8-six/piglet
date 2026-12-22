@@ -1,5 +1,4 @@
-// Package pigtodo is the pig-todo extension of piglin, the to-do list: the todo tool, the pill above the editor,
-// and the list the frontend's work card and To-Do overlay show, published on an event piglin-core relays.
+// Package pigtodo is the todo tool, its pill and the list published for the frontend.
 package pigtodo
 
 import (
@@ -9,16 +8,14 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
-// app is the session's list. A handler may run while another reads it, so every access goes through [app.get] and
-// [app.set].
+// app is the session's list, accessed only through get and set.
 type app struct {
 	mu   sync.Mutex // guards list
 	list list
 	once sync.Once // subscribes to list requests once
 }
 
-// listen answers piglin-core's request for the list, which it sends once it listens: whichever extension starts
-// first, the frontend gets the list restored from the session.
+// listen answers requests for the list, whichever extension starts first.
 func (a *app) listen(ctx sdk.Context) {
 	a.once.Do(func() {
 		_, _ = ctx.Events().On(request, func(ctx sdk.Context, _ any) error {
@@ -58,8 +55,7 @@ func (a *app) show(ctx sdk.Context) {
 		return
 	}
 
-	// Lines, not SetWidgetRenderer: renderer rows are painted at the terminal's width, which piglin's dock never
-	// has.
+	// Lines, not a widget renderer, which paints at the terminal width, wider than the dock.
 	lines := []string{" " + pill(painter(ctx), l, pillWidth(ctx))}
 	_ = ctx.SetWidget(widgetKey, lines, sdk.WidgetOptions{"placement": "aboveEditor"}) // the widget is cosmetic
 }

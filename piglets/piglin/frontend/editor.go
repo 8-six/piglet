@@ -68,8 +68,7 @@ func (s *session) capturingOverlay() bool {
 	return false
 }
 
-// quietRows are the dock's rows above the editor without PiG's status after ctrl+o or ctrl+t, "Tool output: expanded",
-// in the mixed look: the change itself shows in the chat.
+// quietRows drops PiG's "Tool output: expanded" status.
 func quietRows(lines []string) []string {
 	if !slices.ContainsFunc(lines, chat.ToggleNoticeRow) {
 		return lines
@@ -78,8 +77,7 @@ func quietRows(lines []string) []string {
 	return slices.DeleteFunc(slices.Clone(lines), chat.ToggleNoticeRow)
 }
 
-// dockedAnchor is the anchor of an extension overlay that takes the editor's place, as the ask dialog does, instead of
-// floating over the chat. While one shows, the composer is hidden and every key goes to the overlay through PiG.
+// dockedAnchor marks an overlay that replaces the editor and takes its keys.
 const dockedAnchor = "bottom-center"
 
 // isDocked reports whether o takes the editor's place, framed at the editor's width, rather than floating.
@@ -123,8 +121,7 @@ func (s *session) dockView(width int) (rows, popup []string) {
 	return rows, layout.ClipPopup(popup)
 }
 
-// redoState remembers the text an undo took away, so ctrl+shift+z can put it back while nothing else was typed: PiG's
-// editor has an undo and no redo.
+// redoState adds redo, which PiG's editor lacks.
 type redoState struct {
 	before  string // the text before the undo
 	after   string // the text the undo left
@@ -170,8 +167,7 @@ func (s *session) editAction(input string, ed fe.Editor) bool {
 	return true
 }
 
-// sendEdit makes the edit of an action that changes the text or the cursor; a word delete next to an image block takes
-// the whole block.
+// sendEdit sends an edit action; a word delete removes a whole image block.
 func (s *session) sendEdit(action editor.Action, ed fe.Editor) {
 	if s.env.Edit == nil || s.blockEdit(action, ed) {
 		return

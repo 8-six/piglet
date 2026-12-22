@@ -28,8 +28,7 @@ func classOf(r rune) class {
 	}
 }
 
-// WordStart is the offset (in runes) where the word before offset begins: spaces are skipped, then the run of letters
-// and digits or of punctuation.
+// WordStart is where the word before offset begins.
 func WordStart(text []rune, offset int) int {
 	i := min(max(offset, 0), len(text))
 
@@ -217,8 +216,7 @@ func (w *lineWriter) put(c cell, offset int) {
 	w.width += c.cells
 }
 
-// blockAtRune is the block that starts at rune i of a line that starts at unit offset start; blocks hold offsets of the
-// whole text.
+// blockAtRune is the block starting at rune i.
 func blockAtRune(blocks []Block, start int, runes []rune, i int) (Block, bool) {
 	if len(blocks) == 0 {
 		return Block{}, false

@@ -54,8 +54,7 @@ func (r *recovery) ask(ctx sdk.Context, work cutOff, wait time.Duration) {
 	}
 }
 
-// resume continues the subagents, tells the model what was lost and continues the goal. An active goal starts the next
-// turn itself; otherwise the notice does, for a cut turn or lost jobs.
+// resume continues subagents and the goal and tells the model what was lost.
 func (r *recovery) resume(ctx sdk.Context, work cutOff) {
 	lost, err := r.jobs.Lose(ctx, work.jobs)
 	report(ctx, err)

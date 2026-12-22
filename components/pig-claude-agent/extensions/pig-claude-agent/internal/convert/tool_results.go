@@ -41,8 +41,7 @@ func ToolResultToMcpContent(msg map[string]any) McpContent {
 	return blocks
 }
 
-// ExtractAllToolResults collects this turn's tool results from the context tail, walking back to the nearest assistant
-// message (the turn boundary) and past user messages a steer or follow-up injected mid-execution.
+// ExtractAllToolResults collects this turn's results, skipping injected user messages.
 func ExtractAllToolResults(messages []map[string]any) (results []McpResult, stopIdx int) {
 	stopIdx = -1
 	for i := len(messages) - 1; i >= 0 && stopIdx < 0; i-- {

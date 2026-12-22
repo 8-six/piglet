@@ -61,16 +61,16 @@ that gains a second topic is split.
 
 ## Comments
 
-A comment carries what the code cannot: a constraint, a workaround, the reason for a choice, a bug link
-(`// TODO(#123): ...`). Code with good names needs none.
+Comments and READMEs are simple, technical and direct, as in [vanilla-image](https://github.com/8-six/vanilla-image).
 
-- Every exported identifier has a doc comment in PiG's voice: how it behaves and why, in full sentences, with a blank
-  `//` line between paragraphs and `[Name]` links. It states what the signature does not: units, concurrency safety,
-  ownership, side effects, errors returned.
-- Lines wrap at 120 columns, checked by `lll` with `tab-width: 4`. Fill each comment line and break between words. Code
-  samples, URLs and directives (`//go:build`, `//nolint`) stay as written. A trailing comment that would pass 120
-  columns moves above its line.
-- Blank lines group content, in Go and config files alike.
+- A comment carries what the code cannot: a constraint, a workaround, the reason for a choice, a bug link
+  (`// TODO(#123): ...`). Code with good names needs none.
+- An exported identifier has a doc comment, usually one sentence, that starts with its name. Add a second sentence only
+  for what a caller must know: units, concurrency safety, ownership, side effects, errors.
+- No history, no origin stories, no restating the code.
+- Lines wrap at 120 columns, checked by `lll` with `tab-width: 4`. Code samples, URLs and directives (`//go:build`,
+  `//nolint`) stay as written. A trailing comment that would pass 120 columns moves above its line.
+- A README has a one-line summary, then install, use and settings as short lists, tables and command blocks.
 
 ## Blank lines
 

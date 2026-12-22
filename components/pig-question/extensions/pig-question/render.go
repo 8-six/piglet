@@ -304,8 +304,7 @@ func wrap(text string, width int) []string {
 // hint is one footer pair: the key, then what it does.
 type hint struct{ key, label string }
 
-// footer draws the hints the way the frontend's shared dialog footer does: the key bold, its label dim, pairs joined by
-// a dim bullet. A pair never splits; the pairs that do not fit go to the next row.
+// footer draws key hints like the frontend's dialogs, wrapping between pairs.
 func footer(p paint, hints []hint, width int) []string {
 	sep := " " + rowtext.GlyphBullet + " "
 

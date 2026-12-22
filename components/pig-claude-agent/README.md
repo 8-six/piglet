@@ -1,26 +1,40 @@
 # pig-claude-agent
 
-The claude provider: Claude models through the local claude command under your own Claude Code login.
+The `claude` provider: Claude models through your local Claude Code login.
 
-It is one Package of the [piglin Piglet](../../README.md) and installs on its own too:
+## Install
 
 ```sh
 pig install ./components/pig-claude-agent
 ```
 
-The Package builds against [`pig-kit`](../pig-kit/README.md), which sits beside it in a checkout.
+Needs [`pig-kit`](../pig-kit/README.md) beside it, as in a checkout.
 
-## Claude
+## Setup
 
-`pig-claude-agent` is a bridge to Claude Code. It descends from pigpen's `pig-claude-bridge` (same author, copied and
-restructured; pigpen keeps its own copy) and registers the provider `claude`, whose Claude models run through the local
-`claude` command under your own Claude Code login (install it and log in first; Claude Code's own traffic is the only
-network use). PiG's tools are served to Claude Code, so every call runs under PiG's approvals.
-`/claude fast|account|add|remove` toggles fast mode and manages the Claude accounts of the workspace. Its options are
-the "Claude Code" page of `/settings`, stored in `<agent dir>/pig-claude-agent/claude.json`; the old
-`claude-bridge.json` is read until that file exists. The plan's usage is published as the `pig:quota` event for the
-provider `claude`, so the Quota overlay shows it.
+1. Install the `claude` command and log in.
+1. Pick a `claude/<model>` model.
 
-Without `provider.plan`, the subscription plan (which decides the models that get 1M context) is read from
-`claude auth status` and kept in `<agent dir>/pig-claude-agent/plans.json`. Only the first start waits for it; later
-starts use the stored plan and check it in the background, so a new subscription applies from the second start.
+PiG's tools are served to Claude Code, so every call runs under PiG's approvals. The only network traffic is Claude
+Code's own.
+
+## Commands
+
+- `/claude fast` toggles fast mode.
+- `/claude account`, `add` and `remove` manage the Claude accounts of the workspace.
+
+## Settings
+
+The "Claude Code" page of `/settings`, stored in `<agent dir>/pig-claude-agent/claude.json`. The older
+`claude-bridge.json` is read until that file exists.
+
+Without `provider.plan`, the subscription plan (which decides the 1M context models) comes from `claude auth status` and
+is kept in `plans.json`. Only the first start waits for it. A new subscription applies from the second start.
+
+## Plan usage
+
+Published on the `pig:quota` event, which [`pig-quota`](../pig-quota/README.md) shows.
+
+## Origin
+
+From pigpen's `pig-claude-bridge`, same author. pigpen keeps its own copy.

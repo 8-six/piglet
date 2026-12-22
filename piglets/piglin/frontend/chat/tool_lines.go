@@ -74,12 +74,10 @@ var toolStatusNames = map[fe.ToolStatus]string{ //nolint:gochecknoglobals // rea
 	fe.ToolPending: statusRunning, fe.ToolRunning: statusRunning,
 }
 
-// askDismissed is the result the ask tool returns when the user dismisses its dialog; the call itself succeeded, so
-// the card shows the warning status rather than done.
+// askDismissed is the result of a dismissed question; the card warns.
 const askDismissed = "The user dismissed the questions without answering."
 
-// toolStatus names the real status of a tool card: the call's status, except a dismissed ask and a blocked goal,
-// which warn.
+// toolStatus is the call's status, warning for a dismissed ask or blocked goal.
 func toolStatus(card fe.ToolCard) string {
 	if card.Status == fe.ToolDone {
 		body := strings.TrimSpace(ansi.Strip(strings.Join(toolBody(card), "\n")))
@@ -101,8 +99,7 @@ func toolStatus(card fe.ToolCard) string {
 	return statusRunning
 }
 
-// toolBody is the rows as plain text: the result a tool's renderer drew (piglin-core's bodies) when there is
-// one, else PiG's output. Tabs and carriage returns are resolved and no trailing blank row is kept.
+// toolBody is the result as plain text.
 func toolBody(card fe.ToolCard) []string {
 	result := card.Result
 	if card.Name == toolBash {

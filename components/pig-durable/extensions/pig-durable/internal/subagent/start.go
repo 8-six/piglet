@@ -100,8 +100,7 @@ func (m *Manager) Promote() []string {
 	return moved
 }
 
-// newSession creates the child session with its file among the subagent transcripts. Without an agent directory the
-// file stays where the host puts sessions.
+// newSession creates the child session among the subagent transcripts.
 func newSession(ctx sdk.Context, options sdk.CreateAgentSessionOptions) (*sdk.AgentSession, error) {
 	agentDir, err := sdk.AgentDir()
 	if err == nil && agentDir != "" {
@@ -192,8 +191,7 @@ func (m *Manager) subagentMode(name string) (mode.Mode, error) {
 	return md, nil
 }
 
-// extensionPath names pig-agents for a child session: its source path when the host knows it, else its fused member
-// name, which is how a Piglet Binary carries the extension.
+// extensionPath names pig-agents for a child session: the source path, or the member name in a Binary.
 func extensionPath(ctx sdk.Context) string {
 	if info, ok := ctx.ExtensionSourceInfo(); ok {
 		p := info.Path
@@ -205,9 +203,7 @@ func extensionPath(ctx sdk.Context) string {
 	return "builtin:pig-durable"
 }
 
-// sessionOptions are the child session's options: the mode's model, thinking, tools and prompt, and no subagent tools
-// past the depth limit. The child loads pig-durable itself so its handoff permission gate runs in the child session;
-// a fused Piglet Binary loads no member by default.
+// sessionOptions are the mode's options for a child session. It loads pig-durable for the permission gate.
 func (m *Manager) sessionOptions(
 	ctx sdk.Context, md mode.Mode, run *Run, cwd string, model any, thinking string,
 ) sdk.CreateAgentSessionOptions {
@@ -266,8 +262,7 @@ func (m *Manager) bind(session *sdk.AgentSession, run *Run) error {
 	return nil
 }
 
-// resume requeues the finished run req.Resume to continue its session with req.Prompt. A run restored from the journal
-// has no open session yet; it is opened from its transcript first.
+// resume continues a finished run, opening its transcript first when restored.
 func (m *Manager) resume(ctx sdk.Context, req Request) (*Run, error) {
 	run, ok := m.Registry.Get(req.Resume)
 	if !ok {

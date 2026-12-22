@@ -1,7 +1,6 @@
 package chat
 
-// An edit's diff, as Claude Code draws one: the line numbers in a gutter, the removed lines in red and the added ones
-// in green, as Pi colours them.
+// Edit diffs with line numbers, red removed and green added.
 
 import (
 	"slices"
@@ -57,8 +56,7 @@ func (r diffRow) paint(p style.Palette) string {
 	}
 }
 
-// mixDiff is the rows of a finished edit's diff, cut to the card's row limit until it is expanded; nil for a card with
-// no diff, which draws its body instead.
+// mixDiff is the diff rows of a finished edit, nil without one.
 func (c *Chat) mixDiff(id string, card fe.ToolCard, width int, _ painter) []diffRow {
 	if card.Diff == nil || card.Status != fe.ToolDone {
 		return nil
@@ -91,8 +89,7 @@ func (c *Chat) mixDiff(id string, card fe.ToolCard, width int, _ painter) []diff
 	return append(slices.Clone(rows[:keep]), diffRow{kind: diffHint, text: hiddenHint(len(rows) - keep)})
 }
 
-// parsePatch reads a unified diff into rows: each hunk's lines numbered in the new file, a removed line in the old
-// one, and a gap row between hunks. File headers are skipped.
+// parsePatch reads a unified diff into numbered rows.
 //
 //nolint:cyclop // a unified diff reader, one branch per line kind
 func parsePatch(text string) []diffRow {

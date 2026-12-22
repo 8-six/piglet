@@ -28,8 +28,7 @@ func (b *Bridge) queueStartupNotices() {
 	}
 }
 
-// LongContextSettings reads the plan facts that decide whether a [1m] id is served, for the provider registration and
-// the bridge alike.
+// LongContextSettings reads whether the plan serves [1m] models.
 func LongContextSettings(p *config.ProviderConfig) modelpolicy.LongContextSettings {
 	s := modelpolicy.LongContextSettings{Plan: "pro"}
 	if p == nil {
@@ -75,8 +74,7 @@ func DetectPlanIn(ctx context.Context, p *config.ProviderConfig, configDir strin
 	return "", err
 }
 
-// showStartupNoticeOnce shows the pending notices as one message, because consecutive info notifies overwrite each
-// other in the TUI.
+// showStartupNoticeOnce joins the notices: each info notify overwrites the previous one.
 func (b *Bridge) showStartupNoticeOnce(host Host) {
 	if host.Mode() != "tui" {
 		return

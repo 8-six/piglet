@@ -8,8 +8,7 @@ import (
 	"github.com/8-six/piglin/extensions/piglin-core/internal/git"
 )
 
-// watchGit follows the working tree of dir until remove: it runs git every gitInterval and when refreshGit asks, never
-// more than once per git.Debounce, and republishes the live file only when the status changed.
+// watchGit runs git periodically and on request, rewriting the live file when the status changes.
 func (s *state) watchGit(dir string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	kick := make(chan struct{}, 1)

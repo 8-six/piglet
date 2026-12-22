@@ -1,5 +1,4 @@
-// Package goal is pig-durable's /goal: a persistent objective that the agent continues toward
-// across turns until it completes it, pauses it, or exhausts its budget.
+// Package goal is /goal: an objective the agent works on until done, paused or out of budget.
 package goal
 
 import (
@@ -54,8 +53,7 @@ func (h ctxHost) widget(state State) {
 		return
 	}
 
-	// Lines, not SetWidgetRenderer: renderer rows are painted at the terminal's width, which piglin's dock never
-	// has.
+	// Lines, not a widget renderer, which paints at the terminal width, wider than the dock.
 	lines := []string{" " + pill(cards.Painter(h.ctx), state)}
 	_ = h.ctx.SetWidget(WidgetKey, lines, sdk.WidgetOptions{"placement": "aboveEditor"}) // the widget is cosmetic
 }
@@ -195,8 +193,7 @@ type settingsFile struct {
 	MaxTokens *int `json:"maxTokens"`
 }
 
-// loadSettings reads goal.json from the agent directory and clamps each value to its range. A missing file keeps the
-// defaults; an unreadable or broken file reports the error with the defaults.
+// loadSettings reads goal.json and clamps each value. On error it returns the defaults too.
 func loadSettings(agentDir string) (settings, error) {
 	cfg := defaultSettings()
 	if agentDir == "" {
@@ -258,8 +255,7 @@ const (
 	tokensMax = 10000000
 )
 
-// announcer announces the page when a session starts and whenever it is asked for (piglin-core may subscribe
-// after this one started). Without piglin nobody listens.
+// announcer announces the page at session start and on request.
 func announcer() func(sdk.Context) {
 	var pages settingspage.Announcer
 

@@ -36,8 +36,7 @@ func Fetch(ctx context.Context, client *http.Client, token string) (*providers.Q
 // Provider is the provider ID CommandCode is registered under in PiG, which has no built-in provider of that name.
 const Provider = "commandcode"
 
-// Parse reads the credit balance, the five hour and weekly windows, and, when the usage summary is given, the monthly
-// window.
+// Parse reads the balance and the five hour, weekly and monthly windows.
 func Parse(credits, summary []byte, now time.Time) (*providers.Quota, error) {
 	var top map[string]json.RawMessage
 

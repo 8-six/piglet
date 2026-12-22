@@ -51,8 +51,7 @@ func validEffort(effort string) bool {
 	}
 }
 
-// effortForReasoning prefers the model's own thinkingLevelMap (per-model overrides, e.g. routing xhigh to xhigh where
-// the generic table maps it to max); the table covers models without one and the levels a map leaves unnamed.
+// effortForReasoning prefers the model's thinkingLevelMap over the generic table.
 func thinkingDisabledForReasoning(model map[string]any, reasoning any) bool {
 	if str(reasoning) != "" {
 		return false

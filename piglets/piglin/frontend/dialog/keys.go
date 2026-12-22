@@ -29,7 +29,7 @@ const (
 // Hint is one key and what it does.
 type Hint struct{ Key, Desc string }
 
-// The hints most overlays share, so a key reads the same everywhere.
+// Hints shared by the overlays.
 //
 //nolint:gochecknoglobals // fixed hints
 var (
@@ -41,8 +41,7 @@ var (
 	HintPin    = Hint{"p", "pin"}
 )
 
-// HelpLine is the one footer builder of every overlay: it hands the hint bindings to bubbles' help.Model, keeping
-// esc close/back visible first when the row is narrow, with one cell of padding on the left.
+// HelpLine is the footer of every overlay. esc stays visible when narrow.
 func HelpLine(palette style.Palette, list []Hint, width int) string {
 	return helpLineWithKey(palette, list, width, "", "")
 }
@@ -73,8 +72,7 @@ type Input struct {
 	Cursor, Anchor int
 }
 
-// view paints the text in width cells: the selection filled, a block cursor at the cursor, and the part of the text
-// that keeps the cursor in view when it is longer than the row.
+// view draws the input, scrolled to keep the cursor visible.
 func (in Input) view(palette style.Palette, width int) string {
 	runes := []rune(in.Text)
 	cursor := min(max(in.Cursor, 0), len(runes))
@@ -152,7 +150,7 @@ func Bind(k keys.Key) Command {
 	return bindings[k.Name]
 }
 
-// readingCommands are the reading keys every viewer has, as the commands they stand for.
+// Reading keys of every viewer.
 //
 //nolint:gochecknoglobals // key table
 var readingCommands = map[string]Command{"j": CmdDown, "k": CmdUp, "g": CmdTop, "G": CmdBottom}
@@ -163,8 +161,7 @@ func ReadingCommand(text string) Command { return readingCommands[text] }
 // PageRows is how many rows a page move steps.
 const PageRows = 10
 
-// Step is the index a move command leads to from at in a list of total rows, or -1 for an empty list. Up and down wrap
-// at the ends like Crush's lists, page moves stop there, and home and end jump.
+// Step moves a selection. Up and down wrap; page moves stop; home and end jump.
 func Step(total, at int, cmd Command) int {
 	if total <= 0 {
 		return -1
@@ -194,8 +191,7 @@ func Step(total, at int, cmd Command) int {
 	}
 }
 
-// StepOver is [Step] for a list with section headers: the move goes on in its direction past rows that header reports,
-// so the selection only lands on rows that take it. It is -1 when every row is a header.
+// StepOver is [Step] skipping section headers, -1 when all are headers.
 func StepOver(total, at int, cmd Command, header func(int) bool) int {
 	at = Step(total, at, cmd)
 	if at < 0 {

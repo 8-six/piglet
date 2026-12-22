@@ -162,8 +162,8 @@ const (
 // DefaultMode is the mode name that leaves the primary modes and returns to the session's own configuration.
 const DefaultMode = "default"
 
-// Report is what the extension publishes on [AgentsChannel] and piglin-core writes as the live file's "agents"
-// object (frontend/internal/agents reads it). Times are Unix milliseconds.
+// Report is what the extension publishes and piglin-core writes as "agents" in the live file. Times are Unix
+// milliseconds.
 type Report struct {
 	// Mode is the active primary mode, [DefaultMode] when the session runs on its own configuration.
 	Mode string `json:"mode"`

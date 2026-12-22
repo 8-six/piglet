@@ -116,7 +116,7 @@ func (s *session) settingsHints(st *settingsUI, tab setTab, at int) []dialog.Hin
 	return hints
 }
 
-// settingRowHints are the actions a row takes, in the one settings hint order: change, toggle, then edit.
+// Row actions in hint order: change, toggle, edit.
 //
 //nolint:revive // filtering suppresses the row actions while the filter owns the keys
 func settingRowHints(r setRow, filtering bool) []dialog.Hint {
@@ -154,8 +154,7 @@ func (s *session) openSettings() {
 	s.mouse.clearSelection()
 }
 
-// localSettingsNode is the node the dialog is drawn from while it is open: no PiG rows, and a query that follows the
-// filter field, which only this view edits.
+// localSettingsNode is the node of the open dialog, without PiG rows.
 func (s *session) localSettingsNode() fe.Settings {
 	return fe.Settings{Searchable: true, Query: s.picker.filter.String()}
 }

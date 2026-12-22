@@ -1,7 +1,7 @@
 // Package cast reads values out of decoded JSON.
 package cast
 
-// As is v as a T, or T's zero value when v holds something else.
+// As returns v as T, or T's zero value.
 //
 //nolint:ireturn // a generic cast returns its type parameter
 func As[T any](v any) T {

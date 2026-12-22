@@ -1,13 +1,18 @@
 # piglin-core
 
-Crush tool cards, the live file the piglin frontend reads, the /context, /tools, /cost and /prompts reports, and the
-settings relay. The /cost report adds the model usage that extensions record with `appendUsage`, such as subagent runs,
-as one row per kind.
+The core extension of the [piglin Piglet](../../piglets/piglin/README.md). It only makes sense inside piglin.
 
-It is one Package of the [piglin Piglet](../../README.md) and installs on its own too:
+## Install
 
 ```sh
 pig install ./components/piglin-core
 ```
 
-The Package builds against [`pig-kit`](../pig-kit/README.md), which sits beside it in a checkout.
+Needs [`pig-kit`](../pig-kit/README.md) beside it, as in a checkout.
+
+## What it adds
+
+- Crush tool cards.
+- The live file the piglin frontend reads.
+- `/context`, `/tools`, `/cost` and `/prompts`. `/cost` includes what subagents spent.
+- The settings pages relay.

@@ -74,8 +74,7 @@ func sameFloat(a, b *float64) bool {
 	return *a == *b
 }
 
-// RateLimitChannel is the PiG event-bus channel each rate_limit_event is published on, so footers and quota extensions
-// can read the plan's usage.
+// RateLimitChannel is the event where rate limits are published.
 const RateLimitChannel = "claude-bridge:rate-limit"
 
 // Publisher is the optional Host surface for the event bus.

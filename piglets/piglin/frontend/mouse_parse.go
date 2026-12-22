@@ -112,8 +112,7 @@ func mouseIsMouse(data string) bool {
 	return strings.HasPrefix(data, mousePrefix)
 }
 
-// mouseParse reads every SGR mouseReport in data (a terminal may batch several) and reports whether data was mouse
-// input at all; a damaged mouseReport is skipped.
+// mouseParse reads all SGR reports in data; ok is false for other input.
 func mouseParse(data string) ([]mouseEvent, bool) {
 	if !mouseIsMouse(data) {
 		return nil, false

@@ -100,8 +100,7 @@ func projectCapture(capture *Capture, readTool, debugLogPath string, visiting ma
 	if capture.Append != "" {
 		parts = append(parts, promptPart{"the appended instructions", capture.Append})
 	}
-	// Pi's builder renders custom sections last, after cwd — the one built-in section with nothing portable to forward
-	// — so they follow the append here.
+	// Custom sections come after cwd, so they follow the append.
 	for _, s := range capture.Sections {
 		if s.Text == "" {
 			continue

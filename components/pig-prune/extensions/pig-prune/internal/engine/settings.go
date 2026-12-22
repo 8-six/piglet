@@ -4,8 +4,7 @@ import (
 	"slices"
 )
 
-// Settings files: the global <agent dir>/pig-prune/prune.json, which the /settings page edits, and the project file
-// <workspace>/.pi/pig-prune.json, whose keys win.
+// Settings files: <agent dir>/pig-prune/prune.json and <workspace>/.pi/pig-prune.json, which wins.
 const (
 	globalFile  = "prune.json"
 	projectFile = "pig-prune.json"

@@ -1,5 +1,4 @@
-// Package report is the /tools, /cost and /prompts report screens and the data piglin-core publishes for them
-// in the live file.
+// Package report draws /tools, /cost and /prompts.
 package report
 
 import (
@@ -50,8 +49,7 @@ var (
 	}
 )
 
-// Key handles one key press and reports whether it closes the screen; taken is false for what must reach PiG: terminal
-// replies and ctrl+c. Escape, enter and q close, as the extension's report screen does.
+// Key handles a key press. Escape, enter and q close.
 func (v *View) Key(input string) (closes, taken bool) {
 	k, ok := keys.Parse(input)
 	if !ok || k.Char("c") {
@@ -299,8 +297,7 @@ func promptLines(palette style.Palette, text string, width int) []string {
 	return rows
 }
 
-// Tool is one tool of the session as the Tools screen lists it: its name, source, whether it is active, its
-// declaration's token estimate and the calls the branch made to it.
+// Tool is a row of /tools.
 type Tool struct {
 	Name   string `json:"name"`
 	Source string `json:"source,omitempty"`
@@ -309,8 +306,7 @@ type Tool struct {
 	Calls  int    `json:"calls,omitempty"`
 }
 
-// toolsLines is the Tools page: a legend of the active and inactive marks, then every tool by source with its
-// declaration size and call count.
+// toolsLines is the Tools page.
 func toolsLines(palette style.Palette, tools []Tool, width int) []string {
 	bySource := map[string][]Tool{}
 

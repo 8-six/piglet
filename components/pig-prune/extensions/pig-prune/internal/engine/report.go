@@ -24,8 +24,7 @@ func Short(tokens int) string {
 	return strconv.Itoa(tokens)
 }
 
-// StatusText is the footer status: what the last request pruned and what waits, "prune off" when paused, or "" for
-// nothing to show.
+// StatusText is the footer status, "" for nothing.
 func (s *State) StatusText() string {
 	s.mu.Lock()
 	pending, pendingToks, paused := s.pending, s.pendingToks, s.paused
@@ -51,8 +50,7 @@ func (s *State) StatusText() string {
 	return text
 }
 
-// The glyphs this package draws, matching the frontend's style/glyphs.go: an extension cannot import the frontend, so
-// it keeps its own copy of the tokens it uses.
+// Copies of the frontend glyphs: an extension cannot import the frontend.
 const (
 	glyphSeparator = "·" // between parts of one line
 )
@@ -163,8 +161,7 @@ func (s *State) Figures(model Model, window int, used *int, host CompactionSetti
 	return f
 }
 
-// cacheState says whether the cache is warm, cold, invalidated anyway, or unknown before any response, and when the
-// last response came (Unix milliseconds).
+// cacheState is warm, cold, invalidated or unknown, and the time of the last response.
 func cacheState(prof profile, at time.Time, invalidated bool, now time.Time) (state string, lastResponseAt int64) {
 	switch {
 	case invalidated:
@@ -217,8 +214,7 @@ func (s *State) Pruned() []Pruned {
 	return slices.Clone(s.pruned)
 }
 
-// Unprune restores the full result of call id from the next request on and keeps it from being pruned again. It
-// invalidates the cache because restoring changes the prefix.
+// Unprune restores a result for good. This rebuilds the cache.
 func (s *State) Unprune(id string) (Entry, error) {
 	e, ok := s.ledger.unprune(id)
 	if !ok {

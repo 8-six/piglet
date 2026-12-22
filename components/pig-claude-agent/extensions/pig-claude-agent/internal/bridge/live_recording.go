@@ -48,8 +48,7 @@ type LiveRecording struct {
 	hasPrevious  bool
 }
 
-// NewLiveRecording starts from recorded (nil for an empty one) over messages, the pi history it covers, whose pending
-// tool calls carry into the live part.
+// NewLiveRecording extends recorded over messages. A nil recorded starts empty.
 func NewLiveRecording(recorded *Recording, messages []map[string]any) (*LiveRecording, error) {
 	l := &LiveRecording{
 		slots: map[int]*liveSlot{}, steers: map[string]*steerReceipt{}, resultUUIDs: map[string]string{},
@@ -106,8 +105,7 @@ func (l *LiveRecording) Gap() {
 	l.nextIndex++
 }
 
-// AssistantObserved marks every pending steer unsafe to cut at: a later-turn steer follows output pi merges into its
-// next assistant, and cutting at that steer would keep the unrepresented earlier output twice.
+// AssistantObserved marks pending steers unsafe to cut at: cutting there would duplicate earlier output.
 func (l *LiveRecording) AssistantObserved() {
 	l.mu.Lock()
 	defer l.mu.Unlock()
@@ -119,8 +117,7 @@ func (l *LiveRecording) AssistantObserved() {
 	}
 }
 
-// Divergence is where pi's live history first leaves this recording: Index when Diverged, Duplicate when CC holds a
-// record no pi slot represents, neither while the history still continues it. Live equality includes pending slots.
+// Divergence is where PiG's history first leaves the recording.
 type Divergence struct {
 	Diverged  bool
 	Index     int

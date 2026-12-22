@@ -10,8 +10,7 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// skillSource returns the skill's name and Markdown source when lines carry a skill-invocation view; PiG reports one
-// only for components an extension drew.
+// skillSource returns a skill's name and source from its view lines.
 func skillSource(lines fe.Lines) (name, content string, ok bool) {
 	if lines.View == nil || lines.View.Root.Kind != fe.ViewKindSkillInvocation || lines.View.Root.Text == "" {
 		return "", "", false

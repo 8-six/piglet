@@ -1,5 +1,4 @@
-// Package primary switches the main session between primary modes: model, thinking level, active tools, system prompt
-// and permission rules follow the selected mode.
+// Package primary switches the main session between modes: model, thinking, tools, prompt and permissions.
 package primary
 
 import (
@@ -149,8 +148,7 @@ func (c *Controller) SystemPrompt(base string) string {
 	return base + "\n\n" + m.Prompt
 }
 
-// SelectTools returns the tools a mode gets: those of all matching its allow globs (or the session's base tools when it
-// has none), minus those matching its deny globs.
+// SelectTools returns the tools matching the allow globs (or the base tools), minus the deny globs.
 func SelectTools(all, base, allow, deny []string) []string {
 	opts := glob.Options{Dot: true, NoCase: true}
 
@@ -180,8 +178,7 @@ func SelectTools(all, base, allow, deny []string) []string {
 // Plan is the read-only planning mode. The cycle puts it right after Default, so one key press toggles into it.
 const Plan = "plan"
 
-// Cycle returns the name after current in the order Default, Plan when it exists, then each other primary mode,
-// wrapping around.
+// Cycle returns the mode after current: Default, Plan, then the others.
 func Cycle(primaries []mode.Mode, current string) string {
 	order := make([]string, 1, 1+len(primaries))
 	order[0] = Default

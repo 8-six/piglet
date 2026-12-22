@@ -13,8 +13,7 @@ import (
 	"time"
 )
 
-// The glyphs this package draws, matching the frontend's style/glyphs.go: an extension cannot import the frontend, so
-// it keeps its own copy of the tokens it uses.
+// Copies of the frontend glyphs: an extension cannot import the frontend.
 const (
 	glyphEllipsis = "…" // output left out
 )

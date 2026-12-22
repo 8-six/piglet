@@ -21,8 +21,7 @@ var (
 	startedJob   = regexp.MustCompile(`^Started background job (\S+?)\.? Log: (\S+)`)
 )
 
-// mixTool draws a tool card behind its rail: the header, then the processed body lined up under the header's text.
-// An edit's diff keeps its own coloured rows.
+// mixTool draws a tool card behind its rail.
 func (c *Chat) mixTool(id string, card fe.ToolCard, width int) []string {
 	fg := c.fgFor(id)
 	f := cardFrame{p: c.palette, state: c.mixState(card), width: width}
@@ -53,8 +52,7 @@ var pathTools = map[string]bool{ //nolint:gochecknoglobals // a set
 	toolRead: true, toolEdit: true, toolWrite: true, "ls": true,
 }
 
-// mixHeader is "edit  frontend/chat/chat.go +4 -1  running": the tool's name in lower case, what it acted on, the size
-// of its change, the muted detail and, in words, how it went when it did not simply work.
+// mixHeader is "edit  path +4 -1  running".
 func (c *Chat) mixHeader(card fe.ToolCard, width int, fg painter, state cardState) string {
 	p := c.palette
 	target, detail := mixTarget(card)
@@ -93,7 +91,7 @@ func (c *Chat) mixHeader(card fe.ToolCard, width int, fg painter, state cardStat
 	return head + target + tail
 }
 
-// mixTarget is what the header names after the tool, painted, and the muted detail at its end.
+// mixTarget is the header's target and detail.
 //
 //nolint:cyclop,gocognit // one branch per case it draws
 func mixTarget(card fe.ToolCard) (target, detail string) {
@@ -158,8 +156,7 @@ func mixTarget(card fe.ToolCard) (target, detail string) {
 	return sum.target, sum.detail
 }
 
-// mixBody is the card's body for the tool: a to-do list, the answer to a question, a subagent or background job that
-// started, or the output, cut to the row limit until the card is opened.
+// mixBody is the card body, cut to the row limit until opened.
 //
 //nolint:funlen,cyclop,gocognit // one branch per case it draws
 func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []string {

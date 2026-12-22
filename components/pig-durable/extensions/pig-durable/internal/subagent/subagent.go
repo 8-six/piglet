@@ -1,6 +1,4 @@
-// Package subagent runs modes as child sessions of the host (sdk.CreateAgentSession): queued under a concurrency cap,
-// optionally in their own worktree, in the background or in the foreground, steerable, stoppable and resumable while
-// their session is kept.
+// Package subagent runs modes as child sessions: queued, optionally in a worktree, steerable and resumable.
 package subagent
 
 import (
@@ -11,8 +9,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-durable/internal/settings"
 )
 
-// The glyphs this package draws, matching the frontend's style/glyphs.go: an extension cannot import the frontend, so
-// it keeps its own copy of the tokens it uses.
+// Copies of the frontend glyphs: an extension cannot import the frontend.
 const (
 	glyphSeparator = "·" // between parts of one line
 	glyphCurrent   = "→" // the tool running now

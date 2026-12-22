@@ -9,14 +9,12 @@ import (
 	"github.com/8-six/piglin/extensions/pig-durable/internal/mention"
 )
 
-// The glyphs this package draws, matching the frontend's style/glyphs.go: an extension cannot import the frontend, so
-// it keeps its own copy of the tokens it uses.
+// Copies of the frontend glyphs: an extension cannot import the frontend.
 const (
 	glyphEllipsis = "…" // text cut short
 )
 
-// registerMentionCompletion offers `@<run id>` and `@<subagent mode>` in the editor, before whatever the chain offered
-// for `@` (file paths).
+// registerMentionCompletion offers @<run id> and @<mode> before file paths.
 func (a *agents) registerMentionCompletion(ctx sdk.Context) error {
 	return ctx.AddAutocompleteProvider(
 		func(_ sdk.Context, current *sdk.AutocompleteProvider) (*sdk.AutocompleteProvider, error) {

@@ -54,8 +54,7 @@ type Entry struct {
 // PinnedTag is the tag of a pinned model.
 const PinnedTag = "pinned"
 
-// Entries lists the models that fuzzily match query in their name, id or provider: pinned ones first, then by provider,
-// then the best match (see [dialog.Fuzzy]) and the name.
+// Entries are the models matching query, pinned first.
 func (l List) Entries(query string) []Entry {
 	type scored struct {
 		entry Entry
@@ -117,8 +116,7 @@ func rank(e Entry) int {
 	return 1
 }
 
-// Neighbour is the model step places after the current one in the order of Entries (-1 for the one before), wrapping
-// round; ok is false when the list has no other model.
+// Neighbour is the model step places after the current one, wrapping.
 func (l List) Neighbour(step int) (entry Entry, ok bool) {
 	entries := l.Entries("")
 	if len(entries) < 2 { //nolint:mnd // one model has no neighbour

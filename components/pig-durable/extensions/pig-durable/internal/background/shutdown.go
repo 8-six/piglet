@@ -40,8 +40,7 @@ func cleanupLogs() {
 
 const stopGrace = time.Second
 
-// shutdownJobs stops every running job and waits a short time for them to end, so a closed session leaves no process
-// behind.
+// shutdownJobs stops all jobs, so no process is left behind.
 func shutdownJobs(r *jobs.Registry) {
 	const shutdownWait = 2 * time.Second
 

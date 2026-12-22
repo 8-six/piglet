@@ -13,8 +13,8 @@ func noResult() (any, error) {
 	return nil, nil //nolint:nilnil // PiG's handler signature
 }
 
-// Register adds the agent modes, the agent tools and the permission gate to e. PiG gives every session its own
-// instance, child sessions included. gate is closed before a shutdown ends the runs, so they stay recorded as running.
+// Register adds modes, agent tools and the permission gate. Close gate before shutdown, so runs stay recorded as
+// running.
 func Register(e *sdk.Extension, gate *journal.Gate) *Module {
 	a := newAgents()
 	a.gate = gate

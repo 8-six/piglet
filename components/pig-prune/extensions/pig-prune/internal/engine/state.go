@@ -92,8 +92,7 @@ func (s *State) RecallEnabled() bool { return s.cfg.get().Recall.Enabled }
 // ProtectedToolNames returns the built-in and settings-added protected tool names.
 func (s *State) ProtectedToolNames() []string { return s.cfg.get().ProtectedToolNames() }
 
-// SelectModel re-keys the active model to the model a model_select handler sees and re-resolves its cached profile
-// from that provider/modelId's observed TTL, so the previous model's TTL is not carried to the new one.
+// SelectModel switches the model and its observed TTL.
 func (s *State) SelectModel(model Model) {
 	if model.Provider == "" && model.ID == "" {
 		return
@@ -109,8 +108,7 @@ func modelKey(provider, id string) string {
 	return strings.ToLower(provider + "\x00" + id)
 }
 
-// Restore resets the state and rebuilds the ledger, queue and nudges from the session's entries (SDK entries as raw
-// JSON), so a resumed session sends the same placeholders and its cached prefix still matches.
+// Restore rebuilds state from the session, so a resume sends the same prefix.
 func (s *State) Restore(raws []json.RawMessage) {
 	s.ledger.reset()
 
@@ -140,16 +138,14 @@ func (s *State) Restore(raws []json.RawMessage) {
 	s.mu.Unlock()
 }
 
-// Invalidate records that the cached prefix is lost anyway (a compaction, a model change, a restore or a hand prune),
-// so pending prunes ride along on the next request.
+// Invalidate records that the cached prefix is lost anyway.
 func (s *State) Invalidate() {
 	s.mu.Lock()
 	s.invalidated = true
 	s.mu.Unlock()
 }
 
-// MessageEnd learns the cache TTL in use for the response's provider and model from its usage, and records the
-// response time for cache ageing.
+// MessageEnd learns the cache TTL and response time.
 func (s *State) MessageEnd(data map[string]any) {
 	msg := object(data["message"])
 	if value.As[string](msg["role"]) != roleAssistant {
@@ -196,8 +192,7 @@ type restoredLog struct {
 	nudges  []Nudge
 }
 
-// collectRestore reads the saved prune, stats, queue and nudge entries from the session log and scans the same
-// entries for real usage, TTL refreshes and the last response time; the latest queue wins.
+// collectRestore reads saved entries and usage from the session log. The latest queue wins.
 //
 //nolint:gocognit,cyclop // one pass over the saved entries and their usage
 func collectRestore(raws []json.RawMessage) (restoredLog, usageSnapshot) {

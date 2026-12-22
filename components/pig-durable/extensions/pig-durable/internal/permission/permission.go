@@ -1,5 +1,4 @@
-// Package permission decides whether a tool call may run: allow, ask or deny, from ordered rules keyed by tool name
-// and, for shell and file tools, by one glob matcher over the command or path. The last matching rule wins.
+// Package permission decides allow, ask or deny from ordered rules. The last match wins.
 package permission
 
 import (

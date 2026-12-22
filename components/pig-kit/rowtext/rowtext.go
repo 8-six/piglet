@@ -1,5 +1,4 @@
-// Package rowtext lays out the rows of a report screen as plain text: colouring with theme tokens, rules, right-aligned
-// pairs, wrapped lines and the short forms of counts and ages Crush uses.
+// Package rowtext lays out report rows as plain text with theme colors.
 package rowtext
 
 import (
@@ -76,8 +75,7 @@ func Plural(n int, word string) string {
 	return fmt.Sprintf("%d %ss", n, word)
 }
 
-// The glyphs piglin-core draws, one per kind of thing, matching the frontend's style/glyphs.go: an extension
-// cannot import the frontend, so it keeps its own copy of the tokens it uses.
+// Copies of the frontend glyphs: an extension cannot import the frontend.
 const (
 	GlyphDone      = "✓" // a finished to-do item or check
 	GlyphCurrent   = "→" // the current item: a chosen answer, the task a to-do header names

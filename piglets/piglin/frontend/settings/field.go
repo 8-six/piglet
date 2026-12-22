@@ -50,8 +50,7 @@ func (f Field) Current(doc Doc) any {
 	return f.normal(f.Default)
 }
 
-// Overridden reports whether project, a workspace file read after the page's own, sets the field to a valid value,
-// which then wins over the page's file.
+// Overridden reports a valid value in the workspace file, which wins.
 func (f Field) Overridden(project Doc) bool {
 	v, ok := project.Get(f.Key)
 
@@ -73,8 +72,7 @@ func (f Field) Input(doc Doc) string {
 	return fmt.Sprint(f.Current(doc))
 }
 
-// Next is the value one step from the current one: a bool flips, an int moves by Step and stays in its bounds, and
-// anything else stays as it is.
+// Next steps a value: bools flip, ints move by Step in bounds.
 func (f Field) Next(doc Doc, dir int) any {
 	cur := f.Current(doc)
 

@@ -8,8 +8,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
 )
 
-// pumpPrompt is the writer goroutine: it moves the prompt stream's messages to Claude Code's stdin and closes stdin
-// when the stream ends. A write error fails the stream so every in-flight Push settles.
+// pumpPrompt writes the prompt stream to stdin and closes it at the end.
 func (b *Bridge) pumpPrompt(ctx context.Context, client ccproto.Client, ps *PromptStream) {
 	for {
 		msg, ok := ps.Next(ctx)
@@ -30,8 +29,7 @@ func (b *Bridge) pumpPrompt(ctx context.Context, client ccproto.Client, ps *Prom
 	}
 }
 
-// runConsume runs a query to its end on the calling goroutine (start it with go): the writer goroutine, the frame loop,
-// the failure or abort outcome, then the teardown that releases every parked handler.
+// runConsume runs a query to its end, then releases every waiting handler.
 func (b *Bridge) runConsume(
 	ctx context.Context, host Host, q *QueryContext, client ccproto.Client, complete func(consumeResult),
 ) {
@@ -102,8 +100,7 @@ func (b *Bridge) finishAborted(q *QueryContext) {
 	q.endStreamLocked(map[string]any{keyType: kindError, keyReason: stopAborted, kindError: deepCopy(q.turnOutput)})
 }
 
-// failQuery ends a failed query with exactly one error event on the open stream, after committing its progress dirty:
-// the next turn compares content and keeps what still matches.
+// failQuery ends a query with one error event, keeping its progress as dirty.
 func (b *Bridge) failQuery(q *QueryContext, failure error) {
 	b.debugf("provider: query error, error=%v", failure)
 	q.mu.Lock()
@@ -138,8 +135,7 @@ func (b *Bridge) failQuery(q *QueryContext, failure error) {
 	}
 }
 
-// teardownQuery settles whatever the dead subprocess would leave awaiting: the prompt stream's acks, the parked
-// handlers, the routing entry; then it closes the client. A later query that claimed q keeps what it claimed.
+// teardownQuery releases everything waiting on the dead subprocess.
 func (b *Bridge) teardownQuery(ctx context.Context, q *QueryContext, client ccproto.Client, ps *PromptStream) {
 	if ps != nil {
 		ps.Fail(errQueryEnded)
@@ -170,8 +166,7 @@ func (b *Bridge) teardownQuery(ctx context.Context, q *QueryContext, client ccpr
 	}
 }
 
-// killClient stops the subprocess, outliving ctx so a cancelled call still kills it: interrupt asks the CLI to stop
-// gracefully and close kills it; both are needed, interrupt alone lets the current API call finish.
+// killClient interrupts and then closes, even after ctx is cancelled. Interrupt alone lets the API call finish.
 func (b *Bridge) killClient(ctx context.Context, client ccproto.Client) {
 	if client == nil {
 		return

@@ -43,8 +43,7 @@ func (q *QueryContext) assistantStepLocked(id string) *assistantStep {
 	return step
 }
 
-// finishedToolArgsLocked is the input Claude Code's completed tool_use carries (the input it runs and records, e.g. "5"
-// converted for an integer param), nil when the finished block has not arrived. The caller holds q.mu.
+// finishedToolArgsLocked is the input of the completed tool_use, nil before it arrives. The caller holds q.mu.
 func (q *QueryContext) finishedToolArgsLocked(id string) map[string]any {
 	step := q.assistantSteps[q.turnStreamMessageID]
 	if step == nil {
@@ -124,8 +123,7 @@ func (b *Bridge) emitStepLocked(q *QueryContext, step *assistantStep, out map[st
 	return true
 }
 
-// completeAssistantRecordingLocked names the record covering an emitted step once every API message it was made of has
-// echoed and their blocks add up to what pi was given. The caller holds q.mu.
+// completeAssistantRecordingLocked records an emitted step once all its API messages echoed. The caller holds q.mu.
 func (b *Bridge) completeAssistantRecordingLocked(q *QueryContext, step *assistantStep) {
 	e := step.emitted
 	if e == nil {

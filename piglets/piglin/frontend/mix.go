@@ -1,7 +1,6 @@
 package frontend
 
-// The work around the composer: the subagents, background jobs and to-dos the box counts on its border, and the
-// statuses and spinner the composer shows.
+// Subagents, jobs and to-dos around the composer.
 
 import (
 	"strings"
@@ -94,8 +93,7 @@ func runStatuses(live livefile.Live) map[string]string {
 	return out
 }
 
-// spinner is the glyph of running work: the running glyph of the status rule, "⋯", its colour
-// moving between the info colour and a quieter one with the tick; else the shipped block bar.
+// spinner is the glyph of running work.
 func (s *session) spinner() string {
 	spec := style.Status("running")
 	if !working.Animated(s.live.cfg.Animation()) {
@@ -112,8 +110,7 @@ func (s *session) spinner() string {
 	return s.palette.Mix(spec.Token, style.FgSubtle, at*100/steps, spec.Glyph)
 }
 
-// groupGap is the blank row kept before a list's section label, as the keys dialog does; none before
-// the first label, and none in the shipped look.
+// groupGap adds a blank row before each section label.
 func groupGap(rows []modelpicker.Entry) []modelpicker.Entry {
 	if len(rows) == 0 {
 		return nil

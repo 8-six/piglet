@@ -1,5 +1,4 @@
-// Package piglincore is the core extension of Piglin: tool card bodies, the live state file the frontend
-// reads, the todo tool, /sessions and the /context, /tools, /cost and /prompts screens.
+// Package piglincore is piglin's core extension: tool card bodies, the live file, /sessions and the report screens.
 package piglincore
 
 import (

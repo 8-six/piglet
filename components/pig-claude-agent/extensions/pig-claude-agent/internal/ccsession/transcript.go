@@ -8,21 +8,18 @@ import (
 	"os"
 )
 
-// Port of pi-claude-bridge src/session-transcript.ts: reading a Claude Code transcript the bridge is about to keep a
-// prefix of, resolving a cut on its primary parent chain, and writing a retained prefix ahead of a fresh suffix.
+// Reads a transcript, cuts it and writes the kept prefix before a new suffix.
 
 // Record is one transcript line with the fields the cut logic reads decoded.
 type Record struct {
 	Raw  RawRecord
 	Type string
 	UUID string
-	// ParentUUID is the record's parent; HasParent is false when the key is absent (a chain entry has it as a string or
-	// JSON null).
+	// HasParent is false when the parentUuid key is absent.
 	ParentUUID string
 	HasParent  bool
 	parentNull bool
-	// AttachmentType and SourceUUID are the attachment record's type and, for a queued_command, the uuid of the input
-	// it replays.
+	// AttachmentType and SourceUUID describe attachment records.
 	AttachmentType string
 	SourceUUID     string
 	// Content is message.content when it is an array, else nil.
@@ -40,7 +37,7 @@ func (r Record) chainEntry() bool {
 	return r.UUID != "" && r.HasParent && (r.parentNull || r.ParentUUID != "")
 }
 
-// auditTypes are Claude Code's per-request log records, which it never reads back.
+// auditTypes are log records Claude Code never reads back.
 //
 //nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var auditTypes = map[string]bool{"api-request": true, "api-request-shape": true, "api-request-blob": true}
@@ -125,8 +122,7 @@ func ReadTranscript(sessionID, projectPath, claudeDir string) ([]Record, error) 
 	return records, nil
 }
 
-// FindBoundary is the index of the record with uuid, or of the queued_command attachment replaying the input with that
-// uuid; -1 when absent.
+// FindBoundary is the index of the record or queued command with uuid, or -1.
 func FindBoundary(records []Record, uuid string) int {
 	for i, r := range records {
 		if r.UUID == uuid || (r.Type == typeAttachment && r.AttachmentType == "queued_command" && r.SourceUUID == uuid) {
@@ -152,8 +148,7 @@ func boundaryIndex(records []Record, uuid string) (int, error) {
 	return i, nil
 }
 
-// recordSessionID reads a record's sessionId as the TypeScript does: a null record is malformed (reading its property
-// throws), any other non-object has none.
+// recordSessionID reads sessionId. A null record is an error.
 func recordSessionID(line string) (any, error) {
 	var rec any
 

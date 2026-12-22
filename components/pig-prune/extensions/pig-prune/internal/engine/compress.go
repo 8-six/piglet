@@ -64,9 +64,7 @@ type CompressResult struct {
 	Reason   string
 }
 
-// Compress records the replacement of the named tool outputs by the model's summary. It validates IDs against the last
-// request, applies accepted output immediately at a free moment or when the warm-cache formula passes, and otherwise
-// queues it for the next free moment.
+// Compress replaces tool outputs with the model's summary, now if it pays off, else queued.
 func (s *State) Compress(model Model, params map[string]any) (CompressResult, error) {
 	return s.compressAt(model, params, s.now())
 }
@@ -248,12 +246,11 @@ func compressNumbers(snap *snapshot, eligible []callInfo, calls map[string]strin
 	return results - replacement, max(0, tail-results+replacement), replacement
 }
 
-// compressRequired is the minimum net saving for a warm-cache compression:
+// compressRequired is the minimum saving for a warm cache:
 //
 //	R - s >= max(minTokens, (5s + write*(T - R + s)) / (read*H))
 //
-// where R is the original result tokens, s the replacement tokens, T the tail tokens from the earliest change, and H
-// the horizon. A cold cache or an invalidation overrides the formula and only requires minTokens.
+// R is the result, s the summary, T the tokens after the change, H the horizon. A cold cache needs only minTokens.
 func compressRequired(p profile, horizon, minTokens, s, tailAfter int) float64 {
 	denom := p.Read * float64(horizon)
 	if denom <= 0 {
@@ -328,9 +325,7 @@ func (s *State) contextCapInputs() (int, CompactionSettings) {
 	return s.window, s.host
 }
 
-// FlushQueue applies the queued compressions at a settled free moment (cold cache, invalidated prefix or /prune now)
-// and clears the queue. It returns the saved entry and cleared queue snapshot, or nil when the queue is empty or the
-// cache is still warm.
+// FlushQueue applies queued compressions while the cache is cold. It returns nil when empty or warm.
 func (s *State) FlushQueue(model Model, now time.Time) (*Entry, *Queued) {
 	queue := s.queueCopy()
 	if queue.Count() == 0 {

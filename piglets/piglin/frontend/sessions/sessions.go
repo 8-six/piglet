@@ -1,5 +1,4 @@
-// Package sessions reads PiG's session files for the session list: titles, ages and paths, including the current
-// session before its file exists.
+// Package sessions reads PiG's session files for the session list.
 package sessions
 
 import (
@@ -21,8 +20,7 @@ const (
 	week = 7 * day
 )
 
-// Age is how long ago t was, in the short form the session list shows: "now" under a minute, then minutes, hours,
-// days and weeks.
+// Age is "now", minutes, hours, days or weeks ago.
 func Age(now, t time.Time) string {
 	d := now.Sub(t)
 
@@ -48,8 +46,7 @@ type Row struct {
 	ID string
 	// Title is the session's name, else the first line of its first user message, else "(empty session)".
 	Title string
-	// Modified is the timestamp of the last entry, else the header's, else the file's mtime; now for an empty current
-	// session.
+	// Modified is the last entry's time, else the header's, else the file's.
 	Modified time.Time
 	// Current reports that the row is the session the frontend shows.
 	Current bool

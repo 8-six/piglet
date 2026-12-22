@@ -23,9 +23,7 @@ var (
 	errNoTranscript = errors.New("the transcript is gone")
 )
 
-// Restore adds the run a journal record describes, without opening its session, and reports whether it was added: a run
-// the registry already holds stays as it is. A run that had not finished shows as stopped by the restart. Every
-// restored run reports by message, as no tool call waits for it any more.
+// Restore adds a recorded run without opening it, and reports whether it did. An unfinished run shows as stopped.
 func (m *Manager) Restore(record journal.Record) bool {
 	a := record.Agent
 	if a == nil {
@@ -73,8 +71,7 @@ func (m *Manager) Restore(record journal.Record) bool {
 	return true
 }
 
-// reopen gives a restored run a session again, on its transcript, under the recorded policy tightened by the mode's
-// current rules and the parent's.
+// reopen opens a restored run's transcript under its policy, tightened by the current rules.
 func (m *Manager) reopen(ctx sdk.Context, run *Run, parent permission.Policy) error {
 	_, err := os.Stat(run.sessionFile)
 	if err != nil {

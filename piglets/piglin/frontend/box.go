@@ -34,8 +34,7 @@ type boxGeo struct {
 // boxWidth is the width the composer's text gets inside a chat column width cells wide.
 func boxWidth(width int) int { return max(0, width-4) } //nolint:mnd // "│ " and " │"
 
-// boxExtra is how many rows the box adds to the editor area for a composer of rows lines: the gap above, the two
-// borders and, while it is open, the part of the work card taller than the composer.
+// boxExtra is the rows the box adds to the editor area.
 func (s *session) boxExtra(foot fe.Footer, chatW, rows int, docked bool) int { //nolint:revive // docked or floating
 	if docked {
 		return 0
@@ -192,8 +191,7 @@ func fitRightChips(chips []boxChip, room int) []boxChip {
 	return chips
 }
 
-// boxBorder is "╭─ left ──────── right ─╮", the same plain line on every border. An empty label takes no room, so the
-// right label ends three cells before the edge. Callers budget both labels before drawing the border.
+// boxBorder is "╭─ left ──────── right ─╮". Callers budget the labels.
 func boxBorder(p style.Palette, width int, open, end, left, right string) string {
 	edge := func(text string) string { return p.Fg(style.Separator, text) }
 	room := max(0, width-4) //nolint:mnd // the corner and a dash at each end

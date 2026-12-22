@@ -26,8 +26,7 @@ const (
 	kindHand       = "hand"
 )
 
-// Entry is one saved batch: the placeholder and the kind per tool call ID, or the calls the user restored, whose
-// results go back in full and are never pruned again.
+// Entry is a saved batch: pruned or restored tool calls.
 type Entry struct {
 	Calls    map[string]string `json:"calls,omitempty"`
 	Kinds    map[string]string `json:"kinds,omitempty"`
@@ -129,8 +128,7 @@ func (l *ledger) noteFreeApply() {
 	l.stats.NetSavings = l.stats.totalLocked() - l.stats.RebuildCost
 }
 
-// noteWarmApply records a batch applied while the cache was warm; noteRebuild adds its real response cost once the
-// session usage arrives.
+// noteWarmApply records a batch applied on a warm cache; noteRebuild adds its real cost later.
 func (l *ledger) noteWarmApply() {
 	l.mu.Lock()
 	defer l.mu.Unlock()

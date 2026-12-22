@@ -1,5 +1,4 @@
-// Package mention resolves `@name` in a user prompt to subagent runs and subagent modes, and writes the note that tells
-// the model how to work with each.
+// Package mention resolves @name in prompts to subagent runs and modes.
 package mention
 
 import (
@@ -21,8 +20,7 @@ type Candidate struct {
 	Description string
 }
 
-// Prefix returns the `@word` that ends at the cursor (a UTF-16 column, as PiG counts) and its start column; ok is false
-// when the cursor is not on a mention.
+// Prefix returns the @word ending at col, in UTF-16 units.
 func Prefix(line string, col int) (prefix string, start int, ok bool) {
 	units := utf16.Encode([]rune(line))
 	if col > len(units) {
@@ -197,8 +195,7 @@ type Skill struct {
 	Path string
 }
 
-// SkillCandidates are the `@<skill>` completions, skipping names already taken by other candidates (runs and subagent
-// modes win).
+// SkillCandidates returns @<skill> completions whose names are not taken.
 func SkillCandidates(skills []Skill, taken []Candidate) []Candidate {
 	used := map[string]bool{}
 

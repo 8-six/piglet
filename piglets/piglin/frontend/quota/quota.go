@@ -23,8 +23,7 @@ const (
 	Copy
 )
 
-// View is the Quota overlay: a bar per window, then the sections the provider returned (credits and spend, per-model
-// limits, history, cache and other figures), and a detail page for a window, a model or a history.
+// View is the Quota overlay: a bar per window, then the other sections.
 type View struct {
 	dialog.Pane // the page scrolls; Scroll, Page, Top and Bottom are its keys
 

@@ -24,8 +24,7 @@ func (c Config) BasePolicy() Policy {
 	return c.Policy
 }
 
-// Evaluate returns the base policy's decision, turning a final ask into allow under yolo mode. A disabled file allows
-// everything.
+// Evaluate returns the decision, with ask as allow in yolo mode. A disabled file allows everything.
 func (c Config) Evaluate(tool string, input map[string]any) Decision {
 	d := c.BasePolicy().Evaluate(tool, input)
 	if c.Enabled && c.Yolo && d.Action == Ask {

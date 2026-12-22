@@ -10,8 +10,7 @@ import (
 // usageKind is the kind of the parent session's usage entries for a subagent's model calls.
 const usageKind = "subagent"
 
-// usageRecord is the parent session's usage entry for a child's assistant message_end event, so the session's token and
-// cost totals include its subagents; false for any other event and for a reply that used nothing.
+// usageRecord charges a child's reply to the parent session; false for other events and empty usage.
 func usageRecord(event map[string]any, runID string) (sdk.UsageRecord, bool) {
 	message, ok := event["message"].(map[string]any)
 	if !ok || value.As[string](message["role"]) != "assistant" {
@@ -85,8 +84,7 @@ type eventResult struct {
 	usage *sdk.UsageRecord
 }
 
-// recordUsage appends record to the parent session. A parent that is gone or refuses it loses the figure, which only
-// the totals show.
+// recordUsage appends to the parent session. A refusal only loses the totals.
 func (m *Manager) recordUsage(record sdk.UsageRecord) {
 	ctx, ok := m.Latest()
 	if !ok {

@@ -22,8 +22,7 @@ func toolEntries(p prompt, calls map[string]int) []toolEntry {
 	return entries
 }
 
-// toolRows is the /tools screen: a legend of the active and inactive marks, then every tool by source with its
-// declaration size and call count.
+// toolRows is the /tools screen.
 func toolRows(p rowtext.Paint, r report, width int) []string {
 	bySource := map[string][]tool{}
 

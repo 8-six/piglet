@@ -13,8 +13,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-quota/providers"
 )
 
-// Endpoint is the URL the usage is read from with a GET; the credential is sent to api.kimi.com and nowhere
-// else.kimi.com.
+// Endpoint is read with GET. The credential goes to this host only.
 const Endpoint = "https://api.kimi.com/coding/v1/usages"
 
 // Fetch requests usage with GET and never follows a redirect.

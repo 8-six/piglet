@@ -27,8 +27,7 @@ func (h host) PublishUsage(s bridge.UsageSnapshot) error {
 	return nil
 }
 
-// quotaOf turns a usage snapshot into the quota of the claude-bridge provider: the limits of all models become windows
-// and each model's limits become one entry of Models, in the order Claude Code gave them.
+// quotaOf converts a usage snapshot to the provider's quota.
 func quotaOf(s bridge.UsageSnapshot) (Quota, bool) {
 	q := Quota{Provider: ProviderID, Plan: s.Plan, UpdatedAt: s.UpdatedAt}
 
@@ -73,15 +72,13 @@ func windowSeconds(group string) int64 {
 	}
 }
 
-// Channels on the event bus. pig-quota shows the quota; piglin-core also relays it, with the settings pages, into its
-// live file.
+// Event bus channels. pig-quota shows the quota; piglin-core relays it to its live file.
 const (
 	// QuotaChannel carries one provider's quota. The contract lives in docs/ref/quota.md.
 	QuotaChannel = "pig:quota"
 )
 
-// Quota is the payload of [QuotaChannel] as docs/ref/quota.md defines it, cut to the sections Claude Code gives: the
-// plan, the windows and the windows of one model.
+// Quota is the payload of [QuotaChannel].
 type Quota struct {
 	// Provider is the provider id as PiG names it.
 	Provider string `json:"provider"`

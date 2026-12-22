@@ -25,8 +25,7 @@ const (
 	tabOrder             = 70 // after piglin's own tabs and the Pruning and Agents pages
 )
 
-// settingsAnnouncer announces the page when a session starts and whenever it is asked for (piglin-core may
-// subscribe after this one started). Without piglin nobody listens.
+// settingsAnnouncer announces the page at session start and on request, since piglin-core may subscribe later.
 func settingsAnnouncer() sdk.EventFunc {
 	var pages settingspage.Announcer
 
@@ -44,8 +43,7 @@ func settingsAnnouncer() sdk.EventFunc {
 	}
 }
 
-// settingsPage is the page for the file at file; source is the file the account profiles are read from, which differs
-// only while the reference's older file is in use.
+// settingsPage is the page for file. source holds the account profiles and differs only for the legacy file.
 func settingsPage(file, source string) Tab {
 	tab := Tab{
 		ID: "pig-claude-agent", Title: pageTitle, Order: tabOrder, File: file,

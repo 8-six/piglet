@@ -72,8 +72,7 @@ func bashTool(m *Module) sdk.ToolDefinition {
 
 var errChildBackground = errors.New("a subagent cannot start background jobs; run the command in the foreground")
 
-// childBash runs a subagent's command with PiG's own bash tool: its jobs would end with the subagent, and nothing would
-// read their reports.
+// childBash uses PiG's bash in subagents: their jobs would end with them, unread.
 func childBash(ctx sdk.Context, params map[string]any) (any, error) {
 	if backgroundRequested(params) {
 		return nil, errChildBackground
@@ -168,8 +167,7 @@ func started(job *jobs.Job) string {
 	return fmt.Sprintf("Started background job %s. Log: %s", job.ID, job.LogPath)
 }
 
-// result is the tool result of a foreground job that has ended. Like Pi's bash, a command that exits with a non-zero
-// code fails the call, with its output and exit code as the error.
+// result is the tool result of a finished foreground job. A non-zero exit fails the call, as in Pi.
 func result(job *jobs.Job) (string, error) {
 	tail, err := jobs.Tail(job.LogPath, foregroundReadSize)
 	if err != nil {
@@ -184,8 +182,7 @@ func result(job *jobs.Job) (string, error) {
 	return text, nil
 }
 
-// commandError fails the call of a foreground command that exited with a non-zero code; its text is the output and the
-// exit code, as Pi's bash reports them.
+// commandError is a failed foreground command: output and exit code.
 type commandError struct{ text string }
 
 func (e *commandError) Error() string { return e.text }

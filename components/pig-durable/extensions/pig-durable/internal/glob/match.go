@@ -4,8 +4,7 @@ import (
 	"unicode"
 )
 
-// matcher evaluates nodes over sets of input positions: positions[i] is true when the input prefix of length i has been
-// matched so far.
+// matcher tracks matched input positions: positions[i] means the first i bytes matched.
 type matcher struct {
 	in   []rune
 	opts Options

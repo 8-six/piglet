@@ -7,9 +7,7 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk/tui"
 )
 
-// tabLine is one tab per question, a check once answered, then Submit, drawn as the shared tabs component: the
-// open tab is Accent and underlined, done tabs carry a check prefix, overflow shows the previous and next markers,
-// and complete labels stay around the open tab.
+// tabLine draws one tab per question and Submit, marking answered ones.
 func (m *model) tabLine(p paint, width int) (string, [][2]int) { //nolint:funlen,gocognit
 	names := m.tabNames()
 	spans := make([][2]int, len(names))
@@ -101,8 +99,7 @@ func (m *model) tabNames() []string {
 	return append(names, "Submit")
 }
 
-// tabWindow is the inclusive range of tab indexes shown around current within width, keeping complete labels where
-// they fit and leaving two cells for an overflow marker at either end.
+// tabWindow is the range of tabs shown around current.
 func tabWindow(names []string, width, current int) (start, end int) {
 	start, end = current, current+1
 

@@ -30,8 +30,7 @@ func Fetch(ctx context.Context, client *http.Client, token string) (*providers.Q
 // Provider is the ID PiG gives this provider; a quota is fetched only while the active model belongs to it.
 const Provider = "zai"
 
-// Parse reads the token windows into windows, the plan level into the plan, and the monthly count window (web searches
-// and tools) into a window with its real counts as an analytic. An entry of another type is left out.
+// Parse reads token windows, plan level and the monthly count window.
 func Parse(body []byte, now time.Time) (*providers.Quota, error) {
 	var top map[string]json.RawMessage
 

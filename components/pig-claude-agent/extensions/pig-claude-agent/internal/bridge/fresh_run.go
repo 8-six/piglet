@@ -92,8 +92,7 @@ func (b *Bridge) consumeQuery(
 		if !more {
 			break
 		}
-		// CLAUDE_BRIDGE_RECORD_STREAM=<path> appends every frame, one per line, so replay fixtures can be captured from
-		// real Claude Code output.
+		// CLAUDE_BRIDGE_RECORD_STREAM=<path> appends every frame to path, for replay fixtures.
 		if recordPath != "" {
 			b.recordFrame(recordPath, raw)
 		}
@@ -110,12 +109,10 @@ func (b *Bridge) consumeQuery(
 	return res
 }
 
-// prepare resolves what the process needs before anything is claimed or reset: the tools, the system prompt append, the
-// executable and the environment. A non-nil stream is the failure to return.
+// prepare resolves tools, prompt, executable and environment before claiming anything. A non-nil stream is the failure.
 func (r *freshRun) prepare(ctx context.Context) *sdk.ModelEventStream {
 	b := r.b
-	// Resolved first: an unaccountable system prompt fails this query before anything is claimed or reset, leaving no
-	// half-built query behind.
+	// First, so a bad system prompt fails before anything is claimed or reset.
 	r.tools = resolveMcpTools(r.piContext)
 
 	failed := r.resolvePromptAppend()
@@ -163,8 +160,7 @@ func (r *freshRun) resolvePromptAppend() *sdk.ModelEventStream {
 			readTool = "mcp"
 		}
 	}
-	// Built from what pi loaded for this run, so --no-context-files and --no-skills reach Claude Code by leaving
-	// nothing to forward.
+	// Built from what PiG loaded, so --no-context-files and --no-skills apply.
 	systemPrompt := str(r.piContext["systemPrompt"])
 
 	capture, err := b.captures.ResolveOrDerive(systemPrompt)
@@ -188,16 +184,14 @@ func (r *freshRun) resolvePromptAppend() *sdk.ModelEventStream {
 	return errorStream(r.model, err.Error())
 }
 
-// syncSession brings Claude Code's session in line with pi's history and builds the query's context, prompt and MCP
-// server. A non-nil stream is the failure to return.
+// syncSession syncs Claude Code's session with PiG's history. A non-nil stream is the failure.
 func (r *freshRun) syncSession() *sdk.ModelEventStream {
 	b := r.b
 
 	r.cwd = b.sessionCwdFor(r.piSessionID)
 	// cliModel is the id sent to Claude Code (may carry [1m]); model["id"] is the pi-registered id.
 	r.cliModel = modelpolicy.ClaudeCodeModelID(str(r.model["id"]), b.longContext)
-	// Read before the sync: with no query parked (an overflow retried after
-	// compaction), the session's mark is the only sign of the rewrite.
+	// Read before the sync: after an overflow retry, this mark is the only sign of the rewrite.
 	historyRewritten := r.rewrittenUnderQuery || b.hasRewriteMark(r.piSessionID)
 	sum := sha256.Sum256([]byte(r.systemPromptAppend))
 	r.promptDigest = hex.EncodeToString(sum[:])
@@ -210,8 +204,7 @@ func (r *freshRun) syncSession() *sdk.ModelEventStream {
 	if err != nil {
 		return errorStream(r.model, err.Error())
 	}
-	// This query starts from the history pi has now: consume this session's armed rewrite; a sibling session's stays
-	// armed for its own queries.
+	// This query consumes its session's rewrite mark. Other sessions keep theirs.
 	b.clearRewriteMark(r.piSessionID)
 
 	r.history = nonSystem(r.messages)
@@ -252,8 +245,7 @@ func (r *freshRun) cleanupCreated() {
 	}
 }
 
-// resolvePrompt reads the prompt of the turn, and for a turn that continues past a rewrite or a resume, which ends at
-// its tool result rather than at a prompt, says what happened.
+// resolvePrompt reads the turn's prompt, or explains why the turn continues.
 func (r *freshRun) resolvePrompt(historyRewritten bool) error { //nolint:revive // reference shape
 	var err error
 
@@ -281,8 +273,7 @@ func (r *freshRun) resolvePrompt(historyRewritten bool) error { //nolint:revive 
 	return nil
 }
 
-// recoverEmptyPrompt handles an empty prompt, which means the last context message isn't a user message: it records a
-// diagnostic and recovers with a continuation prompt so Claude Code is not sent an empty text block.
+// recoverEmptyPrompt uses a continuation prompt, so Claude Code never gets an empty text block.
 func (r *freshRun) recoverEmptyPrompt() {
 	b := r.b
 

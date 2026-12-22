@@ -103,8 +103,7 @@ func (b *Bridge) streamSimple(
 	ctx context.Context, host Host, model, piContext, options map[string]any,
 ) *sdk.ModelEventStream {
 	b.showStartupNoticeOnce(host)
-	// PiG hands providers a transcript (prompt and tools folded into system
-	// messages): fold it back out to the prompt and tools fields every sync and prompt-capture lookup below assumes.
+	// Unfold PiG's transcript into the systemPrompt and tools fields used below.
 	piContext = convert.ToBridgeContext(piContext)
 	messages := messagesOf(piContext)
 
@@ -149,13 +148,11 @@ func (b *Bridge) streamSimple(
 		return b.deliverToParked(ctx, call, parked)
 	}
 
-	// --- Orphaned tool result (e.g. the user aborted a tool call) --- The query is gone but pi still delivered the
-	// result: end the turn so pi waits for the next real user message.
+	// Orphaned tool result (e.g. an aborted call): end the turn so PiG waits for the user.
 	unparkedToolResult := call.lastRole() == kindToolResult && !parked.rewritten
 	if unparkedToolResult && ctx.Err() != nil {
 		b.debugf("provider: orphaned tool result after abort, emitting end_turn")
-		// No query owns this result, so there is no context to reset: a throwaway supplies the empty message this turn
-		// ends with.
+		// No query owns this result: end the turn with an empty message.
 		c := newQueryContext()
 		c.resetTurnState(model)
 		call.stream.Push(map[string]any{keyType: eventDone, keyReason: stopStop, keyMessage: c.turnOutput})

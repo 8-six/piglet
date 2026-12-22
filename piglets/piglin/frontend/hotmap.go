@@ -34,8 +34,7 @@ func hotSplit(id string) (kind, name string) {
 // Reset forgets the targets of the last frame.
 func (m *hotMap) Reset() { m.targets, m.masked = m.targets[:0], 0 }
 
-// Mask hides every target added so far: an overlay drawn next covers them, so a pointer over it hits only what is added
-// after.
+// Mask hides the targets under an overlay drawn next.
 func (m *hotMap) Mask() { m.masked = len(m.targets) }
 
 // Add registers a clickable run.
@@ -64,8 +63,7 @@ func (m *hotMap) SetHover(id string) bool {
 	return changed
 }
 
-// Prune drops a hover whose target is not in this frame, such as one under an overlay that has closed, and reports
-// whether it did.
+// Prune drops a hover whose target is gone.
 func (m *hotMap) Prune() bool {
 	if m.hover == "" || slices.ContainsFunc(m.targets[m.masked:], func(t hotTarget) bool { return t.ID == m.hover }) {
 		return false

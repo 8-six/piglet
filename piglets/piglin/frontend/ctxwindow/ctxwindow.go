@@ -23,8 +23,7 @@ const (
 	OpenItem
 )
 
-// View is the Context overlay: the window as a grid of cells, the flat usage list, and a preview page of the biggest
-// items of one category. The zero value is ready; Open resets it.
+// View is the Context overlay. The zero value is ready.
 type View struct {
 	dialog.Pane
 

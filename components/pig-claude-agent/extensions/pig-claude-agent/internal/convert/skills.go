@@ -4,8 +4,7 @@ import (
 	"strings"
 )
 
-// MCPServerName is the in-process MCP server that carries PiG's tools to Claude Code; MCPToolPrefix starts the names
-// Claude Code gives them.
+// The MCP server that serves PiG's tools, and the prefix of their names.
 const (
 	MCPServerName = "custom-tools"
 	MCPToolPrefix = "mcp__" + MCPServerName + "__"
@@ -39,8 +38,7 @@ func RewriteSkillsBlock(block string) string {
 		"Use the read tool ("+MCPToolPrefix+"read) to load a skill's file", 1)
 }
 
-// formatSkillsForPrompt is pi-coding-agent's formatSkillsForPrompt with the default "read" file reader
-// (dist/core/skills.js).
+// formatSkillsForPrompt formats skills as PiG does.
 func formatSkillsForPrompt(skills []map[string]any) string {
 	var visible []map[string]any
 

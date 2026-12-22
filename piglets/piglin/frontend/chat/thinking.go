@@ -27,8 +27,7 @@ func (c *Chat) toastLines(n fe.Toast, width int) []string {
 	return prefixed(lines, strings.Repeat(" ", messagePad))
 }
 
-// thinkingLines draws reasoning as a collapsed transcript block: a muted `Thought for 1s` header and muted body behind
-// a subtle bar, with no full-width band.
+// thinkingLines draws reasoning collapsed behind a bar.
 func (c *Chat) thinkingLines(id string, t fe.Thinking, width int, duration time.Duration) []string {
 	inner := max(1, textWidth(width)-messagePad)
 	bar := c.palette.Fg(style.TextSubtle, style.BorderThin)
@@ -68,8 +67,7 @@ func (c *Chat) thinkingLines(id string, t fe.Thinking, width int, duration time.
 	return append([]string{header}, lines...)
 }
 
-// readableThinking is the reasoning a person can read: the text without the encrypted reasoning tokens some providers
-// stream in the same field ("rt1.0.<base64>" in delta.reasoning).
+// readableThinking removes encrypted reasoning tokens ("rt1.0.<base64>").
 func readableThinking(text string) string {
 	return strings.TrimSpace(opaqueReasoning.ReplaceAllString(text, ""))
 }
@@ -77,8 +75,7 @@ func readableThinking(text string) string {
 // opaqueReasoning matches an encrypted reasoning token: "rt", a version, and its base64 body.
 var opaqueReasoning = regexp.MustCompile(`rt\d+\.\d+\.[A-Za-z0-9+/=]+`)
 
-// plainMarkdown is src laid out as Markdown (lists, quotes, code blocks, no emphasis marks) without colours, so the box
-// paints it in one muted tone as Crush's plain renderer does for reasoning.
+// plainMarkdown lays out Markdown without color.
 func (c *Chat) plainMarkdown(width int, src string) []string {
 	out, err := c.md.RenderPlain(width, src)
 	if err != nil {

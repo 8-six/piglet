@@ -55,8 +55,7 @@ type Run struct {
 	Model string
 	// Thinking is the thinking level; empty inherits.
 	Thinking string
-	// Background runs report by message instead of to the waiting tool call. Promote sets it on a running foreground
-	// run, so read it under mu (Snapshot does).
+	// Background runs report by message. Promote sets it on a running run, so read it under mu.
 	Background bool
 	// Depth is 1 for a subagent of the main session, more for nested ones.
 	Depth int
@@ -103,8 +102,7 @@ type Run struct {
 	// sessionFile is its transcript file.
 	sessionFile string
 
-	// prompting is true while execute drives the session; an agent_start outside it means something else (a background
-	// task's notification) woke the child.
+	// prompting is true while execute drives the session; other agent_starts are wake-ups.
 	prompting bool
 	// woken is set when something other than execute started a child turn.
 	woken bool
@@ -152,8 +150,7 @@ type Snapshot struct {
 	Woken bool
 }
 
-// Promote moves a running foreground run to the background: the tool call waiting on it returns, and the report
-// arrives as a message when the run finishes. It reports whether the run was moved.
+// Promote moves a foreground run to the background and reports whether it did.
 func (r *Run) Promote() bool {
 	r.mu.Lock()
 	defer r.mu.Unlock()

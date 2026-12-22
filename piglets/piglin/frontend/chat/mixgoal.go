@@ -1,7 +1,6 @@
 package chat
 
-// The card of a goal's continuation prompt, which reaches the transcript as a user message: the model reads the whole
-// prompt, the user sees what is being worked on and what it has used.
+// Goal continuation card: shows the objective and usage instead of the prompt.
 
 import (
 	"strconv"
@@ -23,8 +22,7 @@ type goalPrompt struct {
 	turns, maxTurns, tokens, tokenLimit int
 }
 
-// parseGoalPrompt reads pig-durable's continuation prompt: the objective, the status, the usage, a blank line and the
-// instructions.
+// parseGoalPrompt reads pig-durable's continuation prompt.
 func parseGoalPrompt(text string) (goalPrompt, bool) {
 	head, instructions, found := strings.Cut(text, "\n\n"+goalPromptLead)
 	lines := strings.Split(head, "\n")

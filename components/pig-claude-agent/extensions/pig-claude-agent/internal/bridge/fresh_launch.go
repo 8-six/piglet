@@ -64,8 +64,7 @@ func (r *freshRun) launch(ctx context.Context) *sdk.ModelEventStream { //nolint:
 		r.mcpServer = mcpServer
 	}
 
-	// Always a prompt stream rather than a one-shot prompt: a parked input is what lets steers reach Claude Code's
-	// stdin mid-turn.
+	// A prompt stream, not a one-shot prompt, so steers reach stdin mid-turn.
 	promptStream := newPromptStream()
 
 	var promptContent any = r.promptBlocks
@@ -143,8 +142,7 @@ func (r *freshRun) spawnOptions() (ccproto.Options, ccproto.Handlers) { //nolint
 	b := r.b
 	providerSettings := b.deps.Config.Provider
 
-	// --strict-mcp-config makes Claude Code use only the servers passed programmatically: filesystem MCP entries are
-	// pure token overhead since pi executes the tools.
+	// --strict-mcp-config: PiG runs the tools, so filesystem MCP servers would only cost tokens.
 	strictMcp := providerSettings == nil || providerSettings.StrictMcpConfig == nil || *providerSettings.StrictMcpConfig
 	effort := effortForReasoning(r.model, r.options["reasoning"])
 	cliModel := r.cliModel
@@ -160,8 +158,7 @@ func (r *freshRun) spawnOptions() (ccproto.Options, ccproto.Handlers) { //nolint
 		extraArgs = append(extraArgs, ccproto.ExtraArg{Key: "thinking-display", Value: &summarized})
 	}
 
-	// includeGitInstructions false drops the gitStatus block from the preset: a git-state transition would rewrite it
-	// and bust the prompt cache from there on.
+	// Without gitStatus in the preset, a git change does not break the prompt cache.
 	settings := config.ClaudeCodeSettings(providerSettings)
 	settings["claudeMdExcludes"] = claudeMdExcludes
 	settings["includeGitInstructions"] = false
@@ -175,9 +172,7 @@ func (r *freshRun) spawnOptions() (ccproto.Options, ccproto.Handlers) { //nolint
 		Owner:      b,
 		Executable: r.exe, Cwd: r.cwd, Env: r.env, Effort: effort, Resume: r.syncResult.SessionID,
 		ThinkingDisabled: thinkingDisabledForReasoning(r.model, r.options["reasoning"]),
-		// User settings only (pi-claude-bridge #198): a repo's .claude/settings.json and settings.local.json can carry
-		// hooks, apiKeyHelper, env and plugins, and Claude Code trusts the workspace when it isn't interactive, so they
-		// would run with no prompt.
+		// User settings only: a repository's .claude settings could run hooks without a prompt (pi-claude-bridge #198).
 		SettingSourcesSet: true, SettingSources: []string{"user"},
 		Tools: []string{}, ToolsSet: true, PermissionMode: "bypassPermissions", IncludePartialMessages: true,
 		Settings: settings, DebugFile: debugFile, AppendSystemPrompt: r.systemPromptAppend, ExtraArgs: extraArgs,
@@ -187,8 +182,7 @@ func (r *freshRun) spawnOptions() (ccproto.Options, ccproto.Handlers) { //nolint
 		opts.ForkSession, opts.ResumeSessionAt = true, r.syncResult.ForkAt
 	}
 
-	// --session-id names a fresh launch or a fork's target; a prewritten import resumes its own id, and CC rejects
-	// --session-id beside it.
+	// --session-id names a new launch or fork. Claude Code rejects it on a resumed import.
 	if r.syncResult.Created && (r.syncResult.SessionID == "" || r.syncResult.ForkAt != "") {
 		opts.SessionID = r.syncResult.TargetSessionID
 	}
@@ -219,7 +213,7 @@ func (r *freshRun) spawnOptions() (ccproto.Options, ccproto.Handlers) { //nolint
 	return opts, handlers
 }
 
-// run wires the session bookkeeping and the abort of a started query, then consumes it on a goroutine of its own.
+// run starts the query and consumes it on its own goroutine.
 //
 //nolint:cyclop,funlen,gocognit // port of the reference; its control flow stays comparable
 func (r *freshRun) run(ctx, queryCtx context.Context, cancelQuery context.CancelFunc, client ccproto.Client) {
@@ -261,8 +255,7 @@ func (r *freshRun) run(ctx, queryCtx context.Context, cancelQuery context.Cancel
 			short(target), len(state.Digests), state.DirtyTail, piSessionID)
 	}
 
-	// persist saves the latest committed snapshot once the child has exited, and only while it is still the session's
-	// current one.
+	// persist saves the snapshot after the child exits, if it is still current.
 	persist := func() error {
 		<-exited
 		commitMu.Lock()

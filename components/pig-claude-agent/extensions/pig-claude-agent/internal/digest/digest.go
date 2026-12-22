@@ -1,5 +1,4 @@
-// Package digest hashes a pi conversation message's conversion-visible content, ignoring metadata (pi-claude-bridge
-// src/message-digests.ts).
+// Package digest hashes the content of a message, ignoring metadata.
 package digest
 
 import (

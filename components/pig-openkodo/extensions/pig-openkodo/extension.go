@@ -1,7 +1,4 @@
-// Package pigopenkodo is the pig-openkodo extension: the OpenKodo model provider. PiG streams its models itself, each
-// in its vendor's protocol, and the model list comes from OpenKodo's catalog.
-//
-// The key is the one /login stores for the provider, or OPENKODO_API_KEY.
+// Package pigopenkodo is the OpenKodo model provider. The key comes from /login or OPENKODO_API_KEY.
 package pigopenkodo
 
 import (

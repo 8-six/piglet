@@ -67,9 +67,7 @@ func config(theme *fe.Theme) gansi.StyleConfig {
 	return cfg
 }
 
-// piMarkdown gives Markdown Pi's own roles, as Pi draws it: headings in mdHeading, the first one underlined; bullets,
-// numbers and task boxes in mdListBullet; inline code in mdCode; links in mdLink with their address after them in
-// mdLinkUrl; quotes behind an mdQuoteBorder bar; tables and rules in mdHr, the rule across the whole text.
+// piMarkdown styles Markdown as Pi does.
 func piMarkdown(cfg *gansi.StyleConfig, palette Palette, fg func(Token) gansi.StylePrimitive) {
 	bullet := fg(MdListBullet)
 
@@ -107,8 +105,7 @@ func piMarkdown(cfg *gansi.StyleConfig, palette Palette, fg func(Token) gansi.St
 	cfg.CodeBlock.Color = hexOf(palette.Color(MdCodeBlock))
 }
 
-// MixRule is the horizontal rule Markdown draws; the chat stretches a row that holds only it across
-// the text.
+// MixRule is Markdown's horizontal rule, stretched by the chat.
 var MixRule = strings.Repeat(SectionSeparator, ruleWidth) //nolint:gochecknoglobals // a constant string
 
 // chromaTheme registers the syntax colours of the theme with chroma and returns the style's name.
@@ -235,8 +232,7 @@ func (m *Markdown) Render(theme *fe.Theme, width int, src string) (string, error
 	return render(renderer, src)
 }
 
-// RenderPlain lays src out as Markdown in plain characters and no colours, wrapped at width, for text that is painted
-// in one tone afterwards, such as reasoning.
+// RenderPlain lays out Markdown without color.
 func (m *Markdown) RenderPlain(width int, src string) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
@@ -260,8 +256,7 @@ func (m *Markdown) RenderPlain(width int, src string) (string, error) {
 	return render(renderer, src)
 }
 
-// plainConfig is glamour's plain-character style without the marks it writes around emphasis and without the document
-// margin, since the caller indents the text itself.
+// plainConfig is glamour's plain style without emphasis marks or margin.
 func plainConfig() gansi.StyleConfig {
 	c := styles.ASCIIStyleConfig
 	zero := uint(0)

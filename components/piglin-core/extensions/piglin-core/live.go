@@ -12,8 +12,7 @@ import (
 	"github.com/8-six/piglin/extensions/piglin-core/internal/stats"
 )
 
-// liveFile is what the frontend reads (frontend/livefile.Live); a field is added there before it is added
-// here. UpdatedAt is Unix nanoseconds.
+// liveFile is what the frontend reads; add fields there first. UpdatedAt is Unix nanoseconds.
 type liveFile struct {
 	UpdatedAt int64           `json:"updatedAt"`
 	Quota     json.RawMessage `json:"quota,omitempty"`
@@ -36,8 +35,7 @@ type liveFile struct {
 	SettingsTabs []json.RawMessage `json:"settingsTabs,omitempty"`
 	// Agents is pig-durable's report, relayed as it came (see its report type for the keys).
 	Agents json.RawMessage `json:"agents,omitempty"`
-	// Commands are the names of the slash commands extensions registered, so ctrl+p can hide an entry whose extension
-	// is not installed; nil when PiG did not answer.
+	// Commands are the registered slash commands; nil when PiG did not answer.
 	Commands []string `json:"commands,omitempty"`
 }
 
@@ -48,8 +46,7 @@ type todoItem struct {
 	ActiveForm string `json:"activeForm,omitempty"`
 }
 
-// toolEntry is one tool as the /tools screen lists it: its name, source, whether it is active, its declaration's
-// token estimate and the calls on the branch.
+// toolEntry is a row of /tools.
 type toolEntry struct {
 	Name   string `json:"name"`
 	Source string `json:"source,omitempty"`
@@ -75,8 +72,7 @@ type costFile struct {
 // liveDirMode is the mode of the live directory.
 const liveDirMode = 0o750
 
-// livePath is the live file of a session: <agentDir>/piglin/live/<hex of sha256(session file)[:8]>.json, the same
-// path frontend/livefile.Path reads. It is "" when either input is unknown.
+// livePath is <agentDir>/piglin/live/<hash of session file>.json, as in livefile.Path.
 func livePath(agentDir, sessionFile string) string {
 	if agentDir == "" || sessionFile == "" {
 		return ""

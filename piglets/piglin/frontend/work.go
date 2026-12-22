@@ -1,7 +1,6 @@
 package frontend
 
-// The box's chat column and its work card: the counts on the box's bottom border open a card that lists the subagents,
-// the background jobs and the to-dos in the composer's place, as OpenCode does.
+// The work card lists subagents, jobs and to-dos in place of the composer.
 
 import (
 	"cmp"
@@ -25,8 +24,7 @@ const (
 	workTarget = "card"
 )
 
-// boxChat lines the chat up with the composer under it: the same columns, no frame of its own, so a user message's
-// rail and the tool panels sit on the composer's border column and the scrollbar on its right border.
+// boxChat aligns the chat with the composer.
 func boxChat(geo layout.Geometry) layout.Geometry {
 	geo.Chat.X, geo.Chat.W = geo.Editor.X+1, max(1, geo.Editor.W-2) //nolint:mnd // one column in from each border
 
@@ -187,8 +185,7 @@ func (s *session) boxDetail(foot fe.Footer, room int) string {
 	}
 }
 
-// liftHints takes a docked component's key row off its bottom, so the top border shows the keys: the last row
-// when it reads as hints ("move • choose") under a blank row. It returns the lines unchanged otherwise.
+// liftHints moves a docked component's key row to the top border.
 func liftHints(lines []string) (body []string, hints string) {
 	n := len(lines)
 	if n < 3 { //nolint:mnd // a row, the blank row and the hints
@@ -213,8 +210,7 @@ func (s *session) boxDocked(o fe.Overlay) fe.Overlay {
 	return o
 }
 
-// floatingOpen reports whether a dialog floats over the chat: a viewer, a picker, the settings or an extension's
-// overlay that does not take the composer's place.
+// floatingOpen reports a dialog floating over the chat.
 //
 //nolint:cyclop // one branch per page of the floating card
 func (s *session) floatingOpen() bool {

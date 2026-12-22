@@ -41,8 +41,7 @@ type selection struct {
 	top            int
 }
 
-// cells is the selection in today's screen cells: a chat selection shifts by how far the chat scrolled since, and an
-// end that scrolled out of the pane sits on the pane's edge.
+// cells is the selection in current screen cells, shifted by the scroll since.
 func (s *session) cells(p pane) (a, b mousePoint) {
 	sel := s.mouse.sel
 	if p.id.kind != paneChat {

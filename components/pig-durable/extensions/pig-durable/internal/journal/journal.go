@@ -1,7 +1,5 @@
-// Package journal records, in the session itself, the work that would die with the process: subagent runs, background
-// bash jobs and the running turn. A later process replays the records to find what a restart cut off.
-//
-// It does not import the SDK: the records are written by their owners and read from the entries of a session branch.
+// Package journal records in the session the work that dies with the process, so a later process can find what was cut
+// off. It does not import the SDK.
 package journal
 
 import (
@@ -73,8 +71,8 @@ type Job struct {
 	Exit    int    `json:"exit,omitempty"`
 }
 
-// Gate stops writes while a session shuts down, so that work ended by the shutdown itself stays recorded as running
-// and is offered again. The zero value is open; it is safe for concurrent use.
+// Gate stops writes during shutdown, so work ended by it stays recorded as running. The zero value is open. Safe for
+// concurrent use.
 type Gate struct{ shut atomic.Bool }
 
 // Close stops writes.
@@ -98,8 +96,7 @@ type State struct {
 	delivered []string // the texts a report may already stand in
 }
 
-// Replay reads the records of a branch, oldest entry first. Entries that are not records are only looked at for the
-// reports they delivered; a malformed record is skipped.
+// Replay reads the records of a branch, oldest first, skipping malformed ones.
 func Replay(entries []map[string]any) State {
 	var state State
 
@@ -128,8 +125,7 @@ func Replay(entries []map[string]any) State {
 	return state
 }
 
-// Delivered reports whether a message or tool result on the branch starts a report with prefix, such as
-// "Subagent explore-X-1 (": a finished run or job whose report is not there never reached the model.
+// Delivered reports whether a report starting with prefix reached the branch.
 func (s *State) Delivered(prefix string) bool {
 	return slices.ContainsFunc(s.delivered, func(text string) bool { return strings.HasPrefix(text, prefix) })
 }

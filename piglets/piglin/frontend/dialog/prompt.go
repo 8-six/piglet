@@ -1,8 +1,6 @@
 package dialog
 
-// A question the agent waits on, drawn in the composer's place as Claude Code draws its permission prompt: the box
-// keeps its borders, the kind of call is the title on its top border, the rows are the question and its numbered
-// choices, and the keys go to the row under the box.
+// A permission question drawn in place of the composer.
 
 import (
 	"regexp"
@@ -60,8 +58,7 @@ func callSubject(tool, subject string) string {
 	return subject
 }
 
-// IsPermission reports whether sel is pig-durable' permission prompt, which the box layout draws in the composer's
-// place.
+// IsPermission reports pig-durable's permission prompt.
 func IsPermission(sel fe.Selector) bool {
 	return sel.Confirm == "" && permissionTitle.MatchString(sel.Title)
 }
@@ -69,8 +66,7 @@ func IsPermission(sel fe.Selector) bool {
 // reasonTitle is the question pig-durable asks after "No, and tell the agent what to do instead".
 var reasonTitle = regexp.MustCompile(`^\s*Why deny this (\S+) call\?\s*$`)
 
-// ReasonField reads the reason dialog out of the dock's lines, as PiG draws it when no frontend node stands for it:
-// the tool it asks about and the text typed so far on its "> " row.
+// ReasonField reads the tool and typed text from PiG's reason dialog lines.
 func ReasonField(lines []string) (tool, text string, ok bool) {
 	for i, line := range lines {
 		m := reasonTitle.FindStringSubmatch(ansi.Strip(line))
@@ -124,15 +120,13 @@ func permissionChoices(ask Ask, label string, width int) string {
 	}
 }
 
-// maxNamed is the widest subject the second choice names; a longer one, or one the row has no room for, reads as
-// "this command".
+// maxNamed is the widest subject the second choice names.
 const maxNamed = 40
 
 // choiceLead is the cells before a choice's text: "→ 4. ".
 const choiceLead = 5
 
-// PermissionPrompt draws pig-durable' permission selector for the composer's place, width cells wide: what the call
-// runs in code style, then "Do you want to proceed?" over the numbered choices, the cursor's row marked with →.
+// PermissionPrompt draws the permission selector in place of the composer.
 func PermissionPrompt(palette style.Palette, id string, sel fe.Selector, width int, hover string) Waiting {
 	ask, _ := ParseAsk(sel.Title)
 	rows := []string{ //nolint:prealloc // a few rows, appended in turn
@@ -167,8 +161,7 @@ func PermissionPrompt(palette style.Palette, id string, sel fe.Selector, width i
 	}
 }
 
-// ReasonPrompt is the same prompt once "No, and tell the agent what to do instead" is chosen: that choice stays marked
-// and a text field under it takes what the agent should do instead.
+// ReasonPrompt is the prompt after "No, and tell the agent what to do instead".
 func ReasonPrompt(palette style.Palette, ask Ask, field Input, width int) Waiting {
 	rows := []string{ //nolint:prealloc // a few rows, appended in turn
 		subjectRow(palette, ask, width), "",
@@ -199,8 +192,7 @@ func ReasonPrompt(palette style.Palette, ask Ask, field Input, width int) Waitin
 	}
 }
 
-// subjectRow is what the call acts on, in the code style of the chat's inline code: "$ git push origin main" for a
-// command, the path for a file.
+// subjectRow is what the call acts on: a command or a path.
 func subjectRow(palette style.Palette, ask Ask, width int) string {
 	text := ask.Subject
 	if ask.Tool == toolBash {
@@ -212,8 +204,7 @@ func subjectRow(palette style.Palette, ask Ask, width int) string {
 	return palette.Fill(style.BgLeastVisible, style.Secondary, " "+text+" ")
 }
 
-// choiceRows are the choices as a list draws them, without the list's lead cell, so the cursor's band starts at the
-// text column and ends where the text may end, as on the work pages.
+// choiceRows draws the choices as list rows.
 func choiceRows(palette style.Palette, list []Row, selected, width int) []string {
 	rows := List(palette, list, selected, 0, len(list), width+1)
 	for i, row := range rows {

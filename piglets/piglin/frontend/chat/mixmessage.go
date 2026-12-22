@@ -1,7 +1,6 @@
 package chat
 
-// Messages as Claude Code and pi-style set them: the user's prompt as plain text behind an accent "›", the agent's
-// reply as plain text.
+// User prompts after "›", replies as plain text.
 
 import (
 	"strings"
@@ -67,8 +66,7 @@ func (c *Chat) mixTurnFooter(usage *fe.TurnUsage, width int) []string {
 	return []string{ansi.Truncate(strings.Repeat(" ", mixPad)+text, width, style.Ellipsis)}
 }
 
-// ModelSpec is "provider/model" as the model picker spells it: the provider muted, the model's id in the text colour.
-// model may already hold the provider, as the footer's model does.
+// ModelSpec is "provider/model", the provider muted.
 func ModelSpec(p style.Palette, provider, model string) string {
 	if before, after, found := strings.Cut(model, "/"); found {
 		provider, model = before, after

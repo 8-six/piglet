@@ -51,8 +51,7 @@ type Cache struct {
 	LastResponseAt int64  `json:"lastResponseAt,omitempty"`
 }
 
-// Applied is what pruning removed. ByKind and Tokens are PiG's token estimates; RebuildCost and NetSavings come from
-// real session usage entries (cache-miss tokens and saved token-requests minus rebuild cost).
+// Applied is what pruning removed. Cost and savings come from real usage.
 type Applied struct {
 	Results     map[string]int `json:"results"`
 	LastRequest int            `json:"lastRequest"`

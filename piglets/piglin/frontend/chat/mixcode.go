@@ -1,7 +1,6 @@
 package chat
 
-// Code blocks: one panel the width of the text, in an assistant reply and in a user message alike, instead of a
-// background that follows each line's text.
+// Code blocks are one panel of the text width.
 
 import (
 	"regexp"
@@ -12,8 +11,7 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// Markers put around a code block's body before rendering, to find its rows after; identifiers, so any lexer keeps them
-// whole.
+// Markers to find a code block's rows after rendering.
 const (
 	codeOpen  = "piglinCodeOpen7f3a"
 	codeClose = "piglinCodeClose7f3a"

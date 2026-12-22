@@ -1,5 +1,4 @@
-// Package cards draws the bodies of the Crush tool cards an extension owns: the frontend draws a card's header and
-// frame, and an extension gives each of its tools a [Body] through [Renderer].
+// Package cards draws Crush tool card bodies. The frontend draws the header and frame.
 package cards
 
 import (

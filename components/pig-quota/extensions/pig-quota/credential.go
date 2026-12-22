@@ -7,8 +7,8 @@ type registry interface {
 	GetApiKeyAndHeaders(model map[string]any) (map[string]any, error)
 }
 
-// apiKey is the provider's stored or configured key, "" when it has none. PiG answers the provider lookup with nothing
-// for a provider an extension registered with an environment variable, so the key is then asked for one of its models.
+// apiKey returns the provider's key, "" if none. PiG returns nothing for a provider an extension registered with an env
+// var, so ask through one of its models.
 func apiKey(models registry, provider string) string {
 	if key := models.GetApiKeyForProvider(provider); key != nil && *key != "" {
 		return *key

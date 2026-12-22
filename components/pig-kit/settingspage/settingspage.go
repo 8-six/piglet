@@ -1,5 +1,4 @@
-// Package settingspage is the settings page every piglin extension publishes for the frontend's /settings dialog,
-// and the one way to publish it.
+// Package settingspage publishes an extension's page in the frontend's /settings.
 package settingspage
 
 import (

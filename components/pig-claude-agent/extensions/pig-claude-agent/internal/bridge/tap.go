@@ -1,18 +1,15 @@
 package bridge
 
-// The recording taps of index.ts (tapRecording, incorporate, recordAssistantEmission, completeAssistantRecording): what
-// a live query learns from Claude Code's frames about which pi messages its session file now covers.
+// Recording taps: which PiG messages the session file covers, learned from the frames.
 
-// topLevel reports whether frame has parent_tool_use_id present and null: a frame of the main conversation, not of a
-// Claude Code subagent.
+// topLevel reports a frame of the main conversation, not of a subagent.
 func topLevel(frame map[string]any) bool {
 	v, present := frame["parent_tool_use_id"]
 
 	return present && v == nil
 }
 
-// incorporate records that CC took the input written under uuid into a turn, and drops it from the steers that keep
-// stdin open.
+// incorporate marks the input uuid as taken into a turn.
 func (b *Bridge) incorporate(q *QueryContext, uuid string) bool {
 	recorded := q.recording.Acknowledge(uuid)
 	q.mu.Lock()
@@ -22,8 +19,7 @@ func (b *Bridge) incorporate(q *QueryContext, uuid string) bool {
 	return removed || recorded
 }
 
-// tapRecording runs on every frame, before the UI gate: echoes after a tool boundary still belong to the emitted step,
-// not to whatever stream is currently attached.
+// tapRecording runs before the UI gate, so late echoes still count.
 func (b *Bridge) tapRecording(q *QueryContext, frame map[string]any) {
 	typ := str(frame[keyType])
 	msg := obj(frame[keyMessage])
@@ -56,8 +52,7 @@ func (b *Bridge) tapRecording(q *QueryContext, frame map[string]any) {
 	b.tapAssistantMessage(q, frame, msg)
 }
 
-// observesAssistant reports whether frame is the first sign of assistant output: a top-level, non-synthetic assistant
-// message or the start or delta of a content block.
+// observesAssistant reports the first sign of assistant output.
 func observesAssistant(frame map[string]any, typ string, synthetic bool) bool {
 	if !topLevel(frame) {
 		return false

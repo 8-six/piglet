@@ -11,8 +11,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/modelpolicy"
 )
 
-// ProviderID is the id of the provider the extension registers; it is also the provider of its models and the name of
-// its API.
+// ProviderID names the provider, its models' provider and its API.
 const ProviderID = "claude"
 
 // providerName is the name PiG shows for the provider, in the model list and the help row.

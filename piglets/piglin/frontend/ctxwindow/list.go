@@ -12,9 +12,7 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// listLines is the list page: the headline figure, the grid with the size of one cell, the usage table with its
-// column labels, and the Pruning section. The grid carries no legend of its own: every colour it draws has a row in
-// the table, with the same swatch, so the table is the legend.
+// listLines is the list page. The table is the grid's legend.
 func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 	var layout pageLayout
 
@@ -49,8 +47,7 @@ func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 	return layout
 }
 
-// headline is the one figure the overlay is opened for: "1k of 128k tokens used" on the left and the share of the
-// window on the right, in the same column as the table's percentages.
+// headline is "1k of 128k tokens used" and the share.
 func (v *View) headline(palette style.Palette, text int) string {
 	prefix := ""
 	if v.Data.Estimated {
@@ -107,8 +104,7 @@ const halfway = 50
 // cellWidth is the display width of a map glyph.
 const cellWidth = 1
 
-// usageHeader is the Usage section's rule with the column labels at its right end, each over its column; the
-// percentages are of the window or of the used tokens, as the w key toggles and the help row says.
+// usageHeader is the Usage rule with column labels.
 func (v *View) usageHeader(palette style.Palette, text int) string {
 	labels := fmt.Sprintf("%*s%*s", tokenWidth, "tokens", percentWidth, "%")
 	title := "Window usage"
@@ -127,8 +123,7 @@ func (v *View) usageHeader(palette style.Palette, text int) string {
 	return palette.Bold(style.TextMuted, title+" ") + rule + " " + palette.Fg(style.FgMostSubtle, labels)
 }
 
-// gridShape is the cells across and down for text cells of room: as many as fit the width, a glyph each, and a height
-// that depends on the mode.
+// gridShape is the grid size for the given width.
 func (v *View) gridShape(text int) (cols, rows int) {
 	rows = 3
 	if v.Grid == "compact" {

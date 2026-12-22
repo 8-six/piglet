@@ -21,8 +21,7 @@ const (
 	barGaps    = 2 // the blanks before and after the cap bar
 )
 
-// Lines is the Pruning section of the Context overlay, width cells wide: what pruning saved by kind, what waits, the
-// cache with a live age, the gate's reason and the context cap. It is empty when the extension reported nothing.
+// Lines is the Pruning section of the Context overlay, empty without a report.
 //
 //nolint:cyclop,gocognit,funlen // one report pane assembling its rows
 func Lines(palette style.Palette, d Data, now time.Time, width int) []string {

@@ -24,8 +24,7 @@ func completionReport(s jobs.Snapshot, output string) string {
 		s.ID, s.ExitCode, s.LogPath, s.ID, output)
 }
 
-// watchCompletion reports a job to the session once it ends, if it ran in the background by then; the settings decide
-// whether the report starts a turn. A job promoted to the background is recorded from then on.
+// watchCompletion reports a background job when it ends.
 func (m *Module) watchCompletion(ctx sdk.Context, job *jobs.Job, command string) {
 	go func() {
 		select {
@@ -70,8 +69,7 @@ func sendReport(ctx sdk.Context, id string, exit int, log string, turn bool) err
 	})
 }
 
-// messageRenderer draws the completion message as a compact card: the job ID and exit status in the header, then its
-// log path and output, both dim. Without details it falls back to the message content.
+// messageRenderer draws the completion message as a card.
 func messageRenderer(ctx sdk.Context, message map[string]any, _ sdk.MessageRenderOptions, width int) ([]string, error) {
 	details, _ := message["details"].(map[string]any)
 	if details == nil {
@@ -85,8 +83,7 @@ func messageRenderer(ctx sdk.Context, message map[string]any, _ sdk.MessageRende
 
 const shortIDLen = 8 // of a job ID, as the tool card shows it
 
-// completionRows is the card: a check for a clean exit or a cross for a failure, "Bash job", what happened, then the
-// log path and at most five rows of output.
+// completionRows is the card: status, log path and up to five output rows.
 func completionRows(p rowtext.Paint, details map[string]any, width int) []string {
 	id, _ := details["id"].(string)
 	logPath, _ := details["log"].(string)

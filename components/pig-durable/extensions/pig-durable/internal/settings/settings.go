@@ -1,5 +1,4 @@
-// Package settings reads the pig-agents options: the global file the /settings page edits, then the workspace's file,
-// whose values win.
+// Package settings reads pig-agents options: the global file, then the workspace file, which wins.
 package settings
 
 import (

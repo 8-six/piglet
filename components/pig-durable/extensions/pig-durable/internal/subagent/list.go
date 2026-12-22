@@ -87,8 +87,7 @@ func List(snaps []Snapshot, now time.Time) string {
 	return b.String()
 }
 
-// Progress is what a run that has not finished shows: its ID, mode, state, turns, tokens and time, then the tool it
-// runs.
+// Progress is the status line of an unfinished run.
 func Progress(s Snapshot, now time.Time) string {
 	text := fmt.Sprintf("%s (%s) %s "+glyphSeparator+" %d turn(s) "+glyphSeparator+" %s "+glyphSeparator+" %s",
 		s.ID, s.Mode, s.Status, s.Turns, TokenText(s.Tokens), s.Elapsed(now).Round(time.Second))

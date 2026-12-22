@@ -16,8 +16,7 @@ type StatusSpec struct {
 	Token Token
 }
 
-// Status maps a real status string to the shared icon set and its colour, so callers never guess from whether a call
-// returned.
+// Status maps a status string to its icon and color.
 func Status(status string) StatusSpec {
 	spec := StatusSpec{StatusPendingGlyph, TextMuted}
 

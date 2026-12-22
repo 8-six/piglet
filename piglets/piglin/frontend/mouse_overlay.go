@@ -79,8 +79,7 @@ func (s *session) overlayCell(p pane, at mousePoint) (overlayTarget, bool) {
 	return overlayTarget{node: node, row: row, column: at.Col - p.text.X}, true
 }
 
-// overlayClick hands a click on an extension's overlay to its component, which acts on the cell as it would on a click
-// in a terminal; a click on the border does nothing.
+// overlayClick forwards a click to the extension component.
 func (s *session) overlayClick(p pane, at mousePoint, count int) bool {
 	target, ok := s.overlayCell(p, at)
 	if !ok {
@@ -94,8 +93,7 @@ func (s *session) overlayClick(p pane, at mousePoint, count int) bool {
 	return true
 }
 
-// ownClick takes a click that the model overlay or an image block in the composer owns, and reports whether it did and
-// whether the screen changed.
+// ownClick handles clicks on the model overlay or an image block.
 func (s *session) ownClick(p pane, at mousePoint, count int) (handled, changed bool) {
 	switch {
 	case s.takesClicks():

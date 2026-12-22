@@ -28,8 +28,7 @@ func (p Palette) Fg(token Token, s string) string {
 	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s\x1b[39m", rgb[0], rgb[1], rgb[2], s)
 }
 
-// Bg paints the background of s in the token's colour; a token the theme leaves at the terminal's colour returns s
-// unchanged.
+// Bg paints the background; unchanged when the theme has none.
 func (p Palette) Bg(token Token, s string) string {
 	rgb, ok := p.rgb(token)
 	if !ok || s == "" {
@@ -39,8 +38,7 @@ func (p Palette) Bg(token Token, s string) string {
 	return fmt.Sprintf("\x1b[48;2;%d;%d;%dm%s\x1b[49m", rgb[0], rgb[1], rgb[2], s)
 }
 
-// Fill paints s as text on a background token; a theme that leaves the background at the terminal's colour (the system
-// theme) gets reverse video instead, so the fill never vanishes.
+// Fill paints text on a background, or reverse video without one.
 func (p Palette) Fill(background, text Token, s string) string {
 	if _, ok := p.rgb(background); !ok {
 		if s == "" {
@@ -68,8 +66,7 @@ func Struck(s string) string {
 	return "\x1b[9m" + s + "\x1b[29m"
 }
 
-// Gradient paints s with a colour ramp from one token to another, one cell at a time; without both colours it falls
-// back to the first token's plain paint.
+// Gradient ramps from one token to another, cell by cell.
 func (p Palette) Gradient(from, to Token, s string) string {
 	a, okA := p.rgb(from)
 	b, okB := p.rgb(to)
@@ -101,8 +98,7 @@ func (p Palette) Gradient(from, to Token, s string) string {
 	return out.String()
 }
 
-// FgHover is Fg with the token's colour shifted toward fgBase (toward primary for fgBase itself), how a clickable thing
-// looks under the pointer. A colour left at the terminal's paints as Fg does.
+// FgHover is Fg shifted toward fgBase, for hover.
 func (p Palette) FgHover(token Token, s string) string {
 	target := FgBase
 	if token == FgBase {
@@ -129,14 +125,12 @@ func lerp(from, to int, t float64) int {
 	return from + int(math.Round(float64(to-from)*t))
 }
 
-// hoverShare is how far, in percent, a hovered token moves toward fgBase: enough to notice, not enough to read as
-// another colour.
+// hoverShare is the hover shift in percent.
 const hoverShare = 35
 
 const percent = 100
 
-// Mix paints s in the colour that is share percent of the way from one token to another; without both colours it paints
-// as the first token does.
+// Mix blends share percent from one token to another.
 func (p Palette) Mix(from, to Token, share int, s string) string {
 	a, okA := p.rgb(from)
 	b, okB := p.rgb(to)
@@ -150,8 +144,7 @@ func (p Palette) Mix(from, to Token, share int, s string) string {
 	return fmt.Sprintf("\x1b[38;2;%d;%d;%dm%s\x1b[39m", lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), s)
 }
 
-// Recede is the palette with its colours moved toward bgBase, so what it paints sits close to the background; the
-// palette of a theme with no colours (system) paints its text tokens dim instead.
+// Recede moves the colors toward the background, or dims without colors.
 func (p Palette) Recede() Palette {
 	bg, ok := p.rgb(BgBase)
 	out := make(Palette, len(p)+1)
@@ -189,8 +182,7 @@ func (p Palette) Recede() Palette {
 // dimKey marks a palette that has no colours to mix: its text tokens paint as dim (SGR 2) instead.
 const dimKey Token = "~dim"
 
-// recedeShare is how far, in percent, Recede moves each token toward the background: labels and rules far, accents and
-// the base text less.
+// recedeShare is how far Recede moves each token.
 //
 //nolint:gochecknoglobals,mnd // the table of shares
 var recedeShare = map[Token]int{
@@ -263,8 +255,7 @@ func Resolve(theme *fe.Theme) Palette {
 	return NewStyles(theme).Palette
 }
 
-// quiet paints s a share percent of the way from the background to the subtle text; a palette without colours paints it
-// dim.
+// quiet blends subtle text share percent from the background.
 func (p Palette) quiet(share int, s string) string {
 	if _, ok := p.rgb(BgBase); !ok {
 		return "\x1b[2m" + s + "\x1b[22m"

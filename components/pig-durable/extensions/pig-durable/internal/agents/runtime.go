@@ -89,8 +89,7 @@ func (a *agents) settingsNow() settings.Settings {
 	return a.settings
 }
 
-// baseConfig reads permissions.json again only when the file's modification time or size changed. fresh reports a
-// reload, so a broken file is reported once per change.
+// baseConfig rereads permissions.json only when it changed. fresh reports a reload.
 func (a *agents) baseConfig() (cfg permission.Config, fresh bool, err error) {
 	dir, _ := sdk.AgentDir()
 	if dir == "" {

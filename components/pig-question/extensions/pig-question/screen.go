@@ -70,8 +70,7 @@ func (s *screen) HandleInput(data string) (sdk.RemoteComponentResult, error) {
 	return sdk.RemoteComponentResult{Done: s.model.done || s.model.cancelled}, nil
 }
 
-// HandleMouse takes the pointer events the frontend forwards over the dialog: a press focuses the row or tab under it
-// (as the arrow keys do; tabs wait for the click), a click chooses it (as enter does) and the wheel moves the focus.
+// HandleMouse handles the pointer over the dialog: press focuses, click chooses, wheel moves.
 func (s *screen) HandleMouse(event sdk.MouseEvent) (sdk.RemoteComponentResult, error) {
 	switch event.Type {
 	case sdk.MousePress, sdk.MouseMove:

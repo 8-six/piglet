@@ -11,9 +11,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-prune/internal/engine"
 )
 
-// sessionStart rereads the settings for the session's directory, starts the pre-expiry timer, rebuilds the state
-// from the active branch, checks the protected tools against the session registry, announces the settings page and
-// publishes the report.
+// sessionStart reloads settings, restores state from the branch and publishes the report.
 func sessionStart(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
 	var once sync.Once
 
@@ -53,8 +51,7 @@ func sessionStart(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
 	}
 }
 
-// branchRaws reads the active branch as raw JSON entries, so restored placeholders and queues follow forks and tree
-// navigation instead of leaking entries from other branches.
+// branchRaws reads the active branch, so state follows forks and tree navigation.
 func branchRaws(ctx sdk.Context) []json.RawMessage {
 	branch, err := ctx.SessionManager().GetBranch(nil)
 	if err != nil {
@@ -78,16 +75,14 @@ func branchRaws(ctx sdk.Context) []json.RawMessage {
 	return raws
 }
 
-// observeBranchUsage folds cache_warm usage entries and assistant usage from the active branch into the live state,
-// so PiG's idle cache warner's real writes count as refreshes and TTL observations.
+// observeBranchUsage reads usage from the branch, counting cache_warm writes as refreshes.
 func observeBranchUsage(ctx sdk.Context, p *engine.State) {
 	if raws := branchRaws(ctx); len(raws) > 0 {
 		p.ObserveUsage(raws)
 	}
 }
 
-// checkProtectedTools warns when a protected name, including user additions, is not in the running session's tool
-// registry, so a renamed tool cannot silently lose its protection.
+// checkProtectedTools warns about a protected tool that is not registered, as after a rename.
 func checkProtectedTools(ctx sdk.Context, p *engine.State) {
 	tools, err := ctx.GetAllTools()
 	if err != nil {
@@ -107,8 +102,7 @@ func checkProtectedTools(ctx sdk.Context, p *engine.State) {
 	}
 }
 
-// hostCompaction reads PiG's compaction settings for model; false means settings could not be read or were invalid
-// or disabled, so callers fail closed.
+// hostCompaction reads PiG's compaction settings; false means do nothing.
 func hostCompaction(ctx sdk.Context, model engine.Model) (engine.CompactionSettings, bool) {
 	all, err := ctx.GetSettings()
 
@@ -121,8 +115,7 @@ func hostWarming(ctx sdk.Context) engine.CacheWarming {
 	return engine.PiGCacheWarming(all, err)
 }
 
-// isIdleAndNoPending reports whether a pre-expiry compaction may start now. Host failures are treated as not idle so
-// the extension never compacts while a turn or queued message is still active.
+// isIdleAndNoPending treats a host failure as busy.
 func isIdleAndNoPending(ctx sdk.Context) bool {
 	idle, err := ctx.IsIdle()
 	if err != nil || !idle {
@@ -137,8 +130,7 @@ func isIdleAndNoPending(ctx sdk.Context) bool {
 	return true
 }
 
-// contextEvent rewrites the messages of each request: applied prunes always, new ones when the gate allows, and
-// persists queued compressions and nudges.
+// contextEvent applies prunes to each request and saves queued compressions and nudges.
 func contextEvent(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
 	return func(ctx sdk.Context, data map[string]any) (any, error) {
 		timer.cancel()
@@ -252,8 +244,7 @@ func messageEnd(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
 	}
 }
 
-// sessionTree restores the placeholders, queue and nudges of the newly active branch after tree navigation or a fork
-// switch, cancels any pending pre-expiry compaction and schedules it again when the branch is idle.
+// sessionTree restores the new branch's state and reschedules pre-expiry compaction.
 func sessionTree(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
 	return func(ctx sdk.Context, _ map[string]any) (any, error) {
 		timer.cancel()
@@ -266,8 +257,7 @@ func sessionTree(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
 	}
 }
 
-// sessionCompact marks the cached prefix as lost by a compaction, so pending prunes ride along on the next request.
-// PiG fires session_compact only after the compaction entry is stored; failed compactions are deliberately ignored.
+// sessionCompact marks the cached prefix lost, so pending prunes apply on the next request.
 func sessionCompact(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
 	return func(ctx sdk.Context, _ map[string]any) (any, error) {
 		timer.cancel()
@@ -280,8 +270,7 @@ func sessionCompact(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
 	}
 }
 
-// modelSelect re-keys the observed TTL and cached profile to the new model the handler sees, marks the cached prefix
-// as lost by a model change so pending prunes ride along on the next request, and resets the usage baseline.
+// modelSelect switches the TTL profile to the new model and marks the cached prefix lost.
 func modelSelect(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
 	return func(ctx sdk.Context, _ map[string]any) (any, error) {
 		timer.cancel()
@@ -305,9 +294,8 @@ func sessionShutdown(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
 	}
 }
 
-// agentSettled saves the statistics, flushes queued compressions at a free moment, applies the context cap, and
-// schedules pre-expiry compaction when idle. It runs at agent_settled after retries, compaction and queued
-// continuations have fully stopped, not at the earlier agent_end.
+// agentSettled saves statistics, flushes the queue, applies the cap and schedules pre-expiry compaction. agent_settled
+// fires after retries and continuations, unlike agent_end.
 func agentSettled(p *engine.State, timer *preExpiryTimer) sdk.EventFunc {
 	return func(ctx sdk.Context, _ map[string]any) (any, error) {
 		defer publish(ctx, p)

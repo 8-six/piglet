@@ -1,5 +1,4 @@
-// Package hints renders `key action` hint rows with bubbles' key.Binding and help.Model, coloured from Crush's theme
-// palette so every overlay and the footer share one layout.
+// Package hints renders "key action" rows.
 package hints
 
 import (
@@ -23,14 +22,12 @@ type Item struct {
 // Width is the cells `key desc` takes.
 func (i Item) Width() int { return ansi.StringWidth(i.Key + " " + i.Desc) }
 
-// Render draws items through help.Model with Crush's colours, keys bold in TextMuted and descriptions in TextMuted.
-// The caller keeps the items that fit.
+// Render draws items in Crush's colors.
 func Render(palette style.Palette, items []Item) string {
 	return RenderTokens(palette, items, nil)
 }
 
-// RenderTokens draws items with optional per-item key colours; empty tokens keep TextMuted. Adjacent items with the
-// same key colour share one help.Model row and groups join with the usual bullet separator.
+// RenderTokens is Render with a key color per item.
 func RenderTokens(palette style.Palette, items []Item, tokens []style.Token) string {
 	if len(items) == 0 {
 		return ""
@@ -100,8 +97,7 @@ func styles(palette style.Palette) help.Styles {
 	return base
 }
 
-// Fit selects the leading items that fit in width cells with ` • ` separators. When keepEsc is true and an `esc`
-// binding was dropped it is moved to the front and the selection is recomputed, so close/back stays visible.
+// Fit keeps the items that fit, and esc when keepEsc.
 //
 //nolint:revive // keepEsc preserves the close key
 func Fit(items []Item, width int, keepEsc bool) []Item {

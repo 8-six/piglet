@@ -7,22 +7,18 @@ import (
 	"strings"
 )
 
-// CCChildEnv is applied to every Claude Code child (index.ts CC_CHILD_ENV, plus the entries pi-claude-bridge added in
-// f502f5d and 2edde93, and CLAUDE_CODE_DISABLE_FEATURE_FLAGS, which is this port's own).
+// CCChildEnv is set on every Claude Code child.
 var CCChildEnv = map[string]string{ //nolint:gochecknoglobals // read-only table
 	"ENABLE_CLAUDEAI_MCP_SERVERS": "0",
 	"DISABLE_AUTO_COMPACT":        "1",
 	"CLAUDE_CODE_ELEGANT_MEADOW":  "0",
-	// On Opus 5.5, Fable 5.1, Mythos 5.1 and Sonnet 5.5, Claude Code adds "The user hasn't heard from you in a
-	// while..." after 5 assistant messages with no visible text.
+	// Disables the "user hasn't heard from you" reminder of newer models.
 	"CLAUDE_CODE_SILENT_TURN_REMINDER": "0",
 	// Claude Code cuts MCP tool descriptions mid-sentence at 4096 chars; 16384 is its own larger limit.
 	"CLAUDE_CODE_MAX_MCP_DESCRIPTION_LENGTH": "16384",
-	// A resumed session that ends at a tool result reads to Claude Code as an interrupted turn, and behind a server
-	// flag it inserts a "Continue from where you left off." user message ahead of PiG's prompt.
+	// Stops Claude Code inserting "Continue from where you left off." on resume.
 	"CLAUDE_CODE_RESUME_INTERRUPTED_TURN_MAX_AGE_MS": "1",
-	// No GrowthBook feature flags or experiments (tengu_*): every flag takes its built-in default, and the cached
-	// assignments in ~/.claude.json are not read either.
+	// No feature flags or experiments: every flag takes its default.
 	"CLAUDE_CODE_DISABLE_FEATURE_FLAGS": "1",
 }
 
@@ -49,14 +45,11 @@ type Options struct {
 	Env             []string // extra entries appended to the base environment by BuildEnv
 	// Model is the SDK's model option (--model=<id>).
 	Model, Effort, Resume string
-	// ForkSession and ResumeSessionAt fork Resume at a record uuid into a new session (the SDK's forkSession and
-	// resumeSessionAt); SessionID names a fresh launch's or a fork's target session (the SDK's sessionId; CC rejects it
-	// beside a plain resume).
+	// ForkSession and ResumeSessionAt fork at a record into SessionID.
 	ForkSession     bool
 	ResumeSessionAt string
 	SessionID       string
-	// ThinkingDisabled is the SDK's thinking:{type:"disabled"} (--thinking=disabled): PiG sends no reasoning level when
-	// thinking is off, and Claude Code would otherwise apply its own default.
+	// ThinkingDisabled passes --thinking=disabled, or Claude Code applies its own default.
 	ThinkingDisabled                      bool
 	MaxTurns                              int
 	StrictMcpConfig, NoSessionPersistence bool
@@ -77,8 +70,7 @@ type Options struct {
 	ExtraArgs                             []ExtraArg
 }
 
-// sdkOption mirrors the SDK helper Oy: two tokens, or one k=v token when the value is longer than "-" and starts with
-// "-".
+// sdkOption joins k=v when the value starts with "-", as the SDK does.
 func sdkOption(key, value string) []string {
 	if len(value) > 1 && strings.HasPrefix(value, "-") {
 		return []string{key + "=" + value}
@@ -87,8 +79,7 @@ func sdkOption(key, value string) []string {
 	return []string{key, value}
 }
 
-// BuildArgs returns the argv in the order the Node SDK 0.3.310 emits it for the options the bridge uses (pinned by
-// TestBuildArgs_OrderMatchesTheSDK).
+// BuildArgs returns argv in the Node SDK's order.
 func BuildArgs(o Options) []string { //nolint:cyclop,funlen,gocognit // port of the reference
 	args := []string{"--output-format", "stream-json", "--verbose", "--input-format", "stream-json"}
 	if o.ThinkingDisabled {

@@ -38,8 +38,8 @@ func Builtins() []Mode {
 	return modes
 }
 
-// builtinFiles are the modes that exist without any user file, in `.mode` files (the format of the `.md` modes, named
-// so that Markdown tools leave the frontmatter alone). A user file of the same name replaces one.
+// builtinFiles are the built-in modes. A user file of the same name replaces one. The .mode extension keeps Markdown
+// tools off the frontmatter.
 //
 //go:embed builtin/*.mode
 var builtinFiles embed.FS

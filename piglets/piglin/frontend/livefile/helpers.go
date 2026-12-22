@@ -1,7 +1,6 @@
 package livefile
 
-// What the box and the work card show from the live file: the folder and branch, the context meter, the mode and the
-// counts of running work.
+// What the box and work card show from the live file.
 
 import (
 	"fmt"
@@ -44,8 +43,7 @@ func Where(p style.Palette, f fe.Footer, live Live, width int) string {
 	return ansi.Truncate(path+branch, width, style.Ellipsis)
 }
 
-// shortCwd is the folder in width cells: "~" for the home folder, then, while it is too wide, the folders before the
-// last two cut to their first letter as fish does ("~/c/piglet/frontend"), and only then cut from the left.
+// shortCwd shortens the folder as fish does, then cuts from the left.
 func shortCwd(path, home string, width int) string {
 	if home != "" && home != "/" && (path == home || strings.HasPrefix(path, home+"/")) {
 		path = "~" + strings.TrimPrefix(path, home)
@@ -62,7 +60,7 @@ func shortCwd(path, home string, width int) string {
 	return truncate.Path(strings.Join(parts, "/"), width)
 }
 
-// Meter is "ctx ━━━━──── 12% 15k/128k" with a bar barCells wide; "" while the size is unknown.
+// Meter is "ctx ━━━━──── 12% 15k/128k", "" when unknown.
 //
 //nolint:revive // with or without its label
 func Meter(p style.Palette, f fe.Footer, live Live, barCells int, label bool) string {

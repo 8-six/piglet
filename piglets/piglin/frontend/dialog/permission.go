@@ -24,7 +24,7 @@ func ItemID(item int) string {
 // permissionTitle is the selector title the pig-durable gate asks with, "Allow bash? git push (rule bash git *)".
 var permissionTitle = regexp.MustCompile(`(?s)^Allow (\S+)\? (.*) \(rule (.*)\)$`)
 
-// mixChoices are the permission gate's choices as Claude Code words them.
+// The permission choices, as Claude Code words them.
 //
 //nolint:gochecknoglobals // fixed labels
 var mixChoices = map[string]string{
@@ -37,15 +37,13 @@ var mixChoices = map[string]string{
 // maxNumbered is the most choices a numbered selector has: one digit key each.
 const maxNumbered = 9
 
-// Numbered reports whether the selector's choices are numbered and answered with a digit key, as Claude Code's
-// prompts are, for a short list with no filter.
+// Numbered reports a short unfiltered list answered with digits.
 func Numbered(sel fe.Selector) bool {
 	return !sel.Searchable && sel.Confirm == "" && len(sel.Tabs) < minTabs &&
 		len(sel.Items) > 1 && len(sel.Items) <= maxNumbered
 }
 
-// mixPermission is the permission prompt as Claude Code draws it: the kind of call as the title, what it runs and the
-// rule that asked under it, then "Do you want to proceed?" over the numbered choices.
+// mixPermission draws the permission prompt as Claude Code does.
 func mixPermission(palette style.Palette, p picker, tool, subject, rule string) picker {
 	p.title = permissionKind(tool)
 	p.heading = append([]string{
@@ -75,8 +73,7 @@ func permissionKind(tool string) string {
 	}
 }
 
-// permission redraws an approval selector of pig-durable' permission gate as Crush's permission dialog: a "Permission
-// Required" title and the tool, subject and rule as labelled rows above the choices.
+// permission draws pig-durable's approval as Crush's permission dialog.
 func permission(palette style.Palette, p picker) picker {
 	m := permissionTitle.FindStringSubmatch(p.title)
 	if m == nil {
@@ -86,8 +83,7 @@ func permission(palette style.Palette, p picker) picker {
 	return mixPermission(palette, p, m[1], m[2], m[3])
 }
 
-// mixFrame is a dialog's frame: rounded sides in the separator colour like the composer's box, the title and
-// its meta in the top border and, under a title, a blank row.
+// mixFrame is a frame with the title in the top border.
 func mixFrame(palette style.Palette, f Frame, body []string, inner int) []string {
 	edge := func(s string) string { return palette.Fg(style.Separator, s) }
 

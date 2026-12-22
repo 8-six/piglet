@@ -56,8 +56,7 @@ func mouseInside(rect layout.Rect, p mousePoint) bool {
 	return p.Row >= rect.Y && p.Row < rect.Y+rect.H && p.Col >= rect.X && p.Col < rect.X+rect.W
 }
 
-// mouseSpans is the text selected from a to b, in reading order, confined to rect: the first row runs from its cell to
-// the right edge, the last from the left edge through its cell, and rows between are whole.
+// mouseSpans is the selected text within rect.
 func mouseSpans(rect layout.Rect, a, b mousePoint) []mouseSpan {
 	if rect.W <= 0 || rect.H <= 0 {
 		return nil
@@ -178,8 +177,7 @@ func mouseClassOf(text string) mouseClass {
 	return mouseSpace
 }
 
-// mouseWordAt is the run of like cells (mouseWord characters, spaces or punctuation) around column of line, as screen
-// columns relative to the line's start.
+// mouseWordAt is the word around column.
 func mouseWordAt(line string, column int) (from, to int, ok bool) {
 	cells := mouseCells(line)
 

@@ -25,29 +25,22 @@ type rateLimitRejection struct {
 	ResetsAt      *float64
 }
 
-// QueryContext is all per-query and per-turn mutable state (query-state.ts QueryContext). Reentrant queries each get
-// their own.
+// QueryContext is the state of one query.
 //
-// Locking: every field is guarded by mu except
-//   - historyStale, guarded by Bridge.mu (markRebuildForSession sets it while it
-//     walks Bridge.contexts);
-//   - piSessionID, set before the context is registered in Bridge.contexts and
-//     read-only afterwards, so Bridge.mu readers need no further lock.
+// mu guards every field except historyStale (guarded by Bridge.mu) and piSessionID (read-only once registered).
 type QueryContext struct {
 	mu sync.Mutex
 
 	// Query-scoped.
 	activeQuery     ccproto.Client
 	currentPiStream *sdk.ModelEventStream
-	// model is the model the query started with (the TypeScript's consumeQuery model): usage cost and the served-window
-	// log use it, though a later call continuing the query can carry another one.
+	// model is the model the query started with, used for cost and logs.
 	model map[string]any
 	// customToolNameToPi maps the SDK's tool names to pi's for this query.
 	customToolNameToPi map[string]string
 	// completedStreams are the streams that got their terminal event (markStreamComplete).
 	completedStreams map[*sdk.ModelEventStream]struct{}
-	// heldRateLimit is the latest rate_limit_event not yet reported; CC sends it after message_stop, so it waits for
-	// the next call's stream.
+	// heldRateLimit arrives after message_stop, so the next call reports it.
 	heldRateLimit    *RateLimitInfo
 	pendingToolCalls map[string]PendingToolCall
 	pendingResults   map[string]convert.McpResult
@@ -55,27 +48,22 @@ type QueryContext struct {
 	turnToolCallIDs []string
 	// promptStream is how steers reach CC mid-turn.
 	promptStream *PromptStream
-	// pendingSteerUUIDs are steers written or awaiting a write, not yet incorporated into a turn, oldest first: CC runs
-	// queued input in order.
+	// pendingSteerUUIDs are steers not yet in a turn, oldest first.
 	pendingSteerUUIDs []string
 
 	// recording is this query's live coverage of pi's history.
 	recording *LiveRecording
-	// assistantSteps are the complete SDK blocks keyed by API message id; they survive resetTurnState and late echoes
-	// after the tool-call stream has ended.
+	// assistantSteps are the SDK blocks by API message id. They survive resetTurnState.
 	assistantSteps         map[string]*assistantStep
 	lastAssistantMessageID string
 	turnAssistantIDs       []string
 	turnEmissionRecorded   bool
-	// turnOpener is the input that opens CC's next turn: the query's prompt, then after each result the oldest steer
-	// still pending. Cleared by that turn's first output.
+	// turnOpener is the input that opens the next turn, cleared by its first output.
 	turnOpener string
 	sawResult  bool
-	// commitRecording captures this query's progress into the session mirror before it is killed, discarded or
-	// completed; nil until the query has started.
+	// commitRecording saves progress before the query ends; nil until it starts.
 	commitRecording func(dirty bool)
-	// bindRunSignal binds a later run's cancellation to this query; ctx is nil-safe (the TypeScript signal may be
-	// undefined).
+	// bindRunSignal binds a later run's cancellation to this query. ctx may be nil.
 	bindRunSignal func(ctx context.Context, runStream *sdk.ModelEventStream)
 	// abort ends the query as an abort does; nil until the query has started.
 	abort func()
@@ -86,8 +74,7 @@ type QueryContext struct {
 	lastRateLimitWarnThreshold *float64
 	piSessionID                string
 	historyStale               bool // guarded by Bridge.mu, see above
-	// abandoned: discardRewrittenQuery killed this query; its end must not touch the session or the stream its
-	// replacement owns.
+	// abandoned: the query was discarded and must not touch its replacement's session or stream.
 	abandoned bool
 
 	// Per-turn (reset together by resetTurnState).
@@ -99,8 +86,7 @@ type QueryContext struct {
 	turnStreamOpen      bool
 	// turnStreamBlockStart is len(turnBlocks) at message_start.
 	turnStreamBlockStart int
-	// turnFallbackMessageID is the API message id of the non-streaming fallback being delivered from `assistant`
-	// messages, one block per message, all under this id.
+	// turnFallbackMessageID is the id of the non-streaming fallback being delivered.
 	turnFallbackMessageID string
 }
 
@@ -186,8 +172,7 @@ func (q *QueryContext) resetTurnState(model map[string]any) {
 	q.turnEmissionRecorded = false
 }
 
-// newAssistantOutput is an assistant message for model with zeroed usage (index.ts newAssistantOutput): a non-empty
-// text becomes its one text block, a non-empty errorMessage is set.
+// newAssistantOutput is an empty assistant message for model, with text and errorMessage when given.
 func newAssistantOutput(model map[string]any, text, stopReason, errorMessage string) map[string]any {
 	content := []any{}
 	if text != "" {

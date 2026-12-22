@@ -12,9 +12,8 @@ import (
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
 )
 
-// planCache knows each account profile's plan, as `claude auth status` reports it in that profile's directory. The
-// answer is kept in a file, so only the first start waits for Claude Code: a stored plan is used at once and asked for
-// again in the background, and a changed plan applies from the next start.
+// planCache keeps each account's plan in a file. A stored plan is used at once and checked in the background, so a
+// change applies from the next start.
 type planCache struct {
 	provider *config.ProviderConfig
 	// path is the file the plans are stored in; "" keeps them in memory only.
@@ -43,8 +42,7 @@ func (c *planCache) forDir(dir string) (string, bool) {
 	return plan, true
 }
 
-// lookup is the plan of the login in dir, from memory, from the file or from Claude Code. The error is Claude Code's,
-// for a plan that had to be asked for; such an answer is not stored.
+// lookup returns dir's plan from memory, the file or Claude Code. A failed detection is not stored.
 func (c *planCache) lookup(dir string) (string, error) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -99,8 +97,7 @@ const (
 	planFileMode = 0o600
 )
 
-// store writes dir's plan into the file through a temporary one, so a reader never sees half of it. A plan that cannot
-// be stored is detected again at the next start.
+// store writes dir's plan through a temporary file.
 func (c *planCache) store(dir, plan string) {
 	if c.path == "" {
 		return

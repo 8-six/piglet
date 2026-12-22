@@ -41,9 +41,8 @@ func (u usageTokens) observedTTL() (time.Duration, bool) {
 	return observedTTL(u.CacheWrite, u.CacheWrite1h, u.Has1h)
 }
 
-// recordUsage attributes the real cache miss of a response to a pending warm apply. PiG's cache stats measure a miss
-// as the prompt tokens that were not read from cache: min(previous prompt tokens, current prompt tokens) - cacheRead.
-// RebuildCost and NetSavings therefore come from session usage instead of a price-table estimate.
+// recordUsage measures the real cache miss after a warm apply, as PiG does: min(previous, current prompt tokens) -
+// cacheRead.
 func (s *State) recordUsage(tokens usageTokens) {
 	prompt := tokens.prompt()
 	if prompt <= 0 {
@@ -79,8 +78,7 @@ func (s *State) markWarmApply() {
 	s.mu.Unlock()
 }
 
-// ResetUsageBaseline forgets the previous prompt tokens and pending warm apply after a compaction or model change,
-// whose prefix is invalidated for reasons unrelated to our warm applies.
+// ResetUsageBaseline drops the previous usage after a compaction or model change.
 func (s *State) ResetUsageBaseline() {
 	s.mu.Lock()
 	s.prevPrompt, s.warmPending = 0, false
@@ -113,7 +111,7 @@ type branchEntry struct {
 	Message   branchMessage   `json:"message"`
 }
 
-// scanUsage walks a branch's raw entries in order and reads assistant message usage and cache_warm usage entries.
+// scanUsage reads message and cache_warm usage from a branch.
 //
 //nolint:gocognit,cyclop // one pass over assistant messages, cache_warm entries and cache invalidations
 func scanUsage(raws []json.RawMessage) usageSnapshot {
@@ -201,8 +199,7 @@ func parseTime(raw json.RawMessage) time.Time {
 	return time.Time{}
 }
 
-// ObserveUsage folds the active branch's persisted usage into the live state: cache_warm entries refresh lastAt and
-// the observed TTL, and the latest response sets the prompt baseline for real rebuild accounting.
+// ObserveUsage applies the branch's usage to the state.
 func (s *State) ObserveUsage(raws []json.RawMessage) {
 	snap := scanUsage(raws)
 

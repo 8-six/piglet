@@ -1,5 +1,4 @@
-// Package shell reads a shell command into the operations it performs, so a tool card can list "View", "Grep" or
-// "Write" steps instead of the raw command line.
+// Package shell splits a shell command into steps such as View, Grep or Write.
 package shell
 
 import (

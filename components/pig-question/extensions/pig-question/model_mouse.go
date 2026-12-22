@@ -1,7 +1,6 @@
 package pigquestion
 
-// pointAt is what a cell of the last view is: the tab at it, or the option row (tab is -1 then), and whether it is
-// anything. Columns count from the first cell of the padded view.
+// pointAt returns the tab or option at a cell.
 func (m *model) pointAt(row, column int) (tab, option int, ok bool) {
 	column-- // the view pads every row by a cell
 
@@ -35,8 +34,7 @@ func (m *model) press(row, column int) {
 	}
 }
 
-// click acts on what a click lands on as enter does; a click on an option of a multiple choice toggles it, as space
-// does, and a click on the open Submit tab submits.
+// click acts as enter; on a multiple choice it toggles, as space.
 func (m *model) click(row, column int) {
 	if m.typing {
 		return

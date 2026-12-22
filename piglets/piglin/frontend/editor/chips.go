@@ -150,8 +150,7 @@ func snap(blocks []Block, at, dir int) int {
 	return at
 }
 
-// BlockAtCell is the image block drawn at a cell of the editor's text rows: row counts from the first text row, col
-// from the first cell after the prompt. Rows that scroll out of view are accounted for.
+// BlockAtCell is the image block at a cell of the editor.
 func BlockAtCell(text string, cursor, width, row, col int) (Block, bool) {
 	lay := WrapBlocks(text, cursor, width)
 	top, _ := window(len(lay.Rows), lay.CursorRow, MaxTextRows)

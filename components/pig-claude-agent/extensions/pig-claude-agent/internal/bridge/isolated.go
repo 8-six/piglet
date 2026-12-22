@@ -9,8 +9,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/modelpolicy"
 )
 
-// extractIsolatedSummaryPrompt is the lone user message's text, for calls that are not marked one-off and so must match
-// the [system, user] compaction shape exactly.
+// extractIsolatedSummaryPrompt is the user text of an unmarked summary call, which must match [system, user].
 func extractIsolatedSummaryPrompt(messages []map[string]any) (string, error) {
 	if len(messages) != 1 || str(messages[0]["role"]) != kindUser {
 		roles := make([]string, len(messages))
@@ -65,8 +64,7 @@ func (b *Bridge) closeSessionQueries(piSessionID string) {
 
 // isolatedPrompt picks the summarization prompt out of the call's messages.
 func isolatedPrompt(messages []map[string]any, options map[string]any) (string, error) {
-	// Any one-off summarizer call (cacheRetention "none") may appear in a future pi release, so route on the marker;
-	// other calls must match the compaction shape.
+	// Route on the cacheRetention marker; other calls must match the compaction shape.
 	if str(options["cacheRetention"]) != valueNone {
 		return extractIsolatedSummaryPrompt(messages)
 	}
@@ -79,8 +77,7 @@ func isolatedPrompt(messages []map[string]any, options map[string]any) (string, 
 	return prompt, nil
 }
 
-// killLiveQueries aborts every live query, then kills every Claude Code child still running (the SDK's killAll): one
-// parked at a tool call does not exit when its stdin ends and keeps calling the API.
+// killLiveQueries aborts every query and kills every child: one waiting on a tool keeps calling the API.
 func (b *Bridge) killLiveQueries() {
 	for _, q := range b.liveContexts() {
 		q.mu.Lock()
@@ -119,8 +116,7 @@ type isolatedReply struct {
 	assistantText, finalText, errorText string
 }
 
-// isolatedOptions builds the process options of an isolated query: one turn, no session, no MCP, the given built-in
-// tools.
+// isolatedOptions builds a one-turn query with no session and no MCP.
 func (b *Bridge) isolatedOptions(
 	exe string, model, piContext, options map[string]any, tag, promptText string, tools, allowedTools []string,
 ) (opts ccproto.Options, onStderr func(chunk string), err error) {

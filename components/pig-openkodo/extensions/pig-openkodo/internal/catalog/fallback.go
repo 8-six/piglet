@@ -1,8 +1,7 @@
 package catalog
 
-// Fallback is the models listed until the live catalog was read once: the ones every plan includes, with the limits and
-// off-peak prices of OpenKodo's own plugin (github.com/OpenKodo/OpenKodo-magpie-plugin, 2026-12-20). The live catalog
-// replaces the whole list.
+// Fallback lists the models of every plan until the live catalog is read once. Limits and prices are from
+// OpenKodo-magpie-plugin, 2026-12-20.
 func (c Client) Fallback() []map[string]any {
 	const (
 		million = 1_000_000

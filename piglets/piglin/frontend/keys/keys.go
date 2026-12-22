@@ -1,5 +1,4 @@
-// Package keys decodes the raw input of one key press: legacy bytes, xterm CSI and SS3 forms and the kitty keyboard
-// protocol (flags 7: modifiers, event types, alternate keys), which PiG's own overlays do not all understand.
+// Package keys decodes a key press: legacy, xterm and kitty.
 package keys
 
 import (

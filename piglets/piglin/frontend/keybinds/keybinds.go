@@ -53,8 +53,7 @@ const (
 	maxKeyFrac  = 2 // the key column is at most 1/2 of the width
 )
 
-// Lines lays the bindings out in width cells as one table: a header for each category, then a key column in the accent
-// colour and a description column. Every row is exactly width cells wide.
+// Lines lays the bindings out as a table.
 func Lines(palette style.Palette, bindings []Binding, width int) []string {
 	keyWidth := minKeyWidth
 
@@ -112,8 +111,7 @@ func groupByCategory(bindings []Binding) []group {
 	return groups
 }
 
-// Opens reports whether input opens the overlay: ctrl+/ always, and a plain "?" while the composer is empty, so typing
-// a question mark into text still types it. A legacy 0x1f is PiG's undo (ctrl+-) and never opens it.
+// Opens reports ctrl+/, or "?" in an empty composer.
 func Opens(input string, composerEmpty bool) bool {
 	k, ok := keys.Parse(input)
 	if !ok || k.Release {
@@ -137,54 +135,45 @@ func OpensSettings(input string) bool {
 	return ok && !k.Release && k.Char(",") && !k.Shift
 }
 
-// OpensModel reports whether input is ctrl+l, PiG's own model key, which opens the one model overlay instead of PiG's
-// selector so every road to the model list looks the same.
+// OpensModel reports ctrl+l.
 func OpensModel(input string) bool {
 	k, ok := keys.Parse(input)
 
 	return ok && !k.Release && k.Char("l") && !k.Shift
 }
 
-// OpensSessions reports whether input is ctrl+shift+j, which toggles the session list where the terminal sends it
-// (kitty keyboard protocol).
+// OpensSessions reports ctrl+shift+j (kitty protocol only).
 func OpensSessions(input string) bool { return chord(input, "j") }
 
-// OpensContext reports whether input is ctrl+shift+c, which toggles the Context overlay where the terminal sends it
-// (kitty keyboard protocol); a legacy ctrl+c is PiG's and never opens it.
+// OpensContext reports ctrl+shift+c (kitty protocol only).
 func OpensContext(input string) bool {
 	return chord(input, "c")
 }
 
-// OpensAgents reports whether input is ctrl+shift+a, which toggles the Agents overlay where the terminal sends it
-// (kitty keyboard protocol).
+// OpensAgents reports ctrl+shift+a.
 func OpensAgents(input string) bool {
 	return chord(input, "a")
 }
 
-// OpensQuota reports whether input is ctrl+shift+u, which toggles the Quota overlay where the terminal sends it (kitty
-// keyboard protocol).
+// OpensQuota reports ctrl+shift+u.
 func OpensQuota(input string) bool {
 	return chord(input, "u")
 }
 
-// OpensPruned reports whether input is ctrl+shift+r, which toggles the Pruned overlay where the terminal sends it
-// (kitty keyboard protocol).
+// OpensPruned reports ctrl+shift+r.
 func OpensPruned(input string) bool { return chord(input, "r") }
 
-// OpensTodo reports whether input is ctrl+shift+t, which toggles the To-Do overlay where the terminal sends it (kitty
-// keyboard protocol).
+// OpensTodo reports ctrl+shift+t.
 func OpensTodo(input string) bool { return chord(input, "t") }
 
-// CyclesMode reports whether input is shift+tab, which switches the main session to the next agent mode, as in
-// Claude Code, in place of PiG's thinking-level key.
+// CyclesMode reports shift+tab, which cycles agent modes.
 func CyclesMode(input string) bool {
 	k, ok := keys.Parse(input)
 
 	return ok && !k.Release && k.Name == keys.Tab && k.Shift && !k.Ctrl && !k.Alt
 }
 
-// Backgrounds reports whether input is ctrl+b, which moves the subagent the main session waits on to the background,
-// as in Claude Code. The frontend only takes it while such a subagent runs; otherwise it moves the cursor left.
+// Backgrounds reports ctrl+b, taken only while a subagent runs.
 func Backgrounds(input string) bool {
 	k, ok := keys.Parse(input)
 
@@ -233,8 +222,7 @@ const (
 	BindKeybinds = "keybinds"
 )
 
-// Bindings is the one table of keys and mouse gestures: the keybinds overlay draws it, and every key of Bind and every
-// editor action has a line in it.
+// Bindings is the table of keys and mouse gestures.
 var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	{Category: CategoryOverlays, Keys: "ctrl+p", Desc: "commands", ID: BindCommands},
 	{Category: CategoryOverlays, Keys: "ctrl+l", Desc: "model", ID: BindModel},

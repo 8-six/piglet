@@ -8,8 +8,7 @@ import (
 // Name is the extension's name, which PiG requires to equal its directory.
 const Name = "pig-claude-agent"
 
-// Extension is the factory PiG calls: it loads the configuration, detects the plan and registers the provider, the
-// commands and the event handlers.
+// Extension is the factory PiG calls.
 func Extension() *sdk.Extension {
 	e := sdk.New(Name)
 	register(e, newApp())

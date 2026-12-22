@@ -32,8 +32,7 @@ func (b *Bridge) findParkedQuery(ctx context.Context, call *streamCall) parkedCa
 		}
 	}
 
-	// The staleness mark is per pi session: a subagent's compaction must not discard the parent's parked query, and
-	// vice versa.
+	// The stale mark is per session: a subagent's compaction keeps the parent's parked query.
 	if parked.query == nil {
 		return parked
 	}
@@ -80,8 +79,7 @@ func (b *Bridge) divergenceReason(q *QueryContext, messages []map[string]any) (s
 	}
 }
 
-// deliverToParked hands this turn's tool results to the parked query that owns them, with the steer pi injected
-// alongside, and returns the stream the query continues on.
+// deliverToParked hands tool results and steers to their parked query and returns its stream.
 func (b *Bridge) deliverToParked(ctx context.Context, call *streamCall, parked parkedCall) *sdk.ModelEventStream {
 	resultCtx, allResults := parked.query, parked.results
 
@@ -108,11 +106,9 @@ func (b *Bridge) deliverToParked(ctx context.Context, call *streamCall, parked p
 	}
 
 	b.reportHeldRateLimit(resultCtx)
-	// A rewrite that armed the mark after this query parked gets copied here, though markRebuildForSession usually
-	// reaches it directly.
+	// Copy a mark armed after the query parked.
 	b.armContextIfRewritten(resultCtx)
-	// Delivery is detached because the steer must reach Claude Code's stdin before the tool result does
-	// (deliverToolResults), while the provider still returns its stream synchronously.
+	// Detached: the steer must reach stdin before the tool result, and the stream returns at once.
 	b.queries.Go(func() {
 		defer b.recoverHandler("deliverToolResults")
 
@@ -124,8 +120,7 @@ func (b *Bridge) deliverToParked(ctx context.Context, call *streamCall, parked p
 	return call.stream
 }
 
-// completeQuery is the normal end of a query: record what the turn emitted, commit the recording, save it once the
-// child exits, then finish the stream.
+// completeQuery records the turn, saves it after the child exits and ends the stream.
 func (b *Bridge) completeQuery(
 	q *QueryContext,
 	client ccproto.Client,

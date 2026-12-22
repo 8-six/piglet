@@ -15,8 +15,7 @@ type Module struct{ agents *agents }
 // IsChild reports whether ctx belongs to a subagent's session rather than the main one.
 func (m *Module) IsChild(ctx sdk.Context) bool { return m.agents.childOf(ctx) != nil }
 
-// Restore shows the recorded runs again and sends the parent session, without starting a turn, the reports of those
-// that finished but never reached it.
+// Restore shows recorded runs and delivers reports the parent never received.
 func (m *Module) Restore(ctx sdk.Context, state journal.State) error {
 	a := m.agents
 	a.touch(ctx)

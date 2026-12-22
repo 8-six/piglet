@@ -1,6 +1,5 @@
-// Package pigquota is the pig-quota extension: the plan usage of the model's provider, read from the provider's usage
-// endpoint, published on the pig:quota event and shown by /quota and in the status line. It runs in plain PiG and needs
-// no frontend.
+// Package pigquota reads plan usage of the model's provider, for /quota, the status line and the pig:quota event. It
+// runs in plain PiG.
 package pigquota
 
 import (

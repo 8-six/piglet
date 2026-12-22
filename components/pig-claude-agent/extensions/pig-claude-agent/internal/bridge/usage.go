@@ -76,8 +76,7 @@ func intOf(v any) int {
 	return int(f)
 }
 
-// updateUsage applies one SDK usage frame onto output["usage"], then recomputes the token total and cost. Counters the
-// frame omits keep their previous value.
+// updateUsage applies a usage frame. Omitted counters keep their value.
 func updateUsage(output map[string]any, u SdkUsage, model map[string]any) UsageReport {
 	usage := obj(output["usage"])
 	if usage == nil {

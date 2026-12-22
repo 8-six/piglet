@@ -1,5 +1,4 @@
-// Package promptcapture keeps what Pi assembled for one agent so the bridge can append only the portable parts after
-// Claude Code's own preset.
+// Package promptcapture keeps an agent's prompt, to append only its portable parts to Claude Code's preset.
 package promptcapture
 
 import (
@@ -24,8 +23,7 @@ type ContextFile struct {
 	Content string
 }
 
-// Section is a custom prompt section from systemPromptOptions.sections; Pi renders it as "<name>\ncontent\n</name>"
-// after the built-in sections.
+// Section is a custom prompt section.
 type Section struct {
 	Name string
 	Text string
@@ -67,8 +65,7 @@ type Match struct {
 	Source         string
 }
 
-// Diagnostic is everything an unresolved prompt would otherwise lose: a
-// fingerprint plus the closest matches' first divergent offsets.
+// Diagnostic describes an unresolved prompt.
 type Diagnostic struct {
 	SystemPrompt string
 	Matches      []Match

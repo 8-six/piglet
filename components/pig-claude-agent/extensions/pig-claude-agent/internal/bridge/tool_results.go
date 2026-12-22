@@ -9,8 +9,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 )
 
-// deliverToolResults releases this turn's tool results to their MCP handlers, after first pushing any steer to Claude
-// Code.
+// deliverToolResults sends any steer, then releases the results to their handlers.
 func (b *Bridge) deliverToolResults(
 	ctx context.Context, host Host, q *QueryContext, results []convert.McpResult, steer []any, history []map[string]any,
 ) {

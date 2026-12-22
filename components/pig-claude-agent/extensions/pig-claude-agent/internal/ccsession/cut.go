@@ -17,9 +17,7 @@ type Cut struct {
 	Index int
 }
 
-// ResolveCut resolves the boundary at uuid on the primary parent chain, then extends it over the chain records that
-// follow before the next input or output (an attachment, a system record), so the cut keeps what belongs to that
-// boundary.
+// ResolveCut finds the boundary at uuid, including the attachment and system records that belong to it.
 func ResolveCut(records []Record, uuid string) (Cut, error) { //nolint:cyclop,funlen,gocognit // port of the reference
 	index, err := boundaryIndex(records, uuid)
 	if err != nil {
@@ -109,8 +107,7 @@ func ToolResultBlocks(records []Record) map[string]json.RawMessage {
 	return byID
 }
 
-// SavePrefixSession writes prefix (retained records of another session, restamped with this session's id) followed by
-// this session's records, the first of which is linked to parentUUID.
+// SavePrefixSession writes prefix, restamped, then the session's records.
 func SavePrefixSession(s *Session, prefix []Record, parentUUID string) (int, error) {
 	var out [][]byte
 
@@ -171,8 +168,7 @@ func SavePrefixSession(s *Session, prefix []Record, parentUUID string) (int, err
 	return len(out), nil
 }
 
-// withField sets one top-level string field of a compact JSON object, keeping the object's key order: an existing key
-// is rewritten in place, a missing one is appended.
+// withField sets a string field of a JSON object, keeping key order.
 func withField(line []byte, key, value string) ([]byte, error) {
 	var fields map[string]json.RawMessage
 
@@ -209,8 +205,7 @@ func withField(line []byte, key, value string) ([]byte, error) {
 	return append(append(append(body, []byte(sep)...), append(append(quoted, ':'), encoded...)...), '}'), nil
 }
 
-// VerifyWrittenSession checks that a saved session file round-trips and
-// returns warnings (none when healthy); callers decide how to surface them.
+// VerifyWrittenSession checks a saved session and returns warnings.
 func VerifyWrittenSession(jsonlPath, expectedSessionID string, expectedRecordCount int) []string {
 	st, err := os.Stat(jsonlPath)
 	if err != nil {

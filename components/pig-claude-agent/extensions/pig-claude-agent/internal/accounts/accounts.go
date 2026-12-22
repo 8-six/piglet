@@ -1,5 +1,4 @@
-// Package accounts chooses the Claude Code account (a Claude config directory) each PiG session runs on, from the
-// "accounts" object of the global claude.json.
+// Package accounts picks the Claude config directory of each session from "accounts" in the global claude.json.
 package accounts
 
 import (
@@ -164,8 +163,7 @@ func AddProfile(from, to, name, dir string) error {
 	})
 }
 
-// RemoveProfile forgets profile name, the workspaces that use it and the default when it is the one; it returns the
-// profile's directory, which it leaves on disk since it holds that account's login.
+// RemoveProfile removes a profile and returns its directory, which stays on disk with the account's login.
 func RemoveProfile(from, to, name string) (string, error) {
 	var dir string
 

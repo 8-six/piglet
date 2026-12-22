@@ -8,8 +8,7 @@ import (
 
 const todoTitle = "To-Do"
 
-// todoRows is the to-do list as plain rows: a glyph for the status, then the item, the one in progress by its active
-// form.
+// todoRows is the to-do list as rows.
 func todoRows(p rowtext.Paint, todos []todoItem) []string {
 	if len(todos) == 0 {
 		return []string{p.Do(rowtext.TokenMuted, "No to-dos yet.")}

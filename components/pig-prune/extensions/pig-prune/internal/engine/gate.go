@@ -29,8 +29,7 @@ type profile struct {
 	Name string // where the numbers came from
 	// Read and Write price a cached and a cache-written token against an uncached one; Write 1 means no premium.
 	Read, Write float64
-	// TTL is how long an unused entry is assumed to live; an unknown TTL is taken long, since calling a warm cache cold
-	// would break it.
+	// TTL is the assumed cache lifetime. Unknown is taken long, to not break a warm cache.
 	TTL time.Duration
 	// Known is false when the prices are guesses; then prunes wait for a cold cache or an invalidation.
 	Known bool
@@ -55,8 +54,7 @@ var anthropicRead = []struct { //nolint:gochecknoglobals // read-only table
 	{"claude-sonnet-5-5", 0.05},
 }
 
-// resolve picks the profile of a model; observedTTL, the TTL of the last cache write (0 when none), wins over the
-// provider's default TTL. The subscription write premium stays 1.25 for both TTLs.
+// resolve returns a model's cache profile. An observed TTL wins over the default.
 func resolve(m Model, observedTTL time.Duration) profile {
 	p := resolveDefault(m)
 
@@ -77,8 +75,7 @@ func resolve(m Model, observedTTL time.Duration) profile {
 func resolveDefault(m Model) profile {
 	switch {
 	case m.Provider == providerClaudeBridge:
-		// Claude Code on a subscription caches the main conversation for one hour within plan usage; the bridge reports
-		// no prices, so the subscription table is used.
+		// Claude Code subscriptions cache for one hour.
 		return profile{
 			Name: "claude (subscription)", Read: subscriptionRead, Write: subscriptionWrite, TTL: longTTL,
 			Known: true,
@@ -133,8 +130,7 @@ func baseID(id string) string {
 	return strings.ToLower(id)
 }
 
-// observedTTL reads the TTL from one response's usage: a 1-hour write means the 1-hour TTL, any other write the
-// 5-minute one. ok is false when the response wrote nothing or did not break the write down.
+// observedTTL reads the TTL from a response's cache write; ok is false without one.
 func observedTTL(cacheWrite, cacheWrite1h int, has1h bool) (time.Duration, bool) {
 	switch {
 	case cacheWrite <= 0 || !has1h:
@@ -180,12 +176,10 @@ type gateOptions struct {
 	WarmPrunes bool
 }
 
-// coldSlack is added to the TTL before the cache counts as cold: the TTL runs from the start of the last request and
-// Since is measured from the timestamp of the last message, so this errs towards warm.
+// coldSlack errs towards warm: the TTL starts at the request, we measure from the last message.
 const coldSlack = 30 * time.Second
 
-// dynamicHorizon computes min(100, (cap - context) / growth) and falls back to the configured horizon when growth is
-// unknown.
+// dynamicHorizon is min(100, (cap - context) / growth), or the configured horizon.
 func dynamicHorizon(capTokens, contextTokens, growth, fallback int) int {
 	fallback = min(max(fallback, 1), maxDynamicHorizon)
 	if growth <= 0 || capTokens <= 0 {
@@ -197,8 +191,7 @@ func dynamicHorizon(capTokens, contextTokens, growth, fallback int) int {
 	return min(h, maxDynamicHorizon)
 }
 
-// horizonFor selects the dynamic horizon when the context cap is enabled and has a limit, or the configured horizon
-// otherwise.
+// horizonFor uses the dynamic horizon when a context cap applies.
 func horizonFor(cfg Settings, contextTokens, growth, window int, host CompactionSettings) int {
 	fallback := min(max(cfg.Gate.Horizon, 1), maxDynamicHorizon)
 	if !cfg.ContextCap.Enabled {
@@ -213,12 +206,9 @@ func horizonFor(cfg Settings, contextTokens, growth, window int, host Compaction
 	return dynamicHorizon(limit, contextTokens, growth, fallback)
 }
 
-// decide applies a change when it costs no cache rebuild (cold, already invalidated, or forced) or, while warm, when
-// the reads it saves over the horizon exceed the rebuild by the margin:
+// decide applies a change when the cache is cold, or when the reads it saves pay for the rebuild:
 //
-//	Horizon x removed x Read  >=  Margin x tail x (Write - Read)
-//
-// Prices are multiples of the input price, so the rule holds for money and for plan usage alike.
+//	Horizon x removed x Read >= Margin x tail x (Write - Read)
 func decide(p profile, m moment, removed, tail int, o gateOptions) verdict {
 	v := verdict{
 		Horizon: o.Horizon, Removed: removed, Tail: tail, Margin: o.Margin,

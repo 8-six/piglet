@@ -1,8 +1,5 @@
-// Package catalog reads OpenKodo's model catalog and turns it into PiG's model definitions.
-//
-// The public catalog names each model's vendor, limits and prices; the account catalog at /v1/models says which models
-// the key and its plan may call. A model speaks its vendor's own protocol: Anthropic's models the Messages API,
-// OpenAI's the Responses API and every other one Chat Completions.
+// Package catalog turns OpenKodo's model catalog into PiG models. Anthropic models use the Messages API, OpenAI's the
+// Responses API, the rest Chat Completions.
 package catalog
 
 import (
@@ -31,8 +28,7 @@ var ErrNoModels = errors.New("openkodo: no chat model in the catalog")
 // ErrStatus reports a catalog answered with another status than 200.
 var ErrStatus = errors.New("status")
 
-// Models returns the models the key may call, or with no key or no account catalog every public one. It fails when
-// neither catalog gives a chat model.
+// Models returns the models the key may call, or every public one without a key.
 func (c Client) Models(ctx context.Context, key string) ([]map[string]any, error) {
 	public, publicErr := c.list(ctx, "/api/public/models", "")
 

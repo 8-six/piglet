@@ -28,8 +28,7 @@ func matchesTool(rule, tool string, input map[string]any) bool {
 		glob.Match(ruleTool, callTool, glob.Options{Dot: true, NoCase: true})
 }
 
-// matchSubject matches pattern against subject with the single glob matcher. A trailing " *" also matches the bare
-// command, and a leading ~ or $HOME is the home directory.
+// matchSubject matches a glob. A trailing " *" also matches the bare command; ~ and $HOME are the home directory.
 func matchSubject(pattern, subject string, kind Kind) bool {
 	pattern = home(pattern)
 	subject = strings.TrimSpace(subject)

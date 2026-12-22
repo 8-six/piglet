@@ -30,8 +30,7 @@ const (
 	orphanedResultTxt = "[orphaned tool result removed]"
 )
 
-// RepairWithOrigin repairs msgs and reports, for each repaired message, the index of the input message it came from, or
-// -1 when it was synthesised.
+// RepairWithOrigin repairs msgs and maps each result to its input index, -1 when synthesised.
 func RepairWithOrigin(msgs []Message) (repaired []Message, origin []int) { //nolint:cyclop,funlen,gocognit
 	repaired = []Message{}
 	origin = []int{}

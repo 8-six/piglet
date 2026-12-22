@@ -4,8 +4,7 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
-// host adapts one request's sdk.Context to bridge.Host. It is built fresh in every handler and stream call and never
-// stored.
+// host adapts one request's sdk.Context to bridge.Host. Never store it.
 type host struct{ ctx sdk.Context }
 
 // Notify drops the notice if the context is stale: a notice must never fail a turn.

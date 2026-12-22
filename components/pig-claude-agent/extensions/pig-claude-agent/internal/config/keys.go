@@ -10,8 +10,7 @@ import (
 	"strings"
 )
 
-// decodeValidKeys merges the keys of a JSON file into cfg, skipping any key whose value has the wrong type (TS passes
-// those through; encoding/json would leave a zero-value pointer behind).
+// decodeValidKeys merges a JSON file into cfg, skipping values of the wrong type.
 func decodeValidKeys(data []byte, cfg *Config) error {
 	var raw map[string]json.RawMessage
 
@@ -68,8 +67,7 @@ func MarkStartupNoticeShown(agentDir, date string) error {
 	return setGlobalKey(agentDir, "startupNoticeShown", date)
 }
 
-// setGlobalKey leaves an unparseable file alone and returns nil: Load reports it as empty, so rewriting would replace a
-// user's whole config with just this marker.
+// Leave an unparseable file alone: rewriting would drop the user's config.
 func setGlobalKey(agentDir, key, value string) error {
 	path := GlobalConfigPath(agentDir)
 	keys, values := []string{}, map[string]json.RawMessage{}

@@ -23,8 +23,7 @@ type Row struct {
 	Tag, Note string
 	// Match are the rune indexes of Title the filter matched.
 	Match []int
-	// Pin, when not PinNone, reserves a star column before the title: filled when pinned, hollow and dim on the
-	// selected or hovered row only, so unpinned rows stay clean.
+	// Pin reserves a star column.
 	Pin Pin
 	// Hover marks the row under the pointer.
 	Hover bool
@@ -33,8 +32,7 @@ type Row struct {
 	// Edit, when set, replaces Info with a text input and paints the row in the primary colour.
 	Edit *Input
 
-	// dotColumn reserves the current-row dot's column on a row that is not current, so titles stay in line; List sets
-	// it when any of its rows is current.
+	// dotColumn aligns rows when another row is current.
 	dotColumn bool
 }
 
@@ -51,8 +49,7 @@ const (
 // PinCells is the width of the star column of a pinnable row: the star and a space.
 const PinCells = 2
 
-// star is the lead of the title for the state: a filled star in the warning colour, a hollow dim one when lit, blanks
-// otherwise.
+// star is the pin marker of a row.
 func (r Row) star(palette style.Palette, state rowState) string {
 	lit := state == focused || r.Hover
 
@@ -72,8 +69,7 @@ func (r Row) star(palette style.Palette, state rowState) string {
 	}
 }
 
-// split fits a row into width cells: one cell of padding on each side, the info column capped at half the line, the
-// title cut to what is left. gap is the blank run between them.
+// split fits title and info into a row.
 func split(title, info string, width, slide int) (cutTitle, cutInfo string, gap int) {
 	line := max(0, width-padCells)
 
@@ -177,12 +173,10 @@ func (r Row) paint(palette style.Palette, width int, state rowState) string {
 	return lead + title + strings.Repeat(" ", gap) + info + " "
 }
 
-// RowGutter is the cells before a row's title: one of padding, the cursor column and a space. The title starts in
-// the same column as the filter's text after its " > " prompt, and the cursor sits under the frame's title.
+// RowGutter is the cells before a row's title.
 const RowGutter = 3
 
-// lead is the gutter before the title. It is the same width on every row of a list, focused or not, so the focus
-// never shifts a title sideways; a list with a current row gives every row a dot column, filled on the current one.
+// lead is the gutter, the same width on every row so titles never shift.
 func (r Row) lead(palette style.Palette, state rowState) string {
 	cursor := " "
 	if state == focused {

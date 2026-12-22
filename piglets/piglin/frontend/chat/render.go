@@ -31,8 +31,7 @@ const (
 	levelFull
 )
 
-// Render draws the visible rows of a list width cells wide in height rows, plus a scrollbar cell when the list
-// overflows. The list starts at the top and follows the bottom until the user scrolls up.
+// Render draws the visible rows, following the bottom until scrolled up.
 func (c *Chat) Render(width, height int) []string {
 	if width <= 0 || height <= 0 {
 		return nil
@@ -61,7 +60,6 @@ func (c *Chat) Render(width, height int) []string {
 
 // statusBg is Pi's background for a tool result in the card's status: green when it worked, red when it failed.
 func statusBg(card fe.ToolCard) style.Token {
-	// A status maps to a few of the colours.
 	//exhaustive:ignore
 	switch style.Status(toolStatus(card)).Token {
 	case style.Success:
@@ -75,7 +73,7 @@ func statusBg(card fe.ToolCard) style.Token {
 
 var imageToken = regexp.MustCompile(regexp.QuoteMeta(style.ImageIcon) + `\x{a0}image\x{a0}#\d+`)
 
-// rows is every row of the list, one blank row between items, and the entry each row toggles.
+// rows is every row and the entry each one toggles.
 //
 //nolint:cyclop,gocognit // one walk builds the visible rows and their click targets
 func (c *Chat) rows(width int) (rows, targets []string) {

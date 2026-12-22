@@ -7,8 +7,7 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
-// lockSync serialises syncs on one pi session and returns the unlock func: the file I/O of two syncs for one session
-// must not interleave.
+// lockSync serializes syncs of one session.
 func (b *Bridge) lockSync(piSessionID string) (unlock func()) {
 	b.mu.Lock()
 
@@ -23,8 +22,7 @@ func (b *Bridge) lockSync(piSessionID string) (unlock func()) {
 	return m.Unlock
 }
 
-// Children that are stopping or finishing, registered before their state is committed: readers of their file wait for
-// the real child exit, never just the end of its frames.
+// Children still exiting: readers of their files wait for the process to exit.
 
 func (b *Bridge) setWriter(ccSessionID string, exited <-chan struct{}) {
 	b.mu.Lock()
@@ -79,8 +77,7 @@ func (b *Bridge) recoverFrame(what string) {
 	}
 }
 
-// claimCurrentPiStream makes stream the one events go to, warning when it replaces a stream that never got its terminal
-// event.
+// claimCurrentPiStream makes stream the current one and warns if the old one never ended.
 func (b *Bridge) claimCurrentPiStream(stream *sdk.ModelEventStream, label string, q *QueryContext) {
 	q.mu.Lock()
 	defer q.mu.Unlock()

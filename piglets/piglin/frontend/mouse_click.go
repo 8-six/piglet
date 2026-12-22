@@ -150,8 +150,7 @@ func (s *session) paneByID(id paneID) (pane, bool) {
 	return pane{}, false
 }
 
-// spaceExpands reports whether a space should toggle the focused card: only while the editor is empty, so typing is
-// never taken.
+// spaceExpands reports whether space toggles the focused card.
 func (s *session) spaceExpands(input string) bool {
 	if input != " " || s.mouse.focusedCard == "" {
 		return false

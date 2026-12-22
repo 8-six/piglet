@@ -74,8 +74,7 @@ func itemsDir(livePath string) string {
 	return strings.TrimSuffix(livePath, filepath.Ext(livePath)) + ".items"
 }
 
-// storeItemTexts saves the whole text of every preview item of c in dir, once, in a file named by a hash of the text,
-// and points the item's Path at it, so the Context overlay can show an item in full without the live file carrying it.
+// storeItemTexts saves each item's text once in dir, named by hash, and sets its Path.
 func storeItemTexts(dir string, c *contextFile) error {
 	if c == nil || dir == "" {
 		return nil

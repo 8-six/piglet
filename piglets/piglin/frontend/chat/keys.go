@@ -27,8 +27,7 @@ const (
 	evRelease = "3"
 )
 
-// DecodeKey reads one chat scroll key from raw input: the legacy `CSI 5 ~` forms and the kitty keyboard protocol ones,
-// with a modifier field and an event type (`CSI 5;1:1 ~`, `CSI 57421;1:3 u`).
+// DecodeKey reads a scroll key, legacy or kitty.
 func DecodeKey(input string) (key Key, ok bool) {
 	rest, found := strings.CutPrefix(input, "\x1b[")
 	if !found || rest == "" {

@@ -14,8 +14,7 @@ const (
 	rpcMode     = "rpc" // no frontend draws an extension overlay in this mode
 )
 
-// overlayRows are the rows plain PiG shows for a screen the frontend draws as a list: the to-dos, else a hint, since
-// the list itself lives in the frontend.
+// overlayRows are what plain PiG shows for a screen only the frontend draws.
 func overlayRows(p rowtext.Paint, title string, todos []todoItem) []string {
 	if title == todoTitle {
 		return todoRows(p, todos)

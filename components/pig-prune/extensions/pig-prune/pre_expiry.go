@@ -32,8 +32,7 @@ func schedulePreExpiry(ctx sdk.Context, p *engine.State, timer *preExpiryTimer) 
 	timer.set(pre.Delay, func() { runPreExpiry(ctx, p, timer, pre.Gen, tokens) })
 }
 
-// saveQueueFlush applies queued compressions at a settled free cache moment and saves both the applied batch and the
-// cleared queue.
+// saveQueueFlush applies and saves queued compressions.
 func saveQueueFlush(ctx sdk.Context, p *engine.State, model engine.Model, now time.Time) {
 	entry, cleared := p.FlushQueue(model, now)
 	if cleared == nil {
@@ -74,8 +73,7 @@ func startCapCompaction(ctx sdk.Context, p *engine.State, start engine.CapStart)
 	})
 }
 
-// runPreExpiry rechecks that the session is idle with no pending messages and that PiG still permits compaction,
-// then starts the scheduled pre-expiry compaction.
+// runPreExpiry rechecks the conditions and starts the compaction.
 func runPreExpiry(ctx sdk.Context, p *engine.State, timer *preExpiryTimer, gen, tokens int) {
 	if !isIdleAndNoPending(ctx) {
 		p.CancelPreExpiry()

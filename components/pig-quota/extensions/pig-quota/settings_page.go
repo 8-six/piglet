@@ -7,8 +7,7 @@ import (
 // tabOrder places the Quota page among the settings tabs of a frontend that draws them.
 const tabOrder = 80 // after the agents' and Claude Code's pages
 
-// settingsPage is the /settings page that edits the file at path. Plain PiG draws no extension pages, so there the file
-// is edited by hand.
+// settingsPage edits the file at path. In plain PiG, edit the file.
 func settingsPage(path string) settingspage.Tab {
 	fetch := make([]settingspage.Field, 0, len(sources()))
 	for _, src := range sources() {

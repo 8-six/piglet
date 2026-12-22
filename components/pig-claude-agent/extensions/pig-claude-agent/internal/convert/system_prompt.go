@@ -141,8 +141,7 @@ func currentTools(messages []map[string]any) []any {
 	return out
 }
 
-// canonicalSystemPrompt replays the system messages and renders them in pi's section order, or reports false when there
-// is nothing to render.
+// canonicalSystemPrompt renders the system messages in PiG's order.
 func canonicalSystemPrompt(messages []map[string]any, toolCount int) (string, bool) { //nolint:cyclop,gocognit
 	var content []string
 
@@ -202,9 +201,7 @@ func canonicalSystemPrompt(messages []map[string]any, toolCount int) (string, bo
 	return strings.Join(parts, "\n\n"), true
 }
 
-// ToBridgeContext restores the systemPrompt and tools fields downstream consumers expect from PiG's transcript-shaped
-// context, where the tool set rides in the system messages, and removes those messages from the history, which then
-// comes back as []map[string]any.
+// ToBridgeContext restores systemPrompt and tools from the system messages and removes those messages.
 func ToBridgeContext(context map[string]any) map[string]any {
 	messages := messageList(context["messages"])
 

@@ -15,22 +15,19 @@ import (
 type SyncResult struct {
 	// SessionID is the Claude Code session to resume, "" for a fresh launch.
 	SessionID string
-	// TargetSessionID is the session the query writes: SessionID when reused, else the one this sync minted (a fork's
-	// target, a prewritten import, a clean start).
+	// TargetSessionID is the session the query writes.
 	TargetSessionID string
 	Created         bool
 	// ForkAt is the uuid to fork SessionID at into TargetSessionID; "" otherwise.
 	ForkAt   string
 	Recorded Recording
-	// State is the identity token of the mirror this sync read, retained until progress or completion commits this
-	// query; nil when the session had none.
+	// State is the mirror this sync read, nil when there was none.
 	State *SessionState
 	// Path is the decision, for the debug log and tests: reuse, fork, prefix-write, rebuild or clean-start.
 	Path string
 }
 
-// turnStart is the index of the first message of the current user turn: the trailing run of user messages not yet
-// written into the Claude Code session.
+// turnStart is the index of the first user message not yet written to the session.
 func turnStart(messages []map[string]any) int {
 	i := len(messages)
 	for i > 0 && messages[i-1]["role"] == kindUser {
@@ -76,8 +73,7 @@ type syncRun struct {
 	decision  func(path, after string)
 }
 
-// syncOutcome is how a write path ended: the recording, the records written, the decision's name, and for a fork the
-// finished result.
+// syncOutcome is the result of a write path.
 type syncOutcome struct {
 	recorded Recording
 	records  int
@@ -85,9 +81,7 @@ type syncOutcome struct {
 	fork     *SyncResult
 }
 
-// syncSharedSession compares pi's values with the session's recording, then keeps Claude Code's own records up to the
-// last valid cut: reuse when equal, fork when the cut is the whole prior history, a prefix write when it is shorter, a
-// full import otherwise.
+// syncSharedSession keeps Claude Code's records up to the last valid cut: reuse, fork, prefix write or full import.
 func (b *Bridge) syncSharedSession(
 	host Host, piSessionID string, messages []map[string]any, custom map[string]string, cwd, modelID, promptDigest string,
 ) (SyncResult, error) {

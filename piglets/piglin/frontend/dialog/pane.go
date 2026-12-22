@@ -7,8 +7,7 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// Pane is the scrolling window of an overlay page drawn as prepared lines, shared by the overlays that lay their pages
-// out themselves (agents, quota).
+// Pane is a scrolling page of an overlay.
 type Pane struct {
 	offset, rows, total int
 	follow              bool
@@ -57,8 +56,7 @@ func (p *Pane) Rows() int { return p.rows }
 // Total is the page's length, as of the last Fit.
 func (p *Pane) Total() int { return p.total }
 
-// Reveal scrolls the line of the focused item into view when a cursor move asked for it; itemLine is the line of each
-// item and focused -1 is none.
+// Reveal scrolls to the focused item after a cursor move.
 func (p *Pane) Reveal(itemLine []int, focused int) {
 	if p.follow && focused >= 0 && focused < len(itemLine) {
 		line := itemLine[focused]
@@ -76,8 +74,7 @@ func (p *Pane) Reveal(itemLine []int, focused int) {
 	p.follow = false
 }
 
-// Visible is the window of lines, each gutter cells in and text cells wide, with the scrollbar column on the right when
-// the page overflows.
+// Visible returns the lines in view, with the scrollbar.
 func (p *Pane) Visible(palette style.Palette, lines []string, text, gutter int) []string {
 	bar := style.Scrollbar{Total: p.total, View: p.rows, Offset: p.offset}.Cells(palette, false)
 	parts := make([]string, 0, p.rows)

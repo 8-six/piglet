@@ -32,8 +32,7 @@ func Title(tool, subject, rule string) string {
 	return fmt.Sprintf("Allow %s? %s (rule %s)", visible(tool), visible(subject), visible(rule))
 }
 
-// visible is s with every control character shown in caret notation ("^[" for ESC, "^J" for a newline, "^?" for
-// DEL), so the text the model wrote cannot move the cursor, recolour or rewrite the approval dialog.
+// visible shows control characters in caret notation, so model text cannot rewrite the approval dialog.
 func visible(s string) string {
 	var b strings.Builder
 

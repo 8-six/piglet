@@ -117,8 +117,7 @@ func (c *Chat) errorLines(lines []string, width int) []string {
 	return states.Error(c.palette, "Error", strings.Join(lines, "\n"), max(1, textWidth(width)))
 }
 
-// noticeLines draws PiG's own lines: an extension error becomes the shared error block with its path shortened, a
-// skill invocation whose source reaches us is Markdown, collapsed like a tool body, and anything else is n.Lines.
+// noticeLines draws PiG's notices: errors, skill sources or plain lines.
 func (c *Chat) noticeLines(n fe.Lines, width int) []string {
 	if message, ok := extensionErrorMessage(n.Lines); ok {
 		inner := max(1, textWidth(width))

@@ -2,8 +2,7 @@ package engine
 
 import "time"
 
-// CacheWarming is PiG's cacheWarming mode: off, streaming (only during runs) or idle (also between runs). PiG defaults
-// to idle, and while idle it refreshes the prompt cache itself and records cache_warm usage entries.
+// CacheWarming is PiG's cacheWarming mode: off, streaming or idle (the default).
 type CacheWarming string
 
 // The PiG cacheWarming modes.
@@ -13,8 +12,7 @@ const (
 	CacheWarmingIdle      CacheWarming = "idle"
 )
 
-// PiGCacheWarming reads PiG's effective cacheWarming mode. An absent or invalid value defaults to idle, as PiG's
-// GetCacheWarmingMode does; a failed settings read also keeps idle so pre-expiry stays off rather than racing PiG.
+// PiGCacheWarming reads the mode, idle when unknown, so pre-expiry does not race PiG.
 func PiGCacheWarming(all map[string]any, readErr error) CacheWarming {
 	if readErr != nil {
 		return CacheWarmingIdle
@@ -30,8 +28,7 @@ func PiGCacheWarming(all map[string]any, readErr error) CacheWarming {
 	}
 }
 
-// warmsIdle reports whether PiG keeps an idle prompt cache warm in this mode. The streaming mode stops at settle, so
-// pre-expiry compaction can still act while idle there.
+// warmsIdle reports whether PiG keeps an idle cache warm.
 func (m CacheWarming) warmsIdle() bool { return m == CacheWarmingIdle }
 
 // Pre-expiry compaction thresholds: context size that qualifies and how long before the cache TTL expires to compact.
@@ -60,10 +57,8 @@ type preExpiryState struct {
 	ttl    time.Duration
 }
 
-// SchedulePreExpiry schedules a compaction when the context is above 200k and the run is idle: six minutes before
-// the resolved cache TTL expires, using the same profile resolution as the gate. It returns false when PiG idles its
-// own cache warmer (cacheWarming idle), so the two do not race before expiry. A false result means nothing is due, the
-// cache has already expired or PiG keeps it warm itself.
+// SchedulePreExpiry schedules a compaction six minutes before the cache expires, above 200k tokens. It returns false
+// when nothing is due or PiG warms the cache itself.
 func (s *State) SchedulePreExpiry(
 	model Model, now time.Time, contextTokens int, warming CacheWarming,
 ) (PreExpiry, bool) {
@@ -109,8 +104,7 @@ func (s *State) CancelPreExpiry() {
 	s.mu.Unlock()
 }
 
-// BeginPreExpiry starts a scheduled compaction if its generation still matches, the due time has come, the context
-// is still above 200k, no other compaction runs, and allowed (PiG's compaction settings, fail-closed) permits it.
+// BeginPreExpiry starts a scheduled compaction that is still due and allowed.
 func (s *State) BeginPreExpiry(
 	gen int, now time.Time, contextTokens int, allowed func() bool,
 ) (PreExpiryStart, bool) {

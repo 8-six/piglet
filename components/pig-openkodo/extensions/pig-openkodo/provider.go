@@ -45,8 +45,7 @@ func providerConfig(client catalog.Client) sdk.ProviderConfig {
 	}
 }
 
-// refresh reads the live catalog and stores it for the next start. Without the network it restores the stored one, or
-// else the fallback list.
+// refresh reads and stores the live catalog. Offline, it uses the stored one or the fallback.
 func refresh(client catalog.Client) func(sdk.RefreshModelsContext) ([]map[string]any, error) {
 	return func(in sdk.RefreshModelsContext) ([]map[string]any, error) {
 		if !in.AllowNetwork {

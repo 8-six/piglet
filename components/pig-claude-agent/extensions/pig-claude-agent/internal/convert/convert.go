@@ -1,5 +1,4 @@
-// Package convert ports the pi-claude-bridge conversion helpers: pi messages to Anthropic messages, and the small
-// formatters around them.
+// Package convert converts PiG messages to Anthropic messages.
 package convert
 
 // Wire names the package matches in several places.

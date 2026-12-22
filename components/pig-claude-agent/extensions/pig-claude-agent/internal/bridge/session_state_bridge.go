@@ -63,8 +63,7 @@ func (b *Bridge) setSessionStateFor(piSessionID string, state *SessionState) {
 	}
 }
 
-// inheritSessionState plants the parent's mirror, dirty, for a pi fork or clone, so its first turn forks the parent's
-// Claude Code session instead of importing pi's history.
+// inheritSessionState copies the parent's mirror on fork or clone, so the first turn forks its Claude session.
 func (b *Bridge) inheritSessionState(parentFile, piSessionID string) error {
 	f, err := os.Open(filepath.Clean(parentFile))
 	if err != nil {
@@ -111,8 +110,7 @@ func (b *Bridge) inheritSessionState(parentFile, piSessionID string) error {
 	return nil
 }
 
-// markRebuildForSession records that pi rewrote piSessionID's history (compact, tree): its mirror's tail is dirty and
-// parked queries built from it go stale. Other sessions' mirrors are untouched; an unattributed rewrite marks nothing.
+// markRebuildForSession marks the session's history as rewritten.
 func (b *Bridge) markRebuildForSession(piSessionID, event string) {
 	state := b.sessionStateFor(piSessionID)
 	b.mu.Lock()

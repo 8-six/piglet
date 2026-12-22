@@ -1,12 +1,7 @@
-// Package trace is the opt-in cache trace, a Go counterpart of pi-claude-bridge's src/cache-trace.ts in its "shape"
-// mode: it records what each provider call sent (message digests and sizes, never content), the session sync decision,
-// and the usage Claude Code reported, so a prompt-cache miss can be traced to the message that changed. Disabled unless
-// CLAUDE_BRIDGE_TRACE_DIR is set; then every call returns at its first line.
+// Package trace records, per provider call, message digests and sizes, the sync decision and usage, to debug prompt
+// cache misses. It never records content.
 //
-//	CLAUDE_BRIDGE_TRACE_DIR=<dir>   record to <dir>/run-<time>-<pid>/{manifest.json,events.jsonl}
-//
-// The raw mode, the capture proxy and the session
-// snapshots of the TypeScript recorder are not ported: they copy conversation content.
+// Set CLAUDE_BRIDGE_TRACE_DIR to enable it.
 package trace
 
 import (

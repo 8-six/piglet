@@ -28,9 +28,7 @@ func (q *QueryContext) endStreamLocked(event map[string]any) {
 	q.currentPiStream = nil
 }
 
-// finalizeCurrentStream ends the turn's stream: an error event when the turn failed, otherwise done, recording the
-// emitted assistant first. The events carry copies, so a later change to turnOutput cannot rewrite what pi already
-// received.
+// finalizeCurrentStream ends the turn's stream with done or error. Events carry copies.
 func (b *Bridge) finalizeCurrentStream(q *QueryContext, stopReason string) {
 	q.mu.Lock()
 	defer q.mu.Unlock()
@@ -65,8 +63,7 @@ func (b *Bridge) finalizeCurrentStream(q *QueryContext, stopReason string) {
 	q.endStreamLocked(map[string]any{keyType: eventDone, keyReason: reason, keyMessage: deepCopy(q.turnOutput)})
 }
 
-// endOnToolUseLocked ends the pi stream on a completed tool call; the MCP handler blocks Claude Code until pi delivers
-// the result on its next call.
+// endOnToolUseLocked ends the stream on a tool call. The MCP handler waits for the result.
 func (b *Bridge) endOnToolUseLocked(q *QueryContext) {
 	q.turnOutput["stopReason"] = kindToolUseCamel
 	b.recordAssistantEmissionLocked(q)
@@ -133,9 +130,7 @@ func (q *QueryContext) findBlockLocked(index any) (int, map[string]any) {
 	return -1, nil
 }
 
-// dropUnfinishedStreamBlocksLocked removes the blocks of the message that just stopped which never got their
-// content_block_stop, because the stream was cut inside them: a tool call carrying whatever JSON survived, under an id
-// Claude Code drops and never dispatches, or a thinking block with no signature.
+// dropUnfinishedStreamBlocksLocked removes blocks cut mid-stream: partial tool calls and unsigned thinking.
 func (b *Bridge) dropUnfinishedStreamBlocksLocked(q *QueryContext, why string) {
 	blocks := q.blocksLocked()
 
@@ -171,8 +166,7 @@ func (b *Bridge) dropUnfinishedStreamBlocksLocked(q *QueryContext, why string) {
 	q.turnSawToolCall = q.sawToolCallLocked()
 }
 
-// dropAbandonedStreamBlocksLocked removes the blocks a stream Claude Code abandoned mid-message: a thinking block with
-// no signature and a tool call CC will never dispatch would otherwise hang the turn or replay a broken block.
+// dropAbandonedStreamBlocksLocked removes the blocks of an abandoned message, which would hang or break replay.
 func (b *Bridge) dropAbandonedStreamBlocksLocked(q *QueryContext, why string) {
 	blocks := q.blocksLocked()
 	start := min(q.turnStreamBlockStart, len(blocks))

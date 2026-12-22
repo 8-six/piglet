@@ -8,9 +8,7 @@ import (
 	"strings"
 )
 
-// Claude Code drops an MCP tool whose input schema has a top-level anyOf/oneOf/allOf, so the server advertises a flat
-// object instead, built the way Claude Code's own normalizer does: root properties win over branch ones, root
-// `required` stays, allOf requirements join it, and `$ref`s into the root's `$defs`/`definitions` are followed.
+// Claude Code drops tools with a top-level anyOf/oneOf/allOf, so advertise a flat object.
 var rootCombinators = []string{"anyOf", "oneOf", "allOf"} //nolint:gochecknoglobals // read-only table
 
 var localRef = regexp.MustCompile(`^#/(\$defs|definitions)/([^/]+)$`)
@@ -140,8 +138,7 @@ func combinatorNote(combinators []string, branchesOf func(string) []any) string 
 	return fmt.Sprintf("Input constraint: %s: %s.", rule, strings.Join(groups, " or "))
 }
 
-// flattenRootCombinators returns the flat schema and, when it flattened anything, the note restating the lost
-// constraint.
+// flattenRootCombinators returns the flat schema and a note about the lost constraint.
 func flattenRootCombinators(schema map[string]any) (map[string]any, string) { //nolint:cyclop,funlen,gocognit
 	var combinators []string
 

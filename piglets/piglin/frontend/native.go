@@ -6,8 +6,7 @@ import (
 	"github.com/8-six/piglin/frontend/modelpicker"
 )
 
-// The titles PiG gives the selectors that /model and /thinking open; a selector has no kind, so its title tells them
-// apart.
+// A selector has no kind, so its title identifies /model and /thinking.
 const (
 	nativeModelTitle    = "Select model"
 	nativeThinkingTitle = "Thinking Level"
@@ -28,8 +27,7 @@ func nativeKind(n fe.Selector) string {
 // overlayOpen reports an overlay the frontend owns: a viewer or the model overlay.
 func (s *session) overlayOpen() bool { return s.viewerOpen() || s.choose.open }
 
-// adoptNative swaps PiG's model or thinking selector for our overlay, so a bare /model or /thinking looks and behaves
-// like a click on the model and ctrl+l.
+// adoptNative replaces PiG's model and thinking selectors with ours.
 func (s *session) adoptNative() {
 	found := false
 

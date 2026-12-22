@@ -1,11 +1,16 @@
 # pig-todo
 
-The todo tool: a task list for multi-step work, its card, the pill above the editor and the To-dos page.
+The `todo` tool for [PiG](https://github.com/Pi-in-Go/PiG).
 
-It is one Package of the [piglin Piglet](../../README.md) and installs on its own too:
+## Install
 
 ```sh
 pig install ./components/pig-todo
 ```
 
-The Package builds against [`pig-kit`](../pig-kit/README.md), which sits beside it in a checkout.
+Needs [`pig-kit`](../pig-kit/README.md) beside it, as in a checkout.
+
+## Use
+
+- The `todo` tool keeps a task list for multi-step work.
+- The list shows as a card, a pill above the editor and, in piglin, the To-dos page.

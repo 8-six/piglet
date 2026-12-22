@@ -8,8 +8,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-durable/internal/jobs"
 )
 
-// cardResolver draws the result of a background bash call, or of a job start, as a short card; any other call keeps the
-// built-in bash card.
+// cardResolver draws background bash results. Other calls keep the bash card.
 func cardResolver(_ *jobs.Registry) sdk.ToolRendererResolver {
 	return func(name string, next func() *sdk.ToolRenderers) *sdk.ToolRenderers {
 		if name != bashName {

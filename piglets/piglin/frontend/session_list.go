@@ -86,8 +86,7 @@ func (s *session) openSessions() {
 	s.mouse.clearSelection()
 }
 
-// sessionEntries are the New session row and the sessions that fuzzily match the filter, best match first while
-// filtering and newest first otherwise.
+// sessionEntries are New session and the matching sessions.
 func (s *session) sessionEntries() []sessionEntry {
 	query := s.sessions.filter.String()
 

@@ -80,8 +80,7 @@ func (s *session) tabRowKey(st *settingsUI, tabs []setTab, key keys.Key, cmd dia
 	return true
 }
 
-// rowKey changes the picked row: enter or space, left and right, a digit typed on a number, backspace or ctrl+r to
-// reset one of piglin's own. Space and backspace belong to the filter once it has text.
+// rowKey changes the picked row.
 func (s *session) rowKey(id string, st *settingsUI, row setRow, key keys.Key) bool {
 	filtering := s.picker.filter.String() != ""
 
@@ -177,8 +176,7 @@ func (s *session) activate(id string, st *settingsUI, row setRow, dir int) {
 	s.applySpec(st, *row.spec, row.spec.Next(s.live.cfg, cmp.Or(dir, 1)))
 }
 
-// activateField changes a field of an extension's page: enter opens the input of a number or a list, left and right
-// step a number or flip a switch.
+// activateField changes a field of an extension page.
 func (s *session) activateField(st *settingsUI, row setRow, dir int) {
 	doc := s.live.pages.Read(row.page.File)
 

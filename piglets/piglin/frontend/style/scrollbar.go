@@ -6,8 +6,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 )
 
-// Scrollbar is the one scrollbar of the chat and every dialog: a window of View rows over Total rows,
-// scrolled to Offset, drawn in a track of Track rows (View when zero).
+// Scrollbar is the scrollbar of the chat and dialogs.
 type Scrollbar struct {
 	Total, View, Offset int
 	Track               int
@@ -22,8 +21,7 @@ const (
 // Visible reports whether the content overflows the window, so a bar is needed.
 func (b Scrollbar) Visible() bool { return b.View > 0 && b.Total > b.View && b.track() > 0 }
 
-// Thumb is where the thumb starts in the track and how tall it is: proportional to the window, at least one row, and
-// always inside the track, with the last offset reaching the bottom.
+// Thumb is the thumb's start and size in the track.
 func (b Scrollbar) Thumb() (start, size int) {
 	if !b.Visible() {
 		return 0, 0
@@ -84,8 +82,7 @@ func (b Scrollbar) track() int {
 // sparkLevels are the eight heights of a sparkline cell.
 var sparkLevels = []rune(SparkLevels) //nolint:gochecknoglobals // the sparkline's eight levels
 
-// Sparkline is width cells: the last samples on eight levels, scaled to the largest, newest at the right, over a dim
-// track that fills the cells no sample reaches.
+// Sparkline draws the last samples on eight levels.
 func Sparkline(p Palette, samples []float64, width int) string {
 	if len(samples) > width {
 		samples = samples[len(samples)-width:]

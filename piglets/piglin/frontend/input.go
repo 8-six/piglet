@@ -18,8 +18,7 @@ const nextModeCommand = "/agent"
 // backgroundCommand is pig-durable' command that moves the subagents the main session waits on to the background.
 const backgroundCommand = "/agent-bg"
 
-// HandleInput takes mouse reports, the chat's scroll keys and a space that expands the focused card; every other key
-// stays with PiG's editor and selectors, which report the result in the next frame.
+// HandleInput takes mouse, scroll keys and card focus. Other keys stay with PiG.
 func (s *session) HandleInput(input string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -76,8 +75,7 @@ func (s *session) HandleInput(input string) bool {
 	return s.editOrScroll(input)
 }
 
-// legacyEscapeCtrlU is what a legacy terminal sends when Escape is pressed right before ctrl+u: ESC and the control
-// byte 0x15 in one sequence, which PiG reads as alt+ctrl+u.
+// Escape then ctrl+u on a legacy terminal, which PiG reads as alt+ctrl+u.
 const legacyEscapeCtrlU = "\x1b\x15"
 
 // noteUndo records what an undo left once a frame shows it.
@@ -104,8 +102,7 @@ func (s *session) escapeCtrlU(input string, ed fe.Editor) bool {
 	return true
 }
 
-// editOrScroll gives a key to the frontend's editing keys, or to the chat's scroll keys: ctrl+home and ctrl+end scroll
-// the chat while the editor is empty and move the cursor otherwise.
+// editOrScroll: ctrl+home and ctrl+end scroll while the editor is empty.
 func (s *session) editOrScroll(input string) bool {
 	ed, hasEditor := editorNode(s.dock)
 
@@ -134,8 +131,7 @@ func (s *session) editOrScroll(input string) bool {
 	return true
 }
 
-// focusedCardKey expands the clicked card on space and clears the card focus on any other key; it reports whether it
-// took the key.
+// focusedCardKey expands the clicked card on space.
 func (s *session) focusedCardKey(input string) bool {
 	if s.spaceExpands(input) {
 		s.chat.Toggle(s.mouse.focusedCard)
@@ -151,9 +147,7 @@ func (s *session) focusedCardKey(input string) bool {
 	return false
 }
 
-// shortcut carries out a key the frontend owns outside any overlay: the commands overlay on ctrl+p, the keybinds
-// overlay on "?" in an empty composer or ctrl+/, the next agent mode on shift+tab, and a newline. It reports whether
-// it took the key.
+// shortcut handles the frontend's global keys.
 func (s *session) shortcut(input string) bool {
 	ed, hasEditor := editorNode(s.dock)
 

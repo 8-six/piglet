@@ -9,8 +9,7 @@ import (
 	"golang.org/x/sys/unix"
 )
 
-// cloner clones files copy-on-write and remembers when the filesystem refuses, so later files are copied without trying
-// again.
+// cloner copies files copy-on-write until the filesystem refuses.
 type cloner struct {
 	// unsupported is set once the filesystem refused a clone.
 	unsupported atomic.Bool

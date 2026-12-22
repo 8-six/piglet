@@ -28,8 +28,7 @@ const (
 	// quotaChannel is where the quota package publishes a provider's quota; docs/ref/quota.md has the payload.
 	quotaChannel = "pig:quota"
 
-	// pig-prune publishes its figures on pruneChannel; any extension announces a /settings page on
-	// settingsChannel. The extension asks for both again (on the request channels) once it listens.
+	// pig-prune and settings pages are requested again once listening.
 	pruneChannel    = "pig:prune"
 	pruneRequest    = "pig:prune:request"
 	settingsChannel = settingspage.Channel
@@ -56,8 +55,7 @@ func (s *state) listen(ctx sdk.Context) {
 	})
 }
 
-// listenRelayed follows what other extensions publish for the live file: the reports of pig-prune and pig-durable,
-// and the pages for /settings.
+// listenRelayed relays pig-prune, pig-durable and settings pages to the live file.
 func (s *state) listenRelayed(ctx sdk.Context) {
 	s.on(ctx, pruneChannel, func(data any) error { return s.storeRaw(&s.prune, "prune report", data) })
 	s.on(ctx, agentsChannel, func(data any) error { return s.storeRaw(&s.agents, "agents report", data) })

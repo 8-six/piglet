@@ -29,9 +29,7 @@ type Tabs struct {
 	Hints []Hint
 }
 
-// TabStrip is Crush's one tab component: the active tab is Accent and underlined, done tabs carry a ✓ prefix,
-// overflow shows ‹ or ›, and complete labels stay around the active tab. It returns the painted line and each tab's
-// cell span.
+// TabStrip is the tab component. It returns the line and each tab's cells.
 func TabStrip( //nolint:cyclop,funlen,gocognit // window selection and painting must share the same cell positions
 	palette style.Palette, names []string, current int, done map[int]bool, _ bool, width int, hover string,
 ) (string, [][2]int) {
@@ -148,8 +146,7 @@ func TabStrip( //nolint:cyclop,funlen,gocognit // window selection and painting 
 // DescriptionLines is the fixed height of a settings description area.
 const DescriptionLines = 3
 
-// descriptionBox is the fixed three-line description under a settings list, separated from it by a rule. Text wraps
-// under its label, preserving its beginning, and path tokens too wide for the box are middle-truncated.
+// descriptionBox is the three-line description under a settings list.
 func descriptionBox(palette style.Palette, text string, width int, token style.Token) []string {
 	inner := max(width-padCells, 1)
 	rows := wrapDescription(palette, token, text, inner)
@@ -173,8 +170,7 @@ func descriptionBox(palette style.Palette, text string, width int, token style.T
 	return out
 }
 
-// wrapDescription wraps text at word boundaries to width cells, middle-truncating path tokens that cannot fit and
-// ending overlong words with an ellipsis.
+// wrapDescription wraps text, truncating long paths in the middle.
 //
 //nolint:gocognit // word wrapping, path truncation and line flushing in one small helper
 func wrapDescription(palette style.Palette, token style.Token, text string, width int) []string {

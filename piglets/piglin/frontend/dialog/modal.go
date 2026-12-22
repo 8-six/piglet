@@ -156,8 +156,7 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, area Area) Block 
 		selected: t.Selected, hints: t.Hints, dim: t.OnTabs, settings: true, below: below,
 	}, area)
 
-	// The strip follows the top border, the title and a blank row, then the filter row and a blank row when there is
-	// one.
+	// The tab strip follows the title and the filter.
 	block.TabRow = FrameTop
 	if t.Title == "" {
 		block.TabRow--
@@ -190,8 +189,7 @@ func blankRows(n int) []string {
 	return rows
 }
 
-// confirmSelector draws PiG's yes/no confirm selector through the one confirm dialog: destructive title, y confirm key
-// in Error and n cancel, matching the session delete confirmation.
+// confirmSelector draws PiG's yes/no selector as the confirm dialog.
 func (m *Modal) confirmSelector(palette style.Palette, id string, sel fe.Selector, area Area) Block {
 	var parts []string
 

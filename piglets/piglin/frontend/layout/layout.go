@@ -43,8 +43,7 @@ func Compute(width, height, editorRows int) Geometry {
 // PopupRows is the tallest the autocomplete list over the chat grows.
 const PopupRows = 8
 
-// Popup places a list of rows lines right above the editor, over the bottom of the chat and the gap, as wide as the
-// editor and at most PopupRows tall; it never reaches above the top of the chat.
+// Popup places a list above the editor.
 func Popup(geo Geometry, rows int) Rect {
 	top := geo.Editor.Y
 
@@ -56,8 +55,7 @@ func Popup(geo Geometry, rows int) Rect {
 	return Rect{X: geo.Editor.X, Y: top - height, W: geo.Editor.W, H: height}
 }
 
-// ClipPopup keeps at most PopupRows lines of an autocomplete list; when it is cut, the last line (the position counter)
-// is kept and the rows before it give way.
+// ClipPopup cuts the list, keeping the counter line.
 func ClipPopup(lines []string) []string {
 	if len(lines) <= PopupRows {
 		return lines

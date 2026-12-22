@@ -9,8 +9,8 @@ import (
 	"github.com/8-six/piglin/extensions/pig-durable/internal/journal"
 )
 
-// Register adds the bash tool with background jobs to e. isChild tells a subagent's session, whose bash stays PiG's
-// own. gate is closed before a shutdown stops the jobs, so they stay recorded as running.
+// Register adds bash with background jobs. Subagents keep PiG's bash. Close gate before shutdown, so jobs stay recorded
+// as running.
 func Register(e *sdk.Extension, gate *journal.Gate, isChild func(sdk.Context) bool) *Module {
 	r := jobs.New(settings.Defaults().KeepFinished)
 	m := &Module{jobs: r, gate: gate, isChild: isChild}
@@ -44,8 +44,7 @@ func Register(e *sdk.Extension, gate *journal.Gate, isChild func(sdk.Context) bo
 	return m
 }
 
-// The glyphs this package draws, matching the frontend's style/glyphs.go: an extension cannot import the frontend, so
-// it keeps its own copy of the tokens it uses.
+// Copies of the frontend glyphs: an extension cannot import the frontend.
 const (
 	glyphEllipsis = "…" // rows left out
 )

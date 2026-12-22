@@ -28,8 +28,7 @@ func classifySync(
 	}
 }
 
-// classifyHistory picks the row for a session whose model, prompt and cwd are unchanged, from how its recording
-// compares with pi's history.
+// classifyHistory picks the sync row when model, prompt and cwd are unchanged.
 func classifyHistory(state *SessionState, compared Comparison, priors int) syncRow {
 	switch {
 	case compared.Equal && !state.DirtyTail:
@@ -70,8 +69,7 @@ func syncReason(
 	}
 }
 
-// keepPrefix writes the new session from the part of the old transcript up to the cut: a fork when the cut is the whole
-// prior history, otherwise the prefix plus an import of the rest.
+// keepPrefix writes a session from the old transcript up to the cut, importing the rest.
 func (r *syncRun) keepPrefix(row syncRow) (syncOutcome, error) {
 	state := r.state
 
@@ -126,8 +124,7 @@ func (r *syncRun) keepPrefix(row syncRow) (syncOutcome, error) {
 
 // rebuild imports the whole prior history into the new session; nothing of the old recording is kept.
 func (r *syncRun) rebuild() (syncOutcome, error) {
-	// Nothing is kept, but the old transcript's @file expansions and tool results still belong to messages pi kept
-	// unchanged.
+	// Nothing is kept, but @file expansions and tool results still apply to unchanged messages.
 	var (
 		transcript []ccsession.Record
 		digests    []string

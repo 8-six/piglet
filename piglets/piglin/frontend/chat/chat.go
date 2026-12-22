@@ -17,8 +17,7 @@ type entry struct {
 	clicks []int
 }
 
-// Chat is the transcript list. The zero value is ready; it is not safe for concurrent use, so the session's lock guards
-// it.
+// Chat is the transcript. The zero value is ready. Guarded by the session's lock.
 type Chat struct {
 	bodyBg                 style.Token // a card body's background, by the card's status
 	welcoming              bool        // the last render drew the welcome, nothing else

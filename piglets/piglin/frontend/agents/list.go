@@ -74,9 +74,7 @@ func (v *View) listLines(palette style.Palette, text, hover int) layout {
 	return l
 }
 
-// columns are the widths of the list's text columns, measured from what they hold so a long name such as
-// "investigate" widens its column for every row instead of pushing its own row out of line. Each is capped so the
-// description keeps room.
+// columns are the text column widths, measured from the content and capped.
 type columns struct{ id, name, role int }
 
 func (v *View) columns(room int) columns {
@@ -108,8 +106,7 @@ func (v *View) row(palette style.Palette, it item, text int, cols columns, focus
 	return dialog.HighlightRow(palette, "  "+row, text, focused, hovered)
 }
 
-// runRow is "● id  task  status  tokens  time", the task taking the room the columns leave; idWidth keeps the columns
-// aligned when run ids differ in length.
+// runRow is "● id  task  status  tokens  time".
 func (v *View) runRow(palette style.Palette, r Run, room, idWidth int) string {
 	status := palette.Fg(style.Status(r.Status).Token, dialog.PadRight(r.Status, statCell))
 	tokens := palette.Fg(style.FgMoreSubtle, dialog.PadLeft(Tokens(r.Tokens), tokCell))
@@ -133,8 +130,7 @@ func elapsedText(v *View, r Run) string {
 	return format.Duration(r.Elapsed(v.Now))
 }
 
-// modeRow is "name  role  description  active": the name and role columns as wide as cols says for every mode, and
-// the active mark at the right edge, so the descriptions start in one column.
+// modeRow is "name  role  description  active".
 func modeRow(palette style.Palette, m Mode, room int, cols columns) string {
 	name := palette.Fg(style.FgBase, dialog.PadRight(dialog.Cut(m.Name, cols.name), cols.name))
 	role := palette.Fg(style.FgMoreSubtle, dialog.PadRight(dialog.Cut(m.Role, cols.role), cols.role))

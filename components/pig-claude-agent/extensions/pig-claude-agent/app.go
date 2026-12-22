@@ -47,8 +47,7 @@ func newApp() *app {
 	return &app{bridge: b, config: cfg, agentDir: agentDir, plans: plans}
 }
 
-// findPlan fills the plan cfg leaves open and returns the cache that answers for the other account profiles. A
-// configured plan wins for every profile, so there is no cache then. Outside a host nothing is asked.
+// findPlan sets the plan cfg leaves open. It returns nil when the plan is configured, which applies to every profile.
 func findPlan(cfg *config.Config, agentDir string) *planCache {
 	if cfg.Provider.Plan != nil {
 		return nil
@@ -91,8 +90,7 @@ func (a *app) accountsFile() string {
 	return config.GlobalConfigPath(a.agentDir)
 }
 
-// accountsSource is the file the account profiles are read from, which is the reference's older file while claude.json
-// does not exist; "" outside a host.
+// accountsSource is the file profiles are read from: claude.json, or the older file while claude.json does not exist.
 func (a *app) accountsSource() string {
 	if a.agentDir == "" {
 		return ""
@@ -101,8 +99,7 @@ func (a *app) accountsSource() string {
 	return config.ReadPath(a.agentDir)
 }
 
-// useAccount moves the running session to profile name at once ("" for the default login): its live Claude Code is
-// closed and the next turn starts on the new account.
+// useAccount switches the session to profile name ("" for the default login) and closes its running Claude Code.
 func (a *app) useAccount(ctx sdk.Context, cfg accounts.Config, name string) {
 	branch, _ := ctx.SessionManager().GetBranch(nil)
 	id, _ := ctx.SessionManager().GetSessionID()
@@ -111,8 +108,7 @@ func (a *app) useAccount(ctx sdk.Context, cfg accounts.Config, name string) {
 	a.adopt(ctx, cfg, name, accounts.Recorded(branch))
 }
 
-// adopt makes name the session's account: its plan names the usage events, and the session records it, so a resume
-// keeps it, when it differs from the one recorded.
+// adopt makes name the session's account and records it in the session, so a resume keeps it.
 func (a *app) adopt(ctx sdk.Context, cfg accounts.Config, name, recorded string) {
 	a.setAccount(name)
 

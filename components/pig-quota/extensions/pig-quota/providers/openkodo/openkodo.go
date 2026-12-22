@@ -28,8 +28,7 @@ func Fetch(ctx context.Context, client *http.Client, token string) (*providers.Q
 	return Parse(body, time.Now())
 }
 
-// Parse reads each figure independently and omits malformed values. The 5-hour and 7-day windows are fixed blocks of
-// the plan period and the Plan window is the month's credits; [providers.ErrNoData] reports that none is present.
+// Parse reads each figure on its own. It returns [providers.ErrNoData] when there is none.
 func Parse(body []byte, now time.Time) (*providers.Quota, error) {
 	var data map[string]json.RawMessage
 

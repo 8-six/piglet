@@ -1,5 +1,4 @@
-// Package pigdurable provides agent modes, subagents, background bash jobs and session goals, and offers to resume
-// what a restart cut off.
+// Package pigdurable adds agent modes, subagents, background jobs, goals and resume after a restart.
 package pigdurable
 
 import (
@@ -11,9 +10,9 @@ import (
 	"github.com/8-six/piglin/extensions/pig-durable/internal/journal"
 )
 
-// Extension is the factory PiG calls. PiG gives every session its own instance, child sessions included.
+// Extension is the factory PiG calls, one instance per session.
 //
-// Recovery is registered last: its session_start handler runs after the others have loaded their state.
+// Recovery is registered last, after the others loaded their state.
 func Extension() *sdk.Extension {
 	e := sdk.New("pig-durable")
 	gate := &journal.Gate{}

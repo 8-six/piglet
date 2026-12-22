@@ -215,8 +215,7 @@ func (c *call) key() string {
 	return c.Tool + "\x00" + string(data)
 }
 
-// replace copies messages with the results at the given indexes carrying text; the others stay the same objects, so PiG
-// sees them unchanged.
+// replace copies messages, changing only the given results.
 func replace(messages []any, results map[int]string) []any {
 	out := make([]any, len(messages))
 	copy(out, messages)

@@ -42,8 +42,7 @@ func (b *Bridge) rememberSummarySession(piSessionID string) {
 	b.pendingSummary = piSessionID
 }
 
-// summarySessionFor returns the pending summary session without clearing it: pi makes several summary calls per
-// operation (compaction makes two).
+// summarySessionFor does not clear the session: compaction makes two summary calls.
 func (b *Bridge) summarySessionFor() (string, bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()

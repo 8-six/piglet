@@ -3,8 +3,7 @@ package style
 // Token is a Crush colour name.
 type Token string
 
-// Crush colour tokens. The design-pattern names are canonical; the older names stay aliases so existing screens and
-// extensions keep compiling while they move to the canonical set.
+// Crush color tokens. The design names are canonical; old names are aliases.
 const (
 	Text        Token = "text"
 	TextMuted   Token = "textMuted"
@@ -40,14 +39,12 @@ const (
 	InfoMoreSubtle    Token = "infoMoreSubtle"
 	InfoMostSubtle    Token = "infoMostSubtle"
 
-	// DiffAdded, DiffRemoved and DiffContext colour the lines of a diff as PiG's tool cards do: added, removed, and the
-	// unchanged context around them.
+	// DiffAdded, DiffRemoved and DiffContext color diff lines, as in PiG's cards.
 	DiffAdded   Token = "diffAdded"
 	DiffRemoved Token = "diffRemoved"
 	DiffContext Token = "diffContext"
 
-	// ToolPendingBg and the tokens after it are Pi's own roles, used as Pi uses them: the tool cards'
-	// backgrounds and text, and Markdown.
+	// ToolPendingBg and the tokens below are Pi's tool card and Markdown roles.
 	ToolPendingBg     Token = "toolPendingBg"
 	ToolSuccessBg     Token = "toolSuccessBg"
 	ToolErrorBg       Token = "toolErrorBg"

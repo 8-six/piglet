@@ -33,8 +33,7 @@ func filterKeys(old, next string) []string {
 	return out
 }
 
-// isFed reports a key PiG fed itself for an action: the next of a filter's characters and backspaces, or a plain
-// navigation key just after any action.
+// isFed reports a key PiG fed for an action.
 func (s *session) isFed(input string, node fe.Node) bool {
 	p := &s.picker
 
@@ -76,8 +75,7 @@ func (s *session) flushFilter() {
 	s.act(fe.Action{Node: id, Kind: fe.Filter, Value: s.picker.filter.String()})
 }
 
-// pickerInput takes the keys while a selector or settings list shows; PiG's own handling does not read every key form
-// the kitty protocol sends, so the frontend decodes them and drives PiG through Env.Act.
+// pickerInput handles keys for a selector: PiG misses some kitty key forms.
 func (s *session) pickerInput(input string) bool {
 	id, node, ok := s.pickerNode()
 	if !ok || s.env.Act == nil || s.isFed(input, node) {

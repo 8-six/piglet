@@ -1,5 +1,4 @@
-// Package engine implements pig-prune's cache-aware pruning, pricing, gate, context cap, compression,
-// nudges, pre-expiry compaction, settings and reporting.
+// Package engine holds the pruning logic of pig-prune.
 package engine
 
 import (
@@ -12,16 +11,13 @@ const (
 	maxSafeInteger       = 1<<53 - 1
 )
 
-// CompactionSettings is PiG's effective compaction configuration for one model. ReserveTokens is the space PiG keeps
-// free before it compacts; Enabled is false when the user disabled PiG compaction.
+// CompactionSettings is PiG's compaction configuration for a model.
 type CompactionSettings struct {
 	Enabled       bool
 	ReserveTokens int
 }
 
-// PiGCompaction parses PiG's effective settings map for provider/model. It returns ok false on a settings read
-// failure, malformed compaction settings, or PiG compaction disabled, so callers fail closed instead of compacting
-// behind the user's back. An exact provider/model modelOverrides entry supplies the reserve when it sets one.
+// PiGCompaction reads it. ok is false when unreadable or disabled, so callers do not compact.
 func PiGCompaction(all map[string]any, readErr error, provider, model string) (CompactionSettings, bool) {
 	if readErr != nil {
 		return CompactionSettings{}, false
@@ -151,10 +147,7 @@ type CapStart struct {
 	Tokens, Limit int
 }
 
-// CapLimit is the context cap from the current settings for window and PiG's compaction settings: an explicit
-// contextCap.maxTokens wins, otherwise the model's context window minus PiG's compaction reserveTokens, matching
-// PiG's compaction threshold contextTokens > contextWindow - reserveTokens. host.Enabled false means PiG compaction
-// settings were unavailable, disabled or malformed, so the derived cap is zero.
+// CapLimit is contextCap.maxTokens, or the window minus PiG's reserveTokens; 0 when compaction is unavailable.
 func (s Settings) CapLimit(window int, host CompactionSettings) int {
 	if s.ContextCap.MaxTokens > 0 {
 		return s.ContextCap.MaxTokens
@@ -170,9 +163,7 @@ func (s Settings) CapLimit(window int, host CompactionSettings) int {
 // host reports PiG's compaction settings through a live read; false means stop and fail closed.
 type hostSettings func() (CompactionSettings, bool)
 
-// BeginCap decides the context cap: when a run leaves tokens above the cap on a model whose context window is larger
-// and no cap compaction runs, it marks one as running and returns it. host reads PiG's compaction settings; a read
-// failure or disabled compaction skips compaction.
+// BeginCap starts a cap compaction when tokens exceed the cap of a larger window and none is running.
 func (s *State) BeginCap(tokens *int, window int, host hostSettings) (CapStart, bool) {
 	cfg := s.cfg.get()
 	if !cfg.ContextCap.Enabled || tokens == nil {

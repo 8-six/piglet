@@ -12,8 +12,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-quota/providers"
 )
 
-// Endpoint is the URL the usage is read from with a GET; the credential is sent to cli-chat-proxy.grok.com and nowhere
-// else.grok.com.
+// Endpoint is read with GET. The credential goes to this host only.
 const Endpoint = "https://cli-chat-proxy.grok.com/v1/billing?format=credits"
 
 // Fetch requests usage with GET and never follows a redirect.
@@ -32,8 +31,7 @@ func Fetch(ctx context.Context, client *http.Client, token string) (*providers.Q
 // Provider is the ID PiG gives xAI; a quota is fetched only while the active model belongs to it.
 const Provider = "xai"
 
-// Parse reads the current credit period as one window, each product's usage as a model limit with the same period, and
-// the on-demand cap as spend.
+// Parse reads the credit period as a window, product usage as model limits and the on-demand cap as spend.
 func Parse(body []byte, now time.Time) (*providers.Quota, error) {
 	var top map[string]json.RawMessage
 

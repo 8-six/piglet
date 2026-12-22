@@ -59,8 +59,7 @@ const (
 	minReportLines      = 2 // the title row and the close marker
 )
 
-// reportTitle is the title of an overlay that is one of the extension's report screens or overlay markers, ""
-// otherwise. The last row carries the close marker the extension's report screen draws.
+// reportTitle is the title of a report overlay, "" otherwise.
 func reportTitle(o fe.Overlay) string {
 	if len(o.Lines) < minReportLines {
 		return ""
@@ -83,8 +82,7 @@ func reportTitle(o fe.Overlay) string {
 	return title
 }
 
-// adoptReport shows a frontend viewer in place of the report screen a typed slash command opened, so every road to the
-// report looks the same.
+// adoptReport replaces a slash command's report with our viewer.
 func (s *session) adoptReport() {
 	id, title := "", ""
 
@@ -138,8 +136,7 @@ func openMarkerOverlay(s *session, title string) {
 	}
 }
 
-// closeViewerAndOverlay closes the open viewer and, when it stood in for an extension overlay, clicks that overlay
-// away: a key the viewer takes never reaches PiG, so the overlay would otherwise stay open undrawn.
+// closeViewerAndOverlay closes the viewer and the overlay it replaced.
 func (s *session) closeViewerAndOverlay() bool {
 	id := s.reportOverlay
 	hidden := s.hidesReport(id)

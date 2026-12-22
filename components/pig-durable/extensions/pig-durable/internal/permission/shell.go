@@ -82,8 +82,7 @@ func strip(words []string) []string {
 	return words
 }
 
-// skipOptions drops the options and variable assignments at the front of words; an option in valued also drops the
-// word after it, its value.
+// skipOptions drops leading options and assignments; an option in valued takes the next word.
 func skipOptions(words, valued []string) []string {
 	for len(words) > 0 && (strings.HasPrefix(words[0], "-") || strings.Contains(words[0], "=")) {
 		if slices.Contains(valued, words[0]) && len(words) > 1 {
@@ -103,8 +102,7 @@ var wrappers = map[string][]string{ //nolint:gochecknoglobals // fixed set
 	"time": {"-f", "-o"}, "stdbuf": {"-i", "-o", "-e"}, "ionice": {"-c", "-n", "-p"}, "setsid": {},
 }
 
-// scriptOf is the script a call runs as a string: the argument of "bash -c" (or sh, zsh, dash) or of eval, when it is a
-// plain or quoted literal. skip is how many wrapper words lead the call.
+// scriptOf returns the literal script of bash -c or eval, and how many wrapper words lead it.
 func scriptOf(call *syntax.CallExpr, skip int) (string, bool) {
 	args := call.Args[skip:]
 	if len(args) < 2 { //nolint:mnd // a program and its script

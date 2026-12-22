@@ -1,5 +1,4 @@
-// Package pigmock plays PiG's side of the extension protocol, so tests run commands, events and tools with a real
-// [sdk.Context].
+// Package pigmock plays PiG's side of the extension protocol in tests.
 package pigmock
 
 import (
@@ -30,9 +29,7 @@ const (
 // Frame is one protocol message, or a member of one.
 type Frame map[string]any
 
-// Host is a connected fake PiG.
-//
-// It answers every host call with the value set by [Host.Answer], and with null for a method it was not told about.
+// Host is a fake PiG. It answers host calls with [Host.Answer] values, else null.
 type Host struct {
 	t        testing.TB
 	nc       net.Conn
@@ -45,9 +42,7 @@ type Host struct {
 	next    int
 }
 
-// Start serves the extension that build registers, in a session whose working directory is cwd and which has a UI.
-//
-// The connection closes when the test ends.
+// Start serves the extension in a session at cwd with a UI, until the test ends.
 func Start(tb testing.TB, cwd string, build func(e *sdk.Extension)) *Host {
 	tb.Helper()
 
@@ -115,8 +110,7 @@ func (h *Host) Tool(name string, params map[string]any) (result any, failure str
 	return h.request(Frame{keyMethod: "tool_call", "tool": name, "tool_call_id": "call", keyArgs: params})
 }
 
-// Emit runs every handler registered for event and returns the last result that is not nil, without the envelope the
-// SDK puts around the result of a tool_call or before_agent_start handler.
+// Emit runs the handlers of event and returns the last non-nil result.
 func (h *Host) Emit(event string, data map[string]any) any {
 	h.t.Helper()
 
@@ -309,8 +303,7 @@ func (h *Host) read() {
 	}
 }
 
-// AgentDir points the SDK's host facts at a fresh agent directory, as PiG does in the environment it starts an
-// extension with, and returns it.
+// AgentDir sets a new agent directory for the test and returns it.
 func AgentDir(tb testing.TB) string {
 	tb.Helper()
 

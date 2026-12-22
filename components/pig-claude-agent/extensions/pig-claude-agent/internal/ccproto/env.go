@@ -7,10 +7,8 @@ import (
 	"strings"
 )
 
-// BuildEnv returns the child environment: base plus o.Env, minus NODE_OPTIONS, DEBUG, TRACEPARENT and TRACESTATE (and
-// parentSessionVars when CLAUDECODE is set), with the SDK identity variables added when unset, then CCChildEnv,
-// CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1 (the TypeScript sets it for the child only since e93d51d; before, on
-// process.env at load) and PI_CODING_AGENT=true.
+// BuildEnv returns the child environment: base plus o.Env, without NODE_OPTIONS, DEBUG and trace variables, plus the
+// SDK identity variables and CCChildEnv.
 func BuildEnv(base []string, o Options) []string { //nolint:cyclop,funlen,gocognit // port of the reference
 	strip := map[string]bool{"NODE_OPTIONS": true, "DEBUG": true, "TRACEPARENT": true, "TRACESTATE": true}
 
@@ -41,8 +39,7 @@ func BuildEnv(base []string, o Options) []string { //nolint:cyclop,funlen,gocogn
 			env = append(env, kv)
 		}
 	}
-	// As the SDK: the entry point and version are set when their exact-case key is missing or empty (`if (!env.X)`),
-	// the session-state flag when no key matches it case-insensitively.
+	// As in the SDK: set when the exact-case key is missing or empty; the session-state flag ignores case.
 	value := func(key string) (v string) {
 		for _, kv := range env {
 			if k, val, _ := strings.Cut(kv, "="); k == key {
@@ -82,8 +79,7 @@ func BuildEnv(base []string, o Options) []string { //nolint:cyclop,funlen,gocogn
 	return append(env, "CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC=1", "PI_CODING_AGENT=true")
 }
 
-// BuildInitialize returns the initialize control request as one JSON object without newline, with the key order the
-// Node SDK writes. sdkMcpServers is omitted when there are none; no hooks are sent.
+// BuildInitialize returns the initialize request as one JSON line, in the Node SDK's key order.
 func BuildInitialize(o Options, requestID string) []byte {
 	type request struct {
 		Subtype            string   `json:"subtype"`

@@ -107,8 +107,7 @@ func (f *Field) Press(k keys.Key) bool {
 	return true
 }
 
-// Edit is the edit that turns the editor's text old into the field's text, with the cursor in place; changed reports
-// that the text differs. Len is old's length in UTF-16 units.
+// Edit turns old into the field's text; changed reports a difference.
 func (f *Field) Edit(old string) (edit fe.Edit, changed bool) {
 	before, after := []rune(old), f.Text
 
@@ -131,7 +130,7 @@ func (f *Field) Edit(old string) (edit fe.Edit, changed bool) {
 	return edit, string(before) != string(after)
 }
 
-// ctrlKeys and altKeys are the emacs-style editing keys, by the character they are typed with.
+// Emacs-style editing keys.
 //
 //nolint:gochecknoglobals // fixed key tables
 var (
@@ -306,8 +305,7 @@ func (f *Field) lineEnd() int {
 	return i
 }
 
-// vertical is the offset one line up (-1) or down (1) at the same column, or the text's start or end at the first or
-// last line.
+// vertical moves one line up or down, keeping the column.
 func (f *Field) vertical(dir int) int {
 	start := f.lineStart()
 	column := f.Cursor - start

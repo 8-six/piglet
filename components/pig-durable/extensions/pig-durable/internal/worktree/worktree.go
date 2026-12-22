@@ -1,5 +1,4 @@
-// Package worktree gives a subagent its own git worktree holding a copy of the current working tree: tracked files as
-// they are now, uncommitted changes and untracked files included, ignored files left out.
+// Package worktree gives a subagent a git worktree with the current tree, uncommitted and untracked files included.
 package worktree
 
 import (

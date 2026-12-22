@@ -94,8 +94,7 @@ func Version(ctx context.Context, exe string) (string, error) {
 // AuthStatusTimeout bounds `claude auth status`: it runs while the extension loads, which must not hang.
 var AuthStatusTimeout = 5 * time.Second //nolint:gochecknoglobals // read-only table
 
-// SubscriptionTypeIn is SubscriptionType for the login kept in configDir (CLAUDE_CONFIG_DIR); "" uses the process's own
-// (pigpen addition for account profiles).
+// SubscriptionTypeIn reads the subscription of the login in configDir ("" for the default).
 func SubscriptionTypeIn(ctx context.Context, exe, configDir string) (string, error) {
 	probe, cancel := context.WithTimeout(ctx, AuthStatusTimeout)
 	defer cancel()

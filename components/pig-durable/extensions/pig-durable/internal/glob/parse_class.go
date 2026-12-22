@@ -15,7 +15,7 @@ func posixClasses() map[string]func(rune) bool {
 	}
 }
 
-// class parses a [...] class at pos; false when it is unclosed, and it is literal text.
+// class parses [...]; false when unclosed, which is literal text.
 //
 //nolint:ireturn // the parser builds a tree of node implementations
 func (p *parser) class() (node, bool) {

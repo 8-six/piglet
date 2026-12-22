@@ -35,8 +35,7 @@ type Settings struct {
 	// QuotaWarnAt and QuotaCriticalAt are usage percentages for chip warnings.
 	QuotaWarnAt     int `json:"quotaWarnAt,omitempty"`
 	QuotaCriticalAt int `json:"quotaCriticalAt,omitempty"`
-	// QuotaCredits, QuotaModels, QuotaHistory and QuotaAnalytics show those sections of the Quota overlay; on unless
-	// the file turns them off.
+	// These show sections of the Quota overlay, on by default.
 	QuotaCredits   *bool `json:"quotaCredits,omitempty"`
 	QuotaModels    *bool `json:"quotaModels,omitempty"`
 	QuotaHistory   *bool `json:"quotaHistory,omitempty"`

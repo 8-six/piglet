@@ -37,8 +37,7 @@ func (c *Captures) resolveOrDerive(systemPrompt string) (*Capture, *Diagnostic, 
 		return exact, nil, nil
 	}
 
-	// A capture outlives its lookup key: eviction drops the key while inheritance edges keep the node alive; touching
-	// it puts the key back.
+	// Eviction drops the key but keeps the node; touching restores it.
 	for _, node := range c.reachableCaptures() {
 		if node.AssembledPrompt == systemPrompt {
 			c.touch(systemPrompt, node)
@@ -47,15 +46,13 @@ func (c *Captures) resolveOrDerive(systemPrompt string) (*Capture, *Diagnostic, 
 		}
 	}
 
-	// Inheritance is tried before any adoption route: a child that embeds its parent's prompt verbatim would otherwise
-	// be re-keyed onto the parent's capture, dropping the child's wrapper text.
+	// Try inheritance first, or a child would lose its wrapper text.
 	embedded := c.findInheritedPrompts(systemPrompt, systemPrompt)
 	//nolint:nestif // port of the reference; its control flow stays comparable
 	if len(embedded) == 0 {
 		matches := c.closestKnown(systemPrompt)
 		diagnostic := &Diagnostic{SystemPrompt: systemPrompt, Matches: matches}
-		// A query that is a recorded key minus its tail is the signature of pi#5581: an extension-triggered idle turn
-		// skips before_agent_start.
+		// A recorded key minus its tail means a turn skipped before_agent_start (pi#5581).
 		for _, m := range matches {
 			if strings.HasPrefix(m.Key, systemPrompt) && len(m.Key) > len(systemPrompt) {
 				source := m.Source
@@ -98,8 +95,7 @@ func (c *Captures) resolveOrDerive(systemPrompt string) (*Capture, *Diagnostic, 
 			utf16Len(systemPrompt), len(c.byKey), divergent, keyLen, recorded)
 	}
 
-	// Custom is the prompt itself and the edges keep their original offsets, so projectCustom substitutes the embedded
-	// captures in place.
+	// Keep offsets, so projectCustom substitutes in place.
 	return &Capture{
 		AssembledPrompt: systemPrompt, Input: Input{Custom: systemPrompt}, Inherited: embedded, mu: &c.mu,
 	}, nil, nil

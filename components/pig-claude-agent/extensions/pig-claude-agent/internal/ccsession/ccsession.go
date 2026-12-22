@@ -1,5 +1,4 @@
-// Package ccsession ports the subset of the Node library cc-session-io 0.4.0 that the bridge uses: Claude Code session
-// file paths, records and chained writes.
+// Package ccsession reads and writes Claude Code session files. Ported from cc-session-io.
 package ccsession
 
 import (

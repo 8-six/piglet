@@ -1,5 +1,5 @@
-// Package bridge is the port of pi-claude-bridge's src/index.ts core: per-session state, cwd tracking and the
-// shared-session sync that decides how a Claude Code session file follows pi's history.
+// Package bridge keeps per-session state and syncs Claude Code session files with PiG's history. Ported from
+// pi-claude-bridge.
 package bridge
 
 import (
@@ -54,8 +54,7 @@ func (b *Bridge) hostSessionID(host Host, event string) string {
 	return id
 }
 
-// Host is what the bridge needs from PiG for one request. It is passed into every entry point per call and never stored
-// on Bridge: PiG's sdk.Context is per request, so a stored adapter would go stale and race across concurrent calls.
+// Host is what the bridge needs from PiG for one request. Never store it: sdk.Context is per request.
 type Host interface {
 	Notify(message, level string)
 	SessionID() (string, error)
@@ -77,8 +76,7 @@ type Deps struct {
 	Debug         bool
 }
 
-// Bridge serves many pi sessions from one long-lived process, one goroutine per host request. mu guards every map
-// below; values stored in them are copied in and out, never shared.
+// Bridge serves many sessions, one goroutine per request. mu guards every map; values are copied in and out.
 type Bridge struct {
 	deps Deps
 

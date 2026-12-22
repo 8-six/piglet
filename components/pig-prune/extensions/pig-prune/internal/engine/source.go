@@ -9,8 +9,7 @@ import (
 	"sync"
 )
 
-// source reads the settings files and rereads them when one changed, so a change made in /settings applies to the next
-// request.
+// source rereads the settings files when they change.
 type source struct {
 	mu     sync.Mutex // guards every field
 	paths  []string

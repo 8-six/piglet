@@ -14,8 +14,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
 )
 
-// Port of pi-claude-bridge src/session-store.ts: the persisted pointer from a pi session to the Claude Code session its
-// turns run on, so a restart or /reload forks that session at its last valid cut instead of importing pi's history.
+// The saved link from a PiG session to its Claude Code session, so a restart forks it instead of importing.
 
 const stateFormatVersion = 1
 
@@ -26,11 +25,9 @@ type SessionState struct {
 	CCSessionID string
 	Cwd         string
 	Model       string
-	// PromptDigest is the digest of the system prompt append CC recorded for this session, which it replays on every
-	// resume until a full import.
+	// PromptDigest identifies the system prompt append Claude Code replays on resume.
 	PromptDigest string
-	// DirtyTail: the recording may not cover the tail of the file (an abort, a discard, a loaded pointer), so the next
-	// sync compares content rather than reusing.
+	// DirtyTail means the file may hold more than the recording, so compare content before reusing.
 	DirtyTail bool
 }
 
@@ -68,8 +65,7 @@ type storedState struct {
 	Cuttable     []bool    `json:"cuttable"`
 }
 
-// LoadSessionState reads the persisted state for piSessionID: nil with no error when there is none, nil with a reason
-// when the file is rejected (invalid, another version), the state marked dirty otherwise.
+// LoadSessionState returns nil for a missing state, and nil with a reason for a rejected one.
 func LoadSessionState(agentDir, piSessionID string) (state *SessionState, rejected string, err error) {
 	data, err := os.ReadFile(statePath(agentDir, piSessionID))
 	if errors.Is(err, os.ErrNotExist) {

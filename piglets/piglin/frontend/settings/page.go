@@ -16,8 +16,7 @@ type Page struct {
 	Order int    `json:"order"`
 	File  string `json:"file"`
 	Note  string `json:"note,omitempty"`
-	// Project is a workspace file whose keys win over File's: the page shows its value for them, marked, and still
-	// writes File.
+	// Project is a workspace file whose keys win. The page still writes File.
 	Project string  `json:"project,omitempty"`
 	Groups  []Group `json:"groups"`
 }
@@ -28,8 +27,7 @@ type Group struct {
 	Fields []Field `json:"fields"`
 }
 
-// Sorted returns the pages by Order, keeping the given order between equal ones, without the pages that have no title
-// or no file to write to.
+// Sorted orders the pages and drops those without title or file.
 func Sorted(pages []Page) []Page {
 	kept := make([]Page, 0, len(pages))
 

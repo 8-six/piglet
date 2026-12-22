@@ -1,5 +1,4 @@
-// Package providers holds what every quota provider shares: the published schema, the maths of quota windows, the
-// readers of loosely typed usage JSON and the one bounded GET every fetcher makes.
+// Package providers has what quota providers share: the schema, window math, JSON readers and a bounded GET.
 package providers
 
 import (

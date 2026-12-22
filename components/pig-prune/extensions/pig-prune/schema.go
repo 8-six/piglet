@@ -8,8 +8,7 @@ const (
 	PruneRequest = "pig:prune:request"
 )
 
-// Report is what the extension publishes on pruneChannel and piglin-core writes as the live file's "prune"
-// object (frontend/livefile.Live reads it). Tokens are PiG's estimate, characters over four.
+// Report is what the extension publishes and piglin-core writes as "prune" in the live file. Tokens are estimates.
 type Report struct {
 	Enabled bool `json:"enabled"` // pruning on in the settings
 	Paused  bool `json:"paused"`  // /prune off
@@ -27,8 +26,7 @@ type Report struct {
 	Pruned   []Call         `json:"pruned,omitempty"` // the calls the last request carried as placeholders, oldest first
 }
 
-// Call is one pruned tool call the restore overlay lists: Tokens is the size of its full result, Turn the user turn it
-// was made in, from 1, and Target the file it read or wrote. /prune restore with its ID brings the result back.
+// Call is a pruned tool call in the restore overlay.
 type Call struct {
 	ID     string `json:"id"`
 	Tool   string `json:"tool"`
@@ -86,8 +84,7 @@ type Decision struct {
 	RebuildCost int     `json:"rebuildCost"`
 }
 
-// Cap is the context cap: Active is true when the model's window is larger than MaxTokens, and Percent is Used over
-// MaxTokens (above 100 until the next run end compacts).
+// Cap is the context cap. Percent can exceed 100 until the next run compacts.
 type Cap struct {
 	Enabled     bool    `json:"enabled"`
 	Active      bool    `json:"active"`

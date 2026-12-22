@@ -1,9 +1,6 @@
 package frontend
 
-// The question the agent waits on, in the composer's place: in the box layout pig-durable' permission prompt and the
-// reason it asks for after "No, and tell the agent what to do instead" take the composer's place as the ask dialog
-// does, so the chat above stays in view while the user answers. Pickers (commands, model, keys) still float over the
-// chat.
+// The permission question replaces the composer, so the chat stays in view.
 
 import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"

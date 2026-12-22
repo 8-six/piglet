@@ -63,8 +63,7 @@ func backgroundShortcut(a *agents) sdk.ShortcutFunc {
 	}
 }
 
-// backgroundCommand is /agent-bg, the same move as the background key; Piglin sends it on ctrl+b while a subagent
-// runs in the foreground, so the key keeps moving the cursor left the rest of the time.
+// backgroundCommand is /agent-bg, which piglin sends on ctrl+b while a subagent runs in the foreground.
 func backgroundCommand(a *agents) sdk.CommandFunc {
 	return func(ctx sdk.Context, _ string) error {
 		background(a, ctx)

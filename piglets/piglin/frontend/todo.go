@@ -111,8 +111,7 @@ func (v *todoView) Render(palette style.Palette, area dialog.Area) dialog.Block 
 	return dialog.Block{Lines: block, X: x, Y: y}
 }
 
-// Key handles one key press and reports whether it closes the overlay; taken is false for what must reach PiG: terminal
-// replies and ctrl+c.
+// Key handles a key press and reports whether it closes the overlay.
 func (v *todoView) Key(input string) (closes, taken bool) {
 	k, ok := keys.Parse(input)
 	if !ok || k.Char("c") {

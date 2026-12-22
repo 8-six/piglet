@@ -9,8 +9,7 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// FinishStartup closes the startup banner: the notices mounted so far stay hidden, while notices mounted later, such as
-// PiG's command output, warnings and errors, draw even before the first message.
+// FinishStartup hides the startup notices. Later notices draw.
 func (c *Chat) FinishStartup() {
 	if c.startupOver {
 		return
@@ -73,8 +72,7 @@ func (c *Chat) SetTheme(theme *fe.Theme) {
 	c.dropRenderings()
 }
 
-// SetLimits sets how many rows a tool card and a thinking box show before they collapse; renderings made with other
-// limits are dropped. Zero is the default of ten.
+// SetLimits sets the collapsed rows of tool cards and thinking; 0 is ten.
 func (c *Chat) SetLimits(tool, thinking int) {
 	if tool == c.toolRows && thinking == c.thinkingRows {
 		return
@@ -84,8 +82,7 @@ func (c *Chat) SetLimits(tool, thinking int) {
 	c.dropRenderings()
 }
 
-// SetLook sets whether pasted image paths show as chips and whether tool cards keep their full look; renderings made
-// with other values are dropped.
+// SetLook sets image chips and full tool cards.
 func (c *Chat) SetLook(look Look) {
 	if look == c.look {
 		return
@@ -128,8 +125,7 @@ func (c *Chat) Footer() (fe.Footer, bool) {
 // SetWorking sets the indicator row drawn under the last message; "" removes it.
 func (c *Chat) SetWorking(row string) { c.working = row }
 
-// SetWaiting names the tool whose running call waits on the user's answer to a permission prompt, "" for none; its
-// card says so instead of spinning.
+// SetWaiting names the tool waiting for permission.
 func (c *Chat) SetWaiting(tool string) {
 	if tool == c.waitingFor {
 		return
@@ -178,8 +174,7 @@ func (c *Chat) SetSpinner(glyph string) {
 	}
 }
 
-// Started reports whether the transcript holds anything that draws: a message, a card, or a line PiG added after
-// startup. A blank line does not start the chat; PiG mounts one as a spacer before the first message.
+// Started reports whether anything draws. Blank lines do not count.
 func (c *Chat) Started() bool {
 	return slices.ContainsFunc(c.entries, func(e entry) bool {
 		switch n := e.node.(type) {

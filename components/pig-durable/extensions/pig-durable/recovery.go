@@ -22,11 +22,9 @@ const (
 
 const (
 	messageType = "pig-durable"
-	// maxAutomatic is how many times in a row work is resumed without asking before a run settles, so that work which
-	// takes the process down does not come back forever.
+	// maxAutomatic limits resumes in a row, so work that crashes the process does not loop.
 	maxAutomatic = 5
-	// reloadSettle is how long a question waits after /reload. PiG runs session_start while its "Reloading" box holds
-	// the editor and then puts the editor back, over a dialog opened meanwhile. No event says the reload ended.
+	// reloadSettle delays a question after /reload, which would otherwise draw the editor over the dialog.
 	reloadSettle = 2 * time.Second
 )
 

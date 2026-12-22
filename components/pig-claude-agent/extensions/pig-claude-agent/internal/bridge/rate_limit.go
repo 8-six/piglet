@@ -32,8 +32,7 @@ type UsageWindow struct {
 	ResetsAt    *float64
 }
 
-// RateLimitInfo is the rate_limit_event payload (rate-limit.ts RateLimitInfo plus the utilization and
-// surpassedThreshold the consume loop reads, index.ts:1569).
+// RateLimitInfo is the rate_limit_event payload.
 type RateLimitInfo struct {
 	Status             string
 	ResetsAt           *float64
@@ -47,12 +46,10 @@ type RateLimitInfo struct {
 	UnifiedWindows map[string]*UsageWindow
 }
 
-// formatHeaderNumber renders a number as JavaScript's String(n) does for the magnitudes Claude Code sends (no exponent
-// form).
+// formatHeaderNumber prints n without exponent.
 func formatHeaderNumber(n float64) string { return strconv.FormatFloat(n, 'f', -1, 64) }
 
-// rateLimitHeaders rebuilds the unified headers Claude Code can supply (rate-limit.ts rateLimitResponse; the status is
-// always 200 there, so it is not returned).
+// rateLimitHeaders rebuilds the rate limit headers from info.
 func rateLimitHeaders(info RateLimitInfo) map[string]string {
 	headers := map[string]string{}
 	set := func(name, value string, present bool) {
@@ -86,8 +83,7 @@ func rateLimitHeaders(info RateLimitInfo) map[string]string {
 	return headers
 }
 
-// resultErrorText is the failure text for an SDK result frame, or ok=false when it succeeded (index.ts
-// resultErrorText).
+// resultErrorText is the error of a result frame; ok is false on success.
 func resultErrorText(frame map[string]any) (text string, ok bool) {
 	subtype, hasSubtype := frame["subtype"].(string)
 	if subtype == subtypeOK {
@@ -127,8 +123,7 @@ func formatResetTime(resetsAt float64) string {
 	return time.Unix(int64(resetsAt), 0).Format("3:04:05 PM")
 }
 
-// describeRateLimitFailure names a failure as a rate limit when a rejection preceded it (index.ts
-// describeRateLimitFailure).
+// describeRateLimitFailure names a failure as a rate limit when a rejection preceded it.
 func describeRateLimitFailure(rej rateLimitRejection, failure string) string {
 	kind := ""
 	if rej.RateLimitType != "" {
@@ -167,8 +162,7 @@ func (b *Bridge) reportHeldRateLimit(q *QueryContext) {
 	b.debugf("rate limit: headers %s", headers)
 }
 
-// handleRateLimitEvent is the consume loop's reaction to a rate_limit_event frame (index.ts:1550-1582): hold and report
-// the event, then notify the user and keep the dedupe bookkeeping.
+// handleRateLimitEvent reports a rate_limit_event and notifies the user once.
 func (b *Bridge) handleRateLimitEvent(ctx context.Context, host Host, q *QueryContext, info RateLimitInfo) {
 	b.publishRateLimit(host, info)
 

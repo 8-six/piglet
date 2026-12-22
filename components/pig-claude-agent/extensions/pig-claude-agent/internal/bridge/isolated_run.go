@@ -23,8 +23,7 @@ func (b *Bridge) runIsolatedSummary( //nolint:funlen // port of the reference
 		}
 	}()
 
-	// PiG delivers the summarization prompt folded into a leading system message (issue #106): restore the prompt and
-	// tools fields; the prompt still reaches Claude Code as its system prompt.
+	// PiG folds the summary prompt into a system message (issue #106): restore the fields.
 	piContext = convert.ToBridgeContext(piContext)
 
 	promptText, err := isolatedPrompt(messagesOf(piContext), options)

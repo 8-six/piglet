@@ -1,6 +1,5 @@
-// Package reportscreen is the scrolling report overlay the extensions open for their read-only screens. Plain PiG draws
-// it as it is; a frontend may replace it with its own viewer, knowing the screen by its title row and by the
-// "esc close" marker of its last row.
+// Package reportscreen is the scrolling overlay of read-only screens. A frontend may replace it, recognising the title
+// row and "esc close".
 package reportscreen
 
 import (

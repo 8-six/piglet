@@ -44,7 +44,7 @@ const (
 	posixOpenWidth = 2
 )
 
-// braceRange reads `{1..5}`, `{a..e}` or `{1..9..2}`.
+// braceRange reads {1..5}, {a..e} or {1..9..2}.
 //
 //nolint:ireturn // the parser builds a tree of node implementations
 func (p *parser) braceRange() (node, bool) {

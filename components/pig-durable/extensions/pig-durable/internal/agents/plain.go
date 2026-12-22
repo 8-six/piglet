@@ -51,8 +51,7 @@ func took(seconds int) string {
 	}
 }
 
-// listRow is one line of the status list, "- <id> (<mode>) done, 2 turn(s), 0s: <description> transcript: <path>",
-// with the ID shortened and the transcript's path, which only the model uses, left out.
+// listRow is one line of the status list, without the transcript path.
 func listRow(line string) string {
 	line, _, _ = strings.Cut(line, " transcript: ")
 

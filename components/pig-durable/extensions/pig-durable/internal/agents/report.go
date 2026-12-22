@@ -18,8 +18,7 @@ const (
 	shortIDRunes   = 4 // of an ID's random part
 )
 
-// reportRenderer draws a subagent's report as a card: how the run ended in the header, then its reply. The framing the
-// model reads around the reply, and how to call the run back, stay out of the card.
+// reportRenderer draws a subagent report as a card.
 func reportRenderer(
 	ctx sdk.Context, message map[string]any, opts sdk.MessageRenderOptions, width int,
 ) ([]string, error) {

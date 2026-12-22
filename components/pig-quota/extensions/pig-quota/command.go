@@ -12,8 +12,7 @@ import (
 // reportTitle heads the /quota report. A frontend with its own quota screen knows the report by it.
 const reportTitle = "Quota"
 
-// quotaCommand is /quota: the current provider's plan usage, or every provider's when the current one has none, in a
-// report overlay, or as a notice where no overlay can be drawn.
+// quotaCommand is /quota: the current provider's usage, else all, in an overlay or a notice.
 func quotaCommand(kept *published) sdk.CommandFunc {
 	return func(ctx sdk.Context, _ string) error {
 		quotas := kept.Of(ctx.ModelProvider())

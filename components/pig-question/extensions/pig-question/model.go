@@ -22,8 +22,7 @@ type model struct {
 
 	done, cancelled bool
 
-	// hits maps a row of the last view (the leading pad cell excluded from columns) to the option it draws; tabSpans
-	// are the cells of each tab on the tab row, tabRow.
+	// hits maps view rows to options; tabSpans are the tab cells on tabRow.
 	hits     map[int]hit
 	tabSpans [][2]int
 }

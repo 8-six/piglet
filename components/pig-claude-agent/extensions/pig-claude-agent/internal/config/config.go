@@ -1,5 +1,4 @@
-// Package config loads the user-facing claude.json from piglin's folder in the agent directory, with the reference's
-// claude-bridge.json as a read-only fallback.
+// Package config loads claude.json, falling back to claude-bridge.json.
 package config
 
 import (
@@ -14,8 +13,7 @@ type Config struct {
 	StartupNoticeShown string `json:"startupNoticeShown,omitempty"`
 	// Provider is low-level Claude Agent SDK plumbing. Most users won't need it.
 	Provider *ProviderConfig `json:"provider,omitempty"`
-	// Problems lists the files Load could not read or parse, worded as the TypeScript's console.error; the extension
-	// may not write stderr, so the bridge debug-logs them.
+	// Problems lists files that could not be read; they are logged.
 	Problems []string `json:"-"`
 }
 
@@ -32,13 +30,11 @@ type ProviderConfig struct {
 	PromptCacheTTL *string `json:"promptCacheTtl,omitempty"`
 	// LongContextExtraUsage opts into metered 1M context usage.
 	LongContextExtraUsage *bool `json:"longContextExtraUsage,omitempty"`
-	// ForceTwoHundredK lists model ids whose declared 1M context Claude Code does not actually serve; they are pinned
-	// to the bare id at 200K.
+	// ForceTwoHundredK lists models whose 1M context Claude Code does not serve.
 	ForceTwoHundredK []string `json:"forceTwoHundredK,omitempty"`
 }
 
-// GlobalConfigPath is claude.json in piglin's folder of the agent directory, the file the extension writes and the
-// settings page edits.
+// GlobalConfigPath is the claude.json the extension reads and writes.
 func GlobalConfigPath(agentDir string) string {
 	return filepath.Join(agentDir, "pig-claude-agent", "claude.json")
 }
@@ -48,8 +44,7 @@ func LegacyConfigPath(agentDir string) string {
 	return filepath.Join(agentDir, "claude-bridge.json")
 }
 
-// ReadPath is the file the settings are read from: [GlobalConfigPath] when it exists, else [LegacyConfigPath] when that
-// exists, else [GlobalConfigPath].
+// ReadPath is claude.json, or the legacy file when only that one exists.
 func ReadPath(agentDir string) string {
 	path := GlobalConfigPath(agentDir)
 

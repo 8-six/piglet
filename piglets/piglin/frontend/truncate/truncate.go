@@ -1,5 +1,4 @@
-// Package truncate holds Crush's width-aware truncation helpers. Every cut is measured in terminal cells, marks what
-// it removed with an ellipsis, and preserves ANSI styling in the surviving pieces.
+// Package truncate cuts text by terminal cells, keeping ANSI styles.
 package truncate
 
 import (
@@ -49,8 +48,7 @@ func Middle(s string, width int) string {
 	return head + ellipsis + tail
 }
 
-// Path middle-truncates a path while keeping its leading directory and final segment when they fit, so /tmp/…/work
-// still says where and what. Narrower widths fall back to [Middle].
+// Path truncates the middle of a path, keeping the first and last parts.
 func Path(path string, width int) string {
 	if width <= 0 {
 		return ""

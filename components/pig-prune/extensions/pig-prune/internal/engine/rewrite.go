@@ -36,7 +36,7 @@ func baseReplace(c *conversation, cfg Settings, l *ledger) (map[int]string, map[
 	return replace, removed
 }
 
-// run decides one request: re-apply the applied prunes, find new ones, ask the gate.
+// run decides one request.
 //
 //nolint:revive // deciding is the request mode: false re-applies applied prunes without asking the gate
 func run(c *conversation, s Settings, l *ledger, p profile, m moment, deciding bool, horizon int) plan {
@@ -93,8 +93,7 @@ type Request struct {
 	Host            CompactionSettings
 }
 
-// Result is what to do with a request: send Messages when it is not nil, and save Save, Queue and Nudge when they are
-// not nil.
+// Result is what to send and save; nil fields are unchanged.
 type Result struct {
 	Messages []any
 	Save     *Entry
@@ -102,8 +101,7 @@ type Result struct {
 	Nudge    *Nudge
 }
 
-// Rewrite rewrites the messages of one request. Applied prunes are always re-applied, so the prefix the cache holds
-// never changes back; queued compressions apply at free moments and new proposals only when the gate allows them.
+// Rewrite rewrites a request. Applied prunes are always re-applied, so the cached prefix is stable.
 //
 //nolint:funlen // one request pipeline: queue, growth, gate, persistence and injection
 func (s *State) Rewrite(r Request) Result {
@@ -228,8 +226,7 @@ func totalOf(m map[string]int) int {
 	return total
 }
 
-// takeQueueIfFree applies queued compressions when the cache is cold, invalidated or forced. It returns the saved
-// entry and a pointer to the cleared queue when the queue changed.
+// takeQueueIfFree applies queued compressions when the cache is cold.
 func (s *State) takeQueueIfFree(conv *conversation, cfg Settings, prof profile, m moment) (Entry, *Queued) {
 	queue := s.queueCopy()
 	if queue.Count() == 0 || !m.freeFor(prof) {
@@ -291,8 +288,7 @@ func (s *State) recordGrowth(total int) int {
 	return s.growthSum / s.growthCount
 }
 
-// moment reads the cache state from the conversation: the idle time since the last assistant message and whether the
-// model changed since it.
+// moment reads the cache state from the conversation.
 func (s *State) moment(r Request, conv *conversation) moment {
 	s.mu.Lock()
 	m := moment{Invalidated: s.invalidated, Forced: s.forced}

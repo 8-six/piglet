@@ -1,5 +1,4 @@
-// Package livefile reads the live file piglin-core writes for a session: the work, the usage and the state the
-// frontend shows beside PiG's footer.
+// Package livefile reads the live file piglin-core writes.
 package livefile
 
 import (
@@ -96,8 +95,7 @@ type Task struct {
 // OverrideEnv names a file that replaces the per-session path; it lets a fixture stand in for the extension.
 const OverrideEnv = "PIGLIN_LIVE_FILE"
 
-// Path is the live file of a session, <agentDir>/piglin/live/<hash of the session file>.json; "" when either is
-// unknown.
+// Path is <agentDir>/piglin/live/<hash>.json, "" when unknown.
 func Path(agentDir, sessionFile string) string {
 	if agentDir == "" || sessionFile == "" {
 		return ""
@@ -143,8 +141,7 @@ func (r *Reader) Read(path string) (Live, bool) {
 	return live, true
 }
 
-// gitMarks is the status after the branch, starship-like: the operation in progress, then the counts that are not zero
-// as ⇣ behind, ⇡ ahead, * stashes, ~ conflicts, + staged, ! unstaged and ? untracked.
+// gitMarks is the git status after the branch.
 func gitMarks(p style.Palette, g *Git) string {
 	if g == nil {
 		return ""
@@ -240,8 +237,7 @@ func (r row) render(p style.Palette, width int) string {
 // dash stands for the context figures while the window is unknown.
 const dash = style.EmDash
 
-// Streaming is the assistant message being written, as the extension reports it while it streams: the output the
-// provider has counted so far, or a prediction when it has counted nothing yet.
+// Streaming is the message being written.
 type Streaming struct {
 	// Out is the output tokens so far.
 	Out int `json:"out"`
@@ -272,8 +268,7 @@ var marks = map[bool]string{true: "~"} //nolint:gochecknoglobals // the two mark
 // estimate marks a figure that is a prediction.
 func estimate(text string, guessed bool) string { return marks[guessed] + text }
 
-// TodoRows draws the to-do list, for the To-Do overlay, with the status icons of the task's
-// real state.
+// TodoRows draws the to-do list.
 func TodoRows(p style.Palette, tasks []Task, width int) []string {
 	rows := make([]string, 0, len(tasks))
 

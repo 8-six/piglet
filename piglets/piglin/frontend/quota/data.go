@@ -50,8 +50,7 @@ type Spend struct {
 	Reached  bool     `json:"reached,omitempty"`
 }
 
-// ModelLimit is what the provider says about one model: whether it can be used now, when it can again, and limits of
-// its own.
+// ModelLimit is a provider's limits for one model.
 type ModelLimit struct {
 	Model       string   `json:"model"`
 	Status      string   `json:"status,omitempty"`

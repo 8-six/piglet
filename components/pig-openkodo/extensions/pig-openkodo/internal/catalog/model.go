@@ -66,8 +66,7 @@ func (c Client) model(entry map[string]any) (map[string]any, bool) {
 	return model, true
 }
 
-// levels maps PiG's thinking levels to the efforts the model takes; a nil level is one it does not take. A Messages
-// model can always turn thinking off, so its "off" is left to PiG.
+// levels maps thinking levels to model efforts; nil is unsupported. Messages models always allow "off".
 func levels(api string, efforts []string) map[string]any {
 	out := map[string]any{}
 

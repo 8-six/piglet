@@ -72,8 +72,7 @@ func (w *walker) block(stmts []*syntax.Stmt, op string, depth int) {
 	}
 }
 
-// pipe reads a | b | c as one step when the tail only trims the head's output (head, tail, sort, wc, grep); otherwise
-// each part is a step joined by "|".
+// pipe is one step when the tail only trims output (head, tail, sort, wc, grep).
 func (w *walker) pipe(c *syntax.BinaryCmd, op string, depth int) {
 	var parts []*syntax.Stmt
 

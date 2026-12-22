@@ -18,8 +18,7 @@ const (
 	blockImage = "image"
 )
 
-// writeString frames a string by its JavaScript length (UTF-16 code units) and writes it as UTF-16LE, as the TypeScript
-// does.
+// writeString hashes a string as UTF-16 with its length.
 func writeString(h hash.Hash, s string) {
 	units := utf16.Encode([]rune(s))
 	_, _ = fmt.Fprintf(h, "s%d:", len(units))
@@ -32,8 +31,7 @@ func writeString(h hash.Hash, s string) {
 	_, _ = h.Write(buf)
 }
 
-// jsNumber renders a float as JavaScript's String(n): decimal when 1e-6 <= |n| < 1e21, exponent form otherwise, with
-// the shortest digits that round-trip.
+// jsNumber formats f as JavaScript's String(n).
 func jsNumber(f float64) string {
 	if f == 0 {
 		return "0" // -0 too

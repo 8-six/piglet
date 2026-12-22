@@ -10,8 +10,7 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
-// settingsFile is piglin's settings file, <agentDir>/piglin/settings.json; the frontend reads it as
-// frontend/settings.Settings and applies a change within half a second. A missing key or a zero value is the default.
+// settingsFile is <agentDir>/piglin/settings.json. A zero value is the default.
 type settingsFile struct {
 	ToolLines     int   `json:"toolLines,omitempty"`
 	ThinkingLines int   `json:"thinkingLines,omitempty"`
@@ -34,8 +33,7 @@ type settingsFile struct {
 	QuotaAnalytics *bool `json:"quotaAnalytics,omitempty"`
 	LiveUsage      *bool `json:"liveUsage,omitempty"`
 
-	// PinnedModels is written by the frontend's model overlay; it is kept here so a rewrite of the file does not drop
-	// it.
+	// PinnedModels is written by the frontend; kept so a rewrite does not drop it.
 	PinnedModels []string `json:"pinnedModels,omitempty"`
 }
 

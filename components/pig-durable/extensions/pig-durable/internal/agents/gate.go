@@ -13,8 +13,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-durable/internal/subagent"
 )
 
-// checkToolCall enforces permission rules: base permissions.json intersected with the active primary mode in the main
-// session, and only the handoff policy in a child session.
+// checkToolCall applies the base rules and the active mode, or the handoff policy in a child session.
 func (a *agents) checkToolCall(ctx sdk.Context, data map[string]any) (any, error) {
 	tool := cast.As[string](data["toolName"])
 	input := cast.As[map[string]any](data["input"])
@@ -52,8 +51,7 @@ func (a *agents) checkToolCall(ctx sdk.Context, data map[string]any) (any, error
 	return nil, nil //nolint:nilnil // a nil result lets the call through
 }
 
-// mainPolicy is the main session's effective policy: the base rules, tightened by the active mode's rules and tool
-// list when there is one.
+// mainPolicy is the base rules tightened by the active mode.
 func mainPolicy(base permission.Config, m *mode.Mode) permission.Policy {
 	policy := base.BasePolicy()
 	if m != nil {
@@ -63,8 +61,7 @@ func mainPolicy(base permission.Config, m *mode.Mode) permission.Policy {
 	return policy
 }
 
-// mainDecision evaluates the main session's policy and applies yolo mode: a final ask becomes allow, while deny stays
-// deny.
+// mainDecision applies yolo mode: ask becomes allow, deny stays.
 func mainDecision(
 	base permission.Config, m *mode.Mode, tool string, input map[string]any,
 ) permission.Decision {
@@ -148,8 +145,7 @@ func (a *agents) grant(sessionID, grant string) {
 	a.grants[sessionID][grant] = true
 }
 
-// checkChild applies a subagent's handoff policy, ask counting as deny, and the depth limit on the agent tools; nil
-// allows the call.
+// checkChild applies the handoff policy, with ask as deny, and the depth limit. nil allows the call.
 func (a *agents) checkChild(child *subagent.Handoff, tool string, input map[string]any) any {
 	if slices.Contains(subagent.ToolNames, tool) && child.Depth > a.settingsNow().Subagents.MaxDepth {
 		return block("Subagents cannot start or control subagents (pig-agents subagents.maxDepth).")

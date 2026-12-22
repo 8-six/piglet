@@ -6,8 +6,7 @@ import (
 	"strings"
 )
 
-// protectedTools are never pruned: their results carry state the model acts on (plans, to-dos, subagent reports,
-// answers) or are the edit history itself. Every name is checked against the running session's registered tools.
+// protectedTools are never pruned: the model acts on their results.
 var protectedTools = []string{ //nolint:gochecknoglobals // read-only list
 	"agent", CompressTool, "ask", "edit", "goal", "write", "todo",
 }

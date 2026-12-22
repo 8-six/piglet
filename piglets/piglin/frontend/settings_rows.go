@@ -13,8 +13,7 @@ import (
 	"github.com/8-six/piglin/frontend/settings"
 )
 
-// settingsUI is what the settings dialog remembers: the tab, the row picked in each tab, the value being typed, and the
-// values asked of PiG that no frame shows yet.
+// settingsUI is the dialog's tab, rows, input and pending values.
 type settingsUI struct {
 	node    string // id of the PiG settings node this state belongs to
 	tab     string
@@ -115,8 +114,7 @@ func (s *session) settingsTabs(n fe.Settings) []setTab {
 	return []setTab{all}
 }
 
-// pageTabs are the extension pages of the live file, one tab each after Piglin; a query keeps the fields whose
-// label matches.
+// pageTabs are one tab per extension page, filtered by query.
 func (s *session) pageTabs(query string) []setTab {
 	pages := settings.Sorted(s.live.state.SettingsTabs)
 	tabs := make([]setTab, 0, len(pages))
@@ -176,8 +174,7 @@ func (s *session) shownValue(item *fe.Setting) string {
 	return normalizeSettingValue(item.Value)
 }
 
-// normalizeSettingValue turns PiG setting values into the dialog's vocabulary: booleans as on/off and lowercase
-// enum words such as always trust.
+// normalizeSettingValue maps PiG values to on/off and lowercase words.
 func normalizeSettingValue(value string) string {
 	lower := strings.ToLower(strings.TrimSpace(value))
 

@@ -20,8 +20,7 @@ const (
 	markHover
 )
 
-// itemLine draws a category with the same selection colours as other lists. The swatch keeps its colour on the
-// focused row too, so the row still matches its cells in the grid.
+// itemLine draws a category row. The swatch keeps its color, to match the grid.
 func (v *View) itemLine(palette style.Palette, it entry, text int, mark rowMark) string {
 	return v.swatchLine(palette, it.row.ID, it.row.Label, it.row.Tokens, text, mark)
 }

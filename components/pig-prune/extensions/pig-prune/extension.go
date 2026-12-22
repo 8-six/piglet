@@ -1,7 +1,5 @@
-// Package pigprune is the pig-prune extension of piglin: it replaces stale tool output
-// with short placeholders when that costs no prompt-cache rebuild, caps the context of long-window models, offers the
-// optional compress tool and the recall tool over compacted history, owns the "Pruning" settings page and publishes
-// its figures for the live file.
+// Package pigprune prunes stale tool output when that keeps the prompt cache, caps long contexts, and adds compress,
+// recall and /prune.
 package pigprune
 
 import (
@@ -36,8 +34,7 @@ func callsOf(pruned []engine.Pruned) []Call {
 	return calls
 }
 
-// Extension is the factory PiG calls: it builds the extension that prunes stale tool output from each request, caps the
-// context, offers the compress tool and the /prune command, and publishes its figures.
+// Extension is the factory PiG calls.
 func Extension() *sdk.Extension {
 	return newExtension(wallClock{})
 }

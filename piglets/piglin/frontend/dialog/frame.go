@@ -81,8 +81,7 @@ func PadTo(row string, width int) string {
 	return row
 }
 
-// Place is the top-left cell of a w x h block set in area at anchor, one of Pi's overlay anchors; anything else
-// centres it. Across, the block stays inside the area's column; down, it centres against the terminal rows.
+// Place positions a w x h block in area at one of Pi's anchors, centered by default.
 func Place(anchor string, area Area, w, h int) (x, y int) {
 	x, y = area.X+max(0, (area.W-w)/halves), max(0, (area.Rows-h)/halves)
 
@@ -107,15 +106,12 @@ type Block struct {
 	X, Y  int
 	// List is the clickable list of a selector or settings dialog; nil for every other block.
 	List *ListHit
-	// Tabs are the clickable tab labels of a tabbed dialog: the row of the block and the cell range of each label,
-	// relative to the block.
+	// Tabs are the row and cell range of each tab label, for clicks.
 	TabRow int
 	Tabs   [][2]int
-	// Node is the id of the extension overlay this block draws, whose component takes clicks and the wheel through
-	// Env.Click and Env.Wheel; "" for every other block.
+	// Node is the extension overlay that takes clicks and the wheel, "" otherwise.
 	Node string
-	// Source maps each body row of an extension overlay to the row of the component's own lines it came from, when
-	// Fit wrapped some of them; nil when every row is the component's own.
+	// Source maps wrapped rows to the component's rows, nil when unchanged.
 	Source []int
 	// Docked marks a block that takes the editor's place rather than floating over the chat.
 	Docked bool
@@ -144,8 +140,7 @@ const FrameTop = 2
 // viewerChrome is the rows around a viewer's body: the frame's top, then the help line and bottom border.
 const viewerChrome = FrameTop + 2
 
-// Size is a viewer overlay's width and height in area: 80% of it, at most MaxViewerWidth wide and never wider than the
-// area's column.
+// Size is a viewer's size: 80% of area, up to MaxViewerWidth.
 func Size(area Area) (width, height int) {
 	width = frameWidth(area)
 	height = max(min(area.Rows, viewerChrome+1), area.Rows*viewerShare/percent)
@@ -156,12 +151,10 @@ func Size(area Area) (width, height int) {
 // frameWidth is the shared overlay width: min(76, pane-4) cells, border included, never negative.
 func frameWidth(area Area) int { return max(0, min(MaxWidth, area.W-frameInset)) }
 
-// FitView is how many rows of a body of total rows an overlay shows in a screen height tall: all of them when they fit,
-// so a short body makes a short dialog, and no more than the screen allows.
+// FitView is how many rows of a body the screen shows.
 func FitView(total, height int) int { return max(1, min(total, height-viewerChrome)) }
 
-// ScrollInfo is the dim "NN%" a scrolled overlay shows beside its title: how far through total rows the last shown row
-// is. It is empty when everything fits.
+// ScrollInfo is the "NN%" of a scrolled overlay, "" when all fits.
 func ScrollInfo(palette style.Palette, offset, view, total int) string {
 	if total <= view {
 		return ""
@@ -189,8 +182,7 @@ func Overlay(palette style.Palette, o fe.Overlay, area Area) Block {
 	return Block{Lines: lines, X: x, Y: y, Source: source}
 }
 
-// Docked draws an extension's component that takes the editor's place, framed at the editor's full width rather
-// than the standard dialog's MaxWidth, so it spans the column the composer spans. Its top-left is the dock's.
+// Docked frames an extension component at the editor's width.
 func Docked(palette style.Palette, o fe.Overlay, width int) Block {
 	width = max(BorderCells, width)
 	lines, source := framed(palette, o.Lines, width)
@@ -198,9 +190,7 @@ func Docked(palette style.Palette, o fe.Overlay, width int) Block {
 	return Block{Lines: lines, Source: source}
 }
 
-// framed puts an extension's lines in a frame width cells wide. In the mix look a component that opens on a short
-// title over a blank row has that title lifted into the top border, as Piglin's own dialogs draw theirs, and source
-// still maps each body row back to the component's row, so a click lands where the component drew it.
+// framed frames extension lines, lifting a short first title into the border.
 func framed(palette style.Palette, lines []string, width int) ([]string, []int) {
 	title, body, lifted := liftTitle(lines)
 	parts, source := Fit(body, width-BorderCells)
@@ -253,11 +243,7 @@ func liftTitle(lines []string) (title string, body []string, lifted bool) {
 // componentFill is the diagonal a component's title row may end in, which gives way first when the row does not fit.
 const componentFill = "╱"
 
-// Fit fits an extension component's lines into a frame room cells wide. PiG renders a component's lines at a width
-// it works out from the terminal, which can be wider than the room the frame leaves, so a row that does not fit would
-// lose its end. When any row is too wide, every row keeps one blank cell before the border, a title row's rule of
-// diagonals is cut short, and any other row wraps under its own indent. source maps each row to the component's row
-// it came from, so a click still lands where the component drew it; it is nil when nothing had to change.
+// Fit wraps component lines wider than the frame. source keeps clicks on the right row, nil when unchanged.
 func Fit(lines []string, room int) (fitted []string, source []int) {
 	if room < 1 || widest(lines) <= room {
 		return lines, nil

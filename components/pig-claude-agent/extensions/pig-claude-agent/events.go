@@ -59,8 +59,7 @@ func orderedSections(s sdk.SystemPromptSections) []promptcapture.Section {
 	return out
 }
 
-// compactTag is the TypeScript's session_compact:${reason}:willRetry=${willRetry}: an absent value renders as undefined
-// and a null one as null, as a template string renders them.
+// compactTag is session_compact:<reason>:willRetry=<bool>. Absent values print as undefined, null as null.
 func compactTag(data map[string]any) string {
 	show := func(key string) any {
 		v, present := data[key]
@@ -116,12 +115,10 @@ func call(fn func(bridge.Host)) sdk.EventFunc {
 	return forward(func(h bridge.Host, _ map[string]any) { fn(h) })
 }
 
-// bashTimeout is the timeout in seconds a bash call on a Claude model gets when it names none, which is Claude
-// Code's default.
+// bashTimeout is Claude Code's default bash timeout, in seconds.
 const bashTimeout = 120
 
-// toolCall gives bash calls on Claude model a 120 s timeout: Claude Code models expect one (CC's default); PiG's bash
-// has none.
+// toolCall gives bash calls of Claude models a 120 s timeout, which Claude Code expects and PiG's bash lacks.
 func toolCall() sdk.EventFunc {
 	return func(ctx sdk.Context, data map[string]any) (any, error) {
 		defer func() { _ = recover() }()
@@ -132,8 +129,7 @@ func toolCall() sdk.EventFunc {
 	}
 }
 
-// defaultBashTimeout sets the timeout of the bash call in data and reports whether it did: only for a bash call on
-// provider that names no timeout and is not a background call.
+// defaultBashTimeout sets the timeout of a foreground bash call that names none, and reports whether it did.
 func defaultBashTimeout(data map[string]any, provider string) bool {
 	input, _ := data["input"].(map[string]any)
 	background, _ := input["background"].(bool)

@@ -31,8 +31,7 @@ type Reader struct {
 	loaded  bool // a file was read since the path last had none
 }
 
-// Read returns the settings at path, the defaults when the file is missing or broken, and whether they differ from the
-// previous call's.
+// Read returns the settings, defaults when missing or broken, and whether they changed.
 func (r *Reader) Read(path string) (Settings, bool) {
 	info, err := os.Stat(path)
 	if path == "" || err != nil {

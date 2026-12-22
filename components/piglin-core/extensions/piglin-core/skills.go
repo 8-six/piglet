@@ -14,8 +14,7 @@ const skillCommand = "/skill:"
 // skillInfo is a skill the `@` list offers.
 type skillInfo struct{ Name, Description string }
 
-// atToken is the `@word` the cursor ends: the word before column col (UTF-16 units, as PiG counts them) when it starts
-// with `@` at the start of the line or after a space. start is its first unit.
+// atToken returns the @word ending at col, in UTF-16 units.
 func atToken(line string, col int) (token string, start int, ok bool) {
 	units := utf16.Encode([]rune(line))
 	col = min(max(col, 0), len(units))
@@ -71,8 +70,7 @@ func isSkillItem(item sdk.AutocompleteItem) bool {
 	return item.Label != "" && item.Label == item.Value && strings.HasPrefix(item.Value, "@")
 }
 
-// applySkill chooses a skill: PiG runs a skill only from a message that starts with `/skill:name`, so the `@word` goes
-// out of the line and the command goes to the start of the buffer.
+// applySkill moves the skill to "/skill:name" at the start: PiG runs it only there.
 func applySkill(lines []string, cursorLine, cursorCol int, item sdk.AutocompleteItem) sdk.AutocompleteCompletion {
 	out := slices.Clone(lines)
 	if len(out) == 0 {

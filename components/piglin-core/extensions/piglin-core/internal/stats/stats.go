@@ -1,5 +1,4 @@
-// Package stats keeps the token figures of a session: the branch totals and the prediction of the message being
-// streamed, which the provider's own counts replace as they arrive.
+// Package stats counts the session's tokens, predicting the streamed message until the provider reports.
 package stats
 
 import (
@@ -22,8 +21,7 @@ const (
 	RoleAssistant = "assistant"
 )
 
-// StreamingFile is the live file's "streaming" object (frontend/livefile.Streaming): the output tokens of the
-// assistant message being written, a prediction while Guess is set.
+// StreamingFile is "streaming" in the live file.
 type StreamingFile struct {
 	Out   int  `json:"out"`
 	Guess bool `json:"guess,omitempty"`
@@ -86,8 +84,7 @@ func (l *StreamLog) File() *StreamingFile {
 	return f
 }
 
-// Update reads a message_update event: the characters its delta carries, and what the provider has counted in the
-// partial message.
+// Update reads the delta length and provider counts of a message_update event.
 func Update(data map[string]any) (chars int, counted DeltaUsage, ok bool) {
 	message, isMap := data["message"].(map[string]any)
 	if !isMap {

@@ -84,8 +84,7 @@ func (d *Data) Active() int {
 	return n
 }
 
-// Foreground reports whether a run the main session waits on is queued or running, which ctrl+b can move to the
-// background.
+// Foreground reports a run that ctrl+b can move to the background.
 func (d *Data) Foreground() bool {
 	return d != nil && slices.ContainsFunc(d.Runs, func(r Run) bool { return r.Live() && !r.Background })
 }

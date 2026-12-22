@@ -109,7 +109,7 @@ func (p *parser) construct(r rune, opensGroup bool) ([]node, bool) {
 	}
 }
 
-// stars reads a run of `*`. Two or more stars that fill a whole path segment are a globstar.
+// stars reads a run of *. A whole segment of two or more is a globstar.
 //
 //nolint:ireturn // the parser builds a tree of node implementations
 func (p *parser) stars() node {
@@ -164,7 +164,7 @@ func (p *parser) group(stop stopSet) ([][]node, bool) {
 	}
 }
 
-// extglob parses an extglob group such as @(a|b) at pos; false when it is not one, and it is literal text.
+// extglob parses a group such as @(a|b); false means literal text.
 //
 //nolint:ireturn // the parser builds a tree of node implementations
 func (p *parser) extglob(kind rune) (node, bool) {

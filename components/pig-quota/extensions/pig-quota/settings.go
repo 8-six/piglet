@@ -26,8 +26,7 @@ type quotaSettings struct {
 	StatusLine  *bool `json:"statusLine"`
 }
 
-// Interval is the time between two fetches of one provider: the minutes setting, or the default when it is unset or
-// below the minimum.
+// Interval is the time between fetches of a provider.
 func (q quotaSettings) Interval() time.Duration { return Interval(q.Minutes) }
 
 // ShowStatus reports whether the windows show in PiG's status line; on unless the file turns it off.

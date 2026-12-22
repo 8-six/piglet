@@ -49,8 +49,7 @@ func (s *session) pageHead(title, sub string, width int) []string {
 	}
 }
 
-// pickRows is a list with the cursor on row sel: the focused row filled like the dialogs' rows, at most workListRows
-// rows, scrolled to keep the cursor in view, with a dim "↑ 2 more" or "↓ 3 more" where rows are hidden.
+// pickRows is a scrolled list with "↑ n more" markers.
 func (s *session) pickRows(rows []string, plain []string, sel, width int) []string {
 	p := s.palette
 	from := max(0, min(sel-workListRows/2, len(rows)-workListRows))
@@ -141,8 +140,7 @@ func (s *session) jobPage(jobs []bgJob, now time.Time, width int) []string {
 	return append(out, s.pickRows(rows, plain, min(s.workSel, len(jobs)-1), width)...)
 }
 
-// todoPage is the checklist: ☒ and the text struck through for a finished to-do, ☐ for the rest, the one in progress
-// in bold.
+// todoPage is the to-do checklist.
 func (s *session) todoPage(tasks []livefile.Task, width int) []string {
 	p := s.palette
 	out := s.pageHead("To-dos", s.todoDone(livefile.Live{Tasks: tasks})+" done", width)
@@ -174,8 +172,7 @@ func (s *session) field(label, value string, width int) string {
 	return lead + ansi.Truncate(value, max(0, width-fieldCells), style.Ellipsis)
 }
 
-// agentDetails is one subagent's page: its status, time, model, tool, turns, tokens and id, then the start of its
-// prompt and its error.
+// agentDetails is one subagent's page.
 func (s *session) agentDetails(r agents.Run, now time.Time, width int) []string {
 	p := s.palette
 	out := s.pageHead("Subagent · "+r.Mode, r.Description, width)

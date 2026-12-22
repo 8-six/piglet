@@ -44,8 +44,7 @@ func MapPiToolNameToSdk(name string, custom map[string]string) (string, error) {
 	return MCPToolPrefix + name, nil
 }
 
-// flatBlock is the part of a content block the text helpers read, whether it arrived as decoded JSON or as a ccsession
-// block.
+// flatBlock is the common part of a content block.
 type flatBlock struct{ Type, Text, Data, MimeType string }
 
 func str(v any) string {
@@ -83,8 +82,7 @@ func flatBlocks(content any) ([]flatBlock, bool) {
 			fromMap(m)
 		}
 	case []ccsession.Block:
-		// Only converted user messages arrive as ccsession blocks (PlaceCarriedAttachments), and those hold text, image
-		// and tool_result blocks.
+		// Converted user messages hold only text, image and tool_result blocks.
 		out = []flatBlock{}
 
 		for _, b := range c {
@@ -161,8 +159,7 @@ func toolResultContent(content any) any { //nolint:cyclop // port of the referen
 		case b.Type == blockImage && b.Data != "" && b.MimeType != "":
 			out = append(out, base64Image(b.MimeType, b.Data))
 		case b.Type != blockText && b.Type != blockImage:
-			// Same marker MessageContentToText leaves, so the text and image paths
-			// describe an extension's output the same way.
+			// Same marker as MessageContentToText.
 			out = append(out, ccsession.TextBlock{Type: blockText, Text: "[" + b.Type + "]"})
 		default:
 		}
@@ -171,8 +168,7 @@ func toolResultContent(content any) any { //nolint:cyclop // port of the referen
 	return out
 }
 
-// nonEmptyToolResultContent is the result's content, or the placeholder Claude Code itself substitutes live for an
-// empty one (the API rejects an empty result marked is_error).
+// The API rejects an empty error result: use Claude Code's placeholder.
 func nonEmptyToolResultContent(msg map[string]any, custom map[string]string) (any, error) {
 	content := toolResultContent(msg["content"])
 	if text, ok := content.(string); !ok || strings.TrimSpace(text) != "" {

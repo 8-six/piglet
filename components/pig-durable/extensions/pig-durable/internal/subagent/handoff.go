@@ -21,8 +21,7 @@ type Handoff struct {
 	Policy permission.Policy `json:"policy"`
 }
 
-// TranscriptDir is where subagent transcripts live: apart from the user's sessions, so that --continue and /resume
-// never open a subagent's.
+// TranscriptDir keeps subagent transcripts apart, so --continue and /resume skip them.
 func TranscriptDir(agentDir string) string {
 	return filepath.Join(agentDir, "pig-durable", "sessions")
 }

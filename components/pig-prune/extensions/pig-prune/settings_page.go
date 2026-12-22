@@ -30,8 +30,7 @@ const (
 	minTokensStep = 50
 )
 
-// announcer announces the page when a session starts and whenever it is asked for (piglin-core may subscribe
-// after this one started). Without piglin nobody listens.
+// announcer announces the page at session start and on request.
 func announcer(p *engine.State) func(sdk.Context) {
 	var pages settingspage.Announcer
 

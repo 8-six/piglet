@@ -9,8 +9,7 @@ import (
 	"syscall"
 )
 
-// lockSession takes the lock of the session file under dir, so two processes on one session do not both resume its
-// work. held is false when another process has it. The lock ends with release or with the process.
+// lockSession locks the session file so two processes do not resume the same work.
 func lockSession(dir, sessionFile string) (release func(), held bool, err error) {
 	err = os.MkdirAll(dir, settingsDirMode)
 	if err != nil {

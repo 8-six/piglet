@@ -10,11 +10,9 @@ import (
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/digest"
 )
 
-// Port of pi-claude-bridge src/session-sync.ts and the recording half of src/session-transcript.ts: the content
-// coverage shared by imports and live queries.
+// Coverage of PiG messages by Claude Code records, shared by imports and live queries.
 
-// Recording is, per pi message of a Claude Code session, its digest, the uuid of the record that covers it ("" when
-// none does) and whether the session can be cut right after it.
+// Recording maps each PiG message to its digest, its record uuid and whether the session can be cut after it.
 type Recording struct {
 	Digests  []string
 	UUIDs    []string
@@ -154,8 +152,7 @@ func lastAnchorIndex(records []ccsession.Record, uuids []string) (int, error) {
 	return index, nil
 }
 
-// RecordedToolResults is the block Claude Code recorded for each tool result pi still holds unchanged (its digest is in
-// recordedDigests), by pi tool call id.
+// RecordedToolResults maps unchanged tool results to their recorded blocks, by tool call id.
 func RecordedToolResults(
 	records []ccsession.Record, recordedDigests []string, messages []map[string]any,
 ) (map[string]json.RawMessage, error) {

@@ -11,8 +11,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-durable/internal/primary"
 )
 
-// sessionStart reloads settings and modes for the session's directory, selects the primary mode (the --agent flag, else
-// the defaultMode setting), announces the settings page and publishes the report.
+// sessionStart reloads settings and modes, selects the primary mode and publishes the report.
 func sessionStart(a *agents) sdk.EventFunc {
 	var once sync.Once
 
@@ -80,8 +79,7 @@ func (a *agents) startMode(ctx sdk.Context) {
 	}
 }
 
-// beforeAgentStart adds the active mode's prompt to the main session's system prompt, and a hidden note about any
-// subagent or subagent mode the user's prompt mentions with `@`.
+// beforeAgentStart adds the mode's prompt and a note about any @mention.
 func beforeAgentStart(a *agents) sdk.EventFunc {
 	return func(ctx sdk.Context, data map[string]any) (any, error) {
 		if a.childOf(ctx) != nil {

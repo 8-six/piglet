@@ -1,5 +1,4 @@
-// Package git reads the state of the session's working tree from the git binary: branch distance, stashes and changed
-// files, as the frontend shows them.
+// Package git reads the working tree status.
 package git
 
 import (
@@ -65,8 +64,7 @@ func Operation(gitDir string) string {
 	return ""
 }
 
-// Status is the repository's state as the frontend shows it next to the branch; the frontend reads it as
-// frontend/livefile.Git. Every count is of files, except Stashes and the commit counts.
+// Status is the repository state. Counts are of files, except stashes and commits.
 type Status struct {
 	// State is the operation in progress: merge, rebase, cherry-pick, revert or bisect; empty when none.
 	State     string `json:"state,omitempty"`

@@ -12,8 +12,7 @@ import (
 
 var sgrSeq = regexp.MustCompile(`\x1b\[[0-9;:]*m`)
 
-// keepBackground rewrites one SGR sequence so it never changes the background: a reset turns the block's background
-// back on, and a background colour is dropped.
+// keepBackground rewrites an SGR sequence to keep the block's background.
 //
 //nolint:cyclop // one branch per SGR parameter kind
 func keepBackground(seq, on string) string {
@@ -55,8 +54,7 @@ func keepBackground(seq, on string) string {
 	return out
 }
 
-// Shade is the colour share percent of the way from BgBase to the token, the background given a block
-// that the token's bar used to mark; ok is false when either colour is unknown.
+// Shade is the background share percent toward the token.
 func (p Palette) Shade(token Token, share int) (rgb [3]int, ok bool) {
 	a, okA := p.rgb(BgBase)
 	b, okB := p.rgb(token)
@@ -70,8 +68,7 @@ func (p Palette) Shade(token Token, share int) (rgb [3]int, ok bool) {
 	return [3]int{lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t)}, true
 }
 
-// Panel is row on the background token, filled to width cells: every background inside the row gives way to it, as in
-// TintToward.
+// Panel fills row to width on the background token.
 func (p Palette) Panel(token Token, row string, width int) string {
 	row = ansi.Truncate(row, width, "")
 	fill := strings.Repeat(" ", max(0, width-ansi.StringWidth(row)))
@@ -90,8 +87,7 @@ func (p Palette) Panel(token Token, row string, width int) string {
 // sgr matches one Select Graphic Rendition escape.
 var sgr = regexp.MustCompile("\x1b\\[([0-9;:]*)m")
 
-// KeepBackgrounds is s with every style dropped but its background colours, so the caller can repaint the text in one
-// colour while panels and tints stay where they were.
+// KeepBackgrounds drops every style but background colors.
 //
 //nolint:cyclop // one branch per SGR parameter kind
 func KeepBackgrounds(s string) string {

@@ -23,8 +23,7 @@ const (
 	detailLog     = "log"
 )
 
-// messageRenderer draws the resume notice as a compact card: what was resumed in the header, then one row for each
-// subagent, job and cut turn. The model reads the message's content instead.
+// messageRenderer draws the resume notice as a card. The model reads the message content instead.
 func messageRenderer(ctx sdk.Context, message map[string]any, _ sdk.MessageRenderOptions, width int) ([]string, error) {
 	details, _ := message["details"].(map[string]any)
 

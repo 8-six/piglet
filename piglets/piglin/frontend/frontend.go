@@ -16,7 +16,7 @@ func Frontend() fe.Frontend {
 	return piglin{}
 }
 
-// Open starts the Piglin session on the alternate screen.
+// Open starts the session on the alternate screen.
 //
 //nolint:ireturn // the SDK interface requires this return type
 func (piglin) Open(env fe.Env) (fe.Session, error) {

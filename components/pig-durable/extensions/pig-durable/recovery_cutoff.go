@@ -105,8 +105,7 @@ func interrupted(state journal.State, goalText string) cutOff {
 	return c
 }
 
-// disowned closes the unfinished work a fork copied from its parent's records: the work is the parent's, so opening
-// the fork again must not offer it.
+// disowned closes the work a fork copied from its parent, which still owns it.
 func disowned(state journal.State) []journal.Record {
 	var out []journal.Record
 

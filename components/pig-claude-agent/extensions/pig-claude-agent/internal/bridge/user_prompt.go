@@ -30,8 +30,7 @@ func extractUserPrompt(messages []map[string]any) string {
 	return strings.Join(parts, "\n")
 }
 
-// extractUserPromptBlocks is the current user turn as content blocks, or nil when it has no image (the caller falls
-// back to the text prompt).
+// extractUserPromptBlocks is the user turn as blocks, or nil without an image.
 func (b *Bridge) extractUserPromptBlocks(messages []map[string]any) ([]any, error) {
 	turn := messages[turnStart(messages):]
 	if len(turn) == 0 {
@@ -83,8 +82,7 @@ func userContentBlocks(content any) ([]any, error) {
 	case []any:
 		return c, nil
 	default:
-		// Off-type content violates the contract: fail rather than degrade, and name the shape, since the cause is
-		// almost always another extension.
+		// Fail on an unknown content type: another extension is almost always the cause.
 		return nil, fmt.Errorf("%w, got %T — likely a malformed message from another extension", errPromptContent, content)
 	}
 }
@@ -103,8 +101,7 @@ func (b *Bridge) steerBlocks(messages []map[string]any) ([]any, error) {
 	return nil, nil
 }
 
-// The prompts a continuation query opens with: the pi turn goes on, but its last message is a tool result rather than a
-// prompt, and Claude Code cannot resume a session without one.
+// Prompts for a continuation query: Claude Code cannot resume a session without one.
 const (
 	continueAfterRewritePrompt = "[Your context was compacted. What precedes this is a summary plus the most recent " +
 		"messages, " +

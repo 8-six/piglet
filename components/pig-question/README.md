@@ -1,11 +1,16 @@
 # pig-question
 
-The ask tool: structured questions with single and multiple choice, answered in a docked question panel.
+The `ask` tool for [PiG](https://github.com/Pi-in-Go/PiG).
 
-It is one Package of the [piglin Piglet](../../README.md) and installs on its own too:
+## Install
 
 ```sh
 pig install ./components/pig-question
 ```
 
-The Package builds against [`pig-kit`](../pig-kit/README.md), which sits beside it in a checkout.
+Needs [`pig-kit`](../pig-kit/README.md) beside it, as in a checkout.
+
+## Use
+
+- The `ask` tool asks structured questions, single or multiple choice.
+- The answer is picked in a docked panel.

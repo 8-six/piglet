@@ -34,8 +34,7 @@ func ClaudeDir(override string) string {
 	return filepath.Join(home, ".claude")
 }
 
-// NormalizeProjectPath resolves symlinks then applies NFC; when the path cannot be resolved it applies NFC to the raw
-// path.
+// NormalizeProjectPath resolves symlinks and applies NFC.
 func NormalizeProjectPath(p string) string {
 	resolved, err := filepath.EvalSymlinks(p)
 	if err == nil {
@@ -48,8 +47,7 @@ func NormalizeProjectPath(p string) string {
 	return norm.NFC.String(p)
 }
 
-// ProjectPathToHash replaces every non-alphanumeric UTF-16 code unit with "-" (as the library's JS regex does) and,
-// past 200 units, truncates and appends the base36 of the absolute 32-bit djb2 hash.
+// ProjectPathToHash is Claude Code's directory name for a project path.
 func ProjectPathToHash(p string) string {
 	units := utf16.Encode([]rune(p))
 

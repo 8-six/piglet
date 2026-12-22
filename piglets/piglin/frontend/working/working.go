@@ -1,5 +1,4 @@
-// Package working draws the animated indicator shown while PiG works: a few presets, one frame per tick, painted in
-// theme tokens.
+// Package working draws the busy indicator.
 package working
 
 import (
@@ -109,8 +108,7 @@ const (
 
 func distance(a, b int) int { return max(a-b, b-a) }
 
-// shimmer sweeps a bright, bold window over the label's gradient; the sweep starts and ends outside the word, so the
-// label rests for a moment.
+// shimmer sweeps a bright window over the label.
 func shimmer(p style.Palette, label string, tick int) string {
 	cells := []rune(label)
 	at := tick%(len(cells)+2*shimmerReach+shimmerPause) - shimmerReach
@@ -209,8 +207,7 @@ func snake(p style.Palette, tick int) string {
 
 const pulseHalf = 10 // frames from the muted to the accent colour
 
-// pulse fades the label, and a dot before it, between a muted and the accent colour; without colours it alternates bold
-// and plain.
+// pulse fades the label between muted and accent.
 func pulse(p style.Palette, label string, tick int) string {
 	at := bounce(tick, pulseHalf)
 	text := style.StatusDot + " " + label
@@ -226,9 +223,7 @@ func pulse(p style.Palette, label string, tick int) string {
 	return p.Mix(style.FgMoreSubtle, style.Primary, at*100/pulseHalf, text)
 }
 
-// Spinner is the glyph of a running tool call: a block bar rising and falling with the tick, in the gradient of the
-// indicator's colours. It uses the block elements, which every monospace font draws, and not braille, which many
-// draw as an empty box. The still preset keeps a static dot.
+// Spinner is a rising block bar; braille is missing from many fonts.
 func Spinner(p style.Palette, preset string, tick int) string {
 	if !Animated(preset) {
 		return p.Fg(style.Primary, style.StatusDot)

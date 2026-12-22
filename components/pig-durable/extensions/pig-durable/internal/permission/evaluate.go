@@ -15,8 +15,7 @@ type Decision struct {
 	Subject string
 }
 
-// Evaluate returns the most restrictive action for the call across its subjects and parents. With no match the call
-// is allowed.
+// Evaluate returns the most restrictive action over the call's subjects. No match allows.
 func (p Policy) Evaluate(tool string, input map[string]any) Decision {
 	subjects, kind := callSubjects(tool, input)
 	worst := Decision{Action: Allow, Subject: strings.Join(subjects, " ; ")}
@@ -55,9 +54,7 @@ func (p Policy) Then(other Policy) Policy {
 	return Policy{Rules: rules}
 }
 
-// Grant is what a session remembers after "Allow for this session": the tool and the subject that asked, so a later
-// call with the same tool and subject is allowed without asking. It is empty when nothing was matched, though an ask
-// always comes from a rule.
+// Grant is what "Allow for this session" remembers: the tool and subject.
 func Grant(tool string, d Decision) string {
 	return tool + "\x00" + d.Subject
 }

@@ -1,7 +1,6 @@
 package chat
 
-// Live state for the tool cards: a subagent or background job that started in the background shows as running until
-// the frontend reports it ended.
+// Background work shows as running until reported done.
 
 import (
 	"maps"
@@ -18,8 +17,7 @@ type liveWork struct {
 	jobs []string          // the commands of the background jobs that still run
 }
 
-// SetWork tells the chat the status of each subagent by id and the commands of the background jobs that still run;
-// the cards of background work are drawn again when either changes.
+// SetWork updates subagent and job states and redraws their cards.
 func (c *Chat) SetWork(runs map[string]string, jobs []string) {
 	if maps.Equal(runs, c.work.runs) && slices.Equal(jobs, c.work.jobs) {
 		return
@@ -43,8 +41,7 @@ func (c *Chat) SetWork(runs map[string]string, jobs []string) {
 	}
 }
 
-// backgroundStatus is the status of the subagent or background job a finished card started, "" when the card started
-// none or its work is unknown: "running" while it runs, else the subagent's own status or "done".
+// backgroundStatus is the state of the work a card started, "" if none.
 func (c *Chat) backgroundStatus(card fe.ToolCard) string {
 	if card.Status != fe.ToolDone {
 		return ""

@@ -14,8 +14,7 @@ import (
 const (
 	livePoll = 500 * time.Millisecond
 
-	// liveBurstPoll, liveBurstFor and liveSettle cover the gap between the frame that changes the session file and the
-	// extension finishing its live file, so a switch and /new show their figures before the next regular poll.
+	// Faster polling around a session change, so figures show before the next poll.
 	liveBurstPoll = 10 * time.Millisecond
 	liveBurstFor  = time.Second
 	liveSettle    = 200 * time.Millisecond
@@ -122,8 +121,7 @@ func (s *session) watchLive() func() {
 	return func() { close(done) }
 }
 
-// serveLive runs the live file timer until done, polling fast around a session change and on the regular beat
-// otherwise.
+// serveLive polls the live file until done.
 func (s *session) serveLive(done <-chan struct{}) {
 	timer := time.NewTimer(livePoll)
 	defer timer.Stop()
@@ -148,8 +146,7 @@ func (s *session) serveLive(done <-chan struct{}) {
 	}
 }
 
-// pollLive refreshes the live file, settings and animation and repaints when they changed; it reports whether the live
-// file changed.
+// pollLive rereads live file, settings and animation; it reports a live change.
 func (s *session) pollLive() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()

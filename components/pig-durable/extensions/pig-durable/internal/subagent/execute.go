@@ -50,8 +50,7 @@ func (r *Run) Moved() <-chan struct{} {
 	return r.moved
 }
 
-// RunContext is ctx's run context, or context.Background when ctx has none (outside a run Signal is nil, and a nil
-// context panics in exec.CommandContext).
+// RunContext is ctx's run context, or context.Background: a nil context panics in exec.
 func RunContext(ctx sdk.Context) context.Context {
 	c := ctx.Signal()
 	if c != nil {
@@ -69,8 +68,7 @@ func (m *Manager) finish(run *Run, err error) {
 	session := run.session
 	run.mu.Unlock()
 
-	// A reload or shutdown removed the run while its prompt returned. Nothing is recorded or sent: the next session
-	// reads it as cut off and offers to resume it.
+	// Removed by a reload or shutdown: record nothing, and the next session offers to resume it.
 	if session == nil {
 		run.mu.Lock()
 		run.status, run.ended = Stopped, time.Now()

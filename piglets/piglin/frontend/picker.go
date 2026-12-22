@@ -11,8 +11,7 @@ import (
 )
 
 const (
-	// pendingLife is how long a request to PiG counts as the node's state: PiG shows its result a frame later, and keys
-	// typed before that frame still build on it.
+	// pendingLife is how long a sent request counts as the node's state, until PiG shows it.
 	pendingLife = 400 * time.Millisecond
 
 	fedLife     = time.Second            // how long the keys of a filter action stay expected
@@ -23,8 +22,7 @@ const (
 	minTabs     = 2                      // a single view needs no tabs
 )
 
-// pickerState is what the frontend remembers about the selector or settings PiG shows: the filter text it edits itself
-// (PiG only takes a whole query), and what it asked PiG for that no frame shows yet.
+// pickerState is the filter and the requests not yet shown by PiG.
 type pickerState struct {
 	node   string // id and kind of the node the fields belong to
 	filter editor.Field
@@ -39,8 +37,7 @@ type pickerState struct {
 	target   string // item a highlight was asked for
 	targetAt time.Time
 
-	// A jump is in flight while PiG feeds back the keys of a highlight; a move asked meanwhile waits in queued, so two
-	// highlights never overlap and overshoot (a key past an end would wrap the list round).
+	// One jump at a time, or highlights overlap and overshoot.
 	flight      string
 	flightUntil time.Time
 	queued      string
@@ -157,7 +154,7 @@ func (s *session) highlightFrom(node string, n fe.Selector, item string) {
 	s.actKeys(fe.Action{Node: node, Kind: fe.Highlight, Item: item}, keysBack)
 }
 
-// navKeys are the plain keys PiG feeds to move, choose, close or switch tabs.
+// Keys PiG feeds to move, choose, close or switch tabs.
 //
 //nolint:gochecknoglobals // fixed key set
 var navKeys = map[string]bool{"\x1b[A": true, "\x1b[B": true, "\r": true, "\x1b": true, "\t": true, "\x1b[Z": true}

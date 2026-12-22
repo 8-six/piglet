@@ -10,8 +10,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/digest"
 )
 
-// importWrite is one record ImportHistory wrote: its uuid, the pi messages it came from, and how many tool calls were
-// still open after it.
+// importWrite is one imported record and the tool calls still open after it.
 type importWrite struct {
 	uuid    string
 	sources []int
@@ -220,8 +219,7 @@ func (h *historyImport) writeUserBlocks(blocks []ccsession.Block, sources []int)
 func (h *historyImport) recording(digests []string) Recording {
 	recorded := Recording{Digests: digests, UUIDs: []string{}, Cuttable: []bool{}}
 	boundary := -1
-	// Repair closes CC's batches with synthetic results, but only a real pi
-	// result closes the logical prefix: a later suffix must retain its call.
+	// A synthetic result closes Claude Code's batch, but only a real one closes PiG's prefix.
 	piPending := map[string]struct{}{}
 
 	for i := range h.messages {

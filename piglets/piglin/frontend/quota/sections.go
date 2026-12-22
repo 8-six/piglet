@@ -143,8 +143,7 @@ func (v *View) windowRows(
 		percent := palette.Bold(style.LimitToken(w.Used), dialog.PadLeft(strconv.Itoa(w.Percent())+"%", percentWidth))
 		reset := palette.Fg(style.FgMoreSubtle, v.resetText(w))
 
-		// The bar takes what the label, the percent and the reset column leave, with a blank on each side of it, so the
-		// percent ends at the right edge when no window resets.
+		// The bar takes what label, percent and reset leave.
 		room := text - focusMarkWidth - indent - labelWidth - 2 - percentWidth - resetCells
 
 		line := label + " " + percent

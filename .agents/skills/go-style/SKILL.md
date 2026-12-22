@@ -56,8 +56,8 @@ A file MUST read top-down from its main thing to its details. The default order 
 ## Comments
 
 - A comment MUST carry what the code cannot show: a constraint, a workaround, the reason for a choice, or a bug link, such as `// TODO(#123): ...`. Good names carry the rest.
-- Every exported identifier MUST have a doc comment in full sentences. The comment MUST state what the signature does not: units, concurrency safety, ownership, side effects and returned errors. The comment SHOULD also say why the behavior is what it is.
-- Doc comment paragraphs MUST be separated by a blank `//` line, and references to identifiers MUST use `[Name]` links.
+- Every exported identifier MUST have a doc comment that starts with its name, usually one short sentence. A second sentence is only for what a caller must know: units, concurrency safety, ownership, side effects and returned errors.
+- Comments MUST be simple, technical and direct: no history, no origin stories, no restating the code.
 - Comment lines MUST wrap at 120 columns with a tab width of 4. Fill each line and break between words.
 - A trailing comment that makes its line pass 120 columns MUST move above the line it comments.
 - Code samples, URLs and directives such as `//go:build` and `//nolint` MUST stay as written.
@@ -214,7 +214,7 @@ func readIDs(path string) ([]string, error) {
 - Each file reads top-down: package, imports, declarations of the main type, then helpers below their first caller.
 - Related declarations sit together, and each helper sits next to its caller.
 - Methods follow a logical order, not alphabetical or visibility order, and interface methods follow the interface order.
-- Each exported identifier has a full-sentence doc comment with `[Name]` links.
+- Each exported identifier has a short doc comment that starts with its name.
 - Each comment line stays within 120 columns.
 - Each `if`, `for`, `switch`, `go`, `defer` and `return` has a blank line before it unless it opens the block.
 - Each multi-line block has a blank line after its `}` when another statement follows.

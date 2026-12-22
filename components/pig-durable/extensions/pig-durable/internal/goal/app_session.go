@@ -55,8 +55,7 @@ func (a *app) restore(h host) {
 	a.show(h)
 }
 
-// compact keeps the goal on the branch after a compaction, appending the in-memory state again when compaction
-// dropped it from the branch.
+// compact re-appends the goal when compaction dropped it from the branch.
 func (a *app) compact(h host) {
 	entries, err := h.branch()
 

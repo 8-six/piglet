@@ -14,8 +14,7 @@ const (
 	roleUser        = "user"
 )
 
-// Field order in every struct below is the key order cc-session-io writes (chunk-7JUXR4CP.js: baseFields at 262-281,
-// addUserMessage, addAssistantMessage, addAttachment), so encoding/json reproduces JSON.stringify output.
+// Struct field order is the JSON key order cc-session-io writes.
 
 // Base holds the fields shared by user, assistant and attachment records.
 type Base struct {
@@ -114,8 +113,7 @@ type ToolUseBlock struct {
 	Input any    `json:"input"`
 }
 
-// RawBlock is a tool_result block carried verbatim, key order included, as Claude Code recorded it (a rewrite reuses
-// the block it sent, which a prompt-cache match depends on). It marshals as the bytes it holds.
+// RawBlock is a tool_result block kept byte for byte, so the prompt cache matches.
 type RawBlock json.RawMessage
 
 // MarshalJSON returns the held bytes unchanged.

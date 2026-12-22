@@ -130,8 +130,7 @@ func paletteList() []paletteCommand {
 	}
 }
 
-// detail is what the row shows on the right: the keys of its binding, or else the slash command it sends, so every
-// row says how to reach it without the overlay.
+// detail is the row's key or slash command.
 func (c paletteCommand) detail() string {
 	if bound := keybinds.KeysOf(c.Bind); bound != "" {
 		return bound
@@ -162,8 +161,7 @@ func paletteFind(id string) (paletteCommand, bool) {
 	return paletteCommand{}, false
 }
 
-// paletteEntries are the commands whose title fuzzily matches query (see [dialog.Fuzzy]), best first, as chooser rows
-// showing their keys; with no query they keep the order of [paletteList].
+// paletteEntries are the commands matching query, best first.
 func paletteEntries(query string, registered []string) []modelpicker.Entry {
 	type scored struct {
 		entry modelpicker.Entry
@@ -198,8 +196,7 @@ func paletteEntries(query string, registered []string) []modelpicker.Entry {
 	return paletteSections(entries)
 }
 
-// paletteSections puts a section label before each run of commands of one group, as the model overlay does with
-// providers; a filtered list is ranked by score, so it shows no sections.
+// paletteSections labels groups; a filtered list has none.
 func paletteSections(entries []modelpicker.Entry) []modelpicker.Entry {
 	rows := make([]modelpicker.Entry, 0, len(entries)+len(entries)/2) // room for the labels
 	group := ""

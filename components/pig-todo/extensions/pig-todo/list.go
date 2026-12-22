@@ -71,8 +71,7 @@ func itemOf(v any) item {
 	}
 }
 
-// fromEntries is the list the last todo on a session branch left, so it survives a reload, a tree move and a
-// compaction.
+// fromEntries restores the list from the branch.
 func fromEntries(entries []map[string]any) list {
 	for _, entry := range slices.Backward(entries) {
 		msg := value.As[map[string]any](entry["message"])

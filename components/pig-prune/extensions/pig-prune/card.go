@@ -38,8 +38,7 @@ func cardResolver(name string, next func() *sdk.ToolRenderers) *sdk.ToolRenderer
 	}
 }
 
-// cardBody is the summary the model kept in place of the outputs, then the result in dim; without a summary, the
-// result.
+// cardBody shows the summary kept and the result, dim.
 func cardBody(paint func(token, text string) string, summary, result string) []string {
 	summary, result = strings.TrimSpace(summary), strings.TrimSpace(result)
 	if summary == "" {

@@ -17,8 +17,7 @@ type TabGroup = settingspage.Group
 // TabField is one setting, [settingspage.Field].
 type TabField = settingspage.Field
 
-// announcer announces the permissions and agents pages when a session starts and whenever they are asked for (the
-// piglin-core extension may subscribe after this one started). Without piglin nobody listens.
+// announcer announces the permissions and agents pages at session start and on request.
 func announcer() func(sdk.Context) {
 	var permissionPages, agentPages settingspage.Announcer
 
@@ -72,9 +71,7 @@ func permissionSettingsPage(file string) Tab {
 	}
 }
 
-// settingsPage is the page for the global file at file; a workspace .pi/pig-agents.json still wins for the keys it
-// sets.
-// modesGroup is the settings page's group of the start mode and the two keys.
+// modesGroup is the settings group of the start mode. A workspace file still wins over the global one.
 func modesGroup(d settings.Settings) TabGroup {
 	return TabGroup{Title: "Modes and keys", Fields: []TabField{
 		{

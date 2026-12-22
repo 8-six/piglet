@@ -12,8 +12,7 @@ import (
 	"github.com/8-six/piglin/frontend/settings"
 )
 
-// chooserInput handles a key while the overlay is open and reports it took it; terminal replies and ctrl+c stay with
-// PiG.
+// chooserInput handles a key for the open overlay.
 func (s *session) chooserInput(input string) bool {
 	key, ok := keys.Parse(input)
 	if !ok {
@@ -53,8 +52,7 @@ func (s *session) chooserInput(input string) bool {
 	return true
 }
 
-// pinKey reports whether key pins the highlighted model: `p` while the filter is empty, `alt+p` always, since `p` is
-// also the first letter of a filter.
+// pinKey: "p" while the filter is empty, alt+p always.
 func (s *session) pinKey(key keys.Key) bool {
 	if s.choose.kind != modelpicker.PickModel {
 		return false
@@ -129,8 +127,7 @@ func (s *session) chooserMove(cmd dialog.Command, total int) {
 	}
 }
 
-// applyChoice closes the overlay and carries out the picked row: a command runs, a model or level is sent to PiG, which
-// takes it only while the editor takes input.
+// applyChoice closes the overlay and runs the pick.
 func (s *session) applyChoice(entries []modelpicker.Entry) {
 	at := min(s.choose.selected, len(entries)-1)
 	if at < 0 || entries[at].Header {

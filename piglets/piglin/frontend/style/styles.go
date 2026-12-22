@@ -8,9 +8,7 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
-// Styles is the theme adapter: one struct of named tokens built for the active dark or light appearance. Each field
-// uses a canonical [Token], and Palette holds the resolved colours that [Palette.Fg], [Palette.Bg] and [Palette.Fill]
-// paint with.
+// Styles holds the theme's named tokens.
 type Styles struct {
 	Palette
 
@@ -31,9 +29,7 @@ type Styles struct {
 	Dark        bool
 }
 
-// NewStyles resolves theme into a Styles. A nil theme keeps the plain terminal palette, as tests and no-UI hosts
-// expect. Missing tokens in a real theme fall back to readable dark or light defaults chosen with
-// [lipgloss.LightDark], so custom themes and the stripped system theme never lose contrast.
+// NewStyles resolves theme. A nil theme uses the terminal palette; missing tokens get defaults.
 func NewStyles(theme *fe.Theme) Styles {
 	s := Styles{
 		Text: Text, TextMuted: TextMuted, TextSubtle: TextSubtle, Accent: Accent,
@@ -146,8 +142,7 @@ func Underline(s string) string { return "\x1b[4m" + s + "\x1b[24m" }
 // Reset ends any active text style; the only place the reset escape is written outside [Palette].
 const Reset = "\x1b[0m"
 
-// TokenStyle returns a lipgloss style for token with foreground resolution and optional bold, for components that need
-// the concrete lipgloss type (such as bubbles' help.Model).
+// TokenStyle is token as a lipgloss style.
 //
 //nolint:revive // bold selects the emphasis style
 func TokenStyle(palette Palette, token Token, bold bool) lipgloss.Style {

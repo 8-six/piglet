@@ -103,8 +103,7 @@ func (p *Process) dispatch(line []byte) {
 	if json.Unmarshal(line, &frame) != nil {
 		return // non-JSON stdout is ignored (reference 1.4)
 	}
-	// Only the type is read up front, as the SDK switches on it: a frame whose other fields have unexpected types still
-	// reaches Frames. A non-string type is no control frame.
+	// Read only the type, so a frame with unexpected fields still reaches Frames.
 	var typ string
 
 	_ = json.Unmarshal(frame.Type, &typ) // malformed input keeps the zero value
@@ -225,8 +224,7 @@ func (p *Process) Wait() error {
 	return p.waitErr
 }
 
-// wait reaps the child, gives the pipes DrainGrace to reach EOF (a grandchild may hold them open), then publishes the
-// exit error and closes done.
+// wait reaps the child, drains the pipes for DrainGrace and closes done.
 func (p *Process) wait() { //nolint:revive // reference shape
 	state, err := p.cmd.Process.Wait()
 	timer := time.AfterFunc(DrainGrace, p.closeReaders)

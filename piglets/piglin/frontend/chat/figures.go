@@ -132,8 +132,7 @@ func (c *Chat) turnText(text fe.MarkdownText, width int, header string) []string
 	return append([]string{header}, body...)
 }
 
-// turnFooter is `◇ model via provider in <dur> · <tok/s> · in <n> · out <n> · cache <pct>`, drawn after the last
-// assistant message of a prompt; only the figures the turn has show.
+// turnFooter is "◇ model via provider in <dur> · <tok/s> · in · out · cache".
 func (c *Chat) turnFooter(usage *fe.TurnUsage, width int) []string {
 	if usage == nil || c.footer.Model == "" {
 		return nil
@@ -145,8 +144,7 @@ func (c *Chat) turnFooter(usage *fe.TurnUsage, width int) []string {
 // minSpeedTime is the shortest turn whose output speed means anything.
 const minSpeedTime = 200 * time.Millisecond
 
-// turnFigures are the footer's parts after the model: the time, the output speed, the tokens in and out, and the share
-// of the prompt the cache served.
+// turnFigures are the time, speed, tokens and cache share.
 func turnFigures(u *fe.TurnUsage) []string {
 	parts := []string{"in " + format.Duration(u.Duration)}
 

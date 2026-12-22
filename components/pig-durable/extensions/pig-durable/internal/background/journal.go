@@ -33,8 +33,7 @@ func (m *Module) Restore(ctx sdk.Context, state journal.State) error {
 	return errors.Join(errs...)
 }
 
-// Lose records the cut-off jobs as lost and describes each in one line. A job is never run again: its command may have
-// done half its work.
+// Lose records cut-off jobs as lost. A job never runs again: it may have done half its work.
 func (m *Module) Lose(ctx sdk.Context, records []journal.Record) ([]string, error) {
 	lines := make([]string, 0, len(records))
 

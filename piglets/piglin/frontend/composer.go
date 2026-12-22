@@ -9,8 +9,7 @@ import (
 	"github.com/8-six/piglin/frontend/keys"
 )
 
-// selectionTrust is how long a selection survives a frame that shows other text: PiG applies an Edit a moment after the
-// frontend sends it, so the frame right after a key may still show the old text.
+// selectionTrust is how long a selection survives stale text after an edit.
 const selectionTrust = 500 * time.Millisecond
 
 // composerSel is the selection in PiG's editor, which has none of its own.
@@ -75,8 +74,7 @@ func (s *session) composerKey(input string, ed fe.Editor) bool {
 	return true
 }
 
-// composerField is the editor's text, or the selection's while one is active, as a field that treats an image path as
-// one cell when the setting is on.
+// composerField is the editor or selection text, with image paths as one cell.
 func (s *session) composerField(ed fe.Editor) (base string, field editor.Field) {
 	base, cursor, anchor := ed.Text, ed.Cursor, ed.Cursor
 	if s.sel.active {

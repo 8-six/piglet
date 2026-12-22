@@ -1,6 +1,13 @@
 # pig-openkodo
 
-[OpenKodo](https://openkodo.ai) as a model provider: `openkodo/<model>`, in plain PiG and in any Piglet.
+[OpenKodo](https://openkodo.ai) as a model provider, `openkodo/<model>`, in [PiG](https://github.com/Pi-in-Go/PiG) and
+in any Piglet.
+
+> [!CAUTION] Tested against a local server with the API's shape, **not against OpenKodo itself**. The shape comes from
+> OpenKodo's [CLI](https://github.com/OpenKodo/openkodo-cli) and
+> [Magpie plugin](https://github.com/OpenKodo/OpenKodo-magpie-plugin), read on 2026-12-22.
+
+## Install
 
 ```sh
 pig install ./components/pig-openkodo
@@ -10,26 +17,19 @@ pig --model openkodo/glm-5.3
 
 ## Models
 
-The list comes from OpenKodo's catalog when PiG refreshes the providers' models (opening `/model` does it) and is kept
-for the next start. With a key it holds what the key and its plan may call. Until the first refresh it holds the models
-every plan includes, so a model can be chosen at once.
-
-Each model speaks its vendor's protocol, which PiG streams itself: Anthropic's the Messages API, OpenAI's the Responses
-API and every other one Chat Completions. Reasoning efforts, image input, limits and off-peak prices are the catalog's.
+- The list comes from OpenKodo's catalog when PiG refreshes models (`/model` does it) and is kept for the next start.
+- With a key, it lists what the key and plan may call.
+- Before the first refresh, it lists the models every plan includes.
+- Anthropic models use the Messages API, OpenAI's the Responses API, the rest Chat Completions.
+- Reasoning efforts, image input, limits and off-peak prices come from the catalog.
 
 ## Plan usage
 
-[`pig-quota`](../pig-quota/README.md) reads it: set `openkodo` in its settings.
+Set `openkodo` in [`pig-quota`](../pig-quota/README.md)'s settings.
 
-## Settings
+## Environment
 
-| Variable            | What it does                                    |
-| ------------------- | ----------------------------------------------- |
-| `OPENKODO_API_KEY`  | the key, when `/login` stored none              |
-| `OPENKODO_BASE_URL` | another host, default `https://api.openkodo.ai` |
-
-## What was verified
-
-The API's shape comes from OpenKodo's own [CLI](https://github.com/OpenKodo/openkodo-cli) and
-[Magpie plugin](https://github.com/OpenKodo/OpenKodo-magpie-plugin), read on 2026-12-22. The provider was run against a
-local server with that shape, **not against OpenKodo itself**.
+| Variable            | Meaning                                 |
+| ------------------- | --------------------------------------- |
+| `OPENKODO_API_KEY`  | key, when `/login` stored none          |
+| `OPENKODO_BASE_URL` | host, default `https://api.openkodo.ai` |

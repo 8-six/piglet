@@ -34,8 +34,7 @@ func (s *session) dialogArea() dialog.Area {
 // minDialogRows is the fewest rows above the box a dialog may be limited to; with less room it covers the box.
 const minDialogRows = 12
 
-// putModals draws the dialog of the dock's selector or settings, then the overlays, over everything else; each row
-// replaces whatever lies under it. A fullscreen overlay covers the whole screen.
+// putModals draws the dialogs over everything.
 func (s *session) putModals(grid [][]segment) {
 	var blocks []dialog.Block
 
@@ -108,8 +107,7 @@ func (s *session) overlayBlocks() []dialog.Block {
 	return blocks
 }
 
-// dimBackground paints the chat and the box behind a modal overlay in TextSubtle so they do not compete with it. The
-// backgrounds stay, so the transcript keeps its panels and only its text steps back.
+// dimBackground dims the text behind a modal.
 func (s *session) dimBackground(grid [][]segment) {
 	for r := range grid {
 		for i := range grid[r] {

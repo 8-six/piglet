@@ -1,5 +1,4 @@
-// Package glob is a Go port of the matching rules of micromatch/picomatch (JavaScript): `*`, `**`, `?`, character
-// classes, nested `{a,b}` braces and `{1..3}` ranges, and the extglobs `@(a|b)`, `!(a)`, `+(a)`, `*(a)` and `?(a)`.
+// Package glob matches as micromatch does: *, **, ?, classes, braces, ranges and extglobs.
 package glob
 
 // Pattern is a compiled glob.

@@ -11,8 +11,7 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// mixTodos is the to-do list the call wrote, one row each behind a Markdown task box: done ones struck and muted,
-// the one in progress in its active form behind "[~]".
+// mixTodos draws the written to-do list.
 func (c *Chat) mixTodos(card fe.ToolCard) []string {
 	p := c.palette
 	todos, _ := card.Arguments["todos"].([]any)
@@ -104,8 +103,7 @@ func shortID(id string) string {
 	return id
 }
 
-// mixWelcome is the empty chat, drawn on top of the composer: the name, then what to type. The folder,
-// the model and the context are on the box already, so the welcome does not repeat them.
+// mixWelcome is the empty chat: name and hint.
 func (c *Chat) mixWelcome(width int) []string {
 	p := c.palette
 	pad := strings.Repeat(" ", messagePad)
@@ -121,8 +119,7 @@ func (c *Chat) mixWelcome(width int) []string {
 	}
 }
 
-// trimExitLine drops PiG's "Command exited with code N" line from the end of a command's output, with the blank rows
-// before it.
+// trimExitLine drops "Command exited with code N" from the output.
 func trimExitLine(body []string) []string {
 	end := len(body)
 	for end > 0 && strings.TrimSpace(ansi.Strip(body[end-1])) == "" {
@@ -149,8 +146,7 @@ func (c *Chat) waits(card fe.ToolCard) bool {
 // deniedPrefix starts the result pig-durable' permission gate gives the model for a call the user denied.
 const deniedPrefix = "The user denied this "
 
-// deniedReason reads a call the user denied at the permission prompt: what they told the agent to do instead, "" when
-// they gave no reason. The model's own wording, "Ask them how to proceed", is for the model, not the user.
+// deniedReason is what the user said when denying a call, "" for none.
 func deniedReason(card fe.ToolCard) (reason string, denied bool) {
 	if card.Status != fe.ToolError {
 		return "", false

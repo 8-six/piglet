@@ -110,8 +110,7 @@ func wrapRunes(s string, width int) []string {
 	return strings.Split(ansi.Wrap(s, max(width, 1), ""), "\n")
 }
 
-// previewTitle is an item's title row on the preview page: the name and the size, marked as a list's focused row when
-// the keys are on it and lit when the pointer is.
+// previewTitle is an item's title row on the preview page.
 func (v *View) previewTitle(palette style.Palette, item Item, text, index, hover int) string {
 	name := ansi.Truncate(strings.ReplaceAll(item.Title, "\n", " "), max(text-tokenWidth-1, 1), style.Ellipsis)
 	title := palette.Bold(style.FgBase, name)

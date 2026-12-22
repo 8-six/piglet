@@ -15,8 +15,7 @@ type mcpToolSet struct {
 	toSdk, toPi map[string]string
 }
 
-// resolveMcpTools lists the pi tools to serve over MCP, with the name maps in both directions (each under the exact
-// and the lower-cased SDK name, as Claude sometimes lowercases it).
+// resolveMcpTools lists the tools served over MCP, with name maps both ways. Claude sometimes lowercases names.
 func resolveMcpTools(piContext map[string]any) mcpToolSet {
 	set := mcpToolSet{toSdk: map[string]string{}, toPi: map[string]string{}}
 

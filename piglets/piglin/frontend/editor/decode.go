@@ -33,8 +33,7 @@ const (
 	codeUndoUpper = "90"  // Z
 )
 
-// Decode reads input as one of the actions: ctrl+backspace, ctrl+delete and alt+delete, ctrl+home and ctrl+end, ctrl+z
-// (undo) and ctrl+shift+z (redo).
+// Decode reads an editing action from input.
 func Decode(input string) (Action, bool) {
 	body, ok := strings.CutPrefix(input, "\x1b[")
 	if !ok || body == "" {
@@ -99,8 +98,7 @@ func decodeKey(code, modField, final string) (Action, bool) {
 	return 0, false
 }
 
-// ActionEdit is the edit an action makes to text with the cursor at cursor (UTF-16 units); ok is false when it changes
-// nothing or is not an edit (Undo, Redo).
+// ActionEdit is the edit an action makes; ok is false when it changes nothing.
 func ActionEdit(action Action, text string, cursor int) (edit fe.Edit, ok bool) {
 	runes := []rune(text)
 	length := units(runes)
@@ -138,8 +136,7 @@ func ReplaceAll(current, next string) fe.Edit {
 	return fe.Edit{From: 0, To: length, Text: next, Cursor: len(utf16.Encode([]rune(next))), Len: length}
 }
 
-// IsNewline reports whether input is ctrl+j or shift+enter: a raw line feed, CSI u (with optional event type and
-// alternate-key fields, as kitty sends them) or xterm modifyOtherKeys.
+// IsNewline reports ctrl+j or shift+enter.
 func IsNewline(input string) bool {
 	if input == "\n" {
 		return true

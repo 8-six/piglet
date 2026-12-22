@@ -34,8 +34,7 @@ type bgJob struct {
 	since   time.Time
 }
 
-// workChips are the counts on the border: "2 subagents running", "1 bg job", "1/4 to-dos", or the short forms for a
-// narrow box.
+// workChips are the counts on the border.
 //
 //nolint:revive // the long or the short forms
 func workChips(live livefile.Live, foot fe.Footer, short bool) []workChip {
@@ -107,9 +106,7 @@ func (s *session) page() string {
 	return ""
 }
 
-// boxWork paints the counts on the bottom border, each its own click target: muted while the composer
-// shows, the open page's count in the accent while the card does, brighter under the pointer. The ▸ in front toggles
-// the card.
+// boxWork draws the counts, each clickable.
 func (s *session) boxWork(chips []workChip) []boxChip {
 	if len(chips) == 0 {
 		return nil

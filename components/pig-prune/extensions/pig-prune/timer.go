@@ -27,8 +27,7 @@ type wallTimer struct{ timer *time.Timer }
 
 func (t wallTimer) Stop() { t.timer.Stop() }
 
-// preExpiryTimer owns the single pre-expiry compaction timer. It starts in session_start and stops in session_shutdown;
-// the factory only builds it. Activity cancels any armed timer, and only a started timer arms.
+// preExpiryTimer is the single pre-expiry timer, from session_start to session_shutdown.
 type preExpiryTimer struct {
 	mu     sync.Mutex // guards timer, active and gen
 	clock  timerScheduler

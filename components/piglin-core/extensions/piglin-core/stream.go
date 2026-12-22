@@ -49,8 +49,7 @@ func (s *state) messageEnded(data map[string]any) {
 	s.mu.Unlock()
 }
 
-// messageUpdated adds a streamed delta and, at most every stats.StreamEvery, rewrites the live file with the figures so
-// far.
+// messageUpdated counts a delta and rewrites the live file at most every stats.StreamEvery.
 func (s *state) messageUpdated(data map[string]any, settings string) {
 	chars, counted, ok := stats.Update(data)
 	if !ok {

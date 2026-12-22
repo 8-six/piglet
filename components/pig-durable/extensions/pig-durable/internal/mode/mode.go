@@ -1,5 +1,4 @@
-// Package mode loads modes: Markdown files with YAML frontmatter in an `agents/` directory, as opencode and tintinweb's
-// pi-subagents use them.
+// Package mode loads modes: Markdown files with YAML frontmatter in agents/.
 package mode
 
 import (
@@ -61,8 +60,7 @@ type Mode struct {
 	// Prompt is the file's body.
 	Prompt string
 
-	// Worktree and Background are the mode's defaults for the agent tool's parameters; nil defers to the
-	// settings.
+	// Worktree and Background default the agent tool's parameters; nil uses the settings.
 	Worktree *bool
 	// Background is the run_in_background default.
 	Background *bool

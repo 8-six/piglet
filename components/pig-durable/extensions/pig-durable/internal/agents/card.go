@@ -8,8 +8,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-durable/internal/subagent"
 )
 
-// cardResolver gives the run and status actions a result renderer: the run's progress while it works, then its
-// report. Every other tool keeps what the remaining resolvers choose. The call header is the frontend's.
+// cardResolver renders the run and status actions. Other tools use the next resolver.
 func cardResolver(name string, next func() *sdk.ToolRenderers) *sdk.ToolRenderers {
 	if name != subagent.ToolAgent && name != subagent.ToolResult && name != subagent.ToolSteer &&
 		name != subagent.ToolStop && name != "crush_agent" {
@@ -72,8 +71,7 @@ func progressRows(paint func(token, text string) string, text string) []string {
 	return rows
 }
 
-// reportRows is a finished run's text: the header line the report starts with dim, then the reply as the subagent
-// wrote it. The framing the model reads around the reply stays out of the card.
+// reportRows is a finished run's card: a dim header line, then the reply.
 func reportRows(paint func(token, text string) string, text string) []string {
 	text = strings.TrimSpace(text)
 	if text == "" {

@@ -1,5 +1,4 @@
-// Package states holds Crush's one empty-state block, one error block and one loading line, so every screen says
-// nothing-to-show, failure and waiting the same way.
+// Package states is the empty, error and loading blocks of every screen.
 package states
 
 import (

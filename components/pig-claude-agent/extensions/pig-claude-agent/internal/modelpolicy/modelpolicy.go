@@ -1,5 +1,4 @@
-// Package modelpolicy ports the TypeScript model policy: the picker projection of pi-ai's Anthropic catalog, family
-// shortcut resolution, and the Claude Code 1M-context rules.
+// Package modelpolicy builds the Claude model list and the 1M context rules.
 package modelpolicy
 
 import (
@@ -47,8 +46,7 @@ const (
 type LongContextSettings struct {
 	Plan                  string // "pro", "max", "ultra", "team" or "enterprise"
 	LongContextExtraUsage bool
-	// ForceTwoHundredK lists model ids whose declared 1M context Claude Code turned out not to serve; they stay on the
-	// bare id at 200K.
+	// ForceTwoHundredK lists models whose 1M context Claude Code does not serve.
 	ForceTwoHundredK []string
 }
 
@@ -82,8 +80,7 @@ var measuredOneM = map[string]bool{ //nolint:gochecknoglobals // read-only table
 	"claude-haiku-5-5":  true,
 }
 
-// planGatedOneM holds the measured exceptions: pi-ai declares 1M and the [1m] id works, but only when the plan allows
-// it.
+// planGatedOneM lists models whose 1M context depends on the plan.
 var planGatedOneM = map[string]func(LongContextSettings) bool{ //nolint:gochecknoglobals // read-only table
 	// [1m] measured 1M on Max plan / extra usage; 429 on Pro without it.
 	"claude-opus-4-6": func(s LongContextSettings) bool {
@@ -117,8 +114,7 @@ func familyTier(family string) int {
 	return len(familyOrder)
 }
 
-// BuildModels projects pi-ai's model entries down to the fields the provider registration expects, newest generation
-// first. Dated aliases are dropped. The result shares nothing with the input, which is usually the shared Catalog().
+// BuildModels returns the registration fields, newest first, without dated aliases.
 func BuildModels(anthropic []map[string]any) []map[string]any {
 	kept := make([]map[string]any, 0, len(anthropic))
 	for _, m := range anthropic {
@@ -146,8 +142,7 @@ func BuildModels(anthropic []map[string]any) []map[string]any {
 		p := map[string]any{
 			"provider": "claude", "cost": map[string]any{"input": 0, "output": 0, "cacheRead": 0, "cacheWrite": 0},
 		}
-		// thinkingLevelMap is forwarded so pi-ai's per-model overrides stay visible to the effort lookup; a field
-		// absent upstream stays absent.
+		// Keep thinkingLevelMap for the effort lookup.
 		for _, k := range []string{"id", "name", "reasoning", "input", "contextWindow", "maxTokens", "thinkingLevelMap"} {
 			if v, ok := m[k]; ok {
 				if f, isNumber := v.(float64); isNumber {
@@ -186,8 +181,7 @@ func cloneJSON(v any) any {
 	return v
 }
 
-// ResolveClaudeCodeRuntimeModel applies the measured Claude Agent SDK policy: the [1m] suffix is the only reliable way
-// to request 1M context, and an unentitled [1m] id is rejected outright, so only measured-good ids get it.
+// ResolveClaudeCodeRuntimeModel adds [1m] only to models known to accept it; others are rejected.
 func ResolveClaudeCodeRuntimeModel(modelID string, s LongContextSettings) RuntimeModel {
 	if slices.Contains(s.ForceTwoHundredK, modelID) {
 		return RuntimeModel{modelID, twoHundredKContext}
@@ -212,8 +206,7 @@ func ClaudeCodeModelID(modelID string, s LongContextSettings) string {
 // oneMLabel matches a name that already says 1M, so the suffix is not doubled.
 var oneMLabel = regexp.MustCompile(`(?i)\b1M\b`)
 
-// ApplyLongContext sets each model's contextWindow to the window the bridge requests and labels 1M models with a " 1M"
-// name suffix. Input maps are not mutated.
+// ApplyLongContext sets contextWindow and suffixes 1M models with " 1M".
 func ApplyLongContext(models []map[string]any, s LongContextSettings) []map[string]any {
 	out := make([]map[string]any, len(models))
 	for i, m := range models {
@@ -242,12 +235,7 @@ const (
 	versionMinorPart = 3
 )
 
-// pendingJSON holds models Claude Code ships before pi-ai's catalog does, in pi-ai's entry shape. Drop an entry once a
-// regenerated catalog carries its id; TestPendingEntries_LeaveWithTheCatalog fails until that happens.
-//
-// claude-mythos-5-2 and claude-mythos-5-1: Claude Code 2.1.328's catalog, the Fable entries of the same version under
-// the Mythos id (5.1 defaults to 64K output). Both answered a live probe; claude-mythos-5 was refused, so it is not
-// listed.
+// pendingJSON lists models Claude Code has before pi-ai's catalog. Drop each one when the catalog has it.
 //
 //go:embed pending.json
 var pendingJSON []byte

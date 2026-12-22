@@ -6,9 +6,7 @@ import (
 	"unicode"
 )
 
-// Fuzzy scores how well query matches text as a case-insensitive subsequence, the way list filters rank their rows:
-// runes that follow each other, runes that start a word and a match at the very start score higher, and every rune
-// skipped between two matches costs a point.
+// Fuzzy scores a case-insensitive subsequence match: adjacent runes and word starts score more, gaps less.
 func Fuzzy(text, query string) (score int, match []int, ok bool) {
 	want := []rune(strings.ToLower(strings.ReplaceAll(query, " ", "")))
 	if len(want) == 0 {

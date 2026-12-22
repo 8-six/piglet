@@ -49,8 +49,7 @@ func (d Data) Percent(tokens int, b Basis) float64 {
 	return float64(tokens) * 100 / float64(base)
 }
 
-// Cells assigns each of n cells of the grid to a row id, in row order: every row owns at least one cell when it has
-// tokens, and the rest follow the tokens (largest remainder).
+// Cells assigns the grid cells to rows by tokens, at least one each.
 func (d Data) Cells(n int) []string {
 	rows := d.ChartRows()
 	if n <= 0 || len(rows) == 0 {
@@ -241,8 +240,7 @@ func (d Data) Rows() []Row {
 	return rows
 }
 
-// ChartRows are the rows the map stands for: the categories in display order, then free space when the window is
-// known and the auto-compact buffer after it.
+// ChartRows are the categories, free space and compact buffer.
 func (d Data) ChartRows() []Row {
 	rows := d.Rows()
 	if d.Window <= 0 {

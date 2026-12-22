@@ -4,8 +4,7 @@ import (
 	"encoding/json"
 )
 
-// quotaEntry, parseQuota and pickQuota read the plan quota a provider's extension publishes on the event bus and pick
-// the one that belongs to the model in use. docs/ref/quota.md describes the payload.
+// Plan quota published on the event bus by provider extensions.
 
 // quotaEntry is a published quota: the payload as JSON, and the few fields the extension itself reads.
 type quotaEntry struct {
@@ -19,8 +18,7 @@ type quotaEntry struct {
 // Raw is the payload as it came, which the live file relays to the frontend untouched.
 func (e quotaEntry) Raw() json.RawMessage { return e.raw }
 
-// parseQuota reads an event payload, which arrives as a struct in-process and as a map over the wire; ok is false for
-// one that names no provider or has no window, which cannot be shown.
+// parseQuota reads an event payload; ok is false without provider or window.
 func parseQuota(data any) (quotaEntry, bool) {
 	raw, err := json.Marshal(data)
 	if err != nil {

@@ -14,8 +14,7 @@ import (
 // modelsLife is how long the list of available models is reused before the registry is asked again.
 const modelsLife = time.Minute
 
-// modelsCache keeps the registry's available models for one agent directory. Reading the registry costs a round trip
-// per provider, each carrying every model, so it happens in the background: nothing waits for the list.
+// modelsCache holds the available models. Reading them costs a round trip per provider, so it runs in the background.
 type modelsCache struct {
 	mu      sync.Mutex
 	dir     string
@@ -27,8 +26,7 @@ type modelsCache struct {
 // modelsListCache is this process's models cache; one process serves one agent directory.
 var modelsListCache modelsCache //nolint:gochecknoglobals // shared cache
 
-// list returns the models it holds for dir without waiting, nil before the first load. The caller must not modify the
-// slice.
+// list returns the cached models, nil before the first load.
 func (c *modelsCache) list(dir string) []modelEntry {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -40,8 +38,7 @@ func (c *modelsCache) list(dir string) []modelEntry {
 	return c.models
 }
 
-// refresh runs load in the background when there is no list for dir yet or it is older than modelsLife, and then ready,
-// unless load returned nil; a failed load is tried again on the next call.
+// refresh loads in the background when the list is missing or old, then calls ready.
 func (c *modelsCache) refresh(dir string, load func() []modelEntry, ready func()) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -149,8 +146,7 @@ func modelList(ctx sdk.Context) []modelEntry {
 	return entries
 }
 
-// modelFile is the current model and thinking level with the available models as far as they are loaded. The caller
-// does not hold s.mu.
+// modelFile is the current model and the cached list. The caller does not hold s.mu.
 func (s *state) modelFile(ctx sdk.Context) *modelFile {
 	dir, _ := sdk.AgentDir()
 	available := modelsListCache.list(dir)
@@ -185,8 +181,7 @@ func defaultModel(settings sdk.Settings) string {
 	return provider + "/" + model
 }
 
-// refreshModels loads the model list when it is due and writes the live file again once it is there. It comes after a
-// write: the registry calls would otherwise hold up the host calls of that write.
+// refreshModels runs after a write, or the registry calls would delay it.
 func (s *state) refreshModels(ctx sdk.Context) {
 	dir, _ := sdk.AgentDir() // without an agent directory the list is cached under ""
 	modelsListCache.refresh(dir, func() []modelEntry { return modelList(ctx) }, func() { s.write(ctx) })

@@ -21,8 +21,7 @@ func (b *Bridge) processAssistantMessage(q *QueryContext, frame map[string]any) 
 	if !ok || q.turnOutput == nil {
 		return
 	}
-	// Claude Code reports API failures and its own notices as a <synthetic> assistant message: a report, not model
-	// output.
+	// <synthetic> messages are Claude Code's errors and notices, not model output.
 	if msg[keyModel] == modelSynthetic {
 		b.keepSyntheticLocked(q, msg, content)
 
@@ -33,8 +32,7 @@ func (b *Bridge) processAssistantMessage(q *QueryContext, frame map[string]any) 
 	if !b.acceptFallbackLocked(q, id) {
 		return
 	}
-	// Later blocks of the same id continue the message rather than starting it over (the SDK hands a fallback over one
-	// block per message).
+	// A repeated id continues the message: the SDK sends a fallback one block per message.
 	if id != q.turnStreamMessageID {
 		q.turnStreamMessageID = id
 		if id != "" && !slices.Contains(q.turnAssistantIDs, id) {
@@ -64,8 +62,7 @@ func (b *Bridge) processAssistantMessage(q *QueryContext, frame map[string]any) 
 	}
 }
 
-// acceptFallbackLocked reports whether the assistant message id is new content, and notes it as the turn's
-// non-streaming fallback. The caller holds q.mu.
+// acceptFallbackLocked reports whether id is new content. The caller holds q.mu.
 func (b *Bridge) acceptFallbackLocked(q *QueryContext, id string) bool {
 	if !q.turnSawStreamEvent || (id != "" && id == q.turnFallbackMessageID) {
 		return true
@@ -189,8 +186,7 @@ func (b *Bridge) recordUsage(output map[string]any, usage SdkUsage, model map[st
 	}
 }
 
-// logServedContextWindow logs the context window an SDK result message says was served, which can differ from the one
-// pi registered (issue #18).
+// logServedContextWindow logs the served context window, which can differ from the registered one (issue #18).
 func (b *Bridge) logServedContextWindow(label string, frame, model map[string]any) {
 	usage := obj(frame["modelUsage"])
 

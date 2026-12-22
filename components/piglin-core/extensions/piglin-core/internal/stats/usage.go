@@ -18,8 +18,7 @@ type Extra struct {
 	Cost   float64 `json:"cost,omitempty"`
 }
 
-// ExtraUsage groups the branch's "usage" entries by kind, in the order each kind first appears. Entries of other types,
-// and usage entries without a kind, are skipped.
+// ExtraUsage groups "usage" entries by kind, in order of appearance.
 func ExtraUsage(entries []map[string]any) []Extra {
 	var out []Extra
 

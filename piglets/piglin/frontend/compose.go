@@ -130,8 +130,7 @@ func (s *session) paint() error {
 	return nil
 }
 
-// scrollableArea is the chat's scrollable area, one cell wider than the chat for the scrollbar the geometry leaves
-// room for.
+// scrollableArea is the chat plus the scrollbar cell.
 func scrollableArea(geo layout.Geometry) layout.Rect {
 	area := geo.Chat
 	area.W++
@@ -214,8 +213,7 @@ func (s *session) prepareChat(foot fe.Footer) {
 	s.chat.SetWork(runStatuses(s.live.view()), bgCommands(foot))
 }
 
-// registerHot registers the clickable runs of the chat at their screen cells: a chat entry is clickable on every row it
-// covers.
+// registerHot registers the clickable chat rows.
 func (s *session) registerHot(column layout.Rect) {
 	for row := range column.H {
 		if id, ok := s.chat.Target(row); ok {
@@ -224,8 +222,7 @@ func (s *session) registerHot(column layout.Rect) {
 	}
 }
 
-// putPopup draws the autocomplete list over the chat in area, restyled as the shared S5 list: selected row on a SelBg
-// band with a ▸ prefix, descriptions cut with an ellipsis, and the position counter right-aligned in the meta column.
+// putPopup draws the autocomplete list.
 func (s *session) putPopup(grid [][]segment, area layout.Rect, popup []string) {
 	if area.H <= 0 {
 		return
@@ -291,8 +288,7 @@ func joinRows(grid [][]segment) []string {
 	return rows
 }
 
-// surfaceWarning shows an extension's warning or error notice as a toast, once, while the transcript has no
-// conversation yet: the chat leaves those notices out.
+// surfaceWarning shows a warning as a toast while the chat is empty.
 func (s *session) surfaceWarning(op fe.Op) {
 	toast, ok := op.Node.(fe.Toast)
 	if !ok || toast.Level == fe.ToastInfo || toast.Source == "" || toast.Source == hostSource {

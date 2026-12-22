@@ -12,11 +12,10 @@ import (
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 )
 
-// toolUseIDMeta is the _meta key Claude Code stamps on every tools/call with the id of the tool_use block it came from,
-// the only reliable way to pair a call with its result.
+// toolUseIDMeta pairs an MCP call with its tool_use block.
 const toolUseIDMeta = "claudecode/toolUseId"
 
-// MCP SDK 1.29.0 types.js: SUPPORTED_PROTOCOL_VERSIONS, newest first.
+// MCP protocol versions, newest first.
 //
 //nolint:gochecknoglobals // a read-only table, or a seam the tests replace
 var supportedProtocolVersions = []string{"2025-11-25", "2025-06-18", "2025-03-26", "2024-11-05", "2024-10-07"}

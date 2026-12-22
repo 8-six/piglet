@@ -8,9 +8,7 @@ import (
 	"slices"
 )
 
-// parseRules reads the permission map of permissions.json in file order: a tool's value is an action, or a map of
-// subject patterns to an action or {"action", "reason"}. The top-level "*" is sorted before other tools, so any other
-// rule overrides it wherever the file puts it.
+// parseRules reads the permission map in file order, with the "*" tool first so any rule overrides it.
 func parseRules(raw json.RawMessage) ([]Rule, error) {
 	if len(bytes.TrimSpace(raw)) == 0 {
 		return nil, nil

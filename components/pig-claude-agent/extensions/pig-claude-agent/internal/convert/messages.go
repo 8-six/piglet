@@ -27,8 +27,7 @@ func PiMessages( //nolint:cyclop,funlen,gocognit,revive
 
 		return clean
 	}
-	// The user message collecting this assistant turn's tool results and the index of the assistant message it follows;
-	// both reset at every assistant message that is kept.
+	// Both reset at each kept assistant message.
 	turnResultsIdx, turnAssistantIdx := -1, -1
 
 	var turnResults []ccsession.Block
@@ -59,8 +58,7 @@ func PiMessages( //nolint:cyclop,funlen,gocognit,revive
 				case typ == blockText && str(block[blockText]) != "":
 					blocks = append(blocks, ccsession.TextBlock{Type: blockText, Text: str(block[blockText])})
 				case typ == "thinking":
-					// Only replay thinking Claude Code itself produced: a signature minted by any other provider is not
-					// ours to hand back, and Anthropic rejects ones it cannot verify.
+					// Replay only thinking signed by Claude: Anthropic rejects other signatures.
 					if sig := str(block["thinkingSignature"]); msg["provider"] == ProviderID && sig != "" {
 						blocks = append(
 							blocks, ccsession.ThinkingBlock{Type: "thinking", Thinking: str(block["thinking"]), Signature: sig},
@@ -86,8 +84,7 @@ func PiMessages( //nolint:cyclop,funlen,gocognit,revive
 			if len(content) == 0 {
 				continue
 			}
-			// Blocks were present but every one was filtered; empty content is
-			// rejected by the API and dropping the message would break tool pairing.
+			// The API rejects empty content, and dropping the message would break tool pairing.
 			if len(blocks) == 0 {
 				blocks = append(blocks, ccsession.TextBlock{Type: blockText, Text: "[incompatible content omitted]"})
 			}
@@ -98,8 +95,7 @@ func PiMessages( //nolint:cyclop,funlen,gocognit,revive
 
 			appendMsg(ccsession.Message{Role: roleAssistant, Content: blocks}, piIndex)
 		case "toolResult":
-			// Pi records one message per tool result, but the repair only pairs results sharing the user message
-			// directly after their assistant message.
+			// Repair pairs only results in the message right after the call, so merge them.
 			id := sanitize(str(msg["toolCallId"]))
 
 			var block ccsession.Block
@@ -124,8 +120,7 @@ func PiMessages( //nolint:cyclop,funlen,gocognit,revive
 			}
 
 			results := ccsession.Message{Role: roleUser, Content: turnResults}
-			// A result with no assistant message before it is malformed history;
-			// appending keeps it in order for the repair to discard.
+			// A result without a call is appended for repair to drop.
 			turnResultsIdx = len(anthropic)
 			if turnAssistantIdx >= 0 {
 				turnResultsIdx = turnAssistantIdx + 1

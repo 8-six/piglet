@@ -16,8 +16,7 @@ const (
 // NudgeCustomType is the custom message type of a compression nudge sent to PiG for the next turn.
 const NudgeCustomType = "pig-prune-nudge"
 
-// Nudge is one compression nudge: its text, the context tokens when it was made and its creation time. It is sent
-// with deliverAs nextTurn and triggerTurn false, so it never starts a turn and lands at the end of the next prompt.
+// Nudge asks the model to compress. It never starts a turn.
 type Nudge struct {
 	Text   string `json:"text"`
 	Tokens int    `json:"tokens"` // context tokens when the nudge was made
@@ -31,8 +30,7 @@ type nudgeRange struct {
 	Order int
 }
 
-// maybeNudge creates a new compression nudge at a natural boundary when the context is large enough and grew by the
-// step since the last nudge.
+// maybeNudge creates a nudge when the context grew enough since the last one.
 func (s *State) maybeNudge(conv *conversation, cfg Settings, contextTokens int, queue Queued) *Nudge {
 	if !cfg.Compress.Enabled || contextTokens < nudgeThreshold || !naturalBoundary(conv) {
 		return nil

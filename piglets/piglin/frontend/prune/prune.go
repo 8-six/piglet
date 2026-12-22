@@ -1,6 +1,4 @@
-// Package prune is the pig-prune report as piglin-core writes it in the live file's "prune"
-// object (see docs/ref/prune.md), and what the Context overlay draws from it: tokens saved by kind, the cache's age
-// and what is left of its lifetime, the gate's verdict and the Pruning section of the Context overlay.
+// Package prune is pig-prune's report and the Context overlay's view of it.
 package prune
 
 import (
@@ -13,8 +11,7 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// Restore is the Pruned overlay: the tool calls whose results pruning replaced, newest first. Enter or a click on one
-// asks pig-prune to bring its full result back from the next request on.
+// Restore is the Pruned overlay; enter or click restores a result.
 type Restore struct {
 	Calls  []Call // as the report lists them, oldest first
 	Cursor int    // index into the rows, newest first

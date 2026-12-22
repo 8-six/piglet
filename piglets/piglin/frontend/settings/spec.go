@@ -108,8 +108,7 @@ func (sp Spec) Apply(cur *Settings, value string) error {
 // Reset gives the setting its default.
 func (sp Spec) Reset(cur *Settings) { sp.set(cur, sp.Default) }
 
-// Next is the value dir steps (-1 or 1) from cur: a bool flips, an enum wraps around and a number moves to the next
-// of Steps, wrapping at its ends, or by Step within its bounds. A text has no steps and returns its value.
+// Next steps cur by dir (-1 or 1); enums and Steps wrap.
 func (sp Spec) Next(cur Settings, dir int) string {
 	value := sp.get(cur)
 

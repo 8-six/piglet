@@ -1,5 +1,4 @@
-// Package recall finds what a compaction took out of the model's context. PiG keeps every entry in the session file,
-// so nothing is stored apart from it: the history is read from the active branch and searched.
+// Package recall searches the history a compaction removed from context, read from the session file.
 package recall
 
 import (
@@ -18,8 +17,7 @@ const Tool = "recall"
 // History is what the latest compaction took out of the context, oldest first.
 type History struct{ entries []entry }
 
-// Compacted reads the history from the raw entries of the active branch: everything before the first entry the latest
-// compaction kept. A branch without a compaction has an empty history.
+// Compacted returns the entries before the first one the last compaction kept.
 func Compacted(branch []json.RawMessage) History {
 	records := make([]record, len(branch))
 	last := -1
@@ -119,8 +117,7 @@ func (h History) Read(id string, offset int) (string, error) {
 const note = "\n\nThe messages this summary replaces are still on record: call " + Tool +
 	" with words to search them when you need an exact detail, decision, error or output the summary leaves out."
 
-// Annotate adds the note to the compaction summaries of a request's messages, leaving the given ones untouched. ok is
-// false when there is none. The note is the same in every request, so it costs no prompt-cache rebuild of its own.
+// Annotate adds a note to compaction summaries. The note never changes, so it keeps the cache.
 func Annotate(messages []any) (out []any, ok bool) {
 	for i, raw := range messages {
 		m, _ := raw.(map[string]any)

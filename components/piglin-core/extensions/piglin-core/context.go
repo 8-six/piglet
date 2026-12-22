@@ -101,8 +101,7 @@ func promptBuckets(buckets map[string]*bucket, p prompt) {
 	}
 }
 
-// kept is the entries the next request carries and the summary of the last compaction, "" when there was none: the
-// entries the compaction kept, and everything after it.
+// kept returns the entries of the next request and the last compaction summary.
 func kept(branch []sdk.BranchEntry) (live []sdk.BranchEntry, summary string) {
 	for i, e := range slices.Backward(branch) {
 		if e.Type != "compaction" {
@@ -194,8 +193,7 @@ type contextChild struct {
 	Preview []contextItem `json:"preview,omitempty"`
 }
 
-// contextItem is one of a category's biggest items. text is its whole text, kept out of the file: storeItemTexts saves
-// it beside the live file and points Path at it.
+// contextItem is one of a category's biggest items. text goes to a file that Path names.
 type contextItem struct {
 	Title   string `json:"title"`
 	Tokens  int    `json:"tokens"`

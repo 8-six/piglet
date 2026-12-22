@@ -24,8 +24,7 @@ const (
 // Item is a status split into a bold key and a dim value.
 type Item struct{ Key, Value string }
 
-// StatusItems turns extension statuses into items: a middle dot and a bullet split a status, and the first word of each
-// part is its key.
+// StatusItems splits extension statuses into items.
 func StatusItems(statuses []string) []Item {
 	var items []Item
 

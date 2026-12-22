@@ -11,15 +11,13 @@ import (
 	"github.com/8-six/piglin/extensions/pig-quota/providers"
 )
 
-// published keeps the last quota of each provider seen on [providers.Channel], from this extension and from any other.
-// The zero value is ready and it is safe for concurrent use.
+// published keeps the last quota of each provider. The zero value is ready; safe for concurrent use.
 type published struct {
 	mu         sync.Mutex // guards byProvider
 	byProvider map[string]providers.Quota
 }
 
-// Store keeps an event payload, a struct in-process and a map over the wire; one that names no provider or has no
-// window is ignored.
+// Store keeps an event payload, ignoring one without provider or window.
 func (p *published) Store(data any) bool {
 	raw, err := json.Marshal(data)
 	if err != nil {

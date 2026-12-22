@@ -63,8 +63,7 @@ func (s *Session) AddAssistantMessage(content []Block, stopReason string) error 
 	})
 }
 
-// AddToolResultBlocks adds a user message of tool_result blocks written exactly as given (cc-session-io 0.4.1
-// addToolResultBlocks): a RawBlock keeps Claude Code's key order.
+// AddToolResultBlocks adds a user message with the blocks as given, keeping Claude Code's key order.
 func (s *Session) AddToolResultBlocks(blocks []Block) error {
 	if len(blocks) == 0 {
 		//nolint:err113 // the text is shown to the user as the reference words it, so it stays unwrapped
@@ -162,8 +161,7 @@ func (s *Session) appendRecord(build func(Base) any) error {
 	return nil
 }
 
-// appendRaw is the single gate for pending records: the record's parentUuid must be the current chain tail and its
-// sessionId this session's, because a dangling parent makes Claude Code resume with an empty context silently.
+// appendRaw checks parent and session: a dangling parent makes Claude Code resume empty without an error.
 func (s *Session) appendRaw(raw RawRecord) error {
 	var head recordHead
 

@@ -13,8 +13,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-quota/providers"
 )
 
-// Endpoint is the URL the usage is read from with a GET; the credential is sent to api.synthetic.new and nowhere
-// else.synthetic.new.
+// Endpoint is read with GET. The credential goes to this host only.
 const Endpoint = "https://api.synthetic.new/v2/quotas"
 
 // Fetch requests usage with GET and never follows a redirect.
@@ -30,8 +29,7 @@ func Fetch(ctx context.Context, client *http.Client, token string) (*providers.Q
 // Provider is the provider ID Synthetic is registered under in PiG, which has no built-in provider of that name.
 const Provider = "synthetic"
 
-// Parse reads the credit limit (a window and the spend), the rolling five hour request limit, and the search and free
-// tool call limits. Each is read on its own; one with a missing or changed field is left out.
+// Parse reads each limit on its own, skipping malformed ones.
 func Parse(body []byte, now time.Time) (*providers.Quota, error) {
 	var top map[string]json.RawMessage
 

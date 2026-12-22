@@ -31,8 +31,7 @@ func commandNames(infos []sdk.CommandInfo) []string {
 	return names
 }
 
-// overlayCommand opens the frontend's overlay for title by showing it the marker overlay that reportTitle reads, or
-// says where the overlay lives when there is no frontend to draw it.
+// overlayCommand opens the frontend's overlay for title, or says where it lives.
 func overlayCommand(live *state, title string) sdk.CommandFunc {
 	return func(ctx sdk.Context, _ string) error {
 		if !ctx.HasUI() || ctx.Mode() == rpcMode {

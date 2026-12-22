@@ -13,8 +13,7 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// workClick acts on a click on the border: the ▸ toggles the card, a count opens its page or, when that page is the
-// one showing, closes the card.
+// workClick handles a click on the card's border.
 func (s *session) workClick(name string) {
 	if name == workTarget {
 		s.toggleWork()
@@ -79,9 +78,7 @@ func (s *session) pageItems() int {
 	}
 }
 
-// workKey takes alt+w or ctrl+shift+w, which toggle the card, and the card's own keys while it shows: up and down move
-// the cursor, enter opens the item's details, left, right and tab turn the page, and esc goes back from the details or
-// closes the card. Any other key closes the card and goes on to the composer.
+// workKey handles alt+w, ctrl+shift+w and the card's keys.
 //
 //nolint:cyclop // one branch per key of the work pages
 func (s *session) workKey(input string) bool {
@@ -152,14 +149,12 @@ func (s *session) workHints() []dialog.Hint {
 	return out
 }
 
-// workHintRow is the work card's key row in room cells: always in the order of workHints, dropping the page key and
-// then the view key when the row is narrow, never esc.
+// workHintRow is the card's key row; esc is never dropped.
 func (s *session) workHintRow(room int) string {
 	return s.fitHints(s.workHints(), room, "page", "view", "select")
 }
 
-// fitHints is a key row in room cells that keeps the hints' order: when the row is narrow it drops the hints whose
-// descriptions are named, in that order, before it lets the row cut any other.
+// fitHints drops the named hints first when narrow.
 func (s *session) fitHints(list []dialog.Hint, room int, drops ...string) string {
 	whole := 1 << 10 //nolint:mnd // wide enough to keep every hint
 

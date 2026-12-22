@@ -7,8 +7,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 )
 
-// contextRows is the /context screen: the model, the window split by category, plan usage, the session's tokens and the
-// prompt's parts.
+// contextRows is the /context screen.
 func contextRows(p rowtext.Paint, r report, width int) []string {
 	model := r.Model
 	if r.Provider != "" {

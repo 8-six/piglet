@@ -6,8 +6,7 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
-// wheelTurn gathers a wheel notch at a cell; the first notch of a window schedules flushWheel, so a fast wheel scrolls
-// once per window instead of once per report.
+// wheelTurn collects wheel events, so a fast wheel scrolls once per window.
 func (s *session) wheelTurn(delta int, at mousePoint) {
 	if delta == 0 {
 		return
@@ -84,8 +83,7 @@ func (s *session) modalWheel(p pane, delta int) {
 	s.moveHighlight(p.id.index, delta*wheelLines)
 }
 
-// overlayWheel hands a wheel turn to the extension overlay under the pointer, or the topmost one when the pointer is
-// elsewhere; it reports whether an overlay took it.
+// overlayWheel sends the wheel to the overlay under the pointer.
 func (s *session) overlayWheel(p pane, delta int) bool {
 	if p.id.index >= len(s.mouse.blocks) || s.mouse.blocks[p.id.index].Node == "" || s.env.Wheel == nil {
 		return false

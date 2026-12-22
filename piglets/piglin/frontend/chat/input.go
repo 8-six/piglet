@@ -20,8 +20,7 @@ func (c *Chat) HandleKey(input string) bool {
 	return true
 }
 
-// talks reports whether node is part of the conversation rather than a line of PiG's own: a message, a card or a "!"
-// command.
+// talks reports a message, card or "!" command.
 func talks(node fe.Node) bool {
 	lines, ok := node.(fe.Lines)
 	if !ok {
@@ -124,8 +123,7 @@ func (c *Chat) Toggle(id string) {
 	}
 }
 
-// hidden reports whether e stays out of the list: PiG's startup lines (before FinishStartup and the ones recorded
-// then), blank lines before anything has drawn, and toasts until the transcript has something else drawing.
+// hidden reports whether e is left out: startup lines, leading blanks and early toasts.
 func (c *Chat) hidden(e entry, drawing bool) bool {
 	if toggleNotice(e.node) { // the change itself shows; the notice would only push the chat up
 		return true

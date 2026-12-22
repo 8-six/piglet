@@ -127,8 +127,7 @@ func movedText(id, modeName string) string {
 		"finishes; continue with other work and do not poll.", id, modeName)
 }
 
-// follow waits for a foreground run, streaming its progress; a cancelled call stops the run. It reports whether the
-// user moved the run to the background, so the call returns before the run ends.
+// follow waits for a foreground run and reports whether the user moved it to the background.
 func (a *agents) follow(ctx sdk.Context, run *subagent.Run) bool {
 	ticker := time.NewTicker(progressEvery)
 	defer ticker.Stop()

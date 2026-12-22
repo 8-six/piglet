@@ -30,12 +30,10 @@ func orNone(s string) string {
 	return s
 }
 
-// sessionStorageVars are read by the bridge through PiG's own values to find Claude Code's session files; a child
-// pointed elsewhere would resume a session the bridge never wrote.
+// sessionStorageVars locate session files. A child pointed elsewhere would write where the bridge never reads.
 var sessionStorageVars = []string{"CLAUDE_CONFIG_DIR", "HOME", "USERPROFILE"} //nolint:gochecknoglobals
 
-// providerEnv is pi's per-request provider env (a stored credential's `env`, or the caller's), as NAME=value entries
-// for ccproto.Options.Env; an empty value unsets.
+// providerEnv is the request's provider env as NAME=value entries; an empty value unsets.
 func providerEnv(options map[string]any) ([]string, error) {
 	raw := obj(options["env"])
 	if len(raw) == 0 {
@@ -63,8 +61,7 @@ func providerEnv(options map[string]any) ([]string, error) {
 	return env, nil
 }
 
-// resolveExecutable finds the Claude Code binary once per process and, on that first resolution, warns about a binary
-// older than the supported minimum.
+// resolveExecutable finds Claude Code once per process and warns about an old version.
 func (b *Bridge) resolveExecutable(ctx context.Context, host Host) (string, error) {
 	// Single flight: concurrent first calls share one version probe.
 	b.resolveMu.Lock()

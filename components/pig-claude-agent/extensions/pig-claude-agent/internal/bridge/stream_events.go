@@ -245,7 +245,7 @@ func deepCopy(v any) any {
 	return v
 }
 
-// typed returns v as a T, or T's zero value when v holds something else.
+// typed returns v as T, or T's zero value.
 //
 //nolint:ireturn // a generic cast returns its type parameter
 func typed[T any](v any) T {

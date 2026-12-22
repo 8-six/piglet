@@ -56,9 +56,7 @@ func Cut(s string, width int) string { return truncate.End(s, width) }
 // leaderCells is the least room a dot leader takes between a label and its value: a space, a dot and a space.
 const leaderCells = 3
 
-// ValueLines lays a label and value in width cells. When the value fits, the label sits on the left, the value on the
-// right edge, and dim dots fill the gap. When it does not, the row wraps under the label: the first word(s) after the
-// label and dots and the rest on full-width lines below its left edge. Every line is at most width cells.
+// ValueLines puts a label left and its value right with dots between, wrapping when needed.
 func ValueLines(palette style.Palette, label, value string, width int, color style.Token) []string {
 	if width <= 0 {
 		return nil
@@ -139,8 +137,7 @@ func Wrap(palette style.Palette, token style.Token, s string, width int) []strin
 	return rows
 }
 
-// Fields lays a label and a plain-text value as a detail row: the label dim in a column of labelWidth cells, the value
-// after it, wrapped at spaces under its own first character so long values never push into the label column.
+// Fields is a label column and a wrapped value.
 func Fields(palette style.Palette, label, value string, labelWidth, width int, color style.Token) []string {
 	room := max(width-labelWidth-1, 1)
 	lines := strings.Split(ansi.Wordwrap(value, room, ""), "\n")
@@ -159,8 +156,7 @@ func Fields(palette style.Palette, label, value string, labelWidth, width int, c
 	return out
 }
 
-// PaneText is the width a [Pane]'s lines are laid out at in a frame width cells wide: the frame's border, a gutter of
-// blanks on both sides and the scroll bar's column taken off, so the bar sits in the same column everywhere.
+// PaneText is the text width of a [Pane] in a frame.
 func PaneText(width, gutter int) int {
 	const scrollCells = 1 // the scroll bar's column
 

@@ -52,8 +52,7 @@ func sessionsDelete(ctx sdk.Context, id string) error {
 	return nil
 }
 
-// sessionDeletable refuses the current session and any path that is not a regular .jsonl file directly in the
-// workspace session directory, filepath.Dir(current).
+// sessionDeletable refuses the current session and anything but a .jsonl file in the session directory.
 func sessionDeletable(id, path, current string) error {
 	if current == "" {
 		return fmt.Errorf("delete session %q: %w (%s)", id, errUnknownCurrentFile, deleteNote)

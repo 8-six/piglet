@@ -135,8 +135,7 @@ func (b *Bridge) newRunBinder(
 	return bind, unbind
 }
 
-// drainForAbort settles everything that would otherwise be left awaiting a subprocess about to be killed: an in-flight
-// prompt-stream Push would hang forever and take tool-result delivery with it.
+// drainForAbort releases everything waiting on a subprocess about to be killed, or a pending Push hangs forever.
 func (b *Bridge) drainForAbort(q *QueryContext) {
 	q.mu.Lock()
 	ps := q.promptStream
@@ -149,8 +148,7 @@ func (b *Bridge) drainForAbort(q *QueryContext) {
 	q.releasePendingToolCalls(errOperationAborted.Error())
 }
 
-// discardRewrittenQuery drops a Claude Code query parked at a tool boundary whose conversation pi has since rewritten
-// or replaced (/compact, tree navigation, a history edit, a fresh prompt from the same session; issue #101).
+// discardRewrittenQuery drops a parked query whose history PiG has since rewritten (issue #101).
 func (b *Bridge) discardRewrittenQuery(ctx context.Context, q *QueryContext, reason string) {
 	q.mu.Lock()
 	commit := q.commitRecording
@@ -225,8 +223,7 @@ func (b *Bridge) unregisterContext(q *QueryContext) {
 	delete(b.contexts, q)
 }
 
-// contextForToolResults finds the parked query of this pi session that a turn's results answer, by the tool call ids it
-// parked, queued or emitted.
+// contextForToolResults finds the parked query that the tool results answer.
 func (b *Bridge) contextForToolResults(results []convert.McpResult, piSessionID string) *QueryContext {
 	b.mu.Lock()
 

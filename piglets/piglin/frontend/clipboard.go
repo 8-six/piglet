@@ -14,8 +14,7 @@ import (
 
 const copyTimeout = 3 * time.Second
 
-// copyText puts text on the clipboard twice over: OSC 52 through the terminal, and wl-copy or xclip when one is on
-// PATH. The helper runs without a shell, off the input loop.
+// copyText copies with OSC 52 and wl-copy or xclip, off the input loop.
 func copyText(out io.Writer, text string) {
 	if out != nil {
 		// Writes to a [strings.Builder] cannot fail.

@@ -180,8 +180,7 @@ func sessionsNotice(ctx sdk.Context) error {
 	return nil
 }
 
-// sessionListRows lists the workspace's sessions for the report screen, with how to switch; one row with the error when
-// PiG cannot list them.
+// sessionListRows lists the workspace's sessions.
 func sessionListRows(ctx sdk.Context, p rowtext.Paint) []string {
 	infos, err := sdk.SessionManagerList(ctx, ctx.Cwd(), nil, nil)
 	if err != nil {
@@ -205,8 +204,7 @@ func currentSessionPath(ctx sdk.Context) string {
 	return *file
 }
 
-// sessionChoices are the sessions' labels, newest session first: a mark on the current one, the title, the age and
-// the id /sessions switch takes.
+// sessionChoices labels sessions, newest first.
 func sessionChoices(infos []sdk.SessionInfo, current string, now time.Time) []string {
 	sorted := slices.Clone(infos)
 	slices.SortStableFunc(sorted, func(a, b sdk.SessionInfo) int { return b.Modified.Compare(a.Modified) })

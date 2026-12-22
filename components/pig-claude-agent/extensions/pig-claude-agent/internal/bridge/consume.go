@@ -10,16 +10,11 @@ import (
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
 )
 
-// Goroutines of one query (port of index.ts consumeQuery and the lifecycle around it):
-//   - the consume goroutine (runConsume) is the only reader of client.Frames() and
-//     the only caller of the stream processors; it also tears the query down;
-//   - the writer goroutine (pumpPrompt) is the only caller of client.WriteUser and
-//     EndInput, fed by the PromptStream;
-//   - MCP handler goroutines (toolCallHandler) are started by the client and park
-//     on a per-call channel until deliverToolResults or releasePendingToolCalls
-//     answers them.
-// Locks: q.mu guards QueryContext state and is never held across Push, Notify, WriteUser, a channel operation or a call
-// that takes Bridge.mu.
+// Goroutines of a query: runConsume is the only reader of frames; pumpPrompt is the only writer of user input; MCP
+// handlers wait on a channel per call.
+//
+// q.mu guards QueryContext. Never hold it across Push, Notify, WriteUser, a channel operation or a call that takes
+// Bridge.mu.
 
 // consumeResult is how a consumed query ended.
 type consumeResult struct {
@@ -110,8 +105,7 @@ func (b *Bridge) awaitExit(ctx context.Context, client ccproto.Client) error {
 	case <-client.Done():
 	case <-ctx.Done():
 	}
-	// An abort wins over the exit it may have caused, as wasAborted does in the TypeScript, whichever of the two the
-	// select saw first.
+	// An abort wins over the exit it may have caused.
 	if ctx.Err() != nil {
 		//nolint:nilerr // a cancelled context ends the call quietly, as the reference does
 		return nil
@@ -135,8 +129,7 @@ func (b *Bridge) consumeFrame(
 ) (stop bool) {
 	typ := str(frame[keyType])
 
-	// Lifecycle frames come before the currentPiStream gate: everything below it is content, which has nowhere to go
-	// once a turn ended on a tool call.
+	// Lifecycle frames come first: everything below is content, which is dropped once the turn ended on a tool call.
 	switch typ {
 	case kindResult:
 		if b.consumeResultFailure(q, frame, res) {
@@ -167,8 +160,7 @@ func (b *Bridge) consumeFrame(
 
 // consumeResultFailure handles a result frame before the gate and reports whether it failed the query.
 func (b *Bridge) consumeResultFailure(q *QueryContext, frame map[string]any, res *consumeResult) (failed bool) {
-	// The failure a result carries is the only record the turn failed at all; it is handled before the gate so a
-	// failure at a tool boundary is not lost.
+	// Handled before the gate, so a failure at a tool boundary is not lost.
 	q.mu.Lock()
 	model := q.model
 	q.mu.Unlock()
@@ -188,8 +180,7 @@ func (b *Bridge) consumeResultFailure(q *QueryContext, frame map[string]any, res
 	}
 
 	q.mu.Lock()
-	// Consume the rejection with the failure it caused, so a later unrelated failure on this query does not inherit the
-	// label.
+	// Consume the rejection, so a later failure does not inherit its label.
 	if q.rateLimitRejection != nil {
 		failure = describeRateLimitFailure(*q.rateLimitRejection, failure)
 		q.rateLimitRejection = nil
@@ -201,16 +192,13 @@ func (b *Bridge) consumeResultFailure(q *QueryContext, frame map[string]any, res
 	}
 	q.mu.Unlock()
 	b.debugf("consumeQuery: error result, subtype=%v, error=%s", frame["subtype"], failure)
-	// The failure ends the query; Claude Code would still run a queued steer whose stop reason would overwrite this
-	// one.
+	// Stop here: a queued steer would overwrite the stop reason.
 	res.Failure = &resultError{text: failure}
 
 	return true
 }
 
-// refreshTurnUsage asks the turn's Claude Code for the plan's usage as the turn starts, while its stdin is open; the
-// reply arrives as the model streams. Claude Code's rate_limit_event carries a utilization only near a threshold, so
-// this is what keeps the quota current after every turn.
+// refreshTurnUsage asks for the plan usage while stdin is open. rate_limit_event reports it only near a limit.
 func (b *Bridge) refreshTurnUsage(ctx context.Context, host Host, q *QueryContext) {
 	q.mu.Lock()
 	client := q.activeQuery

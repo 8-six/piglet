@@ -89,8 +89,7 @@ func (s *session) viewerOf(kind viewerKind) (viewer, bool) {
 	}
 }
 
-// takesClicks reports whether the open viewer's rows take clicks: a click outside it closes it, a click inside goes to
-// it.
+// takesClicks reports whether the viewer's rows take clicks.
 func (s *session) takesClicks() bool {
 	v, ok := s.viewerOf(s.viewer)
 
@@ -116,8 +115,7 @@ func (s *session) closeViewer() bool {
 	return was
 }
 
-// viewerInput handles a key while a viewer is open and reports whether it took it: the viewer's own keys, or the
-// overlays' keymap plus j, k, space, g, G and q for reading.
+// viewerInput handles a key while a viewer is open.
 func (s *session) viewerInput(input string) bool {
 	if v, ok := s.viewerOf(s.viewer); ok && v.Keys != nil {
 		return v.Keys(input)
@@ -163,7 +161,7 @@ func (s *session) viewerCommand(cmd dialog.Command) {
 	_ = s.paint() // a failed repaint is retried by the next one
 }
 
-// readingKeys are the letters a viewer takes for reading.
+// Reading keys of viewers.
 //
 //nolint:gochecknoglobals // key table
 var readingKeys = map[string]dialog.Command{
@@ -171,8 +169,7 @@ var readingKeys = map[string]dialog.Command{
 	"g": dialog.CmdTop, "G": dialog.CmdBottom,
 }
 
-// scroller is the open viewer, which scrolls the same way whichever it is; a viewer that does not scroll while none
-// is open.
+// scroller is the open viewer.
 //
 //nolint:ireturn // the open overlay picks the implementation
 func (s *session) scroller() scroller {

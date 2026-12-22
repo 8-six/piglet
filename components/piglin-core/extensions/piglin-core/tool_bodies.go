@@ -170,8 +170,7 @@ func writeBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
 	return numbered(p, cards.SplitRows(content), 1)
 }
 
-// editBody is PiG's display diff from the result details, added lines green and removed lines red; without one, the
-// result text.
+// editBody draws the diff of the result, else its text.
 func editBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
 	details, _ := r.Details.(map[string]any)
 

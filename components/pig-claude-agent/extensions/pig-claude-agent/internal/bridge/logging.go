@@ -76,8 +76,7 @@ func (b *Bridge) debugf(format string, args ...any) {
 	_ = appendLog(config.DebugLogPath(b.deps.AgentDir), []byte(line)) // the debug log is best effort
 }
 
-// cliDebugOptions returns the file the Claude CLI should write its own debug log to and the handler that forwards its
-// stderr lines into the bridge log, or "" and nil when debugging is off (the SDK adds no automatic debug file).
+// cliDebugOptions returns Claude Code's debug log file and stderr handler, or "" and nil when debugging is off.
 func (b *Bridge) cliDebugOptions(tag string) (debugFile string, onStderr func(chunk string)) {
 	if !b.deps.Debug {
 		return "", nil
@@ -166,8 +165,7 @@ func (b *Bridge) debugCaptureMiss(d promptcapture.Diagnostic) {
 	)
 }
 
-// debugSessionPaths logs where a session file was just written, to catch pi and Claude Code disagreeing about the
-// project directory (symlinks, CLAUDE_CONFIG_DIR).
+// debugSessionPaths logs a written session file, to catch a project directory mismatch.
 func (b *Bridge) debugSessionPaths(label, cwd, jsonlPath string) {
 	if !b.deps.Debug {
 		return
