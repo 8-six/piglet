@@ -7,8 +7,8 @@ import (
 	"testing"
 )
 
-// TestGoldenAskView locks the ask dialog's plain layout against a golden file.
-func TestGoldenAskView(t *testing.T) {
+// TestModel_MatchesTheGoldenView locks the ask dialog's plain layout against a golden file.
+func TestModel_MatchesTheGoldenView(t *testing.T) {
 	m := newModel([]question{{
 		Header: "Database", Question: "Which database?",
 		Options: []option{{Label: "Postgres", Description: "Relational"}},
@@ -37,5 +37,19 @@ func TestGoldenAskView(t *testing.T) {
 
 	if got != string(want) {
 		t.Fatalf("ask golden mismatch:\n%s", got)
+	}
+}
+
+func TestFooter_WrapsBetweenPairs(t *testing.T) {
+	rows := footer(nil, []hint{{enterKey, "submit"}, tabsHint(), dismissHint()}, 14)
+	if len(rows) != 3 || rows[0] != "enter submit" {
+		t.Errorf("rows = %q", rows)
+	}
+}
+
+func TestWrap_CutsAWordLongerThanALine(t *testing.T) {
+	got := wrap("ab cdefgh i", 4)
+	if strings.Join(got, "|") != "ab|cdef|gh i" {
+		t.Errorf("wrap = %q", got)
 	}
 }
