@@ -23,26 +23,11 @@ type settingsFile struct {
 	WorkingAnimation string `json:"workingAnimation,omitempty"`
 	WorkingLabel     string `json:"workingLabel,omitempty"`
 
-	ThemeSwatches *bool  `json:"themeSwatches,omitempty"`
-	ImageBlocks   *bool  `json:"imageBlocks,omitempty"`
-	ToolBlocks    string `json:"toolBlocks,omitempty"`
-	ContextGrid   string `json:"contextGrid,omitempty"`
+	ImageBlocks *bool  `json:"imageBlocks,omitempty"`
+	ToolBlocks  string `json:"toolBlocks,omitempty"`
+	ContextGrid string `json:"contextGrid,omitempty"`
 
-	// The quota settings of the frontend's Truffle tab; the quota package reads QuotaFetch and QuotaMinutes, the
-	// live file LiveUsage.
-	QuotaOpenRouter *bool `json:"quotaOpenRouter,omitempty"`
-	QuotaAnthropic  *bool `json:"quotaAnthropic,omitempty"`
-
-	QuotaKimi        *bool `json:"quotaKimi,omitempty"`
-	QuotaZai         *bool `json:"quotaZai,omitempty"`
-	QuotaSynthetic   *bool `json:"quotaSynthetic,omitempty"`
-	QuotaGrok        *bool `json:"quotaGrok,omitempty"`
-	QuotaOllama      *bool `json:"quotaOllama,omitempty"`
-	QuotaOpenCodeGo  *bool `json:"quotaOpenCodeGo,omitempty"`
-	QuotaCommandCode *bool `json:"quotaCommandCode,omitempty"`
-
-	QuotaFetch     *bool `json:"quotaFetch,omitempty"`
-	QuotaMinutes   int   `json:"quotaMinutes,omitempty"`
+	// The quota sections of the frontend's Truffle tab, and LiveUsage, which the live file reads.
 	QuotaCredits   *bool `json:"quotaCredits,omitempty"`
 	QuotaModels    *bool `json:"quotaModels,omitempty"`
 	QuotaHistory   *bool `json:"quotaHistory,omitempty"`

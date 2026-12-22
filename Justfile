@@ -10,16 +10,22 @@ set script-interpreter := ['bash', '-euo', 'pipefail']
 
 pig := require('pig')
 out := justfile_directory() / 'dist/truffle'
+manifest := justfile_directory() / 'dist/staged/piglets/truffle/piglet.yaml'
 golangci_config := justfile_directory() / '.golangci.yml'
-modules := `ls -d components/*/extensions/*/ components/pig-kit/ frontend/ | tr '\n' ' '`
+modules := `ls -d components/*/extensions/*/ components/pig-kit/ piglets/*/frontend/ | tr '\n' ' '`
 markdown := `git ls-files --cached --others --exclude-standard '*.md' | while read -r file; do [ -e "$file" ] && echo "$file"; done | tr '\n' ' '`
+
+# Copy each Piglet and the shared components into dist/staged, where PiG can build it
+[group('build')]
+stage:
+    node scripts/stage-piglets.mjs
 
 # Build the Binary into dist/truffle
 [group('build')]
-build:
+build: stage
     mkdir -p dist
     rm -f {{ quote(out) }}
-    {{ pig }} piglet build piglet.yaml --format binary --targets linux/amd64 --out {{ quote(out) }}
+    {{ pig }} piglet build {{ quote(manifest) }} --format binary --targets linux/amd64 --out {{ quote(out) }}
 
 # Build the Binary and start it
 [group('build')]
@@ -28,7 +34,7 @@ run: build
 
 # Run the CI checks: lint, tests, vulnerability scan, go.mod tidiness, config and Markdown format, manifest validation
 [group('verify')]
-check: lint test vuln validate
+check: lint test test-scripts vuln validate
     for dir in {{ modules }}; do
         (cd "$dir" && GOWORK=off go mod tidy -diff)
     done
@@ -50,15 +56,15 @@ test *dirs=modules:
         (cd "$dir" && GOWORK=off go test -race -shuffle=on ./...)
     done
 
-# Run the Go performance benchmark and report allocations
+# Run the tests of the repository's scripts
 [group('verify')]
-bench:
-    (cd components/pig-base24/extensions/pig-base24 && GOWORK=off go test -run '^$' -bench . -benchmem ./...)
+test-scripts:
+    node --test scripts/*.test.mjs
 
 # Build the Binary and run the end-to-end tests in tmux
 [group('verify')]
 test-e2e: build
-    TRUFFLE_BINARY={{ quote(out) }} node --test --test-timeout=240000 test/*.test.mjs
+    TRUFFLE_BINARY={{ quote(out) }} node --test --test-timeout=240000 piglets/truffle/tests/*.test.mjs
 
 # Scan the dependencies of the given module directories for known vulnerabilities, default all
 [group('verify')]
@@ -67,10 +73,10 @@ vuln *dirs=modules:
         (cd "$dir" && GOWORK=off go run golang.org/x/vuln/cmd/govulncheck@latest ./...)
     done
 
-# Validate piglet.yaml
+# Validate the staged manifests
 [group('verify')]
-validate:
-    {{ pig }} piglet validate piglet.yaml
+validate: stage
+    {{ pig }} piglet validate {{ quote(manifest) }}
 
 # Rewrite Go, YAML, TOML, JSON and Markdown files to the project format
 [group('maintain')]

@@ -1,8 +1,8 @@
 # AGENTS.md
 
-PiG is a Go terminal app: a thin `frontend/` and features built as extensions. This file holds the conventions that
-tools cannot check. Formatting, imports and lint rules live in `.golangci.yml` and `dprint.json`: read those when a rule
-seems missing here.
+PiG is a Go terminal app. This repository holds truffle, a Piglet of it: a thin frontend and features built as
+extensions. This file holds the conventions that tools cannot check. Formatting, imports and lint rules live in
+`.golangci.yml` and `dprint.json`: read those when a rule seems missing here.
 
 Go code also follows [`go-style`](.agents/skills/go-style/SKILL.md): read it before you write, edit or review Go. Where
 it differs from this file or from the `go` skill, `go-style` wins, except for what `.golangci.yml` checks: the linter
@@ -13,29 +13,34 @@ decides (`funcorder`, for one, puts a type's exported methods before its unexpor
 A task is done when every item holds:
 
 1. `golangci-lint fmt --diff` is empty and `golangci-lint run` is clean.
-1. `go test -race -shuffle=on ./...` is green in every module you touched, and `node --test test/` is green when
-   behavior visible in the terminal changed.
+1. `go test -race -shuffle=on ./...` is green in every module you touched, and `just test-e2e` is green when behavior
+   visible in the terminal changed.
 1. Every changed file still matches its name (see "Files"). Report any split you made or think is needed.
 1. Every doc in `docs/` that the task touched is current, and a finished plan is deleted (see "Working docs").
 
 ## Layout
 
-- `frontend/`: only what an extension cannot do (layout, painting, mouse input, editor keys), one package per screen
-  area.
-- `components/<name>/`: one PiG package per extension, in the pigpen layout (`package.json`, `README.md`,
-  `provenance.json`, `LICENSE`) with the Go module in `components/<name>/extensions/<name>/`. Everything that is not
-  frontend lives here; when the home of a feature is unclear, it is an extension. `components/pig-kit/` is the library
-  package the others import.
-- `test/`: end-to-end `node --test` files that drive the built binary in tmux, using the helpers in `test/tmux.mjs`.
+The layout is [pigpen](https://github.com/Pi-in-Go/pigpen)'s:
+
+- `components/<name>/`: one PiG package per extension (`package.json`, `README.md`, `provenance.json`, `LICENSE`) with
+  the Go module in `components/<name>/extensions/<name>/`. Everything that is not frontend lives here; when the home of
+  a feature is unclear, it is an extension. A `pig-` package works in plain PiG, without any frontend; a `truffle-`
+  package only makes sense inside truffle. `components/pig-kit/` is the library package the others import.
+- `piglets/<name>/`: one Piglet each (`piglet.yaml`, `catalog.json`, `provenance.json`, `README.md`). Its `frontend/`
+  member holds only what an extension cannot do (layout, painting, mouse input, editor keys), one package per screen
+  area. Its `tests/` are end-to-end `node --test` files that drive the built binary in tmux, using the helpers in
+  `tests/tmux.mjs`.
+- `scripts/`: repository tooling, each script with its `*.test.mjs`. `stage-piglets.mjs` copies the shared components
+  into each Piglet under `dist/staged/`, as PiG builds no `local:` package from outside the Piglet's folder.
 - `docs/`: working docs, git-ignored (see "Working docs").
 - One package per concept, named for it: never `view`, `data`, `types`, `models`, `util` or `common`, and an
   `internal/<concept>` package never repeats the extension's name. An extension's root package holds `Extension()` and
   files by SDK surface; SDK-free logic lives in `internal/<concept>`, shared types in one `schema.go`, and provider
   units in `providers/<name>`.
-- Glyphs are tokens in `frontend/style/style.go` and colours are theme tokens; no literal glyph or colour lives
-  elsewhere.
+- Glyphs are tokens in `piglets/truffle/frontend/style/style.go` and colours are theme tokens; no literal glyph or
+  colour lives elsewhere.
 - Screen layout, widths, glyph choice, empty states and the review checklist for a screen change are in
-  `frontend/DESIGN.md`.
+  `piglets/truffle/frontend/DESIGN.md`.
 
 ## Files
 

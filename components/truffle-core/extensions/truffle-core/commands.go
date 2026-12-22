@@ -4,6 +4,7 @@ import (
 	"slices"
 
 	"github.com/8-six/truffle/extensions/pig-kit/cards"
+	"github.com/8-six/truffle/extensions/pig-kit/reportscreen"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
@@ -48,6 +49,6 @@ func overlayCommand(live *state, title string) sdk.CommandFunc {
 		todos := slices.Clone(live.todos)
 		live.mu.Unlock()
 
-		return openReport(ctx, title, p, overlayRows(p, gather(ctx, live), title, todos))
+		return reportscreen.Open(ctx, title, p, overlayRows(p, title, todos))
 	}
 }

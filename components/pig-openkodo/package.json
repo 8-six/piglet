@@ -1,0 +1,29 @@
+{
+  "name": "@8-six/pig-openkodo",
+  "version": "0.1.0",
+  "description": "The OpenKodo model provider: live catalog, each model in its vendor's protocol.",
+  "keywords": [
+    "pig-package",
+    "provider",
+    "openkodo"
+  ],
+  "license": "GPL-3.0-only",
+  "author": "Mauricio Braz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8-six/piglet.git",
+    "directory": "components/pig-openkodo"
+  },
+  "homepage": "https://github.com/8-six/piglet/tree/main/components/pig-openkodo#readme",
+  "files": [
+    "extensions",
+    "README.md",
+    "LICENSE",
+    "provenance.json"
+  ],
+  "pi": {
+    "extensions": [
+      "extensions/pig-openkodo"
+    ]
+  }
+}

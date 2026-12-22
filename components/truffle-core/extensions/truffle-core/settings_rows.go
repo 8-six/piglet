@@ -103,10 +103,6 @@ var settingRows = []setting{
 		},
 	},
 	{
-		"Theme swatches", func(s settingsFile) string { return onOff(s.ThemeSwatches) },
-		func(s *settingsFile) { toggle(&s.ThemeSwatches) },
-	},
-	{
 		"Context grid", func(s settingsFile) string { return cmp.Or(s.ContextGrid, "blocks") },
 		func(s *settingsFile) {
 			s.ContextGrid = nextChoice(cmp.Or(s.ContextGrid, "blocks"), []string{"blocks", styleCompact, boolOff})

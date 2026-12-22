@@ -26,7 +26,7 @@ const (
 	todoChannel = "truffle:todos" // the todo package publishes its list here
 	todoRequest = "truffle:todos:request"
 	// quotaChannel is where the quota package publishes a provider's quota; docs/ref/quota.md has the payload.
-	quotaChannel = "truffle:quota"
+	quotaChannel = "pig:quota"
 
 	// pig-prune publishes its figures on pruneChannel; any extension announces a /settings page on
 	// settingsChannel. The extension asks for both again (on the request channels) once it listens.

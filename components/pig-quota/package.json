@@ -1,0 +1,32 @@
+{
+  "name": "@8-six/pig-quota",
+  "version": "0.1.0",
+  "description": "Plan usage from the providers' usage endpoints, published as the pig:quota event.",
+  "keywords": [
+    "pig-package",
+    "quota",
+    "usage"
+  ],
+  "license": "GPL-3.0-only",
+  "author": "Mauricio Braz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8-six/piglet.git",
+    "directory": "components/pig-quota"
+  },
+  "homepage": "https://github.com/8-six/piglet/tree/main/components/pig-quota#readme",
+  "files": [
+    "extensions",
+    "README.md",
+    "LICENSE",
+    "provenance.json"
+  ],
+  "pi": {
+    "extensions": [
+      "extensions/pig-quota"
+    ]
+  },
+  "dependencies": {
+    "@8-six/pig-kit": "0.1.0"
+  }
+}

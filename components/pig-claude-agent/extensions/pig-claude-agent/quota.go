@@ -73,10 +73,11 @@ func windowSeconds(group string) int64 {
 	}
 }
 
-// Channels on the event bus. The truffle-core extension relays the settings pages and the quota into the live file.
+// Channels on the event bus. pig-quota shows the quota; truffle-core also relays it, with the settings pages, into its
+// live file.
 const (
 	// QuotaChannel carries one provider's quota. The contract lives in docs/ref/quota.md.
-	QuotaChannel = "truffle:quota"
+	QuotaChannel = "pig:quota"
 )
 
 // Quota is the payload of [QuotaChannel] as docs/ref/quota.md defines it, cut to the sections Claude Code gives: the

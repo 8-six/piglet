@@ -9,8 +9,7 @@
     ".agents/docs/**",
     "**/go.sum",
     "**/catalog.json",
-    "**/pending.json",
-    "components/pig-base24/extensions/pig-base24/schemes/**"
+    "**/pending.json"
   ],
   "plugins": [
     "https://plugins.dprint.dev/json-0.21.0.wasm",

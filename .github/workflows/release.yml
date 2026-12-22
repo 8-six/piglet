@@ -34,10 +34,13 @@ jobs:
       - name: The tag must match release.version on main
         run: |
           git merge-base --is-ancestor "$GITHUB_SHA" origin/main
-          version="$(sed -n 's/^  version: //p' piglet.yaml)"
+          version="$(sed -n 's/^  version: //p' piglets/truffle/piglet.yaml)"
           test "$GITHUB_REF_NAME" = "v$version"
 
       - uses: ./.github/actions/setup
+
+      - name: Stage the Piglet
+        run: just stage
 
       - name: Build the signed Binary
         env:
@@ -47,7 +50,7 @@ jobs:
           trap 'rm -f "$key"' EXIT
           umask 077
           printf '%s\n' "$PIGLET_SIGNING_KEY" > "$key"
-          pig piglet build piglet.yaml --format binary --builder native --targets linux/amd64 \
+          pig piglet build dist/staged/piglets/truffle/piglet.yaml --format binary --builder native --targets linux/amd64 \
             --sign-key "$key" --out "$RUNNER_TEMP/artifacts/truffle-linux-amd64" --no-input
 
       - uses: actions/attest-build-provenance@v4
@@ -63,5 +66,5 @@ jobs:
           trap 'rm -f "$key"' EXIT
           umask 077
           printf '%s\n' "$PIGLET_SIGNING_KEY" > "$key"
-          pig piglet publish piglet.yaml --to github --repo "$GITHUB_REPOSITORY" --sign-key "$key" \
+          pig piglet publish dist/staged/piglets/truffle/piglet.yaml --to github --repo "$GITHUB_REPOSITORY" --sign-key "$key" \
             --artifacts "$RUNNER_TEMP/artifacts" --commit "$GITHUB_SHA" --yes --no-input

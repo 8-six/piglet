@@ -2,6 +2,7 @@ package trufflecore
 
 import (
 	"github.com/8-six/truffle/extensions/pig-kit/cards"
+	"github.com/8-six/truffle/extensions/pig-kit/reportscreen"
 	"github.com/8-six/truffle/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
@@ -20,7 +21,7 @@ func screenCommand(live *state, title string, rows func(rowtext.Paint, report, i
 
 		live.write(ctx)
 
-		return openReport(ctx, title, p, rows(p, gather(ctx, live), screenWidth))
+		return reportscreen.Open(ctx, title, p, rows(p, gather(ctx, live), screenWidth))
 	}
 }
 
@@ -38,6 +39,6 @@ func promptsCommand(live *state) sdk.CommandFunc {
 
 		live.write(ctx)
 
-		return openReport(ctx, "Prompts", p, promptRows(p, gather(ctx, live).Prompt.text, screenWidth))
+		return reportscreen.Open(ctx, "Prompts", p, promptRows(p, gather(ctx, live).Prompt.text, screenWidth))
 	}
 }

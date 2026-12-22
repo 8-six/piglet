@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/8-six/truffle/extensions/pig-kit/cards"
+	"github.com/8-six/truffle/extensions/pig-kit/reportscreen"
 	"github.com/8-six/truffle/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
@@ -38,7 +39,7 @@ func sessionsCommand(ctx sdk.Context, args string) error {
 
 		p := cards.Painter(ctx)
 
-		return openReport(ctx, sessionsTitle, p, sessionListRows(ctx, p))
+		return reportscreen.Open(ctx, sessionsTitle, p, sessionListRows(ctx, p))
 	}
 
 	return sessionsSubcommand(ctx, trimmed)

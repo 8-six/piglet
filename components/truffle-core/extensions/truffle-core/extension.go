@@ -37,7 +37,6 @@ func Extension() *sdk.Extension {
 		screenCommand(live, "Context", contextRows))
 	e.Command("tools", "Every tool by source, with declaration size and calls", screenCommand(live, "Tools", toolRows))
 	e.Command("cost", "Session tokens and cost by kind", screenCommand(live, "Cost", costRows))
-	e.Command("quota", "The provider's plan usage and quota", overlayCommand(live, "Quota"))
 	e.Command("agents", "Primary modes and subagent runs", overlayCommand(live, "Agents"))
 	e.Command("todo", "The to-do list", overlayCommand(live, todoTitle))
 	e.Command("pruned", "Pruned tool output available to restore", overlayCommand(live, "Pruned Results"))
