@@ -205,7 +205,7 @@ func (s *session) openByKey(input string) bool {
 	case keybinds.OpensPruned(input):
 		s.openPruned()
 	case keybinds.OpensTodo(input):
-		s.openTodo()
+		s.openTodos()
 	case keybinds.OpensSessions(input):
 		s.openSessions()
 	case keybinds.OpensModel(input):

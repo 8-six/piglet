@@ -173,7 +173,7 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 
 	switch {
 	case card.Name == toolTodo:
-		return c.mixTodos(card)
+		return c.mixTodos(id, card)
 	case card.Name == toolAsk && card.Status == fe.ToolDone:
 		return c.mixAnswers(card, width)
 	case card.Name == toolAsk:

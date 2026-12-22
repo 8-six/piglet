@@ -11,27 +11,43 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// mixTodos draws the written to-do list.
-func (c *Chat) mixTodos(card fe.ToolCard) []string {
-	p := c.palette
+// mixTodos draws the written to-do list, cut to the row limit around the item in progress until opened.
+func (c *Chat) mixTodos(id string, card fe.ToolCard) []string {
 	todos, _ := card.Arguments["todos"].([]any)
 	rows := make([]string, 0, len(todos))
+	current := 0
 
-	for _, raw := range todos {
+	for i, raw := range todos {
 		fields, _ := raw.(map[string]any)
-		text := scalar(fields["content"])
+		status := scalar(fields["status"])
 
-		switch scalar(fields["status"]) {
-		case todoCompleted:
-			rows = append(rows, p.Fg(style.TextSubtle, "[x] ")+style.Struck(p.Fg(style.TextSubtle, text)))
-		case "in_progress":
-			rows = append(rows, p.Fg(style.Accent, "[~] ")+p.Bold(style.Text, cmp.Or(scalar(fields["activeForm"]), text)))
-		default:
-			rows = append(rows, p.Fg(style.MdListBullet, "[ ] ")+p.Fg(style.Text, text))
+		if status == todoInProgress {
+			current = i
 		}
+
+		rows = append(rows, TodoRow(c.palette, status, scalar(fields["content"]), scalar(fields["activeForm"])))
 	}
 
-	return rows
+	keep := limit(c.toolRows)
+	if len(rows) <= keep+1 || c.expanded[id] || card.Expanded {
+		return rows
+	}
+
+	from := min(max(0, current-keep/2), len(rows)-keep)
+
+	return append(rows[from:from+keep], c.palette.Fg(style.TextSubtle, hiddenHint(len(rows)-keep)))
+}
+
+// TodoRow is one to-do item as every screen draws it: its box, then the text, or active for the one in progress.
+func TodoRow(p style.Palette, status, text, active string) string {
+	switch status {
+	case todoCompleted, todoDone:
+		return p.Fg(style.TextSubtle, "[x] ") + style.Struck(p.Fg(style.TextSubtle, text))
+	case todoInProgress:
+		return p.Fg(style.Accent, "[~] ") + p.Bold(style.Text, cmp.Or(active, text))
+	default:
+		return p.Fg(style.MdListBullet, "[ ] ") + p.Fg(style.Text, text)
+	}
 }
 
 // mixAnswers is what the user picked for each question: the question muted, the answer under it in the accent.

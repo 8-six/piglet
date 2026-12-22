@@ -84,6 +84,26 @@ func (p Palette) Panel(token Token, row string, width int) string {
 	return on + row + fill + "\x1b[49m"
 }
 
+// Hardwrap breaks the lines of text at width cells and keeps every space. A continued row repeats its style.
+func Hardwrap(text string, width int) []string {
+	rows := strings.Split(ansi.Hardwrap(text, width, true), "\n")
+	open := ""
+
+	for i, row := range rows {
+		rows[i] = open + row
+
+		for _, seq := range sgrSeq.FindAllString(row, -1) {
+			if seq == "\x1b[m" || seq == "\x1b[0m" {
+				open = ""
+			} else {
+				open += seq
+			}
+		}
+	}
+
+	return rows
+}
+
 // sgr matches one Select Graphic Rendition escape.
 var sgr = regexp.MustCompile("\x1b\\[([0-9;:]*)m")
 

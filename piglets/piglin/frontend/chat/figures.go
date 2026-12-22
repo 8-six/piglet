@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/termtext"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/piglin/frontend/format"
@@ -27,7 +28,7 @@ func scalar(value any) string {
 		return ""
 	}
 
-	text := fmt.Sprint(value)
+	text := termtext.Plain(fmt.Sprint(value))
 
 	return strings.Join(strings.Fields(text), " ")
 }
@@ -36,7 +37,7 @@ func scalar(value any) string {
 func scalarRaw(value any) string {
 	text, _ := value.(string)
 
-	return text
+	return termtext.Plain(text)
 }
 
 func number(value any) (int, bool) {

@@ -20,7 +20,7 @@ func TestMixState_WordsAndRails(t *testing.T) {
 		{fe.ToolCard{Name: toolBash, Status: fe.ToolRunning}, "waiting for you", style.Warning},
 		{fe.ToolCard{Name: toolRead, Status: fe.ToolDone}, "", style.Success},
 		{fe.ToolCard{Name: toolRead, Status: fe.ToolError}, "failed", style.Error},
-		{fe.ToolCard{Name: toolRead, Status: fe.ToolCancelled}, "paused", style.Warning},
+		{fe.ToolCard{Name: toolRead, Status: fe.ToolCancelled}, "cancelled", style.Warning},
 		{fe.ToolCard{Name: toolRead, Status: fe.ToolError, Output: deniedPrefix + "read call"}, "denied", style.Error},
 	} {
 		state := c.mixState(tt.card)

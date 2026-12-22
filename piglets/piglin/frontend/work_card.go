@@ -9,7 +9,9 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/dialog"
+	"github.com/8-six/piglin/frontend/keybinds"
 	"github.com/8-six/piglin/frontend/keys"
+	"github.com/8-six/piglin/frontend/livefile"
 	"github.com/8-six/piglin/frontend/style"
 )
 
@@ -30,9 +32,27 @@ func (s *session) workClick(name string) {
 	s.openPage(name)
 }
 
-// openPage shows the page with its cursor on the first item.
+// openPage shows the page with its cursor on the first item; the to-dos open around the one in progress.
 func (s *session) openPage(name string) {
-	s.workOpen, s.workPage, s.workSel, s.workDetail = true, name, 0, false
+	s.workOpen, s.workPage, s.workSel, s.workTop, s.workDetail = true, name, 0, 0, false
+
+	if name == pageTodos {
+		at := slices.IndexFunc(s.live.view().Tasks, func(t livefile.Task) bool { return t.Status == todoInProgress })
+		s.workTop = max(0, at-s.workRoom()/2)
+	}
+}
+
+// openTodos shows the to-dos page, or says that there is no list.
+func (s *session) openTodos() {
+	s.refreshLive()
+
+	if len(s.live.view().Tasks) == 0 {
+		s.showLevelToast("No list yet: the agent writes one for work with several steps", fe.ToastInfo)
+
+		return
+	}
+
+	s.openPage(pageTodos)
 }
 
 // toggleWork shows the card on the page last open, or the composer again.
@@ -88,7 +108,12 @@ func (s *session) workKey(input string) bool {
 	}
 
 	toggles := k.Name == keys.Text && strings.EqualFold(k.Text, "w") && (k.Alt && !k.Ctrl || k.Ctrl && k.Shift && !k.Alt)
-	lists := s.page() != pageTodos && !s.workDetail
+
+	if s.workOpen && s.moveWork(k) {
+		_ = s.paint() // a failed repaint is retried by the next one
+
+		return true
+	}
 
 	switch {
 	case toggles:
@@ -97,20 +122,17 @@ func (s *session) workKey(input string) bool {
 		return false
 	case k.Name == keys.Escape && s.workDetail:
 		s.workDetail = false
-	case k.Name == keys.Escape:
+	case k.Name == keys.Escape, s.page() == pageTodos && keybinds.OpensTodo(input):
 		s.workOpen = false
-	case k.Name == keys.Up && lists:
-		s.workSel = max(0, s.workSel-1)
-	case k.Name == keys.Down && lists:
-		s.workSel = min(max(0, s.pageItems()-1), s.workSel+1)
-	case k.Name == keys.Enter && lists && s.pageItems() > 0:
-		s.workDetail = true
+	case k.Name == keys.Enter && !s.workScrolls() && s.pageItems() > 0:
+		s.workDetail, s.workTop = true, 0
 	case k.Name == keys.Right, k.Name == keys.Tab && !k.Shift:
 		s.turnPage(1)
 	case k.Name == keys.Left, k.Name == keys.Tab && k.Shift:
 		s.turnPage(-1)
-	default:
+	default: // the key goes on to the composer, which shows again
 		s.workOpen = false
+		_ = s.paint() // a failed repaint is retried by the next one
 
 		return false
 	}
@@ -127,13 +149,18 @@ func (s *session) workHints() []dialog.Hint {
 		turn = dialog.Hint{}
 	}
 
+	scroll := dialog.Hint{Key: "↑↓", Desc: "scroll"}
+	if s.workRows <= s.workShown {
+		scroll = dialog.Hint{}
+	}
+
 	var hints []dialog.Hint
 
 	switch {
 	case s.workDetail:
-		hints = []dialog.Hint{turn, {Key: keyEsc, Desc: "back"}}
+		hints = []dialog.Hint{scroll, turn, {Key: keyEsc, Desc: "back"}}
 	case s.page() == pageTodos:
-		hints = []dialog.Hint{turn, {Key: keyEsc, Desc: "close"}}
+		hints = []dialog.Hint{scroll, turn, {Key: keyEsc, Desc: "close"}}
 	default:
 		hints = []dialog.Hint{{Key: "↑↓", Desc: "select"}, {Key: "enter", Desc: "view"}, turn, {Key: keyEsc, Desc: "close"}}
 	}
@@ -151,7 +178,7 @@ func (s *session) workHints() []dialog.Hint {
 
 // workHintRow is the card's key row; esc is never dropped.
 func (s *session) workHintRow(room int) string {
-	return s.fitHints(s.workHints(), room, "page", "view", "select")
+	return s.fitHints(s.workHints(), room, "page", "view", "select", "scroll")
 }
 
 // fitHints drops the named hints first when narrow.
@@ -180,13 +207,13 @@ func (s *session) workCard(foot fe.Footer, width int) []string {
 	case pageAgents:
 		runs := liveRuns(live)
 		if s.workDetail && s.workSel < len(runs) {
-			return s.agentDetails(runs[s.workSel], now, width)
+			return s.detailRows(s.agentDetails(runs[s.workSel], now, width))
 		}
 
 		return s.agentPage(runs, now, width)
 	case pageJobs:
 		if s.workDetail && s.workSel < len(jobs) {
-			return s.jobDetails(jobs[s.workSel], now, width)
+			return s.detailRows(s.jobDetails(jobs[s.workSel], now, width))
 		}
 
 		return s.jobPage(jobs, now, width)

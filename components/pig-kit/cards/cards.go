@@ -7,9 +7,10 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
+	"github.com/8-six/piglin/extensions/pig-kit/termtext"
 )
 
-// Result is what a tool returned, flattened for drawing.
+// Result is what a tool returned, flattened for drawing. Text holds no terminal control sequences.
 type Result struct {
 	Text    string
 	Images  int
@@ -102,11 +103,9 @@ func Output(p rowtext.Paint, _ map[string]any, r Result) []string {
 	return SplitRows(r.Text)
 }
 
-// SplitRows breaks text into lines, dropping carriage returns and the trailing newlines.
+// SplitRows breaks text into lines without terminal control sequences and trailing newlines.
 func SplitRows(text string) []string {
-	text = strings.NewReplacer("\r\n", "\n", "\r", "").Replace(text)
-
-	return strings.Split(strings.TrimRight(text, "\n"), "\n")
+	return strings.Split(strings.TrimRight(termtext.Plain(text), "\n"), "\n")
 }
 
 // flatten joins the text blocks of a result and counts its images.
@@ -127,7 +126,7 @@ func flatten(result sdk.ToolRenderResult, isError bool) Result {
 		}
 	}
 
-	out.Text = strings.Join(texts, "\n")
+	out.Text = termtext.Plain(strings.Join(texts, "\n"))
 
 	return out
 }

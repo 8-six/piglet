@@ -81,5 +81,9 @@ func (s *session) dismissNative() {
 
 // hidesReport reports the extension overlay that our viewer stands in for.
 func (s *session) hidesReport(id string) bool {
-	return id != "" && s.reportOverlay == id && s.reportViewer != viewerNone && s.viewer == s.reportViewer
+	if id == "" || s.reportOverlay != id || s.reportViewer == viewerNone {
+		return false
+	}
+
+	return s.reportViewer == viewerWork || s.viewer == s.reportViewer
 }

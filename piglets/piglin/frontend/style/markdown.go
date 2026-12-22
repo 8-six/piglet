@@ -13,8 +13,11 @@ import (
 	"charm.land/glamour/v2/styles"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/alecthomas/chroma/v2"
+	"github.com/alecthomas/chroma/v2/quick"
 	chromastyles "github.com/alecthomas/chroma/v2/styles"
 )
+
+const chromaFormatter = "terminal16m"
 
 // config builds glamour's style sheet from the palette and the theme's syntax tokens.
 func config(theme *fe.Theme) gansi.StyleConfig {
@@ -220,7 +223,7 @@ func (m *Markdown) Render(theme *fe.Theme, width int, src string) (string, error
 		renderer, err = glamour.NewTermRenderer(
 			glamour.WithStyles(config(theme)),
 			glamour.WithWordWrap(width),
-			glamour.WithChromaFormatter("terminal16m"),
+			glamour.WithChromaFormatter(chromaFormatter),
 		)
 		if err != nil {
 			return "", fmt.Errorf("markdown renderer at width %d: %w", width, err)
@@ -230,6 +233,21 @@ func (m *Markdown) Render(theme *fe.Theme, width int, src string) (string, error
 	}
 
 	return render(renderer, src)
+}
+
+// Code returns source in the syntax colours of lang, one line per line of source. An unknown language stays plain.
+func (m *Markdown) Code(theme *fe.Theme, lang, source string) string {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+
+	var out strings.Builder
+
+	err := quick.Highlight(&out, source, lang, chromaFormatter, chromaTheme(theme, Resolve(theme)))
+	if err != nil {
+		return source
+	}
+
+	return strings.TrimSuffix(out.String(), "\n")
 }
 
 // RenderPlain lays out Markdown without color.

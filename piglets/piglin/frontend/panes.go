@@ -17,6 +17,7 @@ const (
 	paneChat paneKind = iota + 1
 	paneEditor
 	paneModal
+	paneWork // the work page in the composer's place
 )
 
 // paneID names a pane across frames; index tells modals apart.

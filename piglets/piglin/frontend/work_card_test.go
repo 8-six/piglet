@@ -64,3 +64,35 @@ func TestWorkClick_OpensAndClosesAPage(t *testing.T) {
 		t.Errorf("empty = %q", got)
 	}
 }
+
+func TestWorkKey_AnArrowNeverClosesAPage(t *testing.T) {
+	s, _ := testSession(t)
+	withWork(s)
+	s.openPage(pageTodos)
+
+	if !s.workKey("\x1b[B") || !s.workOpen {
+		t.Error("↓ closed the to-dos")
+	}
+
+	_ = s.paint()
+
+	if s.workKey("x") || strings.Contains(strings.Join(s.painted, ""), "To-dos") {
+		t.Error("the closed page is still drawn")
+	}
+}
+
+func TestOpenTodos_WithoutAListSaysSo(t *testing.T) {
+	s, _ := testSession(t)
+	s.openTodos()
+
+	if s.workOpen || !strings.Contains(s.mouse.toast, "No list yet") {
+		t.Errorf("open = %v, notice = %q", s.workOpen, s.mouse.toast)
+	}
+
+	writeLive(t, `{"todos":[{"content":"a"}]}`)
+	s.openTodos()
+
+	if !s.workOpen || s.page() != pageTodos || !s.workKey("\x1b[116;6u") || s.workOpen {
+		t.Error("ctrl+shift+t does not open and close the page")
+	}
+}

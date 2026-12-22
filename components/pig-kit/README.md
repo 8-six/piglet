@@ -1,5 +1,5 @@
 # pig-kit
 
-Go library shared by the extensions and the frontend: row text, Crush cards, the report overlay, the settings page,
-atomic file writes, local session reads and reads of loose JSON. Not an extension: the others import it through a
-`replace` to `../../../pig-kit`.
+Go library shared by the extensions and the frontend: row text, text without escapes, Crush cards, the report overlay,
+the settings page, atomic file writes, local session reads and reads of loose JSON. Not an extension: the others import
+it through a `replace` to `../../../pig-kit`.

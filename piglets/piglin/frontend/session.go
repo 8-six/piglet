@@ -35,7 +35,6 @@ type session struct {
 	ctx               ctxwindow.View
 	quota             quota.View
 	pruned            prune.Restore
-	todos             todoView
 	agents            agents.View
 	sessions          sessionList
 	reportView        report.View
@@ -55,6 +54,7 @@ type session struct {
 	theme             *fe.Theme
 	pick              int // selects Crush's placeholder text; fixed for the run
 	palette           style.Palette
+	colorless         bool // the terminal shows no colours; the palette stays empty
 	columns, rows     int
 	painted           []string // rows as last written; nil forces a full redraw
 	suspended, closed bool
@@ -66,6 +66,9 @@ type session struct {
 	workOpen          bool                 // the box layout shows the work card in place of the composer
 	workPage          string               // the work page last open: pageAgents, pageJobs or pageTodos
 	workSel           int                  // the cursor on the work page's list
+	workTop           int                  // the first row shown of a work page that scrolls: the to-dos, the details
+	workRows          int                  // how many rows the work page that scrolls has
+	workShown         int                  // how many of them fit
 	workDetail        bool                 // the work page shows the details of the item under the cursor
 	lastAsk           dialog.Ask           // the call the last permission prompt asked about, for the reason after it
 	jobSeen           map[string]time.Time // when each running background job was first seen
@@ -84,6 +87,10 @@ func newSession(env fe.Env) *session {
 	s.refreshSize()
 
 	if env.Out != nil {
+		var colored bool
+
+		s.env.Out, colored = style.Screen(env.Out, env.Getenv)
+		s.colorless = !colored
 		_, _ = io.WriteString(env.Out, enterScreen) // writes to a [strings.Builder] cannot fail
 	}
 
@@ -122,7 +129,7 @@ func (s *session) Apply(frame fe.Frame) error {
 
 	s.applySettings()
 
-	if frame.Theme != nil {
+	if frame.Theme != nil && !s.colorless {
 		s.palette = style.Resolve(frame.Theme)
 		s.chat.SetTheme(frame.Theme)
 		s.theme = frame.Theme

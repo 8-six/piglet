@@ -78,24 +78,9 @@ func TestCounts_ModeTodosAndRuns(t *testing.T) {
 	if TodoCount(Live{}) != "" || TodoCount(Live{Tasks: tasks}) != "1/2 to-dos" || RunningCount(Live{}) != "" {
 		t.Error("counts are wrong")
 	}
-
-	rows := TodoRows(style.Palette{}, tasks, 30)
-	if len(rows) != 2 || !strings.Contains(ansi.Strip(rows[1]), "Doing b") {
-		t.Errorf("rows = %v", rows)
-	}
 }
 
-func TestRow_DropsWhatDoesNotFit(t *testing.T) {
-	r := row{icon: "*", title: "title", desc: "desc", extra: "extra", hot: true}
-
-	if got := ansi.Strip(r.render(style.Palette{}, 40)); got != "* title desc extra" {
-		t.Errorf("wide = %q", got)
-	}
-
-	if got := ansi.Strip(r.render(style.Palette{}, 6)); strings.Contains(got, "extra") || ansi.StringWidth(got) > 6 {
-		t.Errorf("narrow = %q", got)
-	}
-
+func TestPad_SetsTheGap(t *testing.T) {
 	if got := ansi.Strip(Pad("left", "right", 12)); got != "left   right" {
 		t.Errorf("pad = %q", got)
 	}

@@ -16,9 +16,9 @@ const (
 	viewerQuota
 	viewerAgents
 	viewerPruned
-	viewerTodo
 	viewerSessions
 	viewerReport
+	viewerWork // the work page in the composer's place; it is no overlay, so it has no viewer
 )
 
 // viewer is what the session needs of a full-screen viewer: its keys, how it scrolls, how it draws, and its clicks.
@@ -41,7 +41,7 @@ type scroller interface {
 func (s *session) viewerOf(kind viewerKind) (viewer, bool) {
 	hot := s.hotIndex
 
-	switch kind { //nolint:exhaustive // viewerNone, the default, has no viewer
+	switch kind { //nolint:exhaustive // viewerNone and viewerWork, the default, have no viewer
 	case viewerKeys:
 		return viewer{Scroll: &s.keysView, Render: func() dialog.Block {
 			return s.keysView.Render(s.palette, s.dialogArea())
@@ -69,12 +69,6 @@ func (s *session) viewerOf(kind viewerKind) (viewer, bool) {
 			s.syncPruned()
 
 			return s.pruned.Render(s.palette, s.dialogArea(), hot())
-		}}, true
-	case viewerTodo:
-		return viewer{Keys: s.todoInput, Scroll: &s.todos, Render: func() dialog.Block {
-			s.todos.Tasks = s.live.state.Tasks
-
-			return s.todos.Render(s.palette, s.dialogArea())
 		}}, true
 	case viewerSessions:
 		return s.sessionsViewer(), true

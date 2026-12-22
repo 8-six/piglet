@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/termtext"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -177,7 +178,7 @@ func (s *session) compose() []string {
 	putPane(paneID{kind: paneChat}, scrollable, geo.Chat, s.chat.Render(geo.Chat.W, geo.Chat.H), false)
 
 	if s.vgeo.card != nil {
-		put(s.vgeo.composer, s.vgeo.card, false)
+		putPane(paneID{kind: paneWork}, s.vgeo.composer, s.vgeo.composer, s.vgeo.card, false)
 	} else {
 		putPane(paneID{kind: paneEditor}, s.vgeo.composer, s.vgeo.composer, dockRows, true)
 	}
@@ -271,7 +272,8 @@ func (s *session) stylePopup(lines []string, width int) []string {
 	return out
 }
 
-// joinRows turns the grid into the escape sequence that draws each row.
+// joinRows turns the grid into the escape sequence that draws each row. Text from outside may hold control sequences,
+// so only its colours and links pass.
 func joinRows(grid [][]segment) []string {
 	rows := make([]string, len(grid))
 
@@ -279,7 +281,7 @@ func joinRows(grid [][]segment) []string {
 		parts := []string{"\x1b[2K"}
 
 		for _, seg := range segments {
-			parts = append(parts, fmt.Sprintf("\x1b[%dG%s", seg.column+1, seg.text))
+			parts = append(parts, fmt.Sprintf("\x1b[%dG%s", seg.column+1, termtext.Styled(seg.text)))
 		}
 
 		rows[i] = strings.Join(parts, "")

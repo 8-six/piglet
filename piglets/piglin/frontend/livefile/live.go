@@ -13,7 +13,6 @@ import (
 	"time"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/agents"
 	"github.com/8-six/piglin/frontend/ctxwindow"
@@ -186,54 +185,6 @@ func homeDir() string {
 	return home
 }
 
-// minRoom is the fewest cells a row's description or extra keeps; it is dropped below that.
-const minRoom = 2
-
-// row is one resource line: an icon, a title, then a description and extra text that give way before the title does.
-type row struct {
-	icon, title, desc, extra string
-	hot                      bool // the pointer is over a clickable row
-}
-
-func (r row) render(p style.Palette, width int) string {
-	used := 0
-	if r.icon != "" {
-		used = ansi.StringWidth(r.icon) + 1
-	}
-
-	extra := r.extra
-	if extra != "" {
-		if width-used-ansi.StringWidth(extra)-1 < minRoom {
-			extra = ""
-		} else {
-			used += ansi.StringWidth(extra) + 1
-		}
-	}
-
-	title := ansi.Truncate(r.title, max(0, width-used), style.Ellipsis)
-	parts := []string{p.Fg(style.FgSubtle, title)}
-
-	if r.hot {
-		parts = []string{p.FgHover(style.FgBase, title)}
-	}
-
-	if r.desc != "" {
-		if room := width - used - ansi.StringWidth(title) - 1; room >= minRoom {
-			parts = append(parts, p.Fg(style.TextMuted, ansi.Truncate(r.desc, room, style.Ellipsis)))
-		}
-	}
-
-	if extra != "" {
-		parts = append(parts, extra)
-	}
-
-	if r.icon != "" {
-		parts = append([]string{r.icon}, parts...)
-	}
-
-	return strings.Join(parts, " ")
-}
-
 // dash stands for the context figures while the window is unknown.
 const dash = style.EmDash
 
@@ -267,21 +218,3 @@ var marks = map[bool]string{true: "~"} //nolint:gochecknoglobals // the two mark
 
 // estimate marks a figure that is a prediction.
 func estimate(text string, guessed bool) string { return marks[guessed] + text }
-
-// TodoRows draws the to-do list.
-func TodoRows(p style.Palette, tasks []Task, width int) []string {
-	rows := make([]string, 0, len(tasks))
-
-	for _, task := range tasks {
-		spec := style.Status(task.Status)
-		r := row{icon: p.Fg(spec.Token, spec.Glyph), title: task.Content}
-
-		if task.Status == "in_progress" && task.ActiveForm != "" {
-			r.title = task.ActiveForm
-		}
-
-		rows = append(rows, r.render(p, width))
-	}
-
-	return rows
-}

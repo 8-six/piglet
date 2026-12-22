@@ -2,6 +2,7 @@ package chat
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -13,7 +14,7 @@ func plainText(rows []string) string { return ansi.Strip(strings.Join(rows, "\n"
 
 func TestMixTodos_MarksEachState(t *testing.T) {
 	c := Chat{}
-	got := plainText(c.mixTodos(fe.ToolCard{Arguments: map[string]any{"todos": []any{
+	got := plainText(c.mixTodos("t", fe.ToolCard{Arguments: map[string]any{"todos": []any{
 		map[string]any{"content": "a", "status": todoCompleted},
 		map[string]any{"content": "b", "status": "in_progress", "activeForm": "doing b"},
 		map[string]any{"content": "c"},
@@ -21,6 +22,29 @@ func TestMixTodos_MarksEachState(t *testing.T) {
 
 	if got != "[x] a\n[~] doing b\n[ ] c" {
 		t.Errorf("todos = %q", got)
+	}
+}
+
+func TestMixTodos_CutsALongListAroundTheItemInProgress(t *testing.T) {
+	todos := make([]any, 30)
+	for i := range todos {
+		todos[i] = map[string]any{"content": "item " + strconv.Itoa(i), "status": "pending"}
+	}
+
+	todos[20] = map[string]any{"content": "now", "status": todoInProgress}
+	card := fe.ToolCard{Arguments: map[string]any{"todos": todos}}
+	c := Chat{toolRows: 6}
+
+	got := c.mixTodos("t", card)
+
+	text := plainText(got)
+	if len(got) != 7 || !strings.Contains(text, "[~] now") || !strings.Contains(text, "+24 lines") {
+		t.Errorf("cut = %q", got)
+	}
+
+	card.Expanded = true
+	if got := c.mixTodos("t", card); len(got) != 30 {
+		t.Errorf("open = %d rows", len(got))
 	}
 }
 

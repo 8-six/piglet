@@ -105,8 +105,17 @@ func readText(output string) string {
 	return trimmed[:i]
 }
 
-// bashDetail is `ok in 3.2s`, or the failure PiG reports with the time.
+// bashDetail is `ok in 3.2s`, or the failure PiG reports with the time. A cancelled call says so in its state word, and
+// one that moved to the background is not over.
 func bashDetail(card fe.ToolCard) string {
+	switch {
+	case card.Status == fe.ToolCancelled:
+		return ""
+	case startedJob.MatchString(strings.TrimSpace(card.Output)):
+		return "background"
+	default:
+	}
+
 	taken := ""
 	if card.Elapsed > 0 {
 		taken = " in " + took(card.Elapsed)

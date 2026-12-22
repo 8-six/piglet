@@ -112,7 +112,11 @@ func (s *session) adoptReport() {
 
 	s.refreshLive()
 	openMarkerOverlay(s, title)
-	s.reportViewer = s.viewer
+
+	if s.reportViewer = s.viewer; title == todoReportTitle {
+		s.reportViewer = viewerWork
+		s.dismissReport()
+	}
 }
 
 // openMarkerOverlay opens the frontend viewer that stands in for the extension marker title.
@@ -127,7 +131,7 @@ func openMarkerOverlay(s *session, title string) {
 	case agentsReportTitle:
 		s.openAgents()
 	case todoReportTitle:
-		s.openTodo()
+		s.openTodos()
 	case prunedReportTitle:
 		s.openPruned()
 	case sessionsReportTitle:
@@ -138,13 +142,19 @@ func openMarkerOverlay(s *session, title string) {
 
 // closeViewerAndOverlay closes the viewer and the overlay it replaced.
 func (s *session) closeViewerAndOverlay() bool {
-	id := s.reportOverlay
-	hidden := s.hidesReport(id)
+	hidden := s.hidesReport(s.reportOverlay)
 	was := s.closeViewer()
 
-	if hidden && s.env.Click != nil {
-		s.env.Click(fe.Click{Node: id, Row: 0, Column: 0, Count: 1})
+	if hidden {
+		s.dismissReport()
 	}
 
 	return was
+}
+
+// dismissReport closes the extension's report screen, which any click does.
+func (s *session) dismissReport() {
+	if s.env.Click != nil {
+		s.env.Click(fe.Click{Node: s.reportOverlay, Row: 0, Column: 0, Count: 1})
+	}
 }

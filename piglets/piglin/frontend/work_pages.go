@@ -1,7 +1,6 @@
 package frontend
 
 import (
-	"cmp"
 	"strconv"
 	"strings"
 	"time"
@@ -10,6 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/agents"
+	"github.com/8-six/piglin/frontend/chat"
 	"github.com/8-six/piglin/frontend/format"
 	"github.com/8-six/piglin/frontend/livefile"
 	"github.com/8-six/piglin/frontend/style"
@@ -52,12 +52,13 @@ func (s *session) pageHead(title, sub string, width int) []string {
 // pickRows is a scrolled list with "↑ n more" markers.
 func (s *session) pickRows(rows []string, plain []string, sel, width int) []string {
 	p := s.palette
-	from := max(0, min(sel-workListRows/2, len(rows)-workListRows))
-	to := min(len(rows), from+workListRows)
+	room := s.workRoom()
+	from := max(0, min(sel-room/2, len(rows)-room))
+	to := min(len(rows), from+room)
 	out := make([]string, 0, to-from+2) //nolint:mnd // the two "more" rows
 
 	if from > 0 {
-		out = append(out, p.Fg(style.FgMoreSubtle, "  ↑ "+strconv.Itoa(from)+" more"))
+		out = append(out, s.moreRow("↑", from))
 	}
 
 	for i := from; i < to; i++ {
@@ -74,7 +75,7 @@ func (s *session) pickRows(rows []string, plain []string, sel, width int) []stri
 	}
 
 	if to < len(rows) {
-		out = append(out, p.Fg(style.FgMoreSubtle, "  ↓ "+strconv.Itoa(len(rows)-to)+" more"))
+		out = append(out, s.moreRow("↓", len(rows)-to))
 	}
 
 	return out
@@ -140,28 +141,18 @@ func (s *session) jobPage(jobs []bgJob, now time.Time, width int) []string {
 	return append(out, s.pickRows(rows, plain, min(s.workSel, len(jobs)-1), width)...)
 }
 
-// todoPage is the to-do checklist.
+// todoPage is the to-do checklist, with the boxes the chat card draws.
 func (s *session) todoPage(tasks []livefile.Task, width int) []string {
 	p := s.palette
 	out := s.pageHead("To-dos", s.todoDone(livefile.Live{Tasks: tasks})+" done", width)
 
-	for _, t := range tasks {
-		spec := style.Status(t.Status) // the glyphs of the to-do card: ✓ done, ⋯ in progress, ○ pending
-		text := p.Fg(style.Text, t.Content)
+	rows := make([]string, len(tasks))
 
-		switch t.Status {
-		case todoCompleted, todoDone:
-			text = style.Struck(p.Fg(style.TextMuted, t.Content))
-		case todoInProgress:
-			text = p.Bold(style.Text, cmp.Or(t.ActiveForm, t.Content))
-		default:
-		}
-
-		line := p.Fg(spec.Token, spec.Glyph) + " " + text
-		out = append(out, ansi.Truncate(line, width, style.Ellipsis))
+	for i, t := range tasks {
+		rows[i] = ansi.Truncate(chat.TodoRow(p, t.Status, t.Content, t.ActiveForm), width, style.Ellipsis)
 	}
 
-	return out
+	return append(out, s.scrollRows(rows, s.workRoom())...)
 }
 
 // field is one "Label    value" row of a details page.

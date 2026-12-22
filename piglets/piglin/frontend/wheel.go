@@ -43,6 +43,8 @@ func (s *session) flushWheel() {
 		s.chat.Scroll(delta * wheelLines)
 	case paneModal:
 		s.modalWheel(p, delta)
+	case paneWork:
+		s.stepWork(delta)
 	case paneEditor:
 		return
 	default:

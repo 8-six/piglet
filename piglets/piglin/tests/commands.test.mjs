@@ -25,7 +25,6 @@ describe('overlay slash commands', () => {
     const commands = [
       ['/quota', 'Quota', 'No quota data yet'],
       ['/agents', 'Agents', 'Subagents'],
-      ['/todo', 'To-Do', 'No list yet'],
       ['/pruned', 'Pruned Results', 'Nothing is pruned'],
     ];
 
@@ -38,6 +37,11 @@ describe('overlay slash commands', () => {
       key('Escape');
       await until(`${command} to close`, closed, 10_000);
     }
+
+    type('/todo');
+    await sleep(300);
+    enter();
+    await until('the notice of an empty list', () => screen().includes('No list yet') && !overlayOpen(), 30_000);
 
     type('/settings');
     await sleep(300);

@@ -56,3 +56,14 @@ func TestReportInput_EscClosesAndGoesOnToPiG(t *testing.T) {
 		t.Error("the overlay PiG holds did not get the esc")
 	}
 }
+
+func TestAdoptReport_TodoOpensThePageAndClosesTheMarker(t *testing.T) {
+	s, h := testSession(t)
+	writeLive(t, `{"todos":[{"content":"a"}]}`)
+	s.overlay.apply(fe.Op{Kind: fe.Insert, ID: "o", Node: fe.Overlay{Lines: []string{todoReportTitle, "esc close"}}})
+	s.adoptReport()
+
+	if s.viewerOpen() || !s.workOpen || s.page() != pageTodos || !s.hidesReport("o") || len(h.clicks) != 1 {
+		t.Errorf("viewer = %d, page = %q, clicks = %+v", s.viewer, s.page(), h.clicks)
+	}
+}

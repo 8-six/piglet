@@ -23,7 +23,7 @@ func commandActions() map[string]func(*session) {
 		palettePruning:       (*session).openPruning,
 		paletteQuota:         (*session).openQuota,
 		palettePruned:        (*session).openPruned,
-		paletteTodo:          (*session).openTodo,
+		paletteTodo:          (*session).openTodos,
 		paletteSessions:      (*session).openSessions,
 		paletteAgents:        (*session).openAgents,
 		paletteSettings:      (*session).openSettings,

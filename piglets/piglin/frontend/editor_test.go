@@ -2,6 +2,7 @@ package frontend
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
@@ -70,5 +71,19 @@ func TestDockHelpers(t *testing.T) {
 	tree := nodes{{id: "f", node: fe.Footer{Model: "m"}}}
 	if f, ok := footer(nil, tree); !ok || f.Model != "m" {
 		t.Errorf("footer = %+v", f)
+	}
+}
+
+func TestDockView_KeepsTheQueueBesideTheTodoWidget(t *testing.T) {
+	s, _ := testSession(t)
+	s.dock.apply(fe.Op{Kind: fe.Insert, ID: "above", Node: fe.Lines{Lines: []string{
+		" Steering: then run the tests", "To-Do 1/3 → writing", " alt+up to edit",
+	}}})
+
+	rows, _ := s.dockView(60)
+	text := strings.Join(rows, "\n")
+
+	if !strings.Contains(text, "Steering: then run the tests") || strings.Contains(text, "To-Do") {
+		t.Errorf("dock =\n%s", text)
 	}
 }

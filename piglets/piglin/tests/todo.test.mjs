@@ -94,18 +94,19 @@ describe('todo', () => {
     assert.deepEqual(liveState().todos.map((todo) => todo.status), ['completed', 'in_progress', 'pending']);
   });
 
-  it('shows the To-Do overlay from ctrl+p and closes it with escape', async () => {
+  it('opens the to-dos page from ctrl+p and closes it with escape', async () => {
     key('C-p');
     await until('the commands', () => screen().includes('Switch Model'), 30_000);
     type('to-do list');
     await until('the entry', () => screen().includes('To-Do List') && !screen().includes('Switch Model'));
     enter();
-    await until('the overlay', () => overlayOpen() && screen().includes('╭─ To-Do'), 30_000);
-    const text = screen();
-    assert.ok(text.includes('To-Do') && text.includes('esc close'), text);
-    assert.ok(text.includes('Plan the work') && text.includes('Writing the tests') && text.includes('Ship it'), text);
+    await until('the page', () => !overlayOpen() && screen().includes('1 of 3 done') && screen().includes('esc close'),
+      30_000);
+    key('Down');
+    await sleep(300);
+    assert.ok(screen().includes('esc close'), 'an arrow keeps the page open');
     key('Escape');
-    await until('the overlay closed', () => !overlayOpen());
+    await until('the composer back', () => screen().includes('│ Ready'), 10_000);
   });
 
   it('rejects two items in progress and keeps the list', async () => {
@@ -124,6 +125,17 @@ describe('todo', () => {
     await sleep(1000);
     await submit(todos(...plan.map((todo) => ({ ...todo, status: 'completed' }))));
     await until('all checked', () => screen().includes('│ to-do  3 of 3 done') && screen().includes('│ [x] Ship it'), 30_000);
+  });
+
+  it('scrolls a long list from /todo', async () => {
+    await submit(todos(...Array.from({ length: 20 }, (_, i) => item(`Step ${i + 1}.`, 'pending', `Doing ${i + 1}`))));
+    await until('the count', () => boxFoot().includes('0/20 to-dos'), 30_000);
+    await submit('/todo');
+    await until('the page', () => screen().includes('↓ 12 more') && !overlayOpen(), 30_000);
+    key('End');
+    await until('the end of the list', () => screen().includes('↑ 12 more') && screen().includes('Step 20.'), 10_000);
+    key('Escape');
+    await until('the composer back', () => screen().includes('│ Ready'), 10_000);
   });
 
   it('clears the list', async () => {

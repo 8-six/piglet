@@ -44,3 +44,15 @@ func TestLiveWait_PollsFastDuringABurst(t *testing.T) {
 		t.Error("waking blocked or did not wake")
 	}
 }
+
+// writeLive replaces the session's live file.
+func writeLive(tb testing.TB, text string) {
+	tb.Helper()
+
+	path := filepath.Clean(os.Getenv(livefile.OverrideEnv))
+
+	err := os.WriteFile(path, []byte(text), 0o600) //nolint:gosec // the test's own temp file
+	if err != nil {
+		tb.Fatal(err)
+	}
+}

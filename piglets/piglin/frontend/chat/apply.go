@@ -4,6 +4,7 @@ import (
 	"maps"
 	"slices"
 
+	"github.com/8-six/piglin/extensions/pig-kit/termtext"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/piglin/frontend/style"
@@ -33,6 +34,7 @@ func (c *Chat) FinishStartup() {
 
 // Apply applies one transcript op.
 func (c *Chat) Apply(op fe.Op) {
+	op.Node = plainNode(op.Node)
 	at := slices.IndexFunc(c.entries, func(e entry) bool { return e.id == op.ID })
 
 	switch op.Kind {
@@ -58,6 +60,44 @@ func (c *Chat) Apply(op fe.Op) {
 		index := min(max(op.Index, 0), len(c.entries))
 		c.entries = slices.Insert(c.entries, index, entry{id: op.ID, node: op.Node})
 	default:
+	}
+}
+
+// plainNode is node with the text of the model, the user and the tools free of terminal control sequences.
+//
+//nolint:ireturn // the SDK's node interface
+func plainNode(node fe.Node) fe.Node {
+	switch n := node.(type) {
+	case fe.MarkdownText:
+		n.Text = termtext.Plain(n.Text)
+
+		return n
+	case fe.Thinking:
+		n.Text = termtext.Plain(n.Text)
+
+		return n
+	case fe.ToolCard:
+		n.Output = termtext.Plain(n.Output)
+
+		return n
+	case fe.AssistantTurn:
+		n.Parts = slices.Clone(n.Parts)
+
+		for i, part := range n.Parts { // PiG owns what the parts point to
+			if part.Thinking != nil {
+				n.Parts[i].Thinking = new(*part.Thinking)
+				n.Parts[i].Thinking.Text = termtext.Plain(part.Thinking.Text)
+			}
+
+			if part.Markdown != nil {
+				n.Parts[i].Markdown = new(*part.Markdown)
+				n.Parts[i].Markdown.Text = termtext.Plain(part.Markdown.Text)
+			}
+		}
+
+		return n
+	default:
+		return node
 	}
 }
 

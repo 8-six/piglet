@@ -10,11 +10,12 @@ import (
 func TestRunCommand_OpensOrSends(t *testing.T) {
 	s, h := testSession(t)
 	withEditor(s, "")
+	writeLive(t, `{"todos":[{"content":"a"}]}`)
 	s.runCommand("prune-now")
 	s.runCommand(paletteTodo)
 
-	if !slices.Equal(h.sent, []string{"/prune now"}) || s.viewer != viewerTodo {
-		t.Errorf("sent = %q, viewer = %d", h.sent, s.viewer)
+	if !slices.Equal(h.sent, []string{"/prune now"}) || !s.workOpen || s.page() != pageTodos {
+		t.Errorf("sent = %q, page = %q", h.sent, s.page())
 	}
 
 	for id := range commandActions() {

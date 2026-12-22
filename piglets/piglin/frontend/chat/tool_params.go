@@ -79,7 +79,7 @@ func todoParams(todos []any) string {
 		switch fields["status"] {
 		case todoCompleted:
 			done++
-		case "in_progress":
+		case todoInProgress:
 			current = cmp.Or(scalar(fields["activeForm"]), scalar(fields["content"]))
 		default:
 		}

@@ -109,8 +109,8 @@ func (s *session) dockView(width int) (rows, popup []string) {
 
 			if seenEditor {
 				popup = append(popup, n.Lines...)
-			} else if !todoWidget(n.Lines) {
-				rows = append(rows, quietRows(n.Lines)...)
+			} else {
+				rows = append(rows, quietRows(withoutTodoWidget(n.Lines))...)
 			}
 		default:
 		}

@@ -3,6 +3,7 @@ package frontend
 // The composer in a box: location on top, controls on the bottom and the work card inside.
 
 import (
+	"slices"
 	"strings"
 	"time"
 
@@ -211,13 +212,10 @@ func boxBorder(p style.Palette, width int, open, end, left, right string) string
 	return ansi.Truncate(edge(open+rule)+left+edge(strings.Repeat(rule, fill))+right+edge(rule+end), width, "")
 }
 
-// todoWidget reports whether PiG's lines are the to-do widget over the composer, which the box's work card replaces.
-func todoWidget(lines []string) bool {
-	for _, line := range lines {
-		if strings.HasPrefix(strings.TrimSpace(ansi.Strip(line)), "To-Do") {
-			return true
-		}
-	}
-
-	return false
+// withoutTodoWidget drops the to-do widget's line, which the box's work card replaces. PiG sends it in one node with
+// the queued messages.
+func withoutTodoWidget(lines []string) []string {
+	return slices.DeleteFunc(slices.Clone(lines), func(line string) bool {
+		return strings.HasPrefix(strings.TrimSpace(ansi.Strip(line)), "To-Do ")
+	})
 }

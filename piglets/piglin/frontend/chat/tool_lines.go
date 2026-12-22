@@ -15,6 +15,8 @@ const (
 	toolBash        = "bash"
 	toolAsk         = "ask"
 	todoCompleted   = "completed"
+	todoDone        = "done"
+	todoInProgress  = "in_progress"
 	toolTodo        = "todo"
 	toolAgent       = "agent"
 	toolGoal        = "goal"
@@ -70,7 +72,7 @@ func clickRows(node fe.Node, lines []string) []int {
 }
 
 var toolStatusNames = map[fe.ToolStatus]string{ //nolint:gochecknoglobals // read-only mapping
-	fe.ToolDone: "done", fe.ToolError: "failed", fe.ToolCancelled: "paused",
+	fe.ToolDone: "done", fe.ToolError: "failed", fe.ToolCancelled: "cancelled",
 	fe.ToolPending: statusRunning, fe.ToolRunning: statusRunning,
 }
 

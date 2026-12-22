@@ -4,6 +4,7 @@ package chat
 
 import (
 	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/charmbracelet/x/ansi"
@@ -11,11 +12,10 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// Markers to find a code block's rows after rendering.
 const (
-	codeOpen  = "piglinCodeOpen7f3a"
-	codeClose = "piglinCodeClose7f3a"
-	codePad   = "  " // the cells before the code inside its panel, where Glamour's margin was
+	codeMark = "\U000F7F3A" // stands for a code block in the Markdown, followed by the block's index
+	codePad  = "  "         // the cells before and after the code inside its panel
+	codeTab  = "    "
 )
 
 var (
@@ -23,85 +23,98 @@ var (
 	codeLang  = regexp.MustCompile(`^[a-z0-9+#-]{1,20}$`) // a fence's language as the code panel names it
 )
 
-// markCode puts the markers inside every fenced code block of src, at the fence's indent.
-func markCode(src string) string {
-	lines := strings.Split(src, "\n")
-	out := make([]string, 0, len(lines))
-	fence, indent := "", ""
+// codeBlock is a fenced block of a message: its language, "" when unnamed, and its source.
+type codeBlock struct{ lang, source string }
 
-	for _, line := range lines {
+// cutCode replaces the source of every fenced code block of src with a marker, at the fence's indent. The blocks are
+// drawn apart from the Markdown, which would wrap their lines like prose.
+func cutCode(src string) (string, []codeBlock) {
+	var (
+		out, body     []string
+		blocks        []codeBlock
+		fence, indent string
+	)
+
+	closeBlock := func() {
+		blocks[len(blocks)-1].source = strings.Join(body, "\n")
+
+		out = append(out, indent+fence)
+		body, fence = nil, ""
+	}
+
+	for line := range strings.SplitSeq(src, "\n") {
 		m := fenceLine.FindStringSubmatch(line)
 
 		switch {
-		case fence == "" && m != nil:
-			fence, indent = m[2], m[1]
-			lang := strings.ToLower(strings.TrimSpace(line[len(m[0]):]))
-			lang, _, _ = strings.Cut(lang, " ")
-
-			if !codeLang.MatchString(lang) {
-				lang = ""
-			}
-
-			out = append(out, line, indent+codeOpen+lang)
-
-			continue
-		case fence != "" && m != nil && strings.HasPrefix(m[2], fence[:1]) && len(m[2]) >= len(fence) &&
-			strings.TrimSpace(line[len(m[0]):]) == "":
-			out = append(out, indent+codeClose, line)
-			fence = ""
-
-			continue
+		case fence == "" && m == nil:
+			out = append(out, line)
+		case fence == "":
+			indent, fence = m[1], m[2]
+			out = append(out, indent+fence, indent+codeMark+strconv.Itoa(len(blocks)))
+			blocks = append(blocks, codeBlock{lang: fenceLang(line[len(m[0]):])})
+		case m != nil && strings.HasPrefix(m[2], fence) && strings.TrimSpace(line[len(m[0]):]) == "":
+			closeBlock()
 		default:
+			body = append(body, trimIndent(strings.ReplaceAll(line, "\t", codeTab), len(indent)))
 		}
-
-		out = append(out, line)
 	}
 
-	return strings.Join(out, "\n")
+	if fence != "" { // a reply that still streams, or never closed the block
+		closeBlock()
+	}
+
+	return strings.Join(out, "\n"), blocks
+}
+
+// fenceLang is the language in a fence's info string, "" for one the panel cannot name.
+func fenceLang(info string) string {
+	lang, _, _ := strings.Cut(strings.ToLower(strings.TrimSpace(info)), " ")
+	if !codeLang.MatchString(lang) {
+		return ""
+	}
+
+	return lang
+}
+
+// trimIndent drops up to n leading spaces of line.
+func trimIndent(line string, n int) string {
+	return line[min(n, len(line)-len(strings.TrimLeft(line, " "))):]
 }
 
 // mixMarkdown is markdown with the rows of each code block marked: rows, and code[i] true for a code row.
 func (c *Chat) mixMarkdown(width int, src string) (rows []string, code []bool) {
-	if !strings.Contains(src, "```") && !strings.Contains(src, "~~~") {
-		rows = c.stretchRules(c.markdown(width, src), width)
+	text, blocks := cutCode(src)
 
-		return rows, make([]bool, len(rows))
-	}
+	for _, row := range c.markdown(width, text) {
+		mark, found := strings.CutPrefix(strings.TrimSpace(ansi.Strip(row)), codeMark)
 
-	in := false
-
-	for _, row := range c.markdown(width, markCode(src)) {
-		text := strings.TrimSpace(ansi.Strip(row))
-
-		switch {
-		case strings.HasPrefix(text, codeOpen):
-			in = true
-
-			if lang := strings.TrimPrefix(text, codeOpen); lang != "" { // the panel's first row names the language
-				rows = append(rows, c.palette.Fg(style.MdCodeBlockBorder, lang))
-				code = append(code, true)
-			}
+		at, err := strconv.Atoi(mark)
+		if !found || err != nil || at < 0 || at >= len(blocks) {
+			rows, code = append(rows, row), append(code, false)
 
 			continue
-		case text == codeClose:
-			in = false
-
-			rows = append(rows, "") // a blank panel row under the code, as the language row stands above it
-			code = append(code, true)
-
-			continue
-		default:
 		}
 
-		if in {
-			row = ansi.TruncateLeft(row, len(codePad), "") // Glamour's margin; the panel pads instead
+		for _, line := range c.codeLines(blocks[at], width) {
+			rows, code = append(rows, line), append(code, true)
 		}
-
-		rows = append(rows, row)
-		code = append(code, in)
 	}
 
 	return c.stretchRules(rows, width), code
+}
+
+// codeLines are the panel rows of a block: its language, the code wrapped to the panel, and a blank row.
+func (c *Chat) codeLines(b codeBlock, width int) []string {
+	var rows []string
+
+	if b.lang != "" {
+		rows = append(rows, c.palette.Fg(style.MdCodeBlockBorder, b.lang))
+	}
+
+	room := max(1, width-2*len(codePad))
+	rows = append(rows, style.Hardwrap(c.md.Code(c.theme, b.lang, b.source), room)...)
+
+	return append(rows, "")
 }
 
 // stretchRules draws each horizontal rule across the text's width.
