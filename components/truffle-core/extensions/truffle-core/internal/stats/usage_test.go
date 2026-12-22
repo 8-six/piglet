@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestExtraUsage(t *testing.T) {
+func TestExtraUsage_GroupsByKind(t *testing.T) {
 	t.Parallel()
 
 	entries := []map[string]any{
@@ -34,7 +34,7 @@ func TestExtraUsage(t *testing.T) {
 	}
 }
 
-func TestExtraUsageNone(t *testing.T) {
+func TestExtraUsage_IsNilWithoutUsageEntries(t *testing.T) {
 	t.Parallel()
 
 	if got := ExtraUsage([]map[string]any{{keyType: "message"}}); got != nil {

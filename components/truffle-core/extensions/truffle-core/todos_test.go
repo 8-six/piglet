@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestTodoRows(t *testing.T) {
+func TestTodoRows_DrawsEachStatus(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {
@@ -42,7 +42,7 @@ func TestTodoRows(t *testing.T) {
 	}
 }
 
-func TestTodoRowsCutsLongItems(t *testing.T) {
+func TestTodoRows_CutsLongItems(t *testing.T) {
 	t.Parallel()
 
 	rows := todoRows(nil, []todoItem{{Content: strings.Repeat("x", screenWidth*2), Status: "pending"}})
