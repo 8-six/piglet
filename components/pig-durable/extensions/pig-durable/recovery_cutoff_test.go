@@ -40,7 +40,8 @@ func TestCutOff_NoticeAndDetails(t *testing.T) {
 	details := work.details()
 	jobs, _ := details[detailJobs].([]any)
 
-	if len(jobs) != 2 || details[detailTurn] == false {
+	turn, _ := details[detailTurn].(bool)
+	if len(jobs) != 2 || !turn {
 		t.Errorf("details = %v", details)
 	}
 }
