@@ -1,0 +1,42 @@
+package frontend
+
+import (
+	"slices"
+	"testing"
+
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+)
+
+func TestRunCommand_OpensOrSends(t *testing.T) {
+	s, h := testSession(t)
+	withEditor(s, "")
+	s.runCommand("prune-now")
+	s.runCommand(paletteTodo)
+
+	if !slices.Equal(h.sent, []string{"/prune now"}) || s.viewer != viewerTodo {
+		t.Errorf("sent = %q, viewer = %d", h.sent, s.viewer)
+	}
+
+	for id := range commandActions() {
+		if _, ok := paletteFind(id); !ok {
+			t.Errorf("%q is not listed", id)
+		}
+	}
+}
+
+func TestSendCommand_NeedsAnEditorThatTakesInput(t *testing.T) {
+	s, h := testSession(t)
+	s.sendCommand("/x")
+	s.stepModel(1)
+
+	if len(h.sent) != 0 || s.mouse.toastLevel != fe.ToastError {
+		t.Errorf("sent = %q", h.sent)
+	}
+}
+
+func TestPaletteCommand_AvailableWhenRegistered(t *testing.T) {
+	c := paletteCommand{Send: "/prune on"}
+	if !c.available(nil) || !c.available([]string{"prune"}) || c.available([]string{"x"}) {
+		t.Error("availability is wrong")
+	}
+}
