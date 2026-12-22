@@ -6,7 +6,7 @@ import (
 	"github.com/8-six/truffle/extensions/pig-durable/internal/mode"
 )
 
-func TestCyclePutsPlanFirst(t *testing.T) {
+func TestModeNames_PlanComesFirst(t *testing.T) {
 	t.Parallel()
 
 	const investigate, orchestrate = "investigate", "orchestrate"

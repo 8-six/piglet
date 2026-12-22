@@ -44,7 +44,7 @@ func blockReason(t *testing.T, res any) string {
 	return reason
 }
 
-func TestMainDecisionPrecedence(t *testing.T) {
+func TestMainDecision_Precedence(t *testing.T) {
 	bash := shellLS()
 	baseAsk := permission.Config{Enabled: true, Policy: rule(bashTool, permission.Ask, "")}
 	baseDeny := permission.Config{Enabled: true, Policy: rule(bashTool, permission.Deny, "")}
@@ -85,7 +85,7 @@ func TestMainDecisionPrecedence(t *testing.T) {
 	}
 }
 
-func TestMainDecisionYolo(t *testing.T) {
+func TestMainDecision_Yolo(t *testing.T) {
 	bash := shellLS()
 	base := permission.Config{
 		Enabled: true, Yolo: true,
@@ -116,7 +116,7 @@ func TestMainDecisionYolo(t *testing.T) {
 	}
 }
 
-func TestChildCheckUnattendedAskAndDepth(t *testing.T) {
+func TestCheckChild_UnattendedAskAndDepth(t *testing.T) {
 	a := &agents{settings: settings.Settings{Subagents: settings.Subagents{MaxDepth: 0}}}
 	ask := &subagent.Handoff{Depth: 1, Policy: rule(bashTool, permission.Ask, "")}
 	reason := blockReason(t, a.checkChild(ask, bashTool, shellLS()))
@@ -143,7 +143,7 @@ func TestChildCheckUnattendedAskAndDepth(t *testing.T) {
 	}
 }
 
-func TestSessionGrantsKeyedByToolAndSubject(t *testing.T) {
+func TestGrant_KeyedByToolAndSubject(t *testing.T) {
 	a := &agents{}
 	status := permission.Grant(bashTool, permission.Decision{Subject: "git status"})
 	a.grant("session-1", status)
@@ -165,7 +165,7 @@ func TestSessionGrantsKeyedByToolAndSubject(t *testing.T) {
 	}
 }
 
-func TestDenyReasonAndRuleText(t *testing.T) {
+func TestDenyReason_AndRuleText(t *testing.T) {
 	withReason := permission.Decision{
 		Action: permission.Deny,
 		Rule:   &permission.Rule{Tool: bashTool, Pattern: "rm *", Reason: ruleReason},
@@ -188,7 +188,7 @@ func TestDenyReasonAndRuleText(t *testing.T) {
 	}
 }
 
-func TestPermissionSettingsPage(t *testing.T) {
+func TestPermissionSettingsPage_Fields(t *testing.T) {
 	page := permissionSettingsPage("/tmp/agent/pig-agents/permissions.json")
 
 	if page.ID != "pig-agents-permissions" || page.Title != "Permissions" || page.Order != permissionTabOrder {

@@ -10,7 +10,7 @@ import (
 	"github.com/8-six/truffle/extensions/pig-durable/internal/subagent"
 )
 
-func TestReportCard(t *testing.T) {
+func TestReport_Card(t *testing.T) {
 	details := map[string]any{
 		subagent.DetailID: "explore-MQM3QE6WT4TCZOQT-1", subagent.DetailMode: "explore",
 		subagent.DetailStatus: "done", subagent.DetailTurns: float64(1), subagent.DetailSeconds: float64(3),
@@ -41,7 +41,7 @@ func TestReportCard(t *testing.T) {
 	}
 }
 
-func TestReportRowsKeepTheFramingOut(t *testing.T) {
+func TestReportRows_KeepTheFramingOut(t *testing.T) {
 	text := subagent.Report(subagent.Snapshot{
 		ID: "explore-MQM3QE6WT4TCZOQT-1", Mode: "explore", Status: subagent.Done, Turns: 1, Result: "found it",
 	}, 0)

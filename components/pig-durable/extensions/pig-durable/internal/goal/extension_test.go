@@ -9,7 +9,7 @@ import (
 	"github.com/8-six/truffle/extensions/pig-kit/cards"
 )
 
-func TestGoalPromptAndSummary(t *testing.T) {
+func TestGoalPrompt_AndSummary(t *testing.T) {
 	state := State{
 		Text: "Ship the feature", Status: statusActive, Turns: 2, MaxTurns: MaxTurns, Tokens: 1500, MaxTokens: MaxTokens,
 	}
@@ -35,7 +35,7 @@ func TestGoalPromptAndSummary(t *testing.T) {
 	}
 }
 
-func TestGoalToolMetadataAndBodyRows(t *testing.T) {
+func TestGoalTool_MetadataAndBodyRows(t *testing.T) {
 	def := goalTool(&app{})
 	if def.Name != ToolName || def.Label != "Goal" || def.Description == "" || def.PromptSnippet == "" {
 		t.Fatalf("tool definition = %+v", def)
@@ -59,14 +59,14 @@ func TestGoalToolMetadataAndBodyRows(t *testing.T) {
 	}
 }
 
-func TestPillShape(t *testing.T) {
+func TestPill_Shape(t *testing.T) {
 	got := pill(nil, State{Turns: 1, MaxTurns: MaxTurns, Tokens: 1500, MaxTokens: MaxTokens})
 	if got != "Goal 1/20 turns · 1.5k/200k tokens" {
 		t.Fatalf("pill = %q", got)
 	}
 }
 
-func TestGoalSettingsLoader(t *testing.T) {
+func TestGoalSettings_Load(t *testing.T) {
 	agent := t.TempDir()
 	path := goalPath(agent)
 
@@ -106,7 +106,7 @@ func TestGoalSettingsLoader(t *testing.T) {
 }
 
 //nolint:cyclop // checks every field of the page
-func TestGoalSettingsPage(t *testing.T) {
+func TestGoalSettings_Page(t *testing.T) {
 	path := goalPath(t.TempDir())
 	page := settingsPage(path)
 

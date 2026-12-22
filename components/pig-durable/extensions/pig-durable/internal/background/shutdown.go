@@ -1,0 +1,67 @@
+package background
+
+import (
+	"os"
+	"path/filepath"
+	"strings"
+	"time"
+
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
+
+	"github.com/8-six/truffle/extensions/pig-durable/internal/jobs"
+)
+
+// cleanupLogs removes job logs older than a day from the extension's log directory.
+func cleanupLogs() {
+	dir, err := sdk.AgentDir()
+	if err != nil {
+		return
+	}
+
+	root := filepath.Join(dir, "pig-background", "bash")
+	cutoff := time.Now().Add(-24 * time.Hour)
+	_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error { // cleanup is best effort
+		if walkErr != nil {
+			return walkErr
+		}
+
+		if entry.IsDir() || entry.Type()&os.ModeSymlink != 0 || !strings.HasSuffix(entry.Name(), ".log") {
+			return nil
+		}
+
+		info, err := entry.Info()
+		if err == nil && info.Mode().IsRegular() && info.ModTime().Before(cutoff) {
+			_ = os.Remove(path) //nolint:gosec // Only old regular logs inside the private log root are removed.
+		}
+
+		return nil
+	})
+}
+
+const stopGrace = time.Second
+
+// shutdownJobs stops every running job and waits a short time for them to end, so a closed session leaves no process
+// behind.
+func shutdownJobs(r *jobs.Registry) {
+	const shutdownWait = 2 * time.Second
+
+	deadline := time.NewTimer(shutdownWait)
+	defer deadline.Stop()
+
+	var running []*jobs.Job
+
+	for _, job := range r.List() {
+		if job.Snapshot().Running {
+			running = append(running, job)
+			go job.Stop(stopGrace)
+		}
+	}
+
+	for _, job := range running {
+		select {
+		case <-job.Done():
+		case <-deadline.C:
+			return
+		}
+	}
+}

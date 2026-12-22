@@ -32,7 +32,7 @@ func custom(t *testing.T, record Record) map[string]any {
 	return map[string]any{entryType: "custom", "customType": EntryType, "data": data}
 }
 
-func TestReplayKeepsTheNewestRecord(t *testing.T) {
+func TestReplay_KeepsTheNewestRecord(t *testing.T) {
 	agent := &Agent{Mode: "explore"}
 	state := Replay([]map[string]any{
 		custom(t, Record{Kind: KindAgent, ID: "a", Status: StatusRunning, Agent: agent}),
@@ -59,7 +59,7 @@ func TestReplayKeepsTheNewestRecord(t *testing.T) {
 	}
 }
 
-func TestReplayEndsTheTurnWhenItSettled(t *testing.T) {
+func TestReplay_EndsTheTurnWhenItSettled(t *testing.T) {
 	state := Replay([]map[string]any{
 		custom(t, Record{Kind: KindTurn, Status: StatusRunning}),
 		custom(t, Record{Kind: KindTurn, Status: StatusDone}),
@@ -70,7 +70,7 @@ func TestReplayEndsTheTurnWhenItSettled(t *testing.T) {
 	}
 }
 
-func TestDelivered(t *testing.T) {
+func TestDelivered_Records(t *testing.T) {
 	state := Replay([]map[string]any{
 		{entryType: "custom_message", entryContent: "Subagent a (explore) done after 1s"},
 		{entryType: entryMessage, entryMessage: map[string]any{
@@ -89,7 +89,7 @@ func TestDelivered(t *testing.T) {
 	}
 }
 
-func TestGate(t *testing.T) {
+func TestGate_ClosesOnce(t *testing.T) {
 	var gate Gate
 	if gate.Closed() {
 		t.Fatal("the zero gate is closed")
@@ -108,7 +108,7 @@ func TestGate(t *testing.T) {
 	}
 }
 
-func TestReplayEndsATurnAtACompleteReply(t *testing.T) {
+func TestReplay_EndsATurnAtACompleteReply(t *testing.T) {
 	running := custom(t, Record{Kind: KindTurn, Status: StatusRunning})
 	reply := func(stop string) map[string]any {
 		message := map[string]any{entryRole: "assistant", "stopReason": stop}

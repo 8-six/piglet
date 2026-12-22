@@ -5,7 +5,7 @@ import (
 	"testing"
 )
 
-func TestReportDetails(t *testing.T) {
+func TestReport_Details(t *testing.T) {
 	got := reportDetails(Snapshot{ID: "explore-1", Mode: testMode, Status: Failed, Turns: 2, Err: os.ErrClosed})
 
 	if got[DetailID] != "explore-1" || got[DetailStatus] != string(Failed) || got[DetailError] != os.ErrClosed.Error() {

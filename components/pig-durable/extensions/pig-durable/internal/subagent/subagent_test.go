@@ -9,7 +9,7 @@ import (
 )
 
 // A reload disposes a run's session while its prompt is still returning; that used to crash the program.
-func TestFinishAfterTheSessionWasRemoved(t *testing.T) {
+func TestFinish_AfterTheSessionWasRemoved(t *testing.T) {
 	m := NewManager(NewRegistry(t.TempDir()), settings.Defaults, nil, nil)
 	run := &Run{ID: "a", status: Running, done: make(chan struct{})}
 
@@ -31,7 +31,7 @@ func TestFinishAfterTheSessionWasRemoved(t *testing.T) {
 }
 
 // A transcript in the user's session directory is what --continue would reopen.
-func TestTranscriptsStayOutOfTheUsersSessions(t *testing.T) {
+func TestTranscriptDir_StaysOutOfTheUsersSessions(t *testing.T) {
 	got := TranscriptDir("/agent")
 	if strings.HasPrefix(got, filepath.Join("/agent", "sessions")) || !strings.HasPrefix(got, "/agent/") {
 		t.Fatalf("TranscriptDir = %q", got)

@@ -9,7 +9,7 @@ import (
 	"github.com/8-six/truffle/extensions/pig-durable/internal/permission"
 )
 
-func TestBuiltinsRoles(t *testing.T) {
+func TestBuiltins_Roles(t *testing.T) {
 	t.Parallel()
 
 	c, err := Load()
@@ -41,7 +41,7 @@ func TestBuiltinsRoles(t *testing.T) {
 	}
 }
 
-func TestExploreDeniesEditsAndShell(t *testing.T) {
+func TestBuiltins_ExploreDeniesEditsAndShell(t *testing.T) {
 	t.Parallel()
 
 	c, err := Load()
@@ -66,7 +66,7 @@ func TestExploreDeniesEditsAndShell(t *testing.T) {
 	}
 }
 
-func TestUserFileReplacesBuiltin(t *testing.T) {
+func TestLoad_UserFileReplacesBuiltin(t *testing.T) {
 	t.Parallel()
 
 	dir := t.TempDir()

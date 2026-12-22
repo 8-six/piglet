@@ -2,7 +2,7 @@ package goal
 
 import "testing"
 
-func TestActive(t *testing.T) {
+func TestActive_Goal(t *testing.T) {
 	m := &Module{app: &app{}}
 	if _, ok := m.Active(); ok {
 		t.Fatal("no goal is set")

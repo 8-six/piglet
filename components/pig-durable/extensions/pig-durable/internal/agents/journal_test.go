@@ -9,7 +9,7 @@ import (
 )
 
 // A run recorded after the gate closed would hide that the shutdown cut it off.
-func TestRecordStopsAtAClosedGate(_ *testing.T) {
+func TestRecord_StopsAtAClosedGate(_ *testing.T) {
 	gate := &journal.Gate{}
 	module := Register(sdk.New("test"), gate)
 

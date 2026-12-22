@@ -9,7 +9,7 @@ import (
 	"github.com/8-six/truffle/extensions/pig-durable/internal/journal"
 )
 
-func TestNoticeRows(t *testing.T) {
+func TestCutOff_NoticeRows(t *testing.T) {
 	work := cutOff{
 		agents: []journal.Record{{ID: "explore-AAAA-1", Agent: &journal.Agent{Mode: "explore"}}},
 		jobs: []journal.Record{{ID: "242d810c1e28bddb", Job: &journal.Job{

@@ -15,7 +15,7 @@ func reply(role string, usage map[string]any) map[string]any {
 	return map[string]any{"type": "message_end", schemaMessage: message}
 }
 
-func TestUsageRecord(t *testing.T) {
+func TestUsageRecord_Totals(t *testing.T) {
 	t.Parallel()
 
 	const assistant, input, cost, total = "assistant", "input", "cost", "total"

@@ -2,7 +2,7 @@ package pigdurable
 
 import "testing"
 
-func TestLockSessionIsHeldOnce(t *testing.T) {
+func TestLockSession_IsHeldOnce(t *testing.T) {
 	dir := t.TempDir()
 
 	release, held, err := lockSession(dir, "/s/a.jsonl")

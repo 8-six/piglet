@@ -7,7 +7,7 @@ import (
 	"github.com/8-six/truffle/extensions/pig-durable/internal/journal"
 )
 
-func TestInterrupted(t *testing.T) {
+func TestInterrupted_ListsWhatWasCutOff(t *testing.T) {
 	state := journal.State{
 		Agents: []journal.Record{
 			{ID: "a", Status: journal.StatusRunning},
@@ -36,7 +36,7 @@ func TestInterrupted(t *testing.T) {
 }
 
 // A fork copies the parent's records; its own reopening must find nothing of the parent's to resume.
-func TestAForkOwnsNoneOfItsParentsWork(t *testing.T) {
+func TestDisowned_AForkOwnsNoneOfItsParentsWork(t *testing.T) {
 	state := journal.State{
 		Agents: []journal.Record{
 			{Kind: journal.KindAgent, ID: "a", Status: journal.StatusRunning},

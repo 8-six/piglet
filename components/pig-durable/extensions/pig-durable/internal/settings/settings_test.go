@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestLoadMergesAndIgnoresPermission(t *testing.T) {
+func TestLoad_MergesAndIgnoresPermission(t *testing.T) {
 	dir := t.TempDir()
 	global := filepath.Join(dir, "agents.json")
 	project := filepath.Join(dir, "pig-agents.json")

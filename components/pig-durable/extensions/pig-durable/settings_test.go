@@ -6,7 +6,7 @@ import (
 	"testing"
 )
 
-func TestAutoResume(t *testing.T) {
+func TestAutoResume_ReadsTheSetting(t *testing.T) {
 	path := settingsPath(t.TempDir())
 	if autoResume(path) {
 		t.Fatal("asking is the default")
@@ -18,7 +18,7 @@ func TestAutoResume(t *testing.T) {
 	}
 }
 
-func TestSaveAutoResumeLeavesABrokenFileAlone(t *testing.T) {
+func TestSaveAutoResume_LeavesABrokenFileAlone(t *testing.T) {
 	path := filepath.Join(t.TempDir(), "durable.json")
 
 	err := os.WriteFile(path, []byte("{broken"), settingsMode)

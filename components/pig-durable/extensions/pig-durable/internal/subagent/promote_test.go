@@ -2,7 +2,7 @@ package subagent
 
 import "testing"
 
-func TestRunPromote(t *testing.T) {
+func TestRun_Promote(t *testing.T) {
 	t.Parallel()
 
 	tests := []struct {

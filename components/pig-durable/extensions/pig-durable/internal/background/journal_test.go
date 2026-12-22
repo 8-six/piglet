@@ -6,7 +6,7 @@ import (
 	"time"
 )
 
-func TestAliveMatchesTheCommand(t *testing.T) {
+func TestAlive_MatchesTheCommand(t *testing.T) {
 	// bash stays running: executing the sleep in its place would change its cmdline.
 	cmd := exec.CommandContext(t.Context(), "bash", "-c", "sleep 30; true")
 

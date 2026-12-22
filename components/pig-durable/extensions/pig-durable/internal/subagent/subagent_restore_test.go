@@ -14,7 +14,7 @@ const (
 	transcript = "/tmp/x.jsonl"
 )
 
-func TestRestoreShowsCutOffRunsAsStopped(t *testing.T) {
+func TestRestore_ShowsCutOffRunsAsStopped(t *testing.T) {
 	m := NewManager(NewRegistry(t.TempDir()), settings.Defaults, nil, nil)
 
 	policy, err := json.Marshal(permission.Policy{Rules: []permission.Rule{{Tool: "bash", Action: permission.Deny}}})
@@ -52,7 +52,7 @@ func TestRestoreShowsCutOffRunsAsStopped(t *testing.T) {
 	}
 }
 
-func TestRestoreNeverOpensARunWhosePolicyIsUnreadable(t *testing.T) {
+func TestRestore_NeverOpensARunWithAnUnreadablePolicy(t *testing.T) {
 	m := NewManager(NewRegistry(t.TempDir()), settings.Defaults, nil, nil)
 	m.Restore(journal.Record{
 		ID: "a", Status: journal.StatusDone, Agent: &journal.Agent{SessionFile: transcript, Result: "ok"},
@@ -64,7 +64,7 @@ func TestRestoreNeverOpensARunWhosePolicyIsUnreadable(t *testing.T) {
 	}
 }
 
-func TestRecordRoundTrip(t *testing.T) {
+func TestRecord_RoundTrip(t *testing.T) {
 	var saved []journal.Record
 
 	m := NewManager(NewRegistry(t.TempDir()), settings.Defaults, nil, nil)

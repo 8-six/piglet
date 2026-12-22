@@ -31,7 +31,7 @@ func finishedJob(t *testing.T, command string) *jobs.Job {
 	return job
 }
 
-func TestResult_Success(t *testing.T) {
+func TestResult_SucceedsTheCall(t *testing.T) {
 	t.Parallel()
 
 	got, err := result(finishedJob(t, "echo hello"))

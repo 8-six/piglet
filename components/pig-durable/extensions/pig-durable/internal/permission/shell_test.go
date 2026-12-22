@@ -10,7 +10,7 @@ const (
 	rmX  = "rm x"
 )
 
-func TestCommandsSplitAndStripWrappers(t *testing.T) {
+func TestCommands_SplitAndStripWrappers(t *testing.T) {
 	cases := []struct {
 		name string
 		line string
@@ -43,7 +43,7 @@ func TestCommandsSplitAndStripWrappers(t *testing.T) {
 	}
 }
 
-func TestSubjectSelectionAndShellToolDetection(t *testing.T) {
+func TestSubject_SelectionAndShellToolDetection(t *testing.T) {
 	cases := []struct {
 		name  string
 		tool  string
