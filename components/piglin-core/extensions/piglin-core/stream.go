@@ -62,7 +62,7 @@ func (s *state) messageUpdated(data map[string]any, settings string) {
 	defer s.mu.Unlock()
 
 	if s.liveUsageOn(now, settings) && s.stream.Add(now, chars, counted) {
-		_ = s.republish(s.path) // the live file is best effort; the next change rewrites it
+		_ = s.republish(s.session) // best effort: the next change publishes again
 	}
 }
 

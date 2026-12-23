@@ -1,50 +1,22 @@
 package livefile
 
 import (
-	"os"
-	"path/filepath"
-	"strings"
 	"testing"
+
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
-func TestPath_NeedsBothParts(t *testing.T) {
-	if Path("", "s") != "" || Path("d", "") != "" {
-		t.Error("a path was made from nothing")
+func TestStreaming_ApplyAddsTheMessageInFlight(t *testing.T) {
+	foot := fe.Footer{ContextUsage: fe.ContextUsage{Tokens: 100, ContextWindow: 1000, Percent: 10}}
+
+	got := (&Streaming{Out: 100}).Apply(foot).ContextUsage
+	if got.Tokens != 200 || got.Percent != 20 {
+		t.Errorf("usage = %+v", got)
 	}
 
-	got := Path("d", "s")
-	if !strings.HasPrefix(got, filepath.Join("d", "piglin", "live")) || got == Path("d", "t") {
-		t.Errorf("path = %q", got)
-	}
-}
+	var none *Streaming
 
-func TestReader_ReadReportsOnlyChanges(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "live.json")
-
-	var r Reader
-
-	if _, changed := r.Read(path); changed {
-		t.Error("a missing file changed")
-	}
-
-	err := os.WriteFile(path, []byte(`{"updatedAt":7}`), 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for _, want := range []bool{true, false} {
-		live, changed := r.Read(path)
-		if live.UpdatedAt != 7 || changed != want {
-			t.Errorf("read = %+v, %v", live.UpdatedAt, changed)
-		}
-	}
-
-	err = os.Remove(path)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	if live, changed := r.Read(path); live.UpdatedAt != 0 || !changed {
-		t.Errorf("removed = %v, %v", live.UpdatedAt, changed)
+	if none.Apply(foot).ContextUsage != foot.ContextUsage {
+		t.Error("no message changed the usage")
 	}
 }

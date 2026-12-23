@@ -1,16 +1,14 @@
 package piglincore
 
 import (
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 )
 
-// A write of a live file of about 35 KB whose to-do list changed.
+// A publish of a live state of about 35 KB whose to-do list changed.
 func BenchmarkState_Publish(b *testing.B) {
-	path := filepath.Join(b.TempDir(), "live.json")
-	live := liveFile{SystemPrompt: strings.Repeat("a rule of the system prompt\n", 1000)}
+	live := liveState{SystemPrompt: strings.Repeat("a rule of the system prompt\n", 1000)}
 
 	for i := range 40 {
 		live.Tools = append(live.Tools, toolEntry{Name: "tool" + strconv.Itoa(i), Source: "builtin", Tokens: i})
@@ -22,7 +20,7 @@ func BenchmarkState_Publish(b *testing.B) {
 	for i := 0; b.Loop(); i++ {
 		live.Todos = []todoItem{{Content: strconv.Itoa(i)}}
 
-		err := s.publish(path, live)
+		err := s.publish(b.Name(), live)
 		if err != nil {
 			b.Fatal(err)
 		}

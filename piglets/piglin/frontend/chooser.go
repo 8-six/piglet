@@ -163,7 +163,8 @@ func (s *session) openChooser(kind string) {
 	s.focusCurrent(entries)
 
 	if kind == modelpicker.PickModel {
-		s.askModels()
+		modellist.Ask()
+
 		s.choose.reading = s.live.state.Models.Partial
 	}
 
@@ -178,12 +179,6 @@ func (s *session) focusCurrent(entries []modelpicker.Entry) {
 	if i := slices.IndexFunc(entries, func(e modelpicker.Entry) bool { return e.Current }); i >= 0 {
 		s.choose.selected = i
 	}
-}
-
-// askModels has the list of models read again when it is old, and watches for it.
-func (s *session) askModels() {
-	modellist.Ask()
-	s.wakeLive()
 }
 
 // modelsRead gives a list that arrived to what waits for it. focus is the value of the row selected before.

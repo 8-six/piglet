@@ -70,8 +70,12 @@ const (
 	itemsFileMode = 0o600
 )
 
-// itemsDir is the folder of a live file's item texts: the live file's path with ".items" for ".json".
+// itemsDir is the folder of a session's item texts: livePath with ".items" for ".json"; "" without a livePath.
 func itemsDir(livePath string) string {
+	if livePath == "" {
+		return ""
+	}
+
 	return strings.TrimSuffix(livePath, filepath.Ext(livePath)) + ".items"
 }
 

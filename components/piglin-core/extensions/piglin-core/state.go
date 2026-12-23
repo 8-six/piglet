@@ -8,6 +8,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/livestate"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/piglin-core/internal/git"
@@ -39,14 +40,14 @@ type state struct {
 	stream      stats.StreamLog
 	liveChecked time.Time     // when the liveUsage setting was last read
 	liveOff     bool          // the liveUsage setting was off at liveChecked
-	last        liveFile      // the parts read from PiG by the last write, which republish completes
+	last        liveState     // the parts read from PiG by the last write, which republish completes
 	provider    string        // the model's provider at the last write
 	kick        chan struct{} // asks the git watcher for a run now
 	stopGit     func()
 	gitDone     chan struct{} // closed when the git watcher goroutine has returned
-	lastBytes   []byte        // the last file body written, without its time
-	path        string
-	closed      bool // the session ended: a late write must not bring the live file back
+	lastBytes   []byte        // the last body published
+	session     string        // the session file of lastBytes, "" before the first write
+	closed      bool          // the session ended: a late write must not bring its state back
 	subscribe   sync.Once
 }
 
@@ -55,7 +56,7 @@ func (s *state) write(ctx sdk.Context) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
 
-	if s.isClosed() {
+	if s.isClosed() || !livestate.Followed() {
 		return
 	}
 
@@ -65,11 +66,6 @@ func (s *state) write(ctx sdk.Context) {
 	}
 	// without an agent directory the settings keep their defaults
 	agentDir, _ := sdk.AgentDir()
-
-	path := livePath(agentDir, *file)
-	if path == "" {
-		return
-	}
 
 	prompt := readPrompt(ctx)
 	models := s.modelFile(ctx)
@@ -86,12 +82,12 @@ func (s *state) write(ctx sdk.Context) {
 
 	contextReport := buildContext(r, branch)
 
-	err = storeItemTexts(itemsDir(path), contextReport)
+	err = storeItemTexts(itemsDir(livePath(agentDir, *file)), contextReport)
 	if err != nil {
 		ctx.Notify(fmt.Sprintf("piglin: context item texts: %v", err), "warning")
 	}
 
-	live := liveFile{
+	live := liveState{
 		Models: models, Context: contextReport, Tools: toolEntries(prompt, r.Calls),
 		Cost: costFileOf(r), SystemPrompt: prompt.text, Commands: extensionCommands(ctx),
 	}
@@ -99,7 +95,7 @@ func (s *state) write(ctx sdk.Context) {
 
 	s.mu.Lock()
 	s.last, s.provider = live, provider
-	err = s.republish(path)
+	err = s.republish(*file)
 	s.mu.Unlock()
 
 	if err != nil {
@@ -109,10 +105,10 @@ func (s *state) write(ctx sdk.Context) {
 	s.serveModels(ctx)
 }
 
-// republish writes the parts of the last write with the current reports, git status and stream. An empty path is a
-// session not written yet, whose first write has them. The caller holds mu.
-func (s *state) republish(path string) error {
-	if path == "" {
+// republish publishes the parts of the last write with the current reports, git status and stream. An empty session is
+// one not written yet, whose first write has them. The caller holds mu.
+func (s *state) republish(session string) error {
+	if session == "" {
 		return nil
 	}
 
@@ -121,7 +117,7 @@ func (s *state) republish(path string) error {
 	live.SettingsTabs, live.Quota = s.settingsTabs(), s.quotaRaw(s.provider)
 	live.Todos, live.Git, live.Streaming = s.todos, s.git, s.stream.File()
 
-	return s.publish(path, live)
+	return s.publish(session, live)
 }
 
 // writeDelay gathers the events of a turn into one write.
@@ -162,8 +158,8 @@ func (s *state) isClosed() bool {
 	return s.closed
 }
 
-// publish writes live to path unless it equals the file last written there. The caller holds mu.
-func (s *state) publish(path string, live liveFile) error {
+// publish hands live to the frontend unless it equals the last one of the session. The caller holds mu.
+func (s *state) publish(session string, live liveState) error {
 	if s.closed {
 		return nil
 	}
@@ -173,16 +169,13 @@ func (s *state) publish(path string, live liveFile) error {
 		return fmt.Errorf("encode live state: %w", err)
 	}
 
-	if bytes.Equal(body, s.lastBytes) && s.path == path {
+	if bytes.Equal(body, s.lastBytes) && s.session == session {
 		return nil
 	}
 
-	err = writeLive(path, body)
-	if err != nil {
-		return err
-	}
+	livestate.Publish(session, body)
 
-	s.lastBytes, s.path = body, path
+	s.lastBytes, s.session = body, session
 
 	return nil
 }
@@ -229,12 +222,14 @@ func (s *state) remove() {
 	}
 
 	s.mu.Lock()
-	path := s.path                // best-effort cleanup; the file may already be gone
-	s.path, s.lastBytes = "", nil // best-effort cleanup; the file may already be gone
+	session := s.session
+	s.session, s.lastBytes = "", nil
 	s.mu.Unlock()
 
-	if path != "" {
-		_ = os.Remove(path)              // best-effort cleanup; the file may already be gone
-		_ = os.RemoveAll(itemsDir(path)) // best-effort cleanup; the directory may already be gone
+	if session != "" {
+		livestate.Drop(session)
+
+		agentDir, _ := sdk.AgentDir()
+		_ = os.RemoveAll(itemsDir(livePath(agentDir, session))) // best effort: the directory may already be gone
 	}
 }

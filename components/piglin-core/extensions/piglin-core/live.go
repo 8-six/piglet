@@ -1,25 +1,18 @@
 package piglincore
 
 import (
-	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
-	"fmt"
-	"os"
 	"path/filepath"
-	"time"
-
-	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
 
 	"github.com/8-six/piglin/extensions/piglin-core/internal/git"
 	"github.com/8-six/piglin/extensions/piglin-core/internal/stats"
 )
 
-// liveFile is what the frontend reads; add fields there first. UpdatedAt is Unix nanoseconds, set by writeLive.
-type liveFile struct {
-	UpdatedAt int64           `json:"updatedAt"`
-	Quota     json.RawMessage `json:"quota,omitempty"`
+// liveState is what the frontend reads; add fields there first.
+type liveState struct {
+	Quota json.RawMessage `json:"quota,omitempty"`
 	// Streaming is the message being streamed, written between updates by messageUpdated.
 	Streaming *stats.StreamingFile `json:"streaming,omitempty"`
 	Todos     []todoItem           `json:"todos,omitempty"`
@@ -75,14 +68,7 @@ type costFile struct {
 	Extra          []stats.Extra `json:"extra,omitempty"`
 }
 
-const (
-	liveDirMode  = 0o750
-	liveFileMode = 0o600
-
-	stampBytes = 20 // the digits of a time in nanoseconds
-)
-
-// livePath is <agentDir>/piglin/live/<hash of session file>.json, as in livefile.Path.
+// livePath is <agentDir>/piglin/live/<hash of session file>.json; the item texts are in a folder beside it.
 func livePath(agentDir, sessionFile string) string {
 	if agentDir == "" || sessionFile == "" {
 		return ""
@@ -91,19 +77,4 @@ func livePath(agentDir, sessionFile string) string {
 	sum := sha256.Sum256([]byte(sessionFile))
 
 	return filepath.Join(agentDir, "piglin", "live", hex.EncodeToString(sum[:8])+".json")
-}
-
-// writeLive stores body, an encoded [liveFile] without its time, at path with the time of now.
-func writeLive(path string, body []byte) error {
-	dir := filepath.Dir(path)
-
-	err := os.MkdirAll(dir, liveDirMode)
-	if err != nil {
-		return fmt.Errorf("create %s: %w", dir, err)
-	}
-
-	stamped := fmt.Appendf(make([]byte, 0, len(body)+stampBytes), `{"updatedAt":%d%s`, time.Now().UnixNano(),
-		bytes.TrimPrefix(body, []byte(`{"updatedAt":0`)))
-
-	return atomicfile.Write(path, stamped, liveFileMode)
 }

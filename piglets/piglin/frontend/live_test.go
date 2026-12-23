@@ -6,12 +6,14 @@ import (
 	"testing"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/livestate"
+
 	"github.com/8-six/piglin/frontend/livefile"
 )
 
 func TestLiveState_ReadsTheFileAndHidesByDefault(t *testing.T) {
 	s, _ := testSession(t)
-	path := filepath.Clean(os.Getenv(livefile.OverrideEnv))
+	path := filepath.Clean(os.Getenv(livefile.FixtureEnv))
 
 	err := os.WriteFile(path, []byte(`{"updatedAt":1}`), 0o600) //nolint:gosec // the test's own temp file
 	if err != nil {
@@ -23,25 +25,56 @@ func TestLiveState_ReadsTheFileAndHidesByDefault(t *testing.T) {
 	}
 }
 
-func TestLiveWait_PollsFastDuringABurst(t *testing.T) {
-	now := time.Now()
+func TestServeLive_ReadsAfterAPublish(t *testing.T) {
+	s, _ := testSession(t)
+	t.Setenv(livefile.FixtureEnv, "")
 
-	if liveWait(now.Add(time.Second), now) != liveBurstPoll || liveWait(now, now) != livePoll {
-		t.Error("the wait is wrong")
+	s.live.sessionFile = t.Name()
+
+	livefile.Follow(s.wakeLive)
+	defer livestate.Follow(nil)
+
+	stop := s.watchLive()
+	defer stop()
+
+	livestate.Publish(t.Name(), []byte(`{"systemPrompt":"now"}`))
+
+	deadline := time.Now().Add(livePoll / 2) // the poll must not be what found it
+
+	for time.Now().Before(deadline) {
+		s.mu.Lock()
+		got := s.live.state.SystemPrompt
+		s.mu.Unlock()
+
+		if got == "now" {
+			return
+		}
+
+		time.Sleep(time.Millisecond)
 	}
 
-	timer := time.NewTimer(time.Hour)
-	defer timer.Stop()
+	t.Error("the published state was not read before the next poll")
+}
 
-	resetTimer(timer, time.Millisecond)
-	<-timer.C
+func TestLiveWait_ReadsOncePerFrame(t *testing.T) {
+	now := time.Now()
 
+	if got := liveWait(now, now.Add(time.Hour)); got != 0 {
+		t.Errorf("after a quiet time the wait is %v", got)
+	}
+
+	if got := liveWait(now, now.Add(liveFrame/4)); got != liveFrame*3/4 {
+		t.Errorf("inside a frame the wait is %v", got)
+	}
+}
+
+func TestWakeLive_NeverBlocks(t *testing.T) {
 	s := &session{liveWake: make(chan struct{}, 1)}
 	s.wakeLive()
 	s.wakeLive()
 
 	if len(s.liveWake) != 1 {
-		t.Error("waking blocked or did not wake")
+		t.Error("waking did not wake once")
 	}
 }
 
@@ -49,7 +82,7 @@ func TestLiveWait_PollsFastDuringABurst(t *testing.T) {
 func writeLive(tb testing.TB, text string) {
 	tb.Helper()
 
-	path := filepath.Clean(os.Getenv(livefile.OverrideEnv))
+	path := filepath.Clean(os.Getenv(livefile.FixtureEnv))
 
 	err := os.WriteFile(path, []byte(text), 0o600) //nolint:gosec // the test's own temp file
 	if err != nil {

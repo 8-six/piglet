@@ -38,7 +38,10 @@ type settingsFile struct {
 	PinnedModels []string `json:"pinnedModels,omitempty"`
 }
 
-const settingsMode = 0o600
+const (
+	settingsMode    = 0o600
+	settingsDirMode = 0o750
+)
 
 // settingsPath is piglin's settings file, or "" when PiG's agent directory is unknown.
 func settingsPath() string {
@@ -74,7 +77,7 @@ func writeSettings(path string, s settingsFile) error {
 		return fmt.Errorf("encode settings: %w", err)
 	}
 
-	err = os.MkdirAll(filepath.Dir(path), liveDirMode)
+	err = os.MkdirAll(filepath.Dir(path), settingsDirMode)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", filepath.Dir(path), err)
 	}

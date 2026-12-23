@@ -71,6 +71,6 @@ func (s *state) refreshGitNow(ctx context.Context, dir string) {
 	}
 
 	s.git = status
-	_ = s.republish(s.path) // the live file is best effort; the next change rewrites it
+	_ = s.republish(s.session) // best effort: the next change publishes again
 	s.mu.Unlock()
 }

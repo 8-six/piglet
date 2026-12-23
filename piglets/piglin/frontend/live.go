@@ -1,7 +1,6 @@
 package frontend
 
 import (
-	"os"
 	"time"
 
 	"github.com/8-six/piglin/extensions/pig-kit/icon"
@@ -13,15 +12,11 @@ import (
 )
 
 const (
-	livePoll = 500 * time.Millisecond
-
-	// Faster polling around a session change, so figures show before the next poll.
-	liveBurstPoll = 10 * time.Millisecond
-	liveBurstFor  = time.Second
-	liveSettle    = 200 * time.Millisecond
+	livePoll  = 500 * time.Millisecond // settings, the clocks on the screen
+	liveFrame = 100 * time.Millisecond // the least time between two reads
 )
 
-// liveState follows the live file piglin-core writes for the session.
+// liveState follows what piglin-core publishes for the session.
 type liveState struct {
 	sessionFile string
 	reader      livefile.Reader
@@ -70,12 +65,8 @@ func (l *liveState) refreshSettings(getenv func(string) string) bool {
 	return changed
 }
 
-// refreshLive rereads the live file now so a viewer opened from a typed command sees the figures it just published.
-func (s *session) refreshLive() {
-	if s.env.Getenv != nil {
-		s.live.refresh(s.env.Getenv)
-	}
-}
+// refreshLive reads the state now so a viewer opened from a typed command sees the figures it just published.
+func (s *session) refreshLive() { s.live.refresh() }
 
 // applySettings pushes the chat's limits from the settings; it reports whether the screen may differ.
 func (s *session) applySettings() bool {
@@ -89,21 +80,15 @@ func (s *session) applySettings() bool {
 	return changed
 }
 
-// refresh rereads the file when it changed and reports whether it did.
-func (l *liveState) refresh(getenv func(string) string) bool {
-	path := os.Getenv(livefile.OverrideEnv)
-
-	if path == "" {
-		path = livefile.Path(agentDir(getenv), l.sessionFile)
-	}
-
-	state, changed := l.reader.Read(path)
+// refresh reads the session's state and reports whether it changed.
+func (l *liveState) refresh() bool {
+	state, changed := l.reader.Read(l.sessionFile)
 	l.state = state
 
 	return changed
 }
 
-// wakeLive tells the watcher to poll fast until the new session's live file arrives.
+// wakeLive tells the watcher that a state was published. It never blocks; see [livefile.Follow].
 func (s *session) wakeLive() {
 	select {
 	case s.liveWake <- struct{}{}:
@@ -111,7 +96,7 @@ func (s *session) wakeLive() {
 	}
 }
 
-// watchLive polls the live file and repaints when it changed.
+// watchLive repaints when the state, the settings or a clock on the screen changed.
 func (s *session) watchLive() func() {
 	done := make(chan struct{})
 
@@ -120,39 +105,34 @@ func (s *session) watchLive() func() {
 	return func() { close(done) }
 }
 
-// serveLive polls the live file until done.
+// serveLive reads after each wake, at most once per liveFrame, and every livePoll, until done.
 func (s *session) serveLive(done <-chan struct{}) {
 	timer := time.NewTimer(livePoll)
 	defer timer.Stop()
 
-	var fastUntil time.Time
+	var readAt time.Time
 
 	for {
 		select {
 		case <-done:
 			return
 		case <-s.liveWake:
-			fastUntil = time.Now().Add(liveBurstFor)
-
-			resetTimer(timer, liveBurstPoll)
-		case now := <-timer.C:
-			if s.pollLive() && now.Before(fastUntil) {
-				fastUntil = now.Add(liveSettle)
-			}
-
-			resetTimer(timer, liveWait(fastUntil, now))
+			timer.Reset(liveWait(readAt, time.Now()))
+		case readAt = <-timer.C:
+			s.pollLive()
+			timer.Reset(livePoll)
 		}
 	}
 }
 
-// pollLive rereads live file, settings and animation; it reports a live change.
+// pollLive rereads the state, the settings and the animation; it reports a change of the state.
 func (s *session) pollLive() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	focus := s.focusedModel()
 
-	refreshed := s.live.refresh(s.env.Getenv)
+	refreshed := s.live.refresh()
 	if refreshed {
 		s.modelsRead(focus)
 	}
@@ -167,23 +147,7 @@ func (s *session) pollLive() bool {
 	return refreshed
 }
 
-// liveWait is how long the watcher waits after now: the fast interval during a burst, the regular poll otherwise.
-func liveWait(fastUntil, now time.Time) time.Duration {
-	if now.Before(fastUntil) {
-		return liveBurstPoll
-	}
-
-	return livePoll
-}
-
-// resetTimer re-arms timer for d, draining a pending tick first.
-func resetTimer(timer *time.Timer, d time.Duration) {
-	if !timer.Stop() {
-		select {
-		case <-timer.C:
-		default:
-		}
-	}
-
-	timer.Reset(d)
+// liveWait is how long a wake at now waits for the frame of the read at readAt to end.
+func liveWait(readAt, now time.Time) time.Duration {
+	return max(readAt.Add(liveFrame).Sub(now), 0)
 }

@@ -114,10 +114,10 @@ The Piglin tab is `<agent dir>/piglin/settings.json`, reread every half second. 
 
 Left out on purpose: turning off mouse capture, a native clipboard fallback and scrollbar auto-hide.
 
-## Live file
+## Live state
 
-`piglin-core` writes `<agent dir>/piglin/live/<hash of the session file>.json`, which the box, work pages and overlays
-read. It is removed when the session ends. `PIGLIN_LIVE_FILE` points the frontend at another file, for tests.
+`piglin-core` hands what the box, work pages and overlays show to the frontend in memory, through `pig-kit/livestate`.
+`PIGLIN_LIVE_FILE` names a JSON file that the frontend reads instead, for tests.
 
 ## Design
 

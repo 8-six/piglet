@@ -29,7 +29,7 @@ func testSession(tb testing.TB) (*session, *host) {
 
 	dir := tb.TempDir()
 	tb.Setenv("PIG_CODING_AGENT_DIR", dir)
-	tb.Setenv(livefile.OverrideEnv, filepath.Join(dir, "live.json"))
+	tb.Setenv(livefile.FixtureEnv, filepath.Join(dir, "live.json"))
 	tb.Setenv("DISPLAY", "")
 	tb.Setenv("WAYLAND_DISPLAY", "")
 

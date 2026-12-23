@@ -1,12 +1,9 @@
-// Package livefile reads the live file piglin-core writes.
+// Package livefile reads the live state piglin-core publishes.
 package livefile
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"fmt"
 	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 
@@ -16,7 +13,6 @@ import (
 	"github.com/8-six/piglin/frontend/agents"
 	"github.com/8-six/piglin/frontend/ctxwindow"
 	"github.com/8-six/piglin/frontend/jobs"
-	"github.com/8-six/piglin/frontend/jsonfile"
 	"github.com/8-six/piglin/frontend/modelpicker"
 	"github.com/8-six/piglin/frontend/prune"
 	"github.com/8-six/piglin/frontend/quota"
@@ -41,10 +37,10 @@ func bar(p style.Palette, percent float64, width int) string {
 	return style.Bar(p, percent, width, style.LimitToken(percent))
 }
 
-// Live is what the frontend needs beyond PiG's footer.
+// Live is what the frontend needs beyond PiG's footer, as piglin-core publishes it.
 type Live struct {
-	// UpdatedAt is when it was written, Unix nanoseconds.
-	UpdatedAt int64 `json:"updatedAt"`
+	// UpdatedAt is the version of the state; 0 until one arrived.
+	UpdatedAt uint64 `json:"updatedAt"`
 	// Quota is the current provider's quota as published on pig:quota; nil when there is none.
 	Quota *quota.Data `json:"quota,omitempty"`
 	// Tasks is the to-do list of piglin-core's todo tool.
@@ -93,23 +89,6 @@ type Task struct {
 	Status     string `json:"status"`
 	ActiveForm string `json:"activeForm,omitempty"`
 }
-
-// OverrideEnv names a file that replaces the per-session path; it lets a fixture stand in for the extension.
-const OverrideEnv = "PIGLIN_LIVE_FILE"
-
-// Path is <agentDir>/piglin/live/<hash>.json, "" when unknown.
-func Path(agentDir, sessionFile string) string {
-	if agentDir == "" || sessionFile == "" {
-		return ""
-	}
-
-	sum := sha256.Sum256([]byte(sessionFile))
-
-	return filepath.Join(agentDir, "piglin", "live", hex.EncodeToString(sum[:8])+".json")
-}
-
-// Reader reads a live file when it changed.
-type Reader = jsonfile.Reader[Live]
 
 // gitMarks is the git status after the branch.
 func gitMarks(p style.Palette, g *Git) string {

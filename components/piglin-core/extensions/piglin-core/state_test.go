@@ -2,85 +2,80 @@ package piglincore
 
 import (
 	"encoding/json"
-	"os"
-	"path/filepath"
 	"testing"
+
+	"github.com/8-six/piglin/extensions/pig-kit/livestate"
 )
 
-func TestState_PublishSkipsAnUnchangedFile(t *testing.T) {
+func TestState_PublishSkipsAnUnchangedState(t *testing.T) {
 	t.Parallel()
 
 	s := &state{}
-	path := t.TempDir() + "/live.json"
 
-	err := s.publish(path, liveFile{SystemPrompt: "a"})
-	if err != nil {
-		t.Fatal(err)
+	version := func(prompt string) uint64 {
+		err := s.publish(t.Name(), liveState{SystemPrompt: prompt})
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		_, v := livestate.Read(t.Name())
+
+		return v
 	}
 
-	err = os.Remove(path)
-	if err != nil {
-		t.Fatal(err)
+	first := version("a")
+	if first == 0 || version("a") != first {
+		t.Error("the same content was not published once")
 	}
 
-	err = s.publish(path, liveFile{SystemPrompt: "a"})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	_, err = os.Stat(path)
-	if err == nil {
-		t.Error("the same content was written twice")
+	if version("b") == first {
+		t.Error("new content was not published")
 	}
 
 	s.remove()
 
-	if s.path != "" {
-		t.Errorf("path = %q", s.path)
+	if body, _ := livestate.Read(t.Name()); body != nil || s.session != "" {
+		t.Errorf("after the end: %q, session %q", body, s.session)
 	}
 }
 
 func TestState_AClosedStatePublishesNothing(t *testing.T) {
 	t.Parallel()
 
-	path := filepath.Join(t.TempDir(), "live.json")
 	s := &state{closed: true}
 
-	err := s.publish(path, liveFile{})
+	for _, want := range []bool{false, true} {
+		err := s.publish(t.Name(), liveState{})
+		if err != nil {
+			t.Fatal(err)
+		}
 
-	_, statErr := os.Stat(path)
-	if err != nil || statErr == nil {
-		t.Errorf("a closed state wrote %s: %v", path, err)
-	}
+		if body, _ := livestate.Read(t.Name()); (body != nil) != want {
+			t.Errorf("published %q; want a state: %v", body, want)
+		}
 
-	s.open()
-
-	err = s.publish(path, liveFile{})
-
-	_, statErr = os.Stat(path)
-	if err != nil || statErr != nil {
-		t.Errorf("an open state did not write: %v, %v", err, statErr)
+		s.open()
 	}
 }
 
 func TestState_RepublishAddsWhatChangedToTheLastWrite(t *testing.T) {
 	t.Parallel()
 
-	s := &state{last: liveFile{SystemPrompt: "p"}}
+	s := &state{last: liveState{SystemPrompt: "p"}}
 
 	err := s.republish("")
 	if err != nil || s.lastBytes != nil {
-		t.Fatalf("a session without a file wrote %s: %v", s.lastBytes, err)
+		t.Fatalf("a session not written yet published %s: %v", s.lastBytes, err)
 	}
 
 	s.todos = []todoItem{{Content: "a"}}
 
-	err = s.republish(filepath.Join(t.TempDir(), "live.json"))
+	err = s.republish(t.Name())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	var live liveFile
+	var live liveState
 
 	err = json.Unmarshal(s.lastBytes, &live)
 	if err != nil || live.SystemPrompt != "p" || len(live.Todos) != 1 {

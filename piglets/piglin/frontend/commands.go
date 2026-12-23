@@ -5,6 +5,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/modellist"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/piglin/frontend/dialog"
@@ -49,7 +50,8 @@ func (s *session) runCommand(id string) {
 func (s *session) stepModel(step int) {
 	if models := s.live.state.Models; models != nil && models.Partial {
 		s.stepWaits = step
-		s.askModels()
+
+		modellist.Ask()
 
 		return
 	}

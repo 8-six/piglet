@@ -14,6 +14,7 @@ import (
 	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/keybinds"
 	"github.com/8-six/piglin/frontend/layout"
+	"github.com/8-six/piglin/frontend/livefile"
 	"github.com/8-six/piglin/frontend/prune"
 	"github.com/8-six/piglin/frontend/quota"
 	"github.com/8-six/piglin/frontend/report"
@@ -63,7 +64,7 @@ type session struct {
 	suspended, closed bool
 	stopResize        func()
 	stopLive          func()
-	liveWake          chan struct{} // wakes the live watcher after a session change
+	liveWake          chan struct{} // wakes the live watcher after a publish
 	tick              int           // frame counter of the working indicator
 	vgeo              boxGeo        // where the box put the composer
 	workOpen          bool          // the box layout shows the work card in place of the composer
@@ -105,6 +106,7 @@ func newSession(env fe.Env) *session {
 	}
 
 	modellist.Follow()
+	livefile.Follow(s.wakeLive)
 
 	s.stopResize = s.watchResize()
 	s.stopLive = s.watchLive()
@@ -130,13 +132,8 @@ func (s *session) Apply(frame fe.Frame) error {
 	defer s.mu.Unlock()
 
 	if frame.SessionFile != nil {
-		switched := s.live.sessionFile != *frame.SessionFile
 		s.live.sessionFile = *frame.SessionFile
-		s.live.refresh(s.env.Getenv)
-
-		if switched && s.live.state.UpdatedAt == 0 {
-			s.wakeLive()
-		}
+		s.live.refresh()
 	}
 
 	s.applySettings()

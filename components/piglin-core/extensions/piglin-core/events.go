@@ -83,7 +83,7 @@ func (s *state) on(ctx sdk.Context, channel string, store func(data any) error) 
 		}
 
 		s.mu.Lock()
-		_ = s.republish(s.path) // the live file is best effort; the next change rewrites it
+		_ = s.republish(s.session) // best effort: the next change publishes again
 		s.mu.Unlock()
 
 		return nil

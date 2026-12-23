@@ -14,7 +14,7 @@ layout.
 
 | Package                                                     | Tools                   | What it adds                                                                                         |
 | ----------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------- |
-| [`piglin-core`](components/piglin-core/README.md)           | none                    | Crush tool cards, the live file the frontend reads, the context and cost reports, the settings relay |
+| [`piglin-core`](components/piglin-core/README.md)           | none                    | Crush tool cards, the live state the frontend reads, the context and cost reports, the settings relay |
 | [`pig-durable`](components/pig-durable/README.md)           | `agent`, `bash`, `goal` | agent modes, subagents, the permission gate, background jobs, `/goal`, resume after a restart        |
 | [`pig-question`](components/pig-question/README.md)         | `ask`                   | structured questions in a docked panel                                                               |
 | [`pig-prune`](components/pig-prune/README.md)               | `compress`, `recall`    | cache-aware pruning of stale tool output, recall of compacted history                                |

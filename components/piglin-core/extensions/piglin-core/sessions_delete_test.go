@@ -45,7 +45,7 @@ func TestRemoveSessionSidecars_RemovesTheLiveFileAndItems(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	err = writeLive(live, []byte("{}"))
+	err = os.WriteFile(live, nil, 0o600)
 	if err != nil {
 		t.Fatal(err)
 	}

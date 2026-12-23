@@ -1,33 +1,18 @@
 package piglincore
 
 import (
-	"encoding/json"
-	"os"
+	"path/filepath"
 	"testing"
 )
 
-func TestWriteLive_ReplacesTheFile(t *testing.T) {
+func TestLivePath_NeedsBothParts(t *testing.T) {
 	t.Parallel()
 
-	path := livePath(t.TempDir(), "/s.jsonl")
-	if livePath("", "/s.jsonl") != "" || path == "" {
-		t.Fatal("a live path needs both inputs")
+	if livePath("", "/s.jsonl") != "" || livePath("d", "") != "" {
+		t.Error("a path was made from nothing")
 	}
 
-	err := writeLive(path, []byte(`{"updatedAt":0,"systemPrompt":"p"}`))
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	data, err := os.ReadFile(path) //nolint:gosec // a file the test wrote
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	var live liveFile
-
-	err = json.Unmarshal(data, &live)
-	if err != nil || live.SystemPrompt != "p" || live.UpdatedAt == 0 {
-		t.Errorf("live = %+v, %v", live, err)
+	if got := livePath("d", "/s.jsonl"); filepath.Dir(got) != filepath.Join("d", "piglin", "live") {
+		t.Errorf("path = %q", got)
 	}
 }

@@ -1,7 +1,7 @@
 {
   "name": "@8-six/piglin-core",
   "version": "0.1.0",
-  "description": "Crush tool cards, the live file the piglin frontend reads, the /context, /tools, /cost and /prompts reports, and the settings relay.",
+  "description": "Crush tool cards, the live state the piglin frontend reads, the /context, /tools, /cost and /prompts reports, and the settings relay.",
   "keywords": [
     "pig-package",
     "piglin",
