@@ -3,6 +3,7 @@ package frontend
 import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
+	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/editor"
 )
 
@@ -93,13 +94,47 @@ func (s *session) overlayClick(p pane, at mousePoint, count int) bool {
 	return true
 }
 
+// pressOutside closes the overlay a press landed beside, unless a field of it holds typed text.
+func (s *session) pressOutside() bool {
+	if s.typedInOverlay() {
+		return false
+	}
+
+	if s.closeViewerAndOverlay() || s.closeChooser() {
+		return true
+	}
+
+	id, node, ok := s.pickerNode()
+	if n, isSelector := node.(fe.Selector); !ok || s.env.Act == nil || isSelector && dialog.IsPermission(n) {
+		return false
+	}
+
+	s.act(fe.Action{Node: id, Kind: fe.Dismiss})
+
+	return true
+}
+
+// typedInOverlay reports whether the open overlay has a field with text in it.
+func (s *session) typedInOverlay() bool {
+	switch {
+	case s.viewer == viewerSessions && s.sessions.rename != nil:
+		return true // it opens with the session's name
+	case s.viewer == viewerSessions:
+		return s.sessions.filter.String() != ""
+	case s.viewerOpen():
+		return false
+	case s.choose.open:
+		return s.choose.filter.String() != ""
+	default:
+		return s.picker.filter.String() != "" || s.picker.set.edit != nil
+	}
+}
+
 // ownClick handles clicks on the model overlay or an image block.
 func (s *session) ownClick(p pane, at mousePoint, count int) (handled, changed bool) {
 	switch {
 	case s.takesClicks():
 		return true, s.viewerClick(p, at)
-	case s.choose.open && p.id.kind != paneModal:
-		return true, s.closeChooser()
 	case s.choose.open:
 		return true, s.chooserPress(at, count)
 	case p.id.kind == paneEditor:

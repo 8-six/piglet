@@ -3,6 +3,7 @@ package frontend
 import (
 	"strconv"
 
+	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/keys"
 	"github.com/8-six/piglin/frontend/style"
 )
@@ -30,22 +31,25 @@ func (s *session) workScrolls() bool { return s.workDetail || s.page() == pageTo
 
 // moveWork moves the cursor or scrolls the page on a navigation key, and reports whether k is one.
 func (s *session) moveWork(k keys.Key) bool {
-	if k.Ctrl || k.Alt || k.Shift {
+	cmd := dialog.Bind(k)
+	if k.Plain() {
+		cmd = readingKeys[k.Text]
+	} else if k.Ctrl || k.Alt || k.Shift {
 		return false
 	}
 
-	switch k.Name { //nolint:exhaustive // the other keys do not move
-	case keys.Up:
+	switch cmd { //nolint:exhaustive // the other commands do not move
+	case dialog.CmdUp:
 		s.stepWork(-1)
-	case keys.Down:
+	case dialog.CmdDown:
 		s.stepWork(1)
-	case keys.PageUp:
+	case dialog.CmdPageUp:
 		s.stepWork(-s.workRoom())
-	case keys.PageDown:
+	case dialog.CmdPageDown:
 		s.stepWork(s.workRoom())
-	case keys.Home:
+	case dialog.CmdTop:
 		s.stepWork(-s.workRows - s.pageItems())
-	case keys.End:
+	case dialog.CmdBottom:
 		s.stepWork(s.workRows + s.pageItems())
 	default:
 		return false

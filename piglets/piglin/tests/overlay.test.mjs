@@ -233,3 +233,56 @@ describe('mouse wheel over an overlay', () => {
     await until('wheel up moves back', () => pickedRow() < moved, 5_000);
   });
 });
+
+describe("PiG's lists", () => {
+  before(() => open());
+  after(stop);
+
+  const command = async (text, title) => {
+    type(text);
+    await sleep(400);
+    enter();
+    await until(title, () => overlayOpen() && has(title)(), 10_000);
+    await sleep(200);
+  };
+  const press = (column, row) => {
+    type(`\x1b[<0;${column};${row}M`);
+    type(`\x1b[<0;${column};${row}m`);
+  };
+  const picked = () => rows()[pickedRow()] ?? '';
+
+  it('turns the views of the tree with tab and jumps to its ends', async () => {
+    for (const text of ['one', 'two']) {
+      type(text);
+      await sleep(150);
+      enter();
+      await sleep(1500);
+    }
+    await command('/tree', 'Session Tree');
+    key('Tab');
+    await until('the next view', has('[no-tools]'), 5_000);
+    key('BTab');
+    await until('the first view again', () => !has('[no-tools]')(), 5_000);
+    key('Home');
+    await until('the first row', () => /system|user: one/.test(picked()), 5_000);
+    const top = pickedRow();
+    key('End');
+    await until('the last row', () => pickedRow() > top + 1, 5_000);
+  });
+
+  it('closes the tree and the settings on a click outside, but not over a typed filter', async () => {
+    press(2, 2);
+    await until('the tree to close', () => !overlayOpen(), 5_000);
+    await command('/settings', 'Settings');
+    type('them');
+    await until('the filter', has('> them'));
+    press(2, 2);
+    await sleep(400);
+    assert.ok(overlayOpen(), screen());
+    key('Escape');
+    await until('no filter', () => !has('> them')(), 5_000);
+    await sleep(300);
+    press(2, 2);
+    await until('the settings to close', () => !overlayOpen(), 5_000);
+  });
+});

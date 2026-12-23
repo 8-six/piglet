@@ -3,7 +3,10 @@ package frontend
 import (
 	"testing"
 
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+
 	"github.com/8-six/piglin/frontend/dialog"
+	"github.com/8-six/piglin/frontend/editor"
 	"github.com/8-six/piglin/frontend/layout"
 )
 
@@ -30,13 +33,36 @@ func TestOverlayClick_SendsTheSourceRow(t *testing.T) {
 	}
 }
 
-func TestOwnClick_ClosesTheChooserFromOutside(t *testing.T) {
-	s, _ := testSession(t)
+func TestPressOutside_ClosesEveryOverlayWithoutTypedText(t *testing.T) {
+	s, h := testSession(t)
 	s.choose.open = true
+	s.choose.filter = editor.NewField("mod")
 
-	if handled, changed := s.ownClick(pane{id: paneID{kind: paneChat}}, mousePoint{}, 1); !handled || !changed {
+	if s.pressOutside() || !s.choose.open {
+		t.Error("typed text was lost")
+	}
+
+	s.choose.filter = editor.NewField("")
+
+	if !s.pressOutside() || s.choose.open {
 		t.Error("the chooser stayed")
 	}
+
+	s.viewer = viewerContext
+
+	if !s.pressOutside() || s.viewerOpen() {
+		t.Error("the viewer stayed")
+	}
+
+	s.dock.apply(fe.Op{Kind: fe.Insert, ID: "n", Node: selector()})
+
+	if !s.pressOutside() || len(h.acts) != 1 || h.acts[0].Kind != fe.Dismiss {
+		t.Errorf("acts = %+v", h.acts)
+	}
+}
+
+func TestOwnClick_LeavesAPlainEditorClick(t *testing.T) {
+	s, _ := testSession(t)
 
 	if handled, _ := s.ownClick(pane{id: paneID{kind: paneEditor}}, mousePoint{}, 1); handled {
 		t.Error("a plain editor click was taken")

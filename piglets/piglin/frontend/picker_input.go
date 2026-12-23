@@ -43,12 +43,29 @@ func (s *session) isFed(input string, node fe.Node) bool {
 		return true
 	}
 
-	if _, ok := node.(fe.Selector); ok && navKeys[input] {
-		return true
+	if input == "\t" || input == treeViewKey {
+		return s.isFedTurn()
 	}
 
-	return time.Now().Before(s.fedUntil) && navKeys[input]
+	_, isSelector := node.(fe.Selector)
+
+	return navKeys[input] && (isSelector || time.Now().Before(s.fedUntil))
 }
+
+// isFedTurn counts off one of the keys PiG feeds to turn the views of a list.
+func (s *session) isFedTurn() bool {
+	p := &s.picker
+	if p.turns == 0 || time.Now().After(s.fedUntil) {
+		return false
+	}
+
+	p.turns--
+
+	return true
+}
+
+// treeViewKey is ctrl+o, which PiG feeds to turn the view of its session tree.
+const treeViewKey = "\x0f"
 
 // scheduleFilter asks PiG for the filter field's text once typing pauses, so a burst of keys is one action.
 func (s *session) scheduleFilter(node string) {
@@ -151,10 +168,23 @@ func (s *session) selectorKey(id string, n fe.Selector, key keys.Key) bool {
 	case s.askKey(n, key), s.selectorCommand(id, n, key):
 	case n.Searchable:
 		s.filterKey(id, key)
+	case !dialog.IsPermission(n) && key.Plain():
+		s.readingKey(id, n, readingKeys[key.Text])
 	default:
 	}
 
 	return true
+}
+
+// readingKey carries out a viewer's keys in a list that has no filter to type in.
+func (s *session) readingKey(id string, n fe.Selector, cmd dialog.Command) {
+	switch cmd { //nolint:exhaustive // the other commands have no reading key
+	case dialog.CmdNone:
+	case dialog.CmdClose:
+		s.act(fe.Action{Node: id, Kind: fe.Dismiss})
+	default:
+		s.moveSelection(id, n, s.current(n.Selected), cmd)
+	}
 }
 
 // selectorCommand carries out the keys that are never filter text: choosing, leaving, moving and switching tabs.
@@ -173,7 +203,7 @@ func (s *session) selectorCommand(id string, n fe.Selector, key keys.Key) bool {
 	case dialog.CmdUp, dialog.CmdDown, dialog.CmdPageUp, dialog.CmdPageDown:
 		s.moveSelection(id, n, current, cmd)
 	case dialog.CmdTop, dialog.CmdBottom:
-		if n.Searchable {
+		if s.picker.filter.String() != "" { // they move in the filter
 			return false
 		}
 
@@ -224,6 +254,9 @@ func (s *session) moveSelection(node string, n fe.Selector, current string, cmd 
 	}
 }
 
+// turnKeys is how many moves' time PiG gets for one turn of a view, as it draws each.
+const turnKeys = 25
+
 // switchTab shows the tab delta places from the current one, wrapping around.
 func (s *session) switchTab(id string, n fe.Selector, delta int) {
 	if len(n.Tabs) < minTabs {
@@ -239,7 +272,13 @@ func (s *session) switchTab(id string, n fe.Selector, delta int) {
 	}
 
 	next := n.Tabs[(at+delta+len(n.Tabs))%len(n.Tabs)]
-	s.act(fe.Action{Node: id, Kind: fe.SwitchTab, Item: next.ID})
+	s.picker.turns = 1
+
+	if delta < 0 { // PiG only turns forward
+		s.picker.turns = len(n.Tabs) - 1
+	}
+
+	s.actKeys(fe.Action{Node: id, Kind: fe.SwitchTab, Item: next.ID}, s.picker.turns*turnKeys)
 }
 
 // pickerClick acts on a click in a dialog the frontend owns and reports whether it took it.

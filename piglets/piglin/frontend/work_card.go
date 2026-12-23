@@ -107,8 +107,6 @@ func (s *session) workKey(input string) bool {
 		return false
 	}
 
-	toggles := k.Name == keys.Text && strings.EqualFold(k.Text, "w") && (k.Alt && !k.Ctrl || k.Ctrl && k.Shift && !k.Alt)
-
 	if s.workOpen && s.moveWork(k) {
 		_ = s.paint() // a failed repaint is retried by the next one
 
@@ -116,13 +114,13 @@ func (s *session) workKey(input string) bool {
 	}
 
 	switch {
-	case toggles:
+	case togglesWork(k):
 		s.toggleWork()
 	case !s.workOpen:
 		return false
 	case k.Name == keys.Escape && s.workDetail:
 		s.workDetail = false
-	case k.Name == keys.Escape, s.page() == pageTodos && keybinds.OpensTodo(input):
+	case closesWork(k), s.page() == pageTodos && keybinds.OpensTodo(input):
 		s.workOpen = false
 	case k.Name == keys.Enter && !s.workScrolls() && s.pageItems() > 0:
 		s.openDetail()
@@ -142,6 +140,16 @@ func (s *session) workKey(input string) bool {
 	_ = s.paint() // a failed repaint is retried by the next one
 
 	return true
+}
+
+// togglesWork reports alt+w and ctrl+shift+w.
+func togglesWork(k keys.Key) bool {
+	return k.Name == keys.Text && strings.EqualFold(k.Text, "w") && (k.Alt && !k.Ctrl || k.Ctrl && k.Shift && !k.Alt)
+}
+
+// closesWork reports the keys that close every overlay, and ctrl+d, which must not quit from a page.
+func closesWork(k keys.Key) bool {
+	return k.Name == keys.Escape || k.Plain() && k.Text == "q" || k.Char("c") || k.Char("d")
 }
 
 // workHints are the keys of the active page, shown on the top border.

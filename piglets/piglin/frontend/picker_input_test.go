@@ -49,3 +49,49 @@ func TestConfirmKey_AnswersYesOrNo(t *testing.T) {
 		t.Errorf("acts = %+v", h.acts)
 	}
 }
+
+func TestPickerInput_TurnsViewsAndJumps(t *testing.T) {
+	s, h := testSession(t)
+	n := selector()
+	n.Searchable = true
+	n.Tabs, n.Tab = []fe.SelectorTab{{ID: "x"}, {ID: "y"}, {ID: "z"}}, "x"
+	s.dock.apply(fe.Op{Kind: fe.Insert, ID: "n", Node: n})
+
+	press := func(input string) fe.Action {
+		s.fedUntil = s.typedAt
+		s.picker.flight, h.acts = "", nil
+
+		if !s.pickerInput(input) || len(h.acts) != 1 {
+			t.Fatalf("%q: acts = %+v", input, h.acts)
+		}
+
+		return h.acts[0]
+	}
+
+	if a := press("\t"); a.Kind != fe.SwitchTab || a.Item != "y" {
+		t.Errorf("tab = %+v", a)
+	}
+
+	if s.pickerInput("\x0f") || !s.pickerInput("\x0f") {
+		t.Error("PiG feeds one key back for one turn")
+	}
+
+	if a := press("\x1b[9;2u"); a.Kind != fe.SwitchTab || a.Item != "z" {
+		t.Errorf("shift+tab = %+v", a)
+	}
+
+	if a := press("\x1b[F"); a.Kind != fe.Highlight || a.Item != n.Items[len(n.Items)-1].ID {
+		t.Errorf("end = %+v", a)
+	}
+}
+
+func TestPickerInput_ReadingKeysMoveAListWithoutAFilter(t *testing.T) {
+	s, h := testSession(t)
+	s.dock.apply(fe.Op{Kind: fe.Insert, ID: "n", Node: selector()})
+	s.pickerInput("j")
+	s.pickerInput("q")
+
+	if len(h.acts) != 2 || h.acts[0].Kind != fe.Highlight || h.acts[1].Kind != fe.Dismiss {
+		t.Errorf("acts = %+v", h.acts)
+	}
+}

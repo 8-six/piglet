@@ -40,6 +40,11 @@ func TestTodoPage_ScrollsFromTheItemInProgress(t *testing.T) {
 		{"\x1b[5~", "↑ 1 more"},
 		{"\x1b[F", "step 29."},
 		{"\x1b[A", "↓ 1 more"},
+		{"g", "step 0."},
+		{"j", "↑ 1 more"},
+		{" ", "↑ 9 more"},
+		{"k", "↑ 8 more"},
+		{"G", "step 29."},
 	} {
 		if !s.workKey(tt.input) {
 			t.Fatalf("%q was not taken", tt.input)
@@ -52,6 +57,14 @@ func TestTodoPage_ScrollsFromTheItemInProgress(t *testing.T) {
 
 	if hints := s.workHints(); hints[0].Desc != "scroll" {
 		t.Errorf("hints = %+v", hints)
+	}
+
+	for _, input := range []string{"q", "\x04", "\x03"} {
+		s.openPage(pageTodos)
+
+		if !s.workKey(input) || s.workOpen {
+			t.Errorf("%q did not close the page", input)
+		}
 	}
 }
 

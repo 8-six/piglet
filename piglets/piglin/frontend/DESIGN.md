@@ -84,6 +84,9 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
   (`dockWindow`, `dialog.Body`).
 - A work page (the subagents, the background jobs, the to-dos) and a waiting question take the composer's place inside
   the box; a docked dialog takes the whole box. The autocomplete popup opens above the box's border, never over it.
+- One keymap for every screen: arrows, page keys, home and end move; where there is no filter to type in, `j`, `k`, `g`,
+  `G` and space move too and `q` closes. `esc`, `ctrl+c` and a click outside close; the click does nothing while a field
+  has typed text.
 - `alt+w` is the one place for subagents and background jobs, those that ended included. A job's page has the end of its
   log; `x` stops what runs. The Agents overlay has only the modes.
 - Chat cards hang on a rail (`chat/mixcard.go`): a coloured left edge and no border. The agent's messages are plain text

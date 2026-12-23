@@ -164,11 +164,7 @@ func (s *session) press(at mousePoint) bool {
 
 	p, ok := s.paneAt(at)
 	if !ok {
-		if s.closeViewerAndOverlay() {
-			return true
-		}
-
-		return s.closeChooser() || changed
+		return s.pressOutside() || changed
 	}
 
 	changed = s.click(p, at, count) || changed

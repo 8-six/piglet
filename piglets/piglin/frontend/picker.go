@@ -34,6 +34,8 @@ type pickerState struct {
 	filterNode  string    // the node a scheduled filter is for
 	filterTimer *time.Timer
 
+	turns int // the turns of a list's views that PiG has yet to feed back
+
 	target   string // item a highlight was asked for
 	targetAt time.Time
 
@@ -155,10 +157,10 @@ func (s *session) highlightFrom(node string, n fe.Selector, item string) {
 	s.actKeys(fe.Action{Node: node, Kind: fe.Highlight, Item: item}, keysBack)
 }
 
-// Keys PiG feeds to move, choose, close or switch tabs.
+// Keys PiG feeds to move, choose or close.
 //
 //nolint:gochecknoglobals // fixed key set
-var navKeys = map[string]bool{"\x1b[A": true, "\x1b[B": true, "\r": true, "\x1b": true, "\t": true, "\x1b[Z": true}
+var navKeys = map[string]bool{"\x1b[A": true, "\x1b[B": true, "\r": true, "\x1b": true}
 
 // act asks PiG to act on a selector or settings node.
 func (s *session) act(action fe.Action) { s.actKeys(action, 0) }
