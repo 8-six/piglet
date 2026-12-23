@@ -20,29 +20,20 @@ const (
 	Closed               // a group that hides its rows
 	Pinned               // kept at the top
 	Unpinned             // can be pinned
-	Checked              // a chosen option of several
-	Empty                // an option that is not chosen
 	Ahead                // commits to push
 	Behind               // commits to pull
 	Prompt               // what the user said
 
-	// Pictures name a kind of thing that a word beside them names too. Only [Nerd] has them: a letter-like sign before
-	// a word reads as a part of it.
+	// Pictures name a kind of thing that a word beside them names too: a place, work that runs, a file. Only [Nerd]
+	// has them: a letter-like sign before a word reads as a part of it.
 
 	Branch
 	Folder
-	Model
 	Shell
-	Read
-	Edit
-	Search
-	Web
 	Agent
 	Todo
-	Question
 	Skill
 	Image
-	Tool // any other tool
 
 	count
 )
@@ -111,24 +102,15 @@ var table = [count]glyphs{
 	Closed:   {"▸", ">", "▸"},
 	Pinned:   {"✦", "*", "✦"},
 	Unpinned: {"✧", ".", "✧"},
-	Checked:  {"\uf046", "x", "☑"}, // nf-fa-check_square_o
-	Empty:    {"\uf096", "_", "☐"}, // nf-fa-square_o
 	Ahead:    {"⇡", "^", "⇡"},
 	Behind:   {"⇣", "v", "⇣"},
 	Prompt:   {"›", ">", "›"},
 
-	Branch:   {"\ue0a0", "", ""},     // nf-pl-branch
-	Folder:   {"\uf07b", "", ""},     // nf-fa-folder
-	Model:    {"\U000f06a9", "", ""}, // nf-md-robot
-	Shell:    {"\uf120", "", ""},     // nf-fa-terminal
-	Read:     {"\uf15c", "", ""},     // nf-fa-file_text
-	Edit:     {"\uf040", "", ""},     // nf-fa-pencil
-	Search:   {"\uf002", "", ""},     // nf-fa-search
-	Web:      {"\uf0ac", "", ""},     // nf-fa-globe
-	Agent:    {"\uf0c0", "", ""},     // nf-fa-users
-	Todo:     {"\uf0ae", "", ""},     // nf-fa-tasks
-	Question: {"\uf059", "", ""},     // nf-fa-question_circle
-	Skill:    {"\uf0e7", "", ""},     // nf-fa-bolt
-	Image:    {"\uf03e", "", ""},     // nf-fa-image
-	Tool:     {"\uf0ad", "", ""},     // nf-fa-wrench
+	Branch: {"\ue0a0", "", ""}, // nf-pl-branch
+	Folder: {"\uf07b", "", ""}, // nf-fa-folder
+	Shell:  {"\uf120", "", ""}, // nf-fa-terminal
+	Agent:  {"\uf0c0", "", ""}, // nf-fa-users
+	Todo:   {"\uf0ae", "", ""}, // nf-fa-tasks
+	Skill:  {"\uf0e7", "", ""}, // nf-fa-bolt
+	Image:  {"\uf03e", "", ""}, // nf-fa-image
 }
