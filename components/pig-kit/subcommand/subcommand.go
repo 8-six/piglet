@@ -41,8 +41,8 @@ func Split(args string) (name, rest string) {
 	return name, strings.TrimSpace(rest)
 }
 
-// Completions offers the commands, and after the name of one its Args. An argument typed in full is not offered, so
-// enter runs the command. A name that takes arguments ends in a space, ready for them.
+// Completions offers the commands, and after the name of one its Args. For an argument typed in full nothing is
+// offered, not even a longer one, so enter runs the command. A name that takes arguments ends in a space.
 func Completions(commands []Command) sdk.ArgumentCompletionsFunc {
 	return func(prefix string) ([]sdk.AutocompleteItem, error) {
 		name, rest, after := strings.Cut(prefix, " ")
@@ -58,6 +58,10 @@ func Completions(commands []Command) sdk.ArgumentCompletionsFunc {
 		items, err := commands[i].Args()
 		if err != nil {
 			return nil, err
+		}
+
+		if slices.ContainsFunc(items, func(item Item) bool { return strings.EqualFold(item.Value, rest) }) {
+			return nil, nil
 		}
 
 		var out []sdk.AutocompleteItem

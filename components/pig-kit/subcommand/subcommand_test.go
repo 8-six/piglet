@@ -12,7 +12,7 @@ func TestCompletions_OffersNamesThenArguments(t *testing.T) {
 	complete := Completions([]Command{
 		{Name: "list", Description: "List"},
 		{Name: "stop", Description: "Stop", Args: func() ([]Item, error) {
-			return []Item{{"job-1", "sleep"}, {"job-2", "make"}}, nil
+			return []Item{{"job-1", "sleep"}, {"job-2", "make"}, {"job-22", "test"}}, nil
 		}},
 		{Name: "edit", Args: Free},
 		{Name: "fast", Args: Fixed("on", "off")},
@@ -21,7 +21,7 @@ func TestCompletions_OffersNamesThenArguments(t *testing.T) {
 
 	for prefix, want := range map[string]string{
 		"": "list|stop |edit |fast |bad ", "S": "stop ", "list": "", "list x": "", "nope x": "",
-		"stop ": "stop job-1|stop job-2", "stop JOB-2": "", "stop j": "stop job-1|stop job-2",
+		"stop ": "stop job-1|stop job-2|stop job-22", "stop JOB-2": "", "stop j": "stop job-1|stop job-2|stop job-22",
 		"edit x": "", "fast of": "fast off",
 	} {
 		items, err := complete(prefix)
