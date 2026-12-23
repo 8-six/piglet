@@ -2,7 +2,6 @@
 package corestate
 
 import (
-	"fmt"
 	"os"
 	"strconv"
 	"strings"
@@ -28,7 +27,7 @@ func contextFigures(u fe.ContextUsage, guess bool) (percent, figures string, fil
 		return dash, "", 0
 	}
 
-	return estimate(fmt.Sprintf("%d%%", int(u.Percent)), guess),
+	return estimate(style.Percent(u.Percent), guess),
 		estimate(style.Short(u.Tokens), guess) + "/" + style.Short(u.ContextWindow), u.Percent
 }
 

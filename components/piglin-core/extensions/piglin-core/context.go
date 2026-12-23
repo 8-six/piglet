@@ -210,7 +210,7 @@ func buildContext(r report, branch []sdk.BranchEntry) *contextFile {
 		catUser, catAssistant, catCalls, catOutput, catCompacted,
 	}
 	labels := map[string]string{
-		catSystem: "System Prompt", catInstructions: "Instruction files", catSkills: "Skills",
+		catSystem: "System prompt", catInstructions: "Instruction files", catSkills: "Skills",
 		catBuiltin: "Built-in tools", catCustom: "Custom tools", catUser: "User messages",
 		catAssistant: "Assistant messages", catCalls: "Tool calls", catOutput: "Tool output",
 		catCompacted: "Compacted data",

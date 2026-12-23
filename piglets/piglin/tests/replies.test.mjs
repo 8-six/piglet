@@ -70,7 +70,7 @@ describe('replies', () => {
     await say('/model mock/mock-2');
     await sleep(1000);
     enter(); // in the selector, filtered to the model
-    await until('the second model', has('Model: mock-2'));
+    await until('the second model', () => /╰─ .*Mock Model mock-2/.test(screen()));
     await ready();
     await say('again');
     await until('the second footer', () => row(/mock \/ Mock Model mock-2 · /), 30_000);

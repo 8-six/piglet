@@ -46,7 +46,7 @@ const fixture = {
   context: {
     model: 'faux-1', window: 272000, used: 127100, buffer: 16384,
     categories: [
-      { id: 'system', label: 'System Prompt', tokens: 12000, preview: [{ title: 'System prompt', tokens: 12000, excerpt: 'You are a coding agent.' }] },
+      { id: 'system', label: 'System prompt', tokens: 12000, preview: [{ title: 'System prompt', tokens: 12000, excerpt: 'You are a coding agent.' }] },
       { id: 'instructions', label: 'Instruction files', tokens: 3000, preview: [{ title: '/work/AGENTS.md', tokens: 3000, excerpt: 'Rules of the repo' }] },
       { id: 'output', label: 'Tool output', tokens: 90000, children: [{ label: 'read', tokens: 60000 }, { label: 'bash', tokens: 30000 }],
         preview: [{ title: 'read', tokens: 60000, excerpt: 'package main\nfunc big() {}' }] },
@@ -71,14 +71,14 @@ describe('context overlay (live file fixture)', () => {
     await openContext();
     await until('the overlay', () => screen().includes('127.1k of 272k tokens used'));
     const shown = screen();
-    for (const want of ['System Prompt', 'Instruction files', 'Tool output', 'read', 'bash', 'User messages',
+    for (const want of ['System prompt', 'Instruction files', 'Tool output', 'read', 'bash', 'User messages',
       'Auto-compact buffer', '█', 'tokens per cell', 'Free space', 'faux-1', 'tokens', '47%']) {
       assert.ok(shown.includes(want), `${want} missing\n${shown}`);
     }
     for (const old of ['Token counts are approximate', 'space fold']) {
       assert.ok(!shown.includes(old), `${old} unexpectedly present\n${shown}`);
     }
-    assert.match(shown, /System Prompt[\s·]+12k\s+4%/);
+    assert.match(shown, /System prompt[\s·]+12k\s+4%/);
     assert.ok(shown.includes('↑/↓ choose • enter preview'), shown);
     key('Down');
     key('Enter');
@@ -87,9 +87,9 @@ describe('context overlay (live file fixture)', () => {
     key('Escape');
     await until('the list again', () => screen().includes('Auto-compact buffer') && !screen().includes('Largest items'));
 
-    assert.match(screen(), /System Prompt[\s·]+12k\s+4%/);
+    assert.match(screen(), /System prompt[\s·]+12k\s+4%/);
     type('w');
-    await until('content percentages', () => /System Prompt[\s·]+12k\s+9%/.test(screen()));
+    await until('content percentages', () => /System prompt[\s·]+12k\s+9%/.test(screen()));
     type('z');
     await until('zoom grows the map', () => rows().filter((row) => /[█░]{20,}/.test(row)).length >= 6);
     type('z');
@@ -105,7 +105,7 @@ describe('context overlay (live file fixture)', () => {
     key('Left');
     key('Right');
     await sleep(200);
-    for (const label of ['System Prompt', 'Tool output', 'read', 'bash', 'User messages']) {
+    for (const label of ['System prompt', 'Tool output', 'read', 'bash', 'User messages']) {
       assert.ok(screen().includes(label), `${label} missing\n${screen()}`);
     }
     assert.ok(!screen().includes('space fold'), screen());
@@ -173,10 +173,10 @@ describe('context overlay (live file fixture)', () => {
     await until('the editor', () => screen().trim().length > 0, 60_000);
     await sleep(1500);
     type('\x1b[99;6u');
-    await until('the overlay', () => screen().includes('System Prompt') && screen().includes('127.1k of 272k'));
+    await until('the overlay', () => screen().includes('System prompt') && screen().includes('127.1k of 272k'));
     for (const row of rows()) assert.ok(row.length <= 100);
     key('Escape');
-    await until('the overlay closes', () => !screen().includes('System Prompt'));
+    await until('the overlay closes', () => !screen().includes('System prompt'));
   });
 
   it('wraps the empty-state sentence at word boundaries with no context data', async () => {
@@ -204,12 +204,12 @@ describe('context overlay (live file fixture)', () => {
 describe('context overlay (real extension data)', () => {
   afterEach(stop);
 
-  it('lists System Prompt and built-in tools from the extension', async () => {
+  it('lists System prompt and built-in tools from the extension', async () => {
     start(140, 50);
     await until('the box', () => /╰─ mode \w/.test(screen()), 60_000); // piglin-core names the mode
     await sleep(1000);
     await openContext();
-    await until('the overlay', () => screen().includes('System Prompt'));
+    await until('the overlay', () => screen().includes('System prompt'));
     assert.ok(screen().includes('Free space'), `Free space missing from the usage table\n${screen()}`);
     await sleep(1000);
     assert.ok(screen().includes('Built-in tools'), screen());

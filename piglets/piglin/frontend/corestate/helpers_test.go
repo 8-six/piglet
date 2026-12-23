@@ -52,6 +52,15 @@ func TestWhere_ShowsBranchAndGitCountsWithinWidth(t *testing.T) {
 	}
 }
 
+func TestMeter_RoundsAsTheContextOverlay(t *testing.T) {
+	for percent, want := range map[float64]string{0: "0%", 0.4: "<1%", 11.8: "12%"} {
+		footer := fe.Footer{ContextUsage: fe.ContextUsage{ContextWindow: 200_000, Percent: percent}}
+		if got := ansi.Strip(Meter(style.Palette{}, footer, Live{}, 0, false)); got != want+" 0/200k" {
+			t.Errorf("meter = %q, want %s", got, want)
+		}
+	}
+}
+
 func TestMeter_AddsTheStreamingGuess(t *testing.T) {
 	footer := fe.Footer{ContextUsage: fe.ContextUsage{Tokens: 100_000, ContextWindow: 200_000, Percent: 50}}
 	live := Live{Streaming: &Streaming{Out: 20_000, Guess: true}}

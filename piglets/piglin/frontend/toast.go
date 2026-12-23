@@ -51,6 +51,9 @@ func toastKind(text string, level fe.ToastLevel) string {
 	return "info"
 }
 
+// modelNotice starts PiG's notice of a model switch. The border names the model already.
+const modelNotice = "Model: "
+
 // surfaceNotice shows a notice of the transcript as a toast: one that only passes, or a warning while the
 // chat is empty.
 func (s *session) surfaceNotice(op fe.Op) {
@@ -59,15 +62,14 @@ func (s *session) surfaceNotice(op fe.Op) {
 		return
 	}
 
-	text := toast.Text
-	if text == "" {
-		text = ansi.Strip(strings.Join(toast.Lines, " "))
-	}
-
-	text = strings.Join(strings.Fields(text), " ")
+	text := noticeText(toast)
 
 	warns := toast.Level != fe.ToastInfo && !s.chat.Started()
 	if !chat.Passing(toast) && !warns || s.mouse.seenToasts[op.ID] == text {
+		return
+	}
+
+	if strings.HasPrefix(text, modelNotice) {
 		return
 	}
 
@@ -82,4 +84,14 @@ func (s *session) surfaceNotice(op fe.Op) {
 	}
 
 	s.showLevelToast(text, toast.Level)
+}
+
+// noticeText is the notice on one line.
+func noticeText(toast fe.Toast) string {
+	text := toast.Text
+	if text == "" {
+		text = ansi.Strip(strings.Join(toast.Lines, " "))
+	}
+
+	return strings.Join(strings.Fields(text), " ")
 }

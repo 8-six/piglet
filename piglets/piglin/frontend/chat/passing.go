@@ -11,7 +11,7 @@ import (
 var passing = []string{ //nolint:gochecknoglobals // a fixed list
 	"Copied ", "Session name set: ", "Restored ", "No queued messages to restore", "Queued message for after compaction",
 	"Thinking blocks: ", "Tool output: ", "Nothing to prune", "Pruning ", "Stopping ", "Reloaded ",
-	"Mode: ", "Moved to the background: ", "No background jobs", "No foreground bash command",
+	"Mode: ", "Model: ", "Moved to the background: ", "No background jobs", "No foreground bash command",
 	"No subagent is running", "Unknown command /",
 }
 

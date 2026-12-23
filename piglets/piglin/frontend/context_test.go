@@ -6,6 +6,7 @@ import (
 
 	"github.com/8-six/piglin/frontend/corestate"
 	"github.com/8-six/piglin/frontend/ctxwindow"
+	"github.com/8-six/piglin/frontend/modelpicker"
 )
 
 func TestContextViewer_OpensAndCloses(t *testing.T) {
@@ -33,5 +34,19 @@ func TestCutItem_CutsAtTheLimit(t *testing.T) {
 
 	if got := cutItem("short"); got != "short" {
 		t.Errorf("a short text = %q", got)
+	}
+}
+
+func TestSyncContext_NamesTheModel(t *testing.T) {
+	s, _ := testSession(t)
+	s.live.state.Models = &modelpicker.List{Available: []modelpicker.Model{{Provider: "p", ID: "m-1", Name: "Model One"}}}
+
+	for id, want := range map[string]string{"m-1": "Model One", "m-2": "m-2"} {
+		s.live.state.Context = &ctxwindow.Data{Model: id, Window: 100, Used: 10}
+		s.syncContext()
+
+		if s.ctx.Data.Model != want {
+			t.Errorf("model = %q, want %q", s.ctx.Data.Model, want)
+		}
 	}
 }

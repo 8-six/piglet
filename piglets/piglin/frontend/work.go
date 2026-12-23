@@ -127,6 +127,17 @@ func (s *session) boxModelNames(foot fe.Footer) (provider, model string) {
 	return provider, model
 }
 
+// modelName is the display name of the model with the ID, the ID itself while the list does not have it.
+func (s *session) modelName(id string) string {
+	for _, m := range s.chooseList().Available {
+		if m.ID == id {
+			return m.Title()
+		}
+	}
+
+	return id
+}
+
 // modelID is the provider and the model of the footer. PiG leaves the provider out while only one is connected;
 // current, the qualified ID of the model in use, then has it.
 func modelID(foot fe.Footer, current string) (provider, model string) {

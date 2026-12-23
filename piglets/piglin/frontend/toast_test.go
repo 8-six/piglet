@@ -4,6 +4,8 @@ import (
 	"testing"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+
+	"github.com/8-six/piglin/frontend/chat"
 )
 
 func TestToast_ShowsItsLevel(t *testing.T) {
@@ -58,5 +60,14 @@ func TestSurfaceNotice_ShowsEachModeChange(t *testing.T) {
 		if s.mouse.toast != "Mode: "+mode {
 			t.Errorf("toast = %q, want %s", s.mouse.toast, mode)
 		}
+	}
+}
+
+func TestSurfaceNotice_LeavesTheModelToTheBorder(t *testing.T) {
+	s, _ := testSession(t)
+	s.surfaceNotice(fe.Op{ID: "n", Node: fe.Toast{Source: chat.HostSource, Level: fe.ToastInfo, Text: "Model: m-1"}})
+
+	if s.mouse.toast != "" {
+		t.Errorf("toast = %q", s.mouse.toast)
 	}
 }
