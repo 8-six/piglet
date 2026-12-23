@@ -64,9 +64,11 @@ describe('the files of piglin', () => {
   beforeEach(prepare);
   afterEach(stop);
 
-  it('go to the XDG directories, and --continue finds the session', async () => {
+  it('go to the XDG directories, and --continue finds the session and its to-dos', async () => {
     await launch();
-    await submit('TOOL bash {"command":"sleep 30","run_in_background":true}');
+    await submit('todo');
+    await until('the to-dos', has('0/2 to-dos'), 30_000);
+    await submit('background');
     await until('the job', has('1 job'), 30_000);
     await until('the session', () => files(join(data(), 'sessions')).some((f) => f.endsWith('.jsonl')), 10_000);
     stopSession();
@@ -79,7 +81,8 @@ describe('the files of piglin', () => {
       'only settings are in the configuration directory');
 
     await launch('--continue');
-    await until('the old message', has('run_in_background'), 30_000);
+    await until('the old message', has('› background'), 30_000);
+    await until('the to-dos', has('0/2 to-dos'), 10_000);
     assert.ok(!existsSync(join(home, '.pig')), '~/.pig exists');
   });
 });
