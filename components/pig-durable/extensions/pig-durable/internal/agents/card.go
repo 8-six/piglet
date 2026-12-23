@@ -99,7 +99,7 @@ func reportRows(p rowtext.Paint, text string) []string {
 // reportHead is a report's first line: "Subagent <id> (<mode>) done after 3s, 1 turn(s).".
 var reportHead = regexp.MustCompile(`^Subagent (\S+) \([^)]*\) (.+) after (\S+), (\d+) turn\(s\)\.$`)
 
-// headRow shortens a report's first line for the card, whose header has the mode: "<id> · done in 3s · 1 turn".
+// headRow shortens a report's first line for the card, whose header has the mode: "<id> · done · 3s · 1 turn".
 func headRow(head string) string {
 	m := reportHead.FindStringSubmatch(head)
 	if m == nil {
@@ -113,5 +113,5 @@ func headRow(head string) string {
 
 	turns, _ := strconv.Atoi(m[4]) // digits only
 
-	return shortID(m[1]) + " · " + m[2] + " in " + took + " · " + rowtext.Plural(turns, "turn")
+	return shortID(m[1]) + " · " + m[2] + " · " + took + " · " + rowtext.Plural(turns, "turn")
 }

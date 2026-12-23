@@ -42,7 +42,7 @@ func reportCard(p rowtext.Paint, details map[string]any, opts sdk.MessageRenderO
 	}
 
 	turns := number(details[subagent.DetailTurns])
-	figures := status + " in " + took(number(details[subagent.DetailSeconds])) + " · " + rowtext.Plural(turns, "turn")
+	figures := status + " · " + took(number(details[subagent.DetailSeconds])) + " · " + rowtext.Plural(turns, "turn")
 	card := cards.Message{Token: token, Name: "subagent", Target: mode, Detail: shortID(id) + " · " + figures}
 	room := cards.MessageWidth(width)
 

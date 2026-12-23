@@ -20,7 +20,7 @@ func TestReport_Card(t *testing.T) {
 	rows := reportCard(nil, details, sdk.MessageRenderOptions{}, 80)
 	head := rows[0]
 
-	if !strings.Contains(head, "│ subagent  explore  explore-MQM3…-1 · done in 3s · 1 turn") {
+	if !strings.Contains(head, "│ subagent  explore  explore-MQM3…-1 · done · 3s · 1 turn") {
 		t.Fatalf("head = %q", head)
 	}
 
@@ -48,7 +48,7 @@ func TestReportRows_KeepTheFramingOut(t *testing.T) {
 	plain := func(_, s string) string { return s }
 
 	got := strings.Join(reportRows(plain, text), "\n")
-	if got != "explore-MQM3…-1 · done in <1s · 1 turn\nfound it" {
+	if got != "explore-MQM3…-1 · done · <1s · 1 turn\nfound it" {
 		t.Fatalf("rows = %q", got)
 	}
 }
