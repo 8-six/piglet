@@ -11,7 +11,8 @@ set script-interpreter := ['bash', '-euo', 'pipefail']
 # The patched PiG that `pig piglet build` compiles
 export PIG_SOURCE_ROOT := justfile_directory() / '.pig/source'
 
-pig := require('pig')
+# Without PIG_HOME, a released PiG keeps its build cache in ~/.pig
+pig := 'env PIG_HOME=' + quote(env('PIG_HOME', cache_directory() / 'piglin-build')) + ' ' + require('pig')
 out := justfile_directory() / 'dist/piglin'
 manifest := justfile_directory() / 'dist/staged/piglets/piglin/piglet.yaml'
 golangci_config := justfile_directory() / '.golangci.yml'
