@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"slices"
 
+	"github.com/8-six/piglin/extensions/pig-kit/value"
+
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccsession"
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/digest"
@@ -127,7 +129,7 @@ func (h *historyImport) sourcesOf(message ccsession.Message, candidates []int) [
 
 // carriesResult reports whether message holds the tool result block for id.
 func (h *historyImport) carriesResult(message ccsession.Message, id string) bool {
-	for _, b := range typed[[]ccsession.Block](message.Content) {
+	for _, b := range value.As[[]ccsession.Block](message.Content) {
 		if blockID, ok := toolResultBlockID(b); ok && blockID == id {
 			return true
 		}
@@ -167,7 +169,7 @@ func (h *historyImport) write(message ccsession.Message, sources []int) error {
 		return nil
 	}
 
-	return h.writeUserBlocks(typed[[]ccsession.Block](message.Content), sources)
+	return h.writeUserBlocks(value.As[[]ccsession.Block](message.Content), sources)
 }
 
 // assistantBlocks is an assistant message's content as blocks; a plain string becomes one text block.
@@ -176,7 +178,7 @@ func assistantBlocks(content any) []ccsession.Block {
 		return []ccsession.Block{ccsession.TextBlock{Type: kindText, Text: text}}
 	}
 
-	return typed[[]ccsession.Block](content)
+	return value.As[[]ccsession.Block](content)
 }
 
 // writeUserBlocks writes a user message's tool results as one record and the rest as another.

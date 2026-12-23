@@ -8,6 +8,8 @@ import (
 	"strconv"
 	"strings"
 	"time"
+
+	"github.com/8-six/piglin/extensions/pig-kit/value"
 )
 
 const rateLimitHeaderPrefix = "anthropic-ratelimit-unified"
@@ -52,9 +54,9 @@ func formatHeaderNumber(n float64) string { return strconv.FormatFloat(n, 'f', -
 // rateLimitHeaders rebuilds the rate limit headers from info.
 func rateLimitHeaders(info RateLimitInfo) map[string]string {
 	headers := map[string]string{}
-	set := func(name, value string, present bool) {
+	set := func(name, text string, present bool) {
 		if present {
-			headers[rateLimitHeaderPrefix+"-"+name] = value
+			headers[rateLimitHeaderPrefix+"-"+name] = text
 		}
 	}
 	setNumber := func(name string, n *float64) {
@@ -87,7 +89,7 @@ func rateLimitHeaders(info RateLimitInfo) map[string]string {
 func resultErrorText(frame map[string]any) (text string, ok bool) {
 	subtype, hasSubtype := frame["subtype"].(string)
 	if subtype == subtypeOK {
-		if !typed[bool](frame["is_error"]) {
+		if !value.As[bool](frame["is_error"]) {
 			return "", false
 		}
 

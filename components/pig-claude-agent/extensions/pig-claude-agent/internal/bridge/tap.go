@@ -1,5 +1,7 @@
 package bridge
 
+import "github.com/8-six/piglin/extensions/pig-kit/value"
+
 // Recording taps: which PiG messages the session file covers, learned from the frames.
 
 // topLevel reports a frame of the main conversation, not of a subagent.
@@ -45,7 +47,7 @@ func (b *Bridge) tapRecording(q *QueryContext, frame map[string]any) {
 		b.tapUserFrame(q, frame, msg, uuid)
 	}
 
-	if typ != kindAssistant || !topLevel(frame) || synthetic || typed[bool](frame[stopAborted]) {
+	if typ != kindAssistant || !topLevel(frame) || synthetic || value.As[bool](frame[stopAborted]) {
 		return
 	}
 
@@ -81,7 +83,7 @@ func (b *Bridge) incorporateTurnOpener(q *QueryContext) {
 
 // tapUserFrame acknowledges a replayed user message and names the record of each tool result it carries.
 func (b *Bridge) tapUserFrame(q *QueryContext, frame, msg map[string]any, uuid string) {
-	if typed[bool](frame["isReplay"]) {
+	if value.As[bool](frame["isReplay"]) {
 		b.incorporate(q, uuid)
 	}
 

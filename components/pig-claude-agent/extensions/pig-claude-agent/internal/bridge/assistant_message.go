@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/value"
+
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/trace"
 )
 
@@ -159,7 +161,7 @@ func (b *Bridge) emitFallbackToolCallLocked(q *QueryContext, block map[string]an
 		keyType: kindToolCall, "id": block["id"], keyName: piName, keyArguments: mapToolArgs(piName, obj(block[keyInput])),
 	})
 	q.emitLocked("toolcall_start", idx, nil)
-	q.emitLocked("toolcall_end", idx, map[string]any{kindToolCall: deepCopy(q.blocksLocked()[idx])})
+	q.emitLocked("toolcall_end", idx, map[string]any{kindToolCall: value.Clone(q.blocksLocked()[idx])})
 }
 
 // recordUsage applies one usage frame and logs the same debug line at every call site.

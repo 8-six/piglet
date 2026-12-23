@@ -1,6 +1,8 @@
 package bridge
 
 import (
+	"github.com/8-six/piglin/extensions/pig-kit/value"
+
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
 )
 
@@ -57,7 +59,7 @@ func thinkingDisabledForReasoning(model map[string]any, reasoning any) bool {
 		return false
 	}
 
-	if !typed[bool](model["reasoning"]) {
+	if !value.As[bool](model["reasoning"]) {
 		return false
 	}
 

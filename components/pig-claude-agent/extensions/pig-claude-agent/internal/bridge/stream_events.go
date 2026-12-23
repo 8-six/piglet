@@ -4,6 +4,8 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+
+	"github.com/8-six/piglin/extensions/pig-kit/value"
 )
 
 // processStreamEvent maps one stream_event frame to pi events.
@@ -168,7 +170,7 @@ func (b *Bridge) streamBlockStopLocked(q *QueryContext, event map[string]any) {
 		q.turnSawToolCall = true
 		b.settleToolCallArgsLocked(q, block)
 		delete(block, "partialJson")
-		q.emitLocked("toolcall_end", index, map[string]any{kindToolCall: deepCopy(block)})
+		q.emitLocked("toolcall_end", index, map[string]any{kindToolCall: value.Clone(block)})
 	default:
 		// Other block kinds are never opened, so there is nothing to close.
 	}
@@ -223,44 +225,8 @@ func parsePartialJSON(s string) map[string]any {
 	return m
 }
 
-// deepCopy copies the JSON-shaped values assistant messages are made of.
-func deepCopy(v any) any {
-	switch t := v.(type) {
-	case map[string]any:
-		out := make(map[string]any, len(t))
-		for k, e := range t {
-			out[k] = deepCopy(e)
-		}
+func obj(v any) map[string]any { return value.As[map[string]any](v) }
 
-		return out
-	case []any:
-		out := make([]any, len(t))
-		for i, e := range t {
-			out[i] = deepCopy(e)
-		}
+func str(v any) string { return value.As[string](v) }
 
-		return out
-	}
-
-	return v
-}
-
-// typed returns v as T, or T's zero value.
-//
-//nolint:ireturn // a generic cast returns its type parameter
-func typed[T any](v any) T {
-	t, ok := v.(T)
-	if !ok {
-		var zero T
-
-		return zero
-	}
-
-	return t
-}
-
-func obj(v any) map[string]any { return typed[map[string]any](v) }
-
-func str(v any) string { return typed[string](v) }
-
-func list(v any) []any { return typed[[]any](v) }
+func list(v any) []any { return value.As[[]any](v) }

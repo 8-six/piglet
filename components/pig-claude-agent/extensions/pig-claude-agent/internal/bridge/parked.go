@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 
+	"github.com/8-six/piglin/extensions/pig-kit/value"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
@@ -186,6 +187,6 @@ func (b *Bridge) failStream(q *QueryContext, failure error) {
 			q.turnOutput["errorMessage"] = failure.Error()
 		}
 
-		q.endStreamLocked(map[string]any{keyType: kindError, keyReason: kindError, kindError: deepCopy(q.turnOutput)})
+		q.endStreamLocked(map[string]any{keyType: kindError, keyReason: kindError, kindError: value.Clone(q.turnOutput)})
 	}
 }

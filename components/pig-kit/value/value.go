@@ -14,3 +14,25 @@ func As[T any](v any) T {
 
 	return t
 }
+
+// Clone copies the maps and slices of a decoded JSON value; the rest is shared.
+func Clone(v any) any {
+	switch t := v.(type) {
+	case map[string]any:
+		out := make(map[string]any, len(t))
+		for k, e := range t {
+			out[k] = Clone(e)
+		}
+
+		return out
+	case []any:
+		out := make([]any, len(t))
+		for i, e := range t {
+			out[i] = Clone(e)
+		}
+
+		return out
+	}
+
+	return v
+}

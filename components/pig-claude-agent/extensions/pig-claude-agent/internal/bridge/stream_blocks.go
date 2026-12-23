@@ -5,11 +5,13 @@ import (
 	"maps"
 	"slices"
 	"strings"
+
+	"github.com/8-six/piglin/extensions/pig-kit/value"
 )
 
 // pushLocked pushes an event carrying a deep copy of the turn so far.
 func (q *QueryContext) pushLocked(event map[string]any) {
-	event["partial"] = deepCopy(q.turnOutput)
+	event["partial"] = value.Clone(q.turnOutput)
 	q.currentPiStream.Push(event)
 }
 
@@ -49,7 +51,7 @@ func (b *Bridge) finalizeCurrentStream(q *QueryContext, stopReason string) {
 	q.ensureTurnStartedLocked()
 
 	if q.turnOutput["stopReason"] == kindError {
-		q.endStreamLocked(map[string]any{keyType: kindError, keyReason: kindError, kindError: deepCopy(q.turnOutput)})
+		q.endStreamLocked(map[string]any{keyType: kindError, keyReason: kindError, kindError: value.Clone(q.turnOutput)})
 
 		return
 	}
@@ -60,14 +62,16 @@ func (b *Bridge) finalizeCurrentStream(q *QueryContext, stopReason string) {
 	}
 
 	b.recordAssistantEmissionLocked(q)
-	q.endStreamLocked(map[string]any{keyType: eventDone, keyReason: reason, keyMessage: deepCopy(q.turnOutput)})
+	q.endStreamLocked(map[string]any{keyType: eventDone, keyReason: reason, keyMessage: value.Clone(q.turnOutput)})
 }
 
 // endOnToolUseLocked ends the stream on a tool call. The MCP handler waits for the result.
 func (b *Bridge) endOnToolUseLocked(q *QueryContext) {
 	q.turnOutput["stopReason"] = kindToolUseCamel
 	b.recordAssistantEmissionLocked(q)
-	q.endStreamLocked(map[string]any{keyType: eventDone, keyReason: kindToolUseCamel, keyMessage: deepCopy(q.turnOutput)})
+	q.endStreamLocked(map[string]any{
+		keyType: eventDone, keyReason: kindToolUseCamel, keyMessage: value.Clone(q.turnOutput),
+	})
 }
 
 func (q *QueryContext) blocksLocked() []any {

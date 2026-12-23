@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"runtime/debug"
 
+	"github.com/8-six/piglin/extensions/pig-kit/value"
+
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
 )
 
@@ -97,7 +99,7 @@ func (b *Bridge) finishAborted(q *QueryContext) {
 
 	q.turnOutput["stopReason"] = stopAborted
 	q.turnOutput["errorMessage"] = errOperationAborted.Error()
-	q.endStreamLocked(map[string]any{keyType: kindError, keyReason: stopAborted, kindError: deepCopy(q.turnOutput)})
+	q.endStreamLocked(map[string]any{keyType: kindError, keyReason: stopAborted, kindError: value.Clone(q.turnOutput)})
 }
 
 // failQuery ends a query with one error event, keeping its progress as dirty.
@@ -131,7 +133,7 @@ func (b *Bridge) failQuery(q *QueryContext, failure error) {
 	defer q.mu.Unlock()
 
 	if q.currentPiStream != nil && q.turnOutput != nil {
-		q.endStreamLocked(map[string]any{keyType: kindError, keyReason: kindError, kindError: deepCopy(q.turnOutput)})
+		q.endStreamLocked(map[string]any{keyType: kindError, keyReason: kindError, kindError: value.Clone(q.turnOutput)})
 	}
 }
 

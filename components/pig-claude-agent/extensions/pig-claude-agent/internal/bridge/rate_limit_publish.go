@@ -4,6 +4,8 @@ import (
 	"context"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/value"
+
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
 )
 
@@ -142,7 +144,7 @@ func parseRateLimitInfo(m map[string]any) RateLimitInfo {
 		Utilization: num(m["utilization"]), SurpassedThreshold: num(m["surpassedThreshold"]),
 	}
 
-	info.IsUsingOverage = typed[bool](m["isUsingOverage"])
+	info.IsUsingOverage = value.As[bool](m["isUsingOverage"])
 	if windows := obj(m["unifiedWindows"]); windows != nil {
 		info.UnifiedWindows = map[string]*UsageWindow{}
 

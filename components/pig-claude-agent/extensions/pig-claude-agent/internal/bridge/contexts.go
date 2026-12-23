@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sync"
 
+	"github.com/8-six/piglin/extensions/pig-kit/value"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/convert"
@@ -186,7 +187,7 @@ func (b *Bridge) discardRewrittenQuery(ctx context.Context, q *QueryContext, rea
 	if q.currentPiStream != nil && q.turnOutput != nil {
 		q.turnOutput["stopReason"] = kindError
 		q.turnOutput["errorMessage"] = "Conversation replaced"
-		q.endStreamLocked(map[string]any{keyType: kindError, keyReason: kindError, kindError: deepCopy(q.turnOutput)})
+		q.endStreamLocked(map[string]any{keyType: kindError, keyReason: kindError, kindError: value.Clone(q.turnOutput)})
 	}
 	q.mu.Unlock()
 	b.debugf("provider: discarded parked query; its recorded prefix remains available for a fork")

@@ -11,6 +11,8 @@ import (
 	"strconv"
 	"strings"
 	"sync"
+
+	"github.com/8-six/piglin/extensions/pig-kit/value"
 )
 
 //go:embed catalog.json
@@ -149,7 +151,7 @@ func BuildModels(anthropic []map[string]any) []map[string]any {
 					v = int(f) // token counts; ApplyLongContext writes int too
 				}
 
-				p[k] = cloneJSON(v)
+				p[k] = value.Clone(v)
 			}
 		}
 
@@ -157,28 +159,6 @@ func BuildModels(anthropic []map[string]any) []map[string]any {
 	}
 
 	return out
-}
-
-// cloneJSON deep-copies a JSON-decoded value's maps and slices.
-func cloneJSON(v any) any {
-	switch v := v.(type) {
-	case map[string]any:
-		m := make(map[string]any, len(v))
-		for k, x := range v {
-			m[k] = cloneJSON(x)
-		}
-
-		return m
-	case []any:
-		s := make([]any, len(v))
-		for i, x := range v {
-			s[i] = cloneJSON(x)
-		}
-
-		return s
-	}
-
-	return v
 }
 
 // ResolveClaudeCodeRuntimeModel adds [1m] only to models known to accept it; others are rejected.

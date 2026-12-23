@@ -4,6 +4,8 @@ import (
 	"maps"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/value"
+
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/digest"
 )
 
@@ -52,7 +54,7 @@ func (q *QueryContext) finishedToolArgsLocked(id string) map[string]any {
 
 	for _, raw := range step.content {
 		if block := obj(raw); block[keyType] == kindToolCall && str(block["id"]) == id {
-			return obj(deepCopy(block[keyArguments]))
+			return obj(value.Clone(block[keyArguments]))
 		}
 	}
 
