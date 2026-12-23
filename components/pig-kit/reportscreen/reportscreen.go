@@ -41,8 +41,11 @@ func OpenFields(ctx sdk.Context, title string, p rowtext.Paint, text string) err
 
 func show(ctx sdk.Context, s *Screen) error {
 	_, err := ctx.Custom(s, sdk.RemoteOverlayOptions{
-		Overlay:        true,
-		OverlayOptions: &sdk.OverlayOptions{Width: sdk.OverlayCells(Width + borderCells + 2*sideCells), Anchor: "center"},
+		Overlay: true,
+		OverlayOptions: &sdk.OverlayOptions{
+			Width: sdk.OverlayCells(Width + chromeCells), Anchor: "center",
+			Margin: &sdk.OverlayMargin{Left: marginCells, Right: marginCells},
+		},
 	})
 	if err != nil {
 		return fmt.Errorf("show %s: %w", s.title, err)
@@ -51,7 +54,8 @@ func show(ctx sdk.Context, s *Screen) error {
 	return nil
 }
 
-// Fields lays out lines of "Label: value" as two columns in width cells, the value wrapped in its own.
+// Fields lays out lines of "Label: value" as two columns in width cells, the value wrapped in its own. In a
+// narrow width each value stands under its label.
 func Fields(p rowtext.Paint, text string, width int) []string {
 	lines := strings.Split(strings.TrimSpace(text), "\n")
 	column := 0
@@ -61,6 +65,8 @@ func Fields(p rowtext.Paint, text string, width int) []string {
 			column = max(column, rowtext.Visible(label)+fieldGap)
 		}
 	}
+
+	stacked := width-column < leastValue
 
 	var rows []string
 
@@ -72,7 +78,12 @@ func Fields(p rowtext.Paint, text string, width int) []string {
 			continue
 		}
 
-		lead := p.Do(rowtext.TokenMuted, label) + strings.Repeat(" ", column-rowtext.Visible(label))
+		lead := p.Do(rowtext.TokenMuted, label) + strings.Repeat(" ", max(column-rowtext.Visible(label), 0))
+
+		if stacked {
+			rows, column = append(rows, lead), fieldGap
+			lead = strings.Repeat(" ", column)
+		}
 
 		for _, part := range rowtext.Wrap(value, max(width-column, 1)) {
 			rows = append(rows, lead+p.Do(rowtext.TokenText, part))
@@ -83,27 +94,25 @@ func Fields(p rowtext.Paint, text string, width int) []string {
 	return rows
 }
 
-const fieldGap = 2 // cells between the label column and the values
+const (
+	fieldGap   = 2  // cells between the label column and the values, or before a value under its label
+	leastValue = 20 // the narrowest column of values that stands beside the labels
+)
 
 // Width is a screen's width in cells, border excluded.
 const Width = 66
 
 const (
-	borderCells = 2
-	sideCells   = 1  // of padding on each side of the rows
-	narrowCells = 10 // the frame, its padding and the margins a frontend keeps on a narrow terminal
-	pageRows    = 24 // report rows shown at once
+	sideCells   = 1               // of padding on each side of the rows
+	chromeCells = 2 + 2*sideCells // the frame and the padding
+	marginCells = 6               // free on each side of the frame, as a frontend may draw it in from the edges
+	pageRows    = 16              // report rows shown at once; the frame then fits a terminal of 24 rows
 )
 
 // Render draws the title row, a page of rows and the hint row that ends with the close marker.
 func (s *Screen) Render(width int) []string {
-	if s.fields != "" && width > narrowCells {
-		room := Width
-		if width < Width+borderCells+2*sideCells {
-			room = width - narrowCells
-		}
-
-		s.rows = Fields(s.p, s.fields, room)
+	if s.fields != "" && width > chromeCells {
+		s.rows = Fields(s.p, s.fields, min(width-chromeCells, Width))
 		s.offset = min(s.offset, max(len(s.rows)-pageRows, 0))
 	}
 
@@ -125,8 +134,10 @@ func (s *Screen) Render(width int) []string {
 	}
 
 	out = append(out, hint)
+	side := strings.Repeat(" ", sideCells)
+
 	for i, row := range out {
-		out[i] = strings.Repeat(" ", sideCells) + row
+		out[i] = side + row + side
 	}
 
 	return out

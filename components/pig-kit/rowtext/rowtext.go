@@ -169,6 +169,10 @@ func Wrap(line string, width int) []string {
 	current := ""
 
 	for word := range strings.FieldsSeq(line) {
+		if utf8.RuneCountInString(word) > width && current != "" {
+			rows, current = append(rows, current), ""
+		}
+
 		for utf8.RuneCountInString(word) > width {
 			cut := []rune(word)
 			rows, word = append(rows, string(cut[:width])), string(cut[width:])

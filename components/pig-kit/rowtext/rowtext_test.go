@@ -1,6 +1,7 @@
 package rowtext
 
 import (
+	"strings"
 	"testing"
 	"time"
 )
@@ -27,5 +28,13 @@ func TestAge_ShortForms(t *testing.T) {
 		if got := Age(now, now.Add(-d)); got != want {
 			t.Errorf("Age(%v) = %q, want %q", d, got, want)
 		}
+	}
+}
+
+func TestWrap_KeepsTheOrderAroundALongWord(t *testing.T) {
+	t.Parallel()
+
+	if got := strings.Join(Wrap("1h (default) now", 6), "|"); got != "1h|(defau|lt)|now" {
+		t.Errorf("rows = %q", got)
 	}
 }

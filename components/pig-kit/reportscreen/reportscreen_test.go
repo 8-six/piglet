@@ -20,7 +20,7 @@ func TestScreen_ScrollsAndCloses(t *testing.T) {
 	}
 
 	out := s.Render(0)
-	if s.offset != 5 || !strings.Contains(out[len(out)-1], "6-29 of 29") {
+	if s.offset != 5 || !strings.Contains(out[len(out)-1], "6-21 of 21") {
 		t.Errorf("offset %d, hint %q", s.offset, out[len(out)-1])
 	}
 
@@ -41,7 +41,7 @@ func TestScreen_EmptyShowsOnlyTheCloseMarker(t *testing.T) {
 	t.Parallel()
 
 	out := New("T", nil, nil).Render(0)
-	if got := out[len(out)-1]; got != " esc close" {
+	if got := out[len(out)-1]; got != " esc close " {
 		t.Errorf("hint = %q", got)
 	}
 }
@@ -64,8 +64,11 @@ func TestScreen_LaysFieldsOutForTheWidth(t *testing.T) {
 	s := New("T", nil, nil)
 	s.fields = "Status: on, one request so far"
 
-	got := strings.Join(s.Render(28), "|")
-	if !strings.Contains(got, " Status  on, one|         request so|         far") {
-		t.Errorf("rows = %q", got)
+	for width, want := range map[int]string{
+		33: " Status  on, one request so |         far ", 22: " Status   |   on, one request |   so far ",
+	} {
+		if got := strings.Join(s.Render(width), "|"); !strings.Contains(got, want) {
+			t.Errorf("width %d: rows = %q", width, got)
+		}
 	}
 }
