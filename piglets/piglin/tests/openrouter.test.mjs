@@ -5,7 +5,7 @@ import { dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { startMockProvider } from './mock_provider.mjs';
 import { model, openRouter } from './openrouter_api.mjs';
-import { dialogText, enter, has, key, screen, sleep, startMock, stop, type, until, workDir } from './tmux.mjs';
+import { dialogText, enter, has, key, resize, screen, sleep, startMock, stop, type, until, workDir } from './tmux.mjs';
 
 let mock;
 
@@ -125,6 +125,16 @@ describe('openrouter', () => {
       assert.deepEqual(frame().map((row) => row.trimEnd().length), before, 'an empty list has another size');
     });
   }
+
+  it('is drawn again when only the height of the terminal changes', async () => {
+    await start();
+    await send('/openrouter routing');
+    await until('the last rule', has('Clear these rules'));
+    resize(120, 22);
+    await until('the help line', () => screen().includes('esc close') && !screen().includes('Clear these rules'));
+    resize(120, 44);
+    await until('the last rule again', has('Clear these rules'));
+  });
 
   it('closes on a click beside it, unless the filter has text', async () => {
     await start();
