@@ -280,6 +280,33 @@ describe('resume after a restart', () => {
     assert.equal(records('recovery').at(-1)?.attempts ?? 0, 0, 'a settled turn resets the count');
   });
 
+  it('offers the goal and its turn after a signal ended piglin in the middle of it', async () => {
+    prepare();
+    await launch();
+    await submit('/goal SLOW crawl');
+    await until('the running turn', () => entries().some((entry) => JSON.stringify(entry).includes('sleep 32')), 40_000);
+    process.kill(Number(tmux('display-message', '-p', '-t', session, '#{pane_pid}').trim()), 'SIGTERM');
+    stopSession();
+
+    assert.equal(records('turn').at(-1).status, 'running');
+    await launch('--continue');
+    await until('the question', has('the goal, the last turn?'), 30_000);
+  });
+
+  it('does not offer a turn stopped with esc before the terminal closed', async () => {
+    prepare();
+    await launch();
+    await submit('SLOW');
+    await until('the running turn', () => entries().some((entry) => JSON.stringify(entry).includes('sleep 32')), 40_000);
+    key('Escape');
+    await until('the stopped turn', () => records('turn').at(-1)?.status === 'done', 20_000);
+    stopSession();
+
+    await launch('--continue');
+    await sleep(2000);
+    assert.ok(!screen().includes('Resume the last turn?'), screen());
+  });
+
   it('does not call a question\'s own card interrupted while it waits', async () => {
     prepare();
     await launch();

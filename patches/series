@@ -9,3 +9,4 @@ tui/dialog-lines.patch
 commands/name-notice.patch
 tui/history-usage.patch
 editor/keep-discarded-draft.patch
+quit/mark-cut-run.patch

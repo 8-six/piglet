@@ -20,6 +20,9 @@ dialog names what was cut off:
   `<agent dir>/pig-durable/durable.json`). After 5 resumes in a row with no settled turn, it asks again.
 - **Not now** or `esc`: leaves all stopped and pauses the goal. `/goal resume` and `agent` `resume` bring them back.
 
+In plain PiG, a signal that ends PiG in the middle of a turn can record the turn as ended, and then it is not offered.
+piglin's PiG tells the two apart.
+
 Limits:
 
 - A bash job never runs again, and its output stops being collected.

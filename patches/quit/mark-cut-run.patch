@@ -1,0 +1,171 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 18:32:23 +0000
+Subject: [PATCH] quit: say in agent_settled that a quit cut the run
+
+A signal or a closed terminal aborts the run before session_shutdown, so an extension took it for a turn that the user
+had stopped with Escape and did not offer it at the next start.
+
+Patch: quit/mark-cut-run.patch
+---
+ coding/extension/events.go                   |  2 +
+ internal/codingagent/interactive.go          |  1 +
+ internal/codingagent/interactive_tui.go      |  1 +
+ internal/codingagent/interactive_turn.go     |  2 +-
+ internal/codingagent/run_cut_by_quit.go      | 29 ++++++++++
+ internal/codingagent/run_cut_by_quit_test.go | 60 ++++++++++++++++++++
+ 6 files changed, 94 insertions(+), 1 deletion(-)
+ create mode 100644 internal/codingagent/run_cut_by_quit.go
+ create mode 100644 internal/codingagent/run_cut_by_quit_test.go
+
+diff --git a/coding/extension/events.go b/coding/extension/events.go
+index 7c679e2cdb228d9583aa816dd4c9ed3e819fa0a4..4b0027b4c6ad7b80026eac3ff49909221fc21eba 100644
+--- a/coding/extension/events.go
++++ b/coding/extension/events.go
+@@ -482,6 +482,8 @@ type AgentSettledEvent struct {
+ 	Type string `json:"type"`
+ 	// Aborted is whether the run ended because it was aborted, for example with Escape.
+ 	Aborted bool `json:"aborted"`
++	// Quit is whether a signal or a lost terminal aborted the run, not the user. Pi has no such field.
++	Quit bool `json:"quit,omitempty"`
+ }
+ 
+ // UIPromptKind mirrors upstream types.ts UIPromptKind:
+diff --git a/internal/codingagent/interactive.go b/internal/codingagent/interactive.go
+index f0d749058f4f076d5490bbc51da084486899539b..9f3bde4ac3efe29bfcd34e4beb2e94d49f422fe4 100644
+--- a/internal/codingagent/interactive.go
++++ b/internal/codingagent/interactive.go
+@@ -292,6 +292,7 @@ type InteractiveMode struct {
+ 	phaseCancel      context.CancelCauseFunc
+ 	// signalDisposing is set while a signal's shutdown emits and disposes; the hook's wait for the owner loop is then bounded.
+ 	signalDisposing atomic.Bool
++	runCutByQuit    atomic.Bool // see markRunCutByQuit
+ 	// reloadIssues collects extension/tool reload failures from the most recent
+ 	// /reload so ReloadDiagnostics can surface them in-session as "Extension
+ 	// issues" instead of dropping them to a TUI-clobbered stderr. Reset at the
+diff --git a/internal/codingagent/interactive_tui.go b/internal/codingagent/interactive_tui.go
+index 09451c5a71a82d7fb2f41bb8b47ae46b7f21b458..3c9ad86c5256b04b2b47953905f398cfbdf5241a 100644
+--- a/internal/codingagent/interactive_tui.go
++++ b/internal/codingagent/interactive_tui.go
+@@ -561,6 +561,7 @@ func (m *InteractiveMode) shutdownFromSignal(unwind bool) {
+ 	}
+ 	// upstream: interactive-mode.ts:4491-4494: the dispose runs first, and the frames its UI reset requests land in the drain after the color scheme reports are off.
+ 	m.holdExitRenders()
++	m.markRunCutByQuit()
+ 	m.signalDisposing.Store(true)
+ 	m.emitQuitShutdown()
+ 	m.signalDisposing.Store(false)
+diff --git a/internal/codingagent/interactive_turn.go b/internal/codingagent/interactive_turn.go
+index 89911312dcaeeae69633eb3dc47a97af9f08b84b..dddb4ef4f78c3671b9a3e3e8fbb240d467d4c911 100644
+--- a/internal/codingagent/interactive_turn.go
++++ b/internal/codingagent/interactive_turn.go
+@@ -268,7 +268,7 @@ func (m *InteractiveMode) emitAgentSettledFor(runner *inproc.Runner, aborted boo
+ 	m.emittingAgentSettled = true
+ 	m.settledMu.Unlock()
+ 
+-	emitAgentSettled(runner, aborted)
++	m.emitSettled(runner, aborted)
+ 
+ 	m.settledMu.Lock()
+ 	m.emittingAgentSettled = false
+diff --git a/internal/codingagent/run_cut_by_quit.go b/internal/codingagent/run_cut_by_quit.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..95bba431ebad3ae6972cadf1e410655faedc40a6
+--- /dev/null
++++ b/internal/codingagent/run_cut_by_quit.go
+@@ -0,0 +1,29 @@
++package codingagent
++
++import (
++	"context"
++
++	"github.com/Pi-in-Go/PiG/coding/extension"
++	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
++)
++
++// markRunCutByQuit notes, before a signal's shutdown aborts the active run, that the shutdown ends it. A run the user
++// had already stopped is not marked.
++func (m *InteractiveMode) markRunCutByQuit() {
++	session, ok := m.opts.SessionHandle.(interface{ AgentRunAbortRequested() bool })
++	m.runCutByQuit.Store(m.turnActive.Load() && ok && !session.AgentRunAbortRequested())
++}
++
++// emitSettled dispatches agent_settled and says whether the quit cut the run: the abort looks the same as Escape, and
++// session_shutdown follows too late to tell them apart.
++func (m *InteractiveMode) emitSettled(runner *inproc.Runner, aborted bool) {
++	if runner == nil || !runner.HasHandlers(EventAgentSettled) {
++		return
++	}
++
++	_, _ = runner.Emit(context.Background(), extension.AgentSettledEvent{
++		Type:    EventAgentSettled,
++		Aborted: aborted,
++		Quit:    aborted && m.runCutByQuit.Load(),
++	})
++}
+diff --git a/internal/codingagent/run_cut_by_quit_test.go b/internal/codingagent/run_cut_by_quit_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..686a8501233ffed72dc2c5e38ae91bbec85744c5
+--- /dev/null
++++ b/internal/codingagent/run_cut_by_quit_test.go
+@@ -0,0 +1,60 @@
++package codingagent
++
++import (
++	"testing"
++
++	"github.com/Pi-in-Go/PiG/coding/extension"
++	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
++)
++
++// abortableSession is a session whose run can be aborted, by the user or by a quit.
++type abortableSession struct {
++	InteractiveSessionHandle
++	aborted bool
++}
++
++func (s *abortableSession) AgentRunAbortRequested() bool { return s.aborted }
++
++// quitRuntime is a runtime whose quit runs dispose.
++type quitRuntime struct {
++	InteractiveRuntime
++	dispose func()
++}
++
++func (r *quitRuntime) EmitQuitShutdown() { r.dispose() }
++
++func TestShutdownFromSignal_SaysInAgentSettledThatItCutTheRun(t *testing.T) {
++	for name, tc := range map[string]struct {
++		running, stopped, want bool
++	}{
++		"a running turn":            {running: true, want: true},
++		"a turn the user stopped":   {running: true, stopped: true},
++		"a turn that already ended": {},
++	} {
++		t.Run(name, func(t *testing.T) {
++			var got extension.AgentSettledEvent
++			runner := inproc.NewRunner([]extension.Extension{{Path: "probe", Handlers: map[string][]extension.HandlerFn{
++				EventAgentSettled: {func(args ...any) (any, error) {
++					got, _ = args[0].(extension.AgentSettledEvent)
++
++					return nil, nil
++				}},
++			}}}, t.TempDir())
++
++			session := &abortableSession{aborted: tc.stopped}
++			m := &InteractiveMode{newRunner: runner}
++			m.opts.SessionHandle = session
++			m.turnActive.Store(tc.running)
++			m.runtimeHost = &quitRuntime{dispose: func() {
++				session.aborted = tc.running
++				m.emitAgentSettledEvent()
++			}}
++
++			m.shutdownFromSignal(false)
++
++			if got.Type != EventAgentSettled || got.Aborted != tc.running || got.Quit != tc.want {
++				t.Errorf("agent_settled = %+v, want aborted %v and quit %v", got, tc.running, tc.want)
++			}
++		})
++	}
++}

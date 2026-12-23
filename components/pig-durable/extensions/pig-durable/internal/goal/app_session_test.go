@@ -232,3 +232,16 @@ func TestRestore_ConfiguredBudgetsAndRestoredLimits(t *testing.T) {
 		t.Fatalf("restored limits = %+v", got)
 	}
 }
+
+// A quit aborts the run as Escape does, but the user did not stop the goal.
+func TestApp_AGoalStaysActiveWhenAQuitCutsItsRun(t *testing.T) {
+	h, a := newFakeHost(), &app{}
+	mustRun(t, h, a, "ship it")
+
+	a.agentStart()
+	a.settled(h, map[string]any{testAborted: true, "quit": true})
+
+	if got := a.current(); got.Status != statusActive || got.StopReason != "" || len(h.sent) != 1 {
+		t.Fatalf("goal = %+v, sent %d", got, len(h.sent))
+	}
+}

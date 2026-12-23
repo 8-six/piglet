@@ -4,7 +4,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
+
+	"github.com/8-six/piglin/extensions/pig-durable/internal/agents"
 	"github.com/8-six/piglin/extensions/pig-durable/internal/journal"
+	"github.com/8-six/piglin/extensions/pig-durable/internal/pigmock"
 )
 
 func TestInterrupted_ListsWhatWasCutOff(t *testing.T) {
@@ -55,5 +59,34 @@ func TestDisowned_AForkOwnsNoneOfItsParentsWork(t *testing.T) {
 		if r.Unfinished() {
 			t.Errorf("%s stays unfinished", r.ID)
 		}
+	}
+}
+
+func TestRegisterRecovery_OnlyATurnThatAQuitCutStaysUnfinished(t *testing.T) {
+	for name, tc := range map[string]struct {
+		settled map[string]any
+		want    int
+	}{
+		"cut by a quit":     {map[string]any{"aborted": true, "quit": true}, 1},
+		"stopped with esc":  {map[string]any{"aborted": true}, 2},
+		"ended on its own":  {map[string]any{"aborted": false}, 2},
+		"plain PiG, no key": {map[string]any{}, 2},
+	} {
+		t.Run(name, func(t *testing.T) {
+			pigmock.AgentDir(t)
+
+			h := pigmock.Start(t, t.TempDir(), func(e *sdk.Extension) {
+				gate := &journal.Gate{}
+				modes := agents.Register(e, gate)
+				registerRecovery(e, &recovery{gate: gate, agents: modes})
+			})
+
+			h.Emit(sdk.EventAgentStart, map[string]any{})
+			h.Emit(sdk.EventAgentSettled, tc.settled)
+
+			if got := len(h.Called("appendEntry")); got != tc.want {
+				t.Errorf("records of the turn = %d, want %d", got, tc.want)
+			}
+		})
 	}
 }

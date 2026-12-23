@@ -135,19 +135,16 @@ func (a *app) agentEnd(data map[string]any) {
 	a.mu.Unlock()
 }
 
-// settled continues an active goal when the run that just ended leaves budget, or records why it stops.
+// settled continues an active goal when the run that just ended leaves budget, or records why it stops. A goal
+// whose run was cut by a quit stays active, for the next start to offer.
 func (a *app) settled(h host, data map[string]any) {
-	aborted, _ := data["aborted"].(bool)
+	if quit, _ := data["quit"].(bool); quit {
+		return
+	}
 
 	a.mu.Lock()
 	a.running = false
-	failure := a.failure
-
-	if aborted {
-		failure = stopAborted
-	}
-
-	a.failure = ""
+	failure := a.takeFailure(data)
 
 	if failure == stopAborted || failure == stopError {
 		state, ok := a.pausedFor(h, failure)
@@ -194,6 +191,18 @@ func (a *app) settled(h host, data map[string]any) {
 
 		h.notify("goal: " + err.Error())
 	}
+}
+
+// takeFailure is why the settled run failed, empty when it did not, and forgets it; the caller holds mu.
+func (a *app) takeFailure(data map[string]any) string {
+	failure := a.failure
+	a.failure = ""
+
+	if aborted, _ := data["aborted"].(bool); aborted {
+		return stopAborted
+	}
+
+	return failure
 }
 
 // pausedFor pauses the active goal with the run's failure stop reason; the caller holds mu.

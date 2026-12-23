@@ -60,8 +60,11 @@ func registerRecovery(e *sdk.Extension, r *recovery) {
 
 		return nil, nil //nolint:nilnil // PiG's handler signature
 	})
-	e.OnEvent(sdk.EventAgentSettled, func(ctx sdk.Context, _ map[string]any) (any, error) {
-		r.turn(ctx, journal.StatusDone)
+	e.OnEvent(sdk.EventAgentSettled, func(ctx sdk.Context, data map[string]any) (any, error) {
+		// Only piglin's PiG sends quit: the run was cut by a signal or a closed terminal, so it stays unfinished.
+		if quit, _ := data["quit"].(bool); !quit {
+			r.turn(ctx, journal.StatusDone)
+		}
 
 		return nil, nil //nolint:nilnil // PiG's handler signature
 	})
