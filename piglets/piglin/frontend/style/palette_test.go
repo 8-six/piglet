@@ -41,3 +41,15 @@ func TestPalette_RecedeFadesTowardsTheBackground(t *testing.T) {
 		t.Errorf("without a background = %v", dim)
 	}
 }
+
+func TestParseHex_NeedsSixDigits(t *testing.T) {
+	if rgb, ok := parseHex("#0aFf10"); !ok || rgb != [3]int{10, 255, 16} {
+		t.Errorf("rgb = %v, %v", rgb, ok)
+	}
+
+	for _, hex := range []string{"", "#fff", "0aff10a", "#0aff1g"} {
+		if rgb, ok := parseHex(hex); ok {
+			t.Errorf("%q = %v", hex, rgb)
+		}
+	}
+}

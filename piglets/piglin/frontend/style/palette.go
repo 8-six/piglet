@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"strconv"
 	"strings"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
@@ -164,10 +165,8 @@ func (p Palette) Recede() Palette {
 			continue
 		}
 
-		var from [3]int
-
-		_, err := fmt.Sscanf(hex, "#%02x%02x%02x", &from[0], &from[1], &from[2])
-		if err != nil {
+		from, ok := parseHex(hex)
+		if !ok {
 			continue
 		}
 
@@ -215,10 +214,20 @@ func (p Palette) Color(token Token) string {
 
 func (p Palette) rgb(token Token) ([3]int, bool) { return parseHex(p.Color(token)) }
 
+// parseHex reads "#rrggbb". It runs for every painted text, so it does without [fmt.Sscanf].
 func parseHex(hex string) (rgb [3]int, ok bool) {
-	_, err := fmt.Sscanf(hex, "#%02x%02x%02x", &rgb[0], &rgb[1], &rgb[2])
+	const digits = len("#rrggbb")
 
-	return rgb, err == nil
+	if len(hex) < digits || hex[0] != '#' {
+		return rgb, false
+	}
+
+	n, err := strconv.ParseUint(hex[1:digits], 16, 32)
+	if err != nil {
+		return rgb, false
+	}
+
+	return [3]int{int(n >> 16), int(n >> 8 & 0xff), int(n & 0xff)}, true //nolint:mnd // a byte per channel
 }
 
 // roles is the one place Crush tokens meet PiG theme tokens.
