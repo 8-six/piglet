@@ -121,7 +121,8 @@ read. It is removed when the session ends. `PIGLIN_LIVE_FILE` points the fronten
 
 ## Design
 
-[frontend/DESIGN.md](frontend/DESIGN.md) has the layout rules. `go test . -run Design` in `frontend/` checks them.
+[frontend/DESIGN_KIT.md](frontend/DESIGN_KIT.md) has the layout rules. `go test . -run Design` in `frontend/` checks
+them.
 
 ## License
 

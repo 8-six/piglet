@@ -3,8 +3,6 @@
 The one source for how piglin looks, moves and speaks. A screen, card or notice that differs from this file is a bug, in
 the frontend and in the extensions. `AGENTS.md` owns naming, files and comments.
 
-Draft: the app does not follow this file yet. Until it does, [`DESIGN.md`](DESIGN.md) holds.
-
 ## Principles
 
 1. **One column.** Everything in the chat starts at the same cell. The eye goes down, never sideways.
@@ -137,6 +135,7 @@ Tools, extensions, goals, skills, subagent reports and failed turns are all this
 - Columns are measured, capped and cut with `…`. Text never moves with focus.
 - A section is `Title ─────`. A folding one starts with `▾` or `▸` and ends in its count.
 - A filtered list puts the group with the best match first.
+- An extension's dialog has no reversed row without colour: there `→` alone marks focus.
 - Numbers show only where a number key answers: permissions, questions and short choices.
 - Multiple choice uses `[x]` and `[ ]`; single choice needs no box, as the cursor chooses.
 
@@ -159,17 +158,17 @@ The open tab is underlined and in the accent; `‹` and `›` say that there are
 
 The names in `<>` are icons.
 
-On a narrow terminal whole parts go in this order: effort, provider, token counts. The mode is never cut. In shell mode
-`bash` takes its place and the border its colour.
+On a narrow terminal whole parts go in this order: effort, provider, token counts, the model's name, the last count of
+work. The mode is never cut. In shell mode `bash` takes its place and the border its colour.
 
 ### Notice
 
-| Kind                        | Where                            | Form                                         |
-| --------------------------- | -------------------------------- | -------------------------------------------- |
-| Confirms a key or command   | top border, 3 s                  | state icon and a few words                   |
-| Needs a new action          | top border                       | warning icon; the first words say what to do |
-| Answers a command with data | a frame, never lines in the chat | the frame's own rows                         |
-| A command failed            | a card with the error rail       | `/prune` and one sentence                    |
+| Kind                        | Where                         | Form                                         |
+| --------------------------- | ----------------------------- | -------------------------------------------- |
+| Confirms a key or command   | top border, 3 s               | state icon and a few words                   |
+| Needs a new action          | top border                    | warning icon; the first words say what to do |
+| Answers a command with data | a frame (`reportscreen.Open`) | label and value in two columns               |
+| A command failed            | a card with the error rail    | `Error` and one sentence                     |
 
 One blank cell stands on each side of a notice.
 
@@ -189,30 +188,45 @@ provider in the Quota settings."
 The `Icons` setting has three sets: `nerd` (default), `ascii` and `none`. An icon is one cell and one space, and both go
 together: without the icon there is no gap.
 
-| Idea     | nerd                      | ascii   | none                       |
-| -------- | ------------------------- | ------- | -------------------------- |
-| Done     | U+F00C `nf-fa-check`      | `v`     | the word; `[x]` in a to-do |
-| Failed   | U+F00D `nf-fa-xmark`      | `x`     | the word                   |
-| Warning  | U+F071 `nf-fa-warning`    | `!`     | `!`                        |
-| Running  | U+F141 `nf-fa-ellipsis_h` | `~`     | the word; `[~]` in a to-do |
-| Pending  | U+F10C `nf-fa-circle_o`   | `-`     | the word; `[ ]` in a to-do |
-| Current  | U+F111 `nf-fa-circle`     | `*`     | `*`                        |
-| Pinned   | U+F005 `nf-fa-star`       | `^`     | the word `pinned`          |
-| Branch   | U+E0A0 `nf-pl-branch`     | nothing | nothing                    |
-| Subagent | U+EB08 `nf-cod-hubot`     | `@`     | nothing                    |
-| Job      | U+F120 `nf-fa-terminal`   | `$`     | nothing                    |
-| To-dos   | U+F0AE `nf-fa-tasks`      | `#`     | nothing                    |
-| Skill    | U+F0E7 `nf-fa-flash`      | `/`     | nothing                    |
-| Image    | U+F03E `nf-fa-picture_o`  | `%`     | nothing                    |
+The icons are in `components/pig-kit/icon`. Marks tell a state or a place and every set has them. They are plain
+typography, so a font without pictures draws them and a selected row does not cut them. Pictures are only in `nerd`.
 
-- **Go in:** the to-do list, work rows, notices, the current row of a list, the branch, the counts on the composer's
-  border, attachment chips and the header of a skill card.
+| Mark             | nerd, none | ascii   | Picture  | nerd                    |
+| ---------------- | ---------- | ------- | -------- | ----------------------- |
+| Done, Failed     | `✓` `×`    | `+` `x` | Folder   | U+F07B `nf-fa-folder`   |
+| Running, Pending | `⋯` `◦`    | `~` `-` | Branch   | U+E0A0 `nf-pl-branch`   |
+| Current, Cursor  | `●` `→`    | `*` `>` | Subagent | U+F0C0 `nf-fa-users`    |
+| Pinned, Unpinned | `✦` `✧`    | `*` `.` | Job      | U+F120 `nf-fa-terminal` |
+| Open, Closed     | `▾` `▸`    | `v` `>` | To-dos   | U+F0AE `nf-fa-tasks`    |
+| Ahead, Behind    | `⇡` `⇣`    | `^` `v` | Skill    | U+F0E7 `nf-fa-bolt`     |
+| Prompt           | `›`        | `>`     | Image    | U+F03E `nf-fa-image`    |
+
+Warning is U+F071 `nf-fa-warning` in `nerd` and `!` in the other two.
+
+- **Go in:** the to-do list, work rows, notices, the current row of a list, the location and the counts on the
+  composer's border, attachment chips and the header of a skill card. Draw a picture with `Lead()`, which leaves no gap
+  without it.
 - **Stay out:** tool names, dialog titles, tabs, section headers, settings rows, commands, help lines, models,
   providers, file names, thinking and prose.
-- A count without its icon has its word: `1 job`, `2 agents`, `1/3 to-dos`.
-- Typography is not an icon and is the same in every set: `→ › │ ─ ╭ ╮ ╰ ╯ ▸ ▾ ‹ › · • … █ ░`, `↑2` and `↓1` of Git.
-- Use no emoji and no glyph that is braille or of ambiguous width (`○ □ ◆ ★ ※`) by default. The `dots` and `pulse`
-  indicators are opt-in.
+- A count keeps its word, `1 job`, `2 agents`, `1/3 to-dos`, until the border is too narrow.
+- Lines, dots and bars are the same in every set: `│ ─ ╭ ╮ ╰ ╯ ‹ › · • … █ ░`, and so is `[x]` of a multiple choice. The
+  frontend has them in `style/style.go`, the extensions in `pig-kit/rowtext`.
+- Use no emoji and no glyph that is braille or of ambiguous width (`○ □ ◆ ★ ※`) by default: many fonts lack them or draw
+  them two cells wide. The `dots` indicator is opt-in.
+
+## In the code
+
+- `chat/mixcard.go` draws the cards of the chat, `cards.Message` of pig-kit those of an extension.
+- `dialog.Render` draws every frame and `dialog.List` every list. `Palette.Reband` gives the focused row of an
+  extension's dialog our band.
+- A row is exactly as wide as its area: a short one leaves cells of the last frame, a long one pushes the next segment.
+- Under `fullRows` rows a floating frame takes the terminal (`dialog.Area.Full`); `clearUnder` blanks its sides.
+- A question taller than the box scrolls and says how many rows are hidden (`dockWindow`, `dialog.Body`).
+- Extension settings with one title share a tab; each page keeps its group headers and one short note.
+- A page that a settings row opens is titled `Settings / <row>`, has no tabs, and `esc` goes back.
+- A click on a key in the help line of a floating dialog presses it (`hintKeys`).
+- `chat.Passing` lists the notices that show on the border for a moment and not in the chat.
+- PiG's own notices lose their rules and outer blank rows (`trimNotice`), and its titles go through `plainTitle`.
 
 ## Motion
 
