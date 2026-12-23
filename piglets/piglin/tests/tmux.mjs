@@ -116,17 +116,17 @@ export function plainIcons(agent) {
 // startMock launches piglin in a fresh temp HOME against an OpenAI-compatible mock provider (see
 // ./mock_provider.mjs) configured in the agent's models.json. It returns the mock handle, whose close() the test
 // calls after stop(). Settings, when given, are written to piglin's settings file; theme defaults to dark. claude is
-// the shell script to run as Claude Code.
+// the shell script to run as Claude Code, compaction PiG's setting of that name.
 export async function startMock({
   width = 140, height = 40, settings, theme = 'dark', mock, provider = 'mock', model = 'mock-1', models = [model],
-  claude,
+  claude, compaction,
 } = {}) {
   const server = mock ?? (await startMockProvider());
   session = `piglin-${process.pid}-${Date.now() % 100000}`;
   dir = mkdtempSync(join(tmpdir(), 'piglin-mock-'));
   for (const sub of ['agent', 'agent/piglin', 'agent/pig-agents', 'home', 'work', 'pighome', 'bin']) mkdirSync(join(dir, sub));
   if (claude) writeFileSync(join(dir, 'bin', 'claude'), `#!/bin/sh\n${claude}\n`, { mode: 0o755 });
-  writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme, defaultProjectTrust: 'always' }));
+  writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme, defaultProjectTrust: 'always', compaction }));
   writeFileSync(join(dir, 'agent', 'models.json'), JSON.stringify({ providers: {
     [provider]: {
       baseUrl: server.url, api: 'openai-completions', apiKey: 'mock',

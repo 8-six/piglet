@@ -13,7 +13,7 @@ func (a *app) route(ctx sdk.Context, data map[string]any) (any, error) {
 	payload, _ := data["payload"].(map[string]any)
 	model, _ := payload["model"].(string)
 
-	if model == "" || !isOpenRouters(ctx, model) {
+	if model == "" || !toOpenRouter(ctx, data["provider"], model) {
 		return nil, nil //nolint:nilnil // nil leaves the request as it is
 	}
 
@@ -45,9 +45,13 @@ func merged(set any, fields map[string]any) map[string]any {
 	return out
 }
 
-// isOpenRouters reports whether a request for model goes to OpenRouter. PiG does not say: a request for another model
-// than the session's, such as a summary, is one when only OpenRouter has a model of that id.
-func isOpenRouters(ctx sdk.Context, model string) bool {
+// toOpenRouter reports whether a request for model goes to OpenRouter. Piglin names the provider in the event. Plain PiG
+// does not: there a request for another model than the session's is one when only OpenRouter has a model of that id.
+func toOpenRouter(ctx sdk.Context, provider any, model string) bool {
+	if name, _ := provider.(string); name != "" {
+		return name == providerID
+	}
+
 	if ctx.Model() == model {
 		return ctx.ModelProvider() == providerID
 	}

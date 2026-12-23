@@ -1,0 +1,205 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 23:19:49 +0000
+Subject: [PATCH] extensions: send before_provider_request for summaries, with
+ the provider
+
+A compaction and a branch summary send the conversation to the provider without the event, so an extension that
+restricts who may see a prompt had no say. The event names the provider: the same model id can exist at two.
+
+Patch: extensions/provider-request.patch
+---
+ coding/extension/events.go                    |  2 +
+ coding/extension/host/inproc/runner.go        | 10 ++-
+ coding/session_cache_warming.go               |  1 +
+ coding/session_extension_hooks.go             |  4 +-
+ coding/session_request_payload.go             | 23 +++++++
+ coding/session_request_payload_test.go        | 63 +++++++++++++++++++
+ .../runner_method_parity_test.go              |  2 +
+ 7 files changed, 101 insertions(+), 4 deletions(-)
+ create mode 100644 coding/session_request_payload.go
+ create mode 100644 coding/session_request_payload_test.go
+
+diff --git a/coding/extension/events.go b/coding/extension/events.go
+index 4b0027b4c6ad7b80026eac3ff49909221fc21eba..7767f1d8e570bada9697b7eb671e1bd920e2fc80 100644
+--- a/coding/extension/events.go
++++ b/coding/extension/events.go
+@@ -259,6 +259,8 @@ type ContextEventResult struct {
+ type BeforeProviderRequestEvent struct {
+ 	Type    string `json:"type"`
+ 	Payload any    `json:"payload"`
++	// Provider is the id of the provider the request goes to. Pi has no such field.
++	Provider string `json:"provider,omitempty"`
+ }
+ 
+ // BeforeProviderRequestEventResult: upstream type alias for `unknown`.
+diff --git a/coding/extension/host/inproc/runner.go b/coding/extension/host/inproc/runner.go
+index bc8e9d2ba357a4cd34be0518a7deff327f8cb566..ef7aa3183fe5013360d56760823c943a87955e67 100644
+--- a/coding/extension/host/inproc/runner.go
++++ b/coding/extension/host/inproc/runner.go
+@@ -2315,6 +2315,11 @@ var errLeadingSystemRemoved = errors.New("Handler removed the leading system mes
+ // `unknown` (provider-specific). Callers cast back to the concrete
+ // provider request type after this returns.
+ func (r *Runner) EmitBeforeProviderRequest(ctx context.Context, payload any) (any, error) {
++	return r.EmitBeforeProviderRequestTo(ctx, "", payload)
++}
++
++// EmitBeforeProviderRequestTo is EmitBeforeProviderRequest with the id of the provider the request goes to in the event.
++func (r *Runner) EmitBeforeProviderRequestTo(ctx context.Context, provider string, payload any) (any, error) {
+ 	if err := r.assertEmitOpen(); err != nil {
+ 		return nil, err
+ 	}
+@@ -2329,8 +2334,9 @@ func (r *Runner) EmitBeforeProviderRequest(ctx context.Context, payload any) (an
+ 		}
+ 		for _, handler := range handlers {
+ 			event := extension.BeforeProviderRequestEvent{
+-				Type:    "before_provider_request",
+-				Payload: current,
++				Type:     "before_provider_request",
++				Payload:  current,
++				Provider: provider,
+ 			}
+ 			handlerResult, err := callHandler(handler, event, dispatchCtx)
+ 			if err != nil {
+diff --git a/coding/session_cache_warming.go b/coding/session_cache_warming.go
+index 7b14a2a53d05bf00121e3b9cf949966aa87321fc..f4c1f73e74ccc99579a84a9340adb226c9b06c85 100644
+--- a/coding/session_cache_warming.go
++++ b/coding/session_cache_warming.go
+@@ -113,6 +113,7 @@ func (s *Session) buildRequestOptions(model *ai.Model, options ai.StreamOptions)
+ 	// Replaces the agent loop's default identity; read per request so telemetry changes apply at once (sdk.ts buildRequestOptions).
+ 	options.Identity = getClientIdentity()
+ 	options.TransformHeaders = s.extensionProviderHeadersHook
++	s.hookSummaryPayload(&options)
+ 	return options, nil
+ }
+ 
+diff --git a/coding/session_extension_hooks.go b/coding/session_extension_hooks.go
+index 43910a2c35d8254c9833629898bd39781ecca711..57d775c2a40214db93dbf5703deb4116d47070ea 100644
+--- a/coding/session_extension_hooks.go
++++ b/coding/session_extension_hooks.go
+@@ -259,12 +259,12 @@ func sameContextMessages(returned, visible []extension.AgentMessage) bool {
+ 
+ // extensionProviderRequestHook emits before_provider_request with the
+ // provider's final wire payload; a handler may return a replacement.
+-func (s *Session) extensionProviderRequestHook(payload any, _ *ai.Model) (any, error) {
++func (s *Session) extensionProviderRequestHook(payload any, model *ai.Model) (any, error) {
+ 	runner := s.currentRunner()
+ 	if runner == nil || !runner.HasHandlers(icodingagent.EventBeforeProviderRequest) {
+ 		return payload, nil
+ 	}
+-	result, err := runner.EmitBeforeProviderRequest(context.Background(), payload)
++	result, err := runner.EmitBeforeProviderRequestTo(context.Background(), requestProviderID(model), payload)
+ 	if err != nil {
+ 		return nil, err
+ 	}
+diff --git a/coding/session_request_payload.go b/coding/session_request_payload.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..69fb8bcb1a6d0fa37a0602ca881449a1ef083a33
+--- /dev/null
++++ b/coding/session_request_payload.go
+@@ -0,0 +1,23 @@
++package coding
++
++import "github.com/Pi-in-Go/PiG/ai"
++
++// hookSummaryPayload sends before_provider_request for a request that carries no payload hook of its own: the summaries of a compaction and
++// of a branch. Pi sends the event for the agent's requests only, so an extension that restricts where prompts may go never saw the summary,
++// which holds the whole conversation.
++func (s *Session) hookSummaryPayload(options *ai.StreamOptions) {
++	if options.OnPayload == nil {
++		options.OnPayload = s.extensionProviderRequestHook
++	}
++}
++
++// requestProviderID is the id of the provider that model is served by, empty when unknown.
++func requestProviderID(model *ai.Model) string {
++	if model == nil {
++		return ""
++	}
++	if model.ProviderMeta.ProviderID == "" && model.Provider != nil {
++		return model.Provider.ID()
++	}
++	return model.ProviderMeta.ProviderID
++}
+diff --git a/coding/session_request_payload_test.go b/coding/session_request_payload_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..fa1f616882c5935cf7d9002097cb9b5d3b5927b0
+--- /dev/null
++++ b/coding/session_request_payload_test.go
+@@ -0,0 +1,63 @@
++package coding
++
++import (
++	"context"
++	"slices"
++	"testing"
++
++	"github.com/Pi-in-Go/PiG/ai"
++	"github.com/Pi-in-Go/PiG/coding/extension"
++	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
++)
++
++// A compaction and a branch summary send before_provider_request with their provider, as the agent's requests do.
++func TestSummaryRequestsSendBeforeProviderRequest(t *testing.T) {
++	tests := map[string]func(t *testing.T, sess *Session) error{
++		"agent": func(_ *testing.T, sess *Session) error {
++			_, err := sess.Send(context.Background(), "go")
++			return err
++		},
++		"compaction": func(_ *testing.T, sess *Session) error {
++			_, err := sess.Compact(context.Background(), "")
++			return err
++		},
++		"branch": func(_ *testing.T, sess *Session) error {
++			target := sess.inner.Load().GetEntries()[0].Base().ID
++			_, err := sess.NavigateTree(context.Background(), target, NavigateTreeOptions{Summarize: true})
++			return err
++		},
++	}
++	for name, run := range tests {
++		t.Run(name, func(t *testing.T) {
++			probe := &hookProbeProvider{}
++			var providers []string
++			handlers := map[string][]extension.HandlerFn{"before_provider_request": {func(args ...any) (any, error) {
++				event := args[0].(extension.BeforeProviderRequestEvent)
++				providers = append(providers, event.Provider)
++				return map[string]any{"model": "faux-1", "max_tokens": float64(123)}, nil
++			}}}
++			runner := inproc.NewRunner([]extension.Extension{{Path: "/ext/payload", Handlers: handlers}}, t.TempDir())
++			model := &ai.Model{ID: "faux-1", DisplayName: "faux-1", Provider: newRequestOptionsProvider(probe, "opencode", nil), Capabilities: ai.ModelCapabilities{ContextWindow: 128_000}}
++			sess, err := NewSession(newTestServicesSmallKeep(t), SessionOptions{Model: model, SkipBuiltinTools: true, Runner: runner})
++			if err != nil {
++				t.Fatal(err)
++			}
++			t.Cleanup(func() { _ = sess.Close() })
++			drainSessionEvents(t, sess)
++			seedProviderHookSession(t, sess)
++			providers = nil
++			before := len(probe.payloads)
++			if err := run(t, sess); err != nil {
++				t.Fatal(err)
++			}
++			if len(providers) == 0 || slices.Contains(providers, "") {
++				t.Fatalf("providers in the events = %q", providers)
++			}
++			for _, payload := range probe.payloads[before:] {
++				if got := payload.(map[string]any)["max_tokens"]; got != float64(123) {
++					t.Fatalf("max_tokens = %v, want the handler's", got)
++				}
++			}
++		})
++	}
++}
+diff --git a/test/upstream-parity/runner_method_parity_test.go b/test/upstream-parity/runner_method_parity_test.go
+index 3a367e20ac48e0911f3d2e5709779e2d7515fca5..e2a9339c28365985e787e992aeb716e36d655f72 100644
+--- a/test/upstream-parity/runner_method_parity_test.go
++++ b/test/upstream-parity/runner_method_parity_test.go
+@@ -179,6 +179,8 @@ var pigOnlyRunnerMethods = map[string]string{
+ 	// phase (typed agent messages), so the second phase is its own entry point.
+ 	"EmitContextWithSystem": "SDK-surface: second phase of upstream emitContext (context_with_system)",
+ 	"EmitContextTracked":    "SDK-surface: upstream emitContext conversation phase plus its sameMessages identity verdict, which restoreSystemMessages consumes (REFNL-003)",
++
++	"EmitBeforeProviderRequestTo": "EmitBeforeProviderRequest with the provider of the request in the event, which Pi's event does not name",
+ }
+ 
+ // upstreamToGoMethodName converts a camelCase upstream method name to the

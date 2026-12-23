@@ -1,7 +1,7 @@
 // OpenRouter e2e: the /openrouter screen, the rules in a request, the notices and the quota, against a mock of its API.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync } from 'node:fs';
-import { join } from 'node:path';
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { dirname, join } from 'node:path';
 import { afterEach, describe, it } from 'node:test';
 import { startMockProvider } from './mock_provider.mjs';
 import { model, openRouter } from './openrouter_api.mjs';
@@ -9,9 +9,9 @@ import { dialogText, enter, has, key, screen, sleep, startMock, stop, type, unti
 
 let mock;
 
-async function start(options, size = { width: 120, height: 44 }) {
+async function start({ compaction, ...options } = {}, size = { width: 120, height: 44 }) {
   mock = await startMockProvider({ get: openRouter(options) });
-  await startMock({ mock, provider: 'openrouter', model, ...size });
+  await startMock({ mock, provider: 'openrouter', model, compaction, ...size });
   await until('the composer', has('│  Ready'), 60_000);
 }
 
@@ -43,6 +43,24 @@ describe('openrouter', () => {
     await send('hello');
     await until('the reply', has('OK from mock model.'));
     assert.deepEqual(chats().at(-1).body.provider, { order: ['fireworks'] });
+  });
+
+  it('sends the rule with the summary of a compaction', async () => {
+    await start({ compaction: { keepRecentTokens: 10, reserveTokens: 1000 } });
+    mkdirSync(dirname(file()), { recursive: true });
+    writeFileSync(file(), JSON.stringify({ routing: { zdr: true } }));
+
+    for (const text of [`first ${'word '.repeat(60)}`, 'second']) {
+      const before = chats().length;
+      await send(text);
+      await until('the request', () => chats().length > before);
+      await sleep(1000);
+    }
+
+    await send('/compact');
+    const isSummary = (r) => JSON.stringify(r.body.messages).includes('<conversation>');
+    await until('the summary', () => chats().some(isSummary));
+    assert.deepEqual(chats().map((r) => r.body.provider), chats().map(() => ({ zdr: true })));
   });
 
   it('turns rules in the Routing tab and warns when no provider is left', async () => {
