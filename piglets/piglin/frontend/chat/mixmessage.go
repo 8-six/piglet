@@ -3,6 +3,7 @@ package chat
 // User prompts after "›", replies as plain text.
 
 import (
+	"strconv"
 	"strings"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
@@ -13,8 +14,8 @@ import (
 
 // mixUser is the user's message: "› " in the accent before the first row, the rest lined up under it, no background.
 func (c *Chat) mixUser(text string, width int) []string {
-	room := max(1, textWidth(width)-messagePad)
-	body, code := c.mixMarkdown(room, strings.TrimSpace(c.chipText(text)))
+	panel := max(1, width-mixPad-1-mixPad)
+	body, code := c.typedRows(min(panel, maxText), panel, strings.TrimRight(c.chipText(text), " \n"))
 	body = c.chipLines(body)
 	prompt := strings.Repeat(" ", mixPad-1) + c.palette.Bold(style.Accent, "›") + " "
 	pad := strings.Repeat(" ", mixPad+1)
@@ -28,7 +29,7 @@ func (c *Chat) mixUser(text string, width int) []string {
 		}
 
 		if code[i] {
-			row = c.codeRow(row, max(1, width-mixPad-1-mixPad))
+			row = c.codeRow(row, panel)
 		}
 
 		out = append(out, lead+c.palette.Fg(style.Text, row))
@@ -40,7 +41,7 @@ func (c *Chat) mixUser(text string, width int) []string {
 // mixAssistant is the agent's reply as plain text, with no background; a code block is a panel of its own.
 func (c *Chat) mixAssistant(text string, width int) []string {
 	inner := max(1, width-2*mixPad)
-	rows, code := c.mixMarkdown(max(1, min(inner, maxText)), text)
+	rows, code := c.mixMarkdown(min(inner, maxText), inner, text)
 	pad := strings.Repeat(" ", mixPad)
 
 	out := make([]string, 0, len(rows))
@@ -56,11 +57,39 @@ func (c *Chat) mixAssistant(text string, width int) []string {
 	return out
 }
 
+// typedRows is what the user typed, with its line breaks and indents. Only fenced code is Markdown.
+func (c *Chat) typedRows(width, panel int, text string) (rows []string, code []bool) {
+	add := func(isCode bool, more ...string) {
+		if len(code) > 0 && code[len(code)-1] != isCode && rows[len(rows)-1] != "" && more[0] != "" {
+			rows, code = append(rows, ""), append(code, false)
+		}
+
+		for _, row := range more {
+			rows, code = append(rows, row), append(code, isCode)
+		}
+	}
+
+	text, blocks := cutCode(strings.TrimLeft(text, "\n"))
+
+	for line := range strings.SplitSeq(text, "\n") {
+		mark, found := strings.CutPrefix(strings.TrimSpace(line), codeMark)
+
+		at, err := strconv.Atoi(mark)
+		if found && err == nil && at < len(blocks) {
+			add(true, c.codeLines(blocks[at], panel)...)
+		} else if fenceLine.FindString(line) == "" {
+			add(false, strings.Split(ansi.Wrap(strings.ReplaceAll(line, "\t", codeTab), width, ""), "\n")...)
+		}
+	}
+
+	return rows, code
+}
+
 // mixTurnFooter is "test-faux/faux-1 · in 2s · 41 tok/s · in 3.1k · out 120", muted, after the turn's last reply.
-func (c *Chat) mixTurnFooter(usage *fe.TurnUsage, width int) []string {
+func (c *Chat) mixTurnFooter(model Model, usage *fe.TurnUsage, width int) []string {
 	p := c.palette
 	sep := p.Fg(style.FgMoreSubtle, " "+style.DetailSeparator+" ")
-	text := ModelSpec(p, c.footer.Provider, c.footer.Model) + sep +
+	text := ModelSpec(p, model.Provider, model.Name) + sep +
 		p.Fg(style.FgMoreSubtle, strings.Join(turnFigures(usage), " "+style.DetailSeparator+" "))
 
 	return []string{ansi.Truncate(strings.Repeat(" ", mixPad)+text, width, style.Ellipsis)}

@@ -110,7 +110,7 @@ func (c *Chat) turnLines(id string, turn fe.AssistantTurn, width int) []string {
 		}
 	}
 
-	add(c.errorLines(turn.TerminalError, width))
+	add(c.turnErrorLines(turn.TerminalError, c.attempts[id], width))
 
 	return out
 }
@@ -134,12 +134,13 @@ func (c *Chat) turnText(text fe.MarkdownText, width int, header string) []string
 }
 
 // turnFooter is "◇ model via provider in <dur> · <tok/s> · in · out · cache".
-func (c *Chat) turnFooter(usage *fe.TurnUsage, width int) []string {
-	if usage == nil || c.footer.Model == "" {
+func (c *Chat) turnFooter(id string, usage *fe.TurnUsage, width int) []string {
+	model := c.modelOf(id)
+	if usage == nil || model.Name == "" {
 		return nil
 	}
 
-	return c.mixTurnFooter(usage, width)
+	return c.mixTurnFooter(model, usage, width)
 }
 
 // minSpeedTime is the shortest turn whose output speed means anything.

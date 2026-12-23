@@ -106,7 +106,7 @@ export function stop() {
 // ./mock_provider.mjs) configured in the agent's models.json. It returns the mock handle, whose close() the test
 // calls after stop(). Settings, when given, are written to piglin's settings file; theme defaults to dark.
 export async function startMock({
-  width = 140, height = 40, settings, theme = 'dark', mock, provider = 'mock', model = 'mock-1',
+  width = 140, height = 40, settings, theme = 'dark', mock, provider = 'mock', model = 'mock-1', models = [model],
 } = {}) {
   const server = mock ?? (await startMockProvider());
   session = `piglin-${process.pid}-${Date.now() % 100000}`;
@@ -116,10 +116,10 @@ export async function startMock({
   writeFileSync(join(dir, 'agent', 'models.json'), JSON.stringify({ providers: {
     [provider]: {
       baseUrl: server.url, api: 'openai-completions', apiKey: 'mock',
-      models: [{
-        id: model, name: 'Mock Model', reasoning: true, input: ['text'],
+      models: models.map((id) => ({
+        id, name: 'Mock Model', reasoning: true, input: ['text'],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 128000, maxTokens: 4096,
-      }],
+      })),
     },
   } }));
   if (settings) writeFileSync(join(dir, 'agent', 'piglin', 'settings.json'), JSON.stringify(settings));

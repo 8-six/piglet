@@ -119,12 +119,8 @@ describe('mouse', () => {
     await until('the hover colour', () => colored()[row - 1] !== before);
     sgr(0, column + 1, row);
     sgr(0, column + 1, row, 'm');
-    await until('the body cut to ten rows', has('+20 lines · ctrl+o to expand'));
-    await sleep(500); // past the double-click window, so this is a second single click
-    sgr(0, column + 1, row);
-    sgr(0, column + 1, row, 'm');
     await until('the card to expand', () => !screen().includes('lines · ctrl+o to expand'));
-    assert.ok(rows().some((line) => /^\s*│ 30\s*$/.test(line)), `line 30 is visible\n${screen()}`);
+    assert.ok(rows().some((line) => /^\s*│ 2\s*$/.test(line)), `line 2 is visible\n${screen()}`);
   });
 
   it('shifts the colour of the mode, model and context figures on hover', async () => {

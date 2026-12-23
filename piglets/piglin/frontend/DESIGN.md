@@ -89,6 +89,11 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
 - A message the program sent is a card, never its raw text: an extension draws its own with `MessageRenderer` (a status
   glyph, the noun in the accent, then dim rows), and a goal's continuation prompt, a user message, is the `goal` rail
   card (`chat/mixgoal.go`). Text meant only for the model stays out of the card.
+- The user's message keeps its line breaks and indents; only its fenced code is Markdown. Text wraps at 120 cells under
+  the text of its list item or quote, a table is as wide as its content, and a code panel takes the chat's width.
+- A closed command shows the end of its output, under the count of hidden rows; a click opens all of it.
+- A failed turn is one rail card: the provider's message without its JSON, the attempt, and what to do
+  (`chat/turn_error.go`). A turn the user stopped says `Cancelled`, muted.
 - A call with no result while the agent neither works nor waits reads `interrupted`, in the warning colour.
 - Every screen fits 80×24 and degrades without breaking at 40 columns and on very wide terminals. The golden screens
   render at 120×40 dark and light, 80×24 and 40×24.

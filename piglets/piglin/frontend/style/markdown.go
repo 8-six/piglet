@@ -216,23 +216,24 @@ func (m *Markdown) Render(theme *fe.Theme, width int, src string) (string, error
 		m.renderers = map[int]*glamour.TermRenderer{}
 	}
 
-	renderer, ok := m.renderers[width]
-	if !ok {
-		var err error
-
-		renderer, err = glamour.NewTermRenderer(
-			glamour.WithStyles(config(theme)),
-			glamour.WithWordWrap(width),
-			glamour.WithChromaFormatter(chromaFormatter),
-		)
-		if err != nil {
-			return "", fmt.Errorf("markdown renderer at width %d: %w", width, err)
-		}
-
-		m.renderers[width] = renderer
+	// Laid out without a width, a table is as wide as its content and each item is one row to wrap under its text.
+	free, err := m.renderAt(theme, 0, src)
+	if err != nil {
+		return "", err
 	}
 
-	return render(renderer, src)
+	rows := strings.Split(free, "\n")
+
+	if hasWideTable(rows, width) {
+		fitted, err := m.renderAt(theme, width, src)
+		if err != nil {
+			return "", err
+		}
+
+		rows = fitTables(rows, strings.Split(fitted, "\n"), width)
+	}
+
+	return strings.Join(wrapRows(rows, width), "\n"), nil
 }
 
 // Code returns source in the syntax colours of lang, one line per line of source. An unknown language stays plain.
@@ -269,6 +270,27 @@ func (m *Markdown) RenderPlain(width int, src string) (string, error) {
 		}
 
 		m.plain[width] = renderer
+	}
+
+	return render(renderer, src)
+}
+
+// renderAt is src as glamour lays it out at width, 0 for no width.
+func (m *Markdown) renderAt(theme *fe.Theme, width int, src string) (string, error) {
+	renderer, ok := m.renderers[width]
+	if !ok {
+		var err error
+
+		renderer, err = glamour.NewTermRenderer(
+			glamour.WithStyles(config(theme)),
+			glamour.WithWordWrap(width),
+			glamour.WithChromaFormatter(chromaFormatter),
+		)
+		if err != nil {
+			return "", fmt.Errorf("markdown renderer at width %d: %w", width, err)
+		}
+
+		m.renderers[width] = renderer
 	}
 
 	return render(renderer, src)

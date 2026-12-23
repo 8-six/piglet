@@ -37,6 +37,10 @@ func (c *Chat) Apply(op fe.Op) {
 	op.Node = plainNode(op.Node)
 	at := slices.IndexFunc(c.entries, func(e entry) bool { return e.id == op.ID })
 
+	if op.Kind != fe.Remove {
+		c.noteModel(op.ID, op.Node)
+	}
+
 	switch op.Kind {
 	case fe.Remove:
 		if at >= 0 {
@@ -44,6 +48,7 @@ func (c *Chat) Apply(op fe.Op) {
 		}
 
 		delete(c.expanded, op.ID)
+		delete(c.models, op.ID)
 	case fe.Update:
 		if at >= 0 {
 			c.entries[at] = entry{id: op.ID, node: op.Node}
@@ -149,7 +154,7 @@ func limit(set int) int {
 // SetNoModel says whether PiG has no model to talk to.
 func (c *Chat) SetNoModel(none bool) { c.noModel = none }
 
-// SetFooter gives the turn footer its model and provider.
+// SetFooter gives the next turns their model and provider.
 func (c *Chat) SetFooter(footer fe.Footer) {
 	c.footer = footer
 }

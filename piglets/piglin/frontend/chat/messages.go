@@ -109,14 +109,6 @@ func (c *Chat) assistantBody(text string, width int) []string {
 	return c.mixAssistant(text, width)
 }
 
-func (c *Chat) errorLines(lines []string, width int) []string {
-	if len(lines) == 0 {
-		return nil
-	}
-
-	return states.Error(c.palette, "Error", strings.Join(lines, "\n"), max(1, textWidth(width)))
-}
-
 // noticeLines draws PiG's notices: errors, skill sources or plain lines.
 func (c *Chat) noticeLines(n fe.Lines, width int) []string {
 	if message, ok := extensionErrorMessage(n.Lines); ok {

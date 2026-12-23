@@ -57,11 +57,12 @@ describe('chat', () => {
     assert.ok(!line.slice(from, from + 40).includes('─'), `the footer has no trailing rule\n${line}`);
   });
 
-  it('shows a finished bash call as its command and outcome over the start of its output', async () => {
+  it('shows a finished bash call as its command and outcome over the end of its output', async () => {
     await submit('Run: bash long output');
     await until('the header', () => /│ bash {2}\$ seq 1 30 {2}ok in/.test(screen()), 30_000);
     await until('the folded rest', () => screen().includes('+25 lines'), 10_000);
-    assert.ok(!/│ 30\s*$/m.test(screen()), 'line 30 must be hidden');
+    assert.match(screen(), /\+25 lines · ctrl\+o to expand\s*\n.*│ 26\s/, 'the hint stands above the last lines');
+    assert.match(screen(), /│ 30\s*$/m, 'the last line shows');
   });
 
   it('follows the bottom of an overflowing list with no scrollbar, and shows one once scrolled up', async () => {

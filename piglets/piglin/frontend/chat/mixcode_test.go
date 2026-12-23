@@ -26,7 +26,7 @@ func TestCutCode_TakesFencedBlocksOut(t *testing.T) {
 func TestMixMarkdown_FlagsCodeRows(t *testing.T) {
 	c := Chat{}
 
-	rows, code := c.mixMarkdown(40, "text\n\n```go\nx := 1\n```")
+	rows, code := c.mixMarkdown(40, 40, "text\n\n```go\nx := 1\n```")
 	if len(rows) != len(code) || !slices.Contains(code, true) || !slices.Contains(code, false) {
 		t.Fatalf("rows = %q, code %v", rows, code)
 	}
@@ -35,7 +35,7 @@ func TestMixMarkdown_FlagsCodeRows(t *testing.T) {
 		t.Error("a marker reached the screen")
 	}
 
-	if _, code = c.mixMarkdown(40, "plain"); slices.Contains(code, true) {
+	if _, code = c.mixMarkdown(40, 40, "plain"); slices.Contains(code, true) {
 		t.Error("plain text is code")
 	}
 }
@@ -51,7 +51,7 @@ func TestMixMarkdown_KeepsEveryCharacterOfWrappedCode(t *testing.T) {
 		for _, width := range []int{12, 40, 76} {
 			var got strings.Builder
 
-			rows, code := c.mixMarkdown(width, "```sh\n"+source+"\n```")
+			rows, code := c.mixMarkdown(width, width, "```sh\n"+source+"\n```")
 			start := slices.Index(code, true) + 1 // the language row
 			end := start + slices.Index(append(code[start:], false), false)
 

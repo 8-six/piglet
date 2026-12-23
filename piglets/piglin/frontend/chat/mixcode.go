@@ -81,8 +81,9 @@ func trimIndent(line string, n int) string {
 	return line[min(n, len(line)-len(strings.TrimLeft(line, " "))):]
 }
 
-// mixMarkdown is markdown with the rows of each code block marked: rows, and code[i] true for a code row.
-func (c *Chat) mixMarkdown(width int, src string) (rows []string, code []bool) {
+// mixMarkdown is markdown with the rows of each code block marked: rows, and code[i] true for a code row. Text wraps at
+// width and code at panel, the width of its panel.
+func (c *Chat) mixMarkdown(width, panel int, src string) (rows []string, code []bool) {
 	text, blocks := cutCode(src)
 
 	for _, row := range c.markdown(width, text) {
@@ -95,7 +96,7 @@ func (c *Chat) mixMarkdown(width int, src string) (rows []string, code []bool) {
 			continue
 		}
 
-		for _, line := range c.codeLines(blocks[at], width) {
+		for _, line := range c.codeLines(blocks[at], panel) {
 			rows, code = append(rows, line), append(code, true)
 		}
 	}

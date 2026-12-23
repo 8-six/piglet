@@ -99,7 +99,7 @@ func (c *Chat) rows(width int) (rows, targets []string) {
 	drawing := false
 
 	for i := range c.entries {
-		if c.hidden(c.entries[i], drawing) || c.spacesNotice(i) {
+		if c.hidden(c.entries[i], drawing) || c.spacesNotice(i) || c.triedAgain(i) {
 			continue // Crush has no startup banner: PiG's logo, help, resource lists and warnings stay out
 		}
 
@@ -121,7 +121,7 @@ func (c *Chat) rows(width int) (rows, targets []string) {
 		}
 
 		if turn, ok := c.entries[i].node.(fe.AssistantTurn); ok && c.endsPrompt(i) {
-			add(c.turnFooter(turn.TurnUsage, width), "", nil)
+			add(c.turnFooter(c.entries[i].id, turn.TurnUsage, width), "", nil)
 		}
 	}
 

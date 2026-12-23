@@ -84,9 +84,33 @@ func (p Palette) Panel(token Token, row string, width int) string {
 	return on + row + fill + "\x1b[49m"
 }
 
-// Hardwrap breaks the lines of text at width cells and keeps every space. A continued row repeats its style.
+// Hardwrap breaks the lines of text at width cells, after a space when there is one, and keeps every character.
 func Hardwrap(text string, width int) []string {
-	rows := strings.Split(ansi.Hardwrap(text, width, true), "\n")
+	var rows []string
+
+	for line := range strings.SplitSeq(text, "\n") {
+		plain := ansi.Strip(line)
+		from, total := 0, ansi.StringWidth(plain)
+
+		for total-from > width {
+			piece := ansi.Truncate(plain, width, "")
+			if at := strings.LastIndex(piece, " ") + 1; strings.TrimSpace(piece[:at]) != "" {
+				piece = piece[:at]
+			}
+
+			to := from + max(1, ansi.StringWidth(piece))
+			rows = append(rows, ansi.Cut(line, from, to))
+			plain, from = strings.TrimPrefix(plain, piece), to
+		}
+
+		rows = append(rows, ansi.TruncateLeft(line, from, ""))
+	}
+
+	return carryStyles(rows)
+}
+
+// carryStyles opens each row with the style the row before left on.
+func carryStyles(rows []string) []string {
 	open := ""
 
 	for i, row := range rows {

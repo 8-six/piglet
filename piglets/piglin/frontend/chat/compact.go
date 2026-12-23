@@ -53,6 +53,10 @@ func (c *Chat) level(id string, card fe.ToolCard) int {
 func (c *Chat) nextLevel(id string, card fe.ToolCard) int {
 	switch c.level(id, card) {
 	case levelHeader:
+		if card.Name == toolBash { // closed, it shows the end of its output already
+			return levelFull
+		}
+
 		return levelCut
 	case levelCut:
 		if _, hidden := collapse(toolBody(card), limit(c.toolRows)); hidden > 0 {

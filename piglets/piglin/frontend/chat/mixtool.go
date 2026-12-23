@@ -3,7 +3,6 @@ package chat
 import (
 	"cmp"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 
@@ -216,12 +215,21 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 
 	hidden := 0
 
+	cut, tail := collapse, card.Name == toolBash // a command ends with its result or its error
+	if tail {
+		cut = collapseTail
+	}
+
 	if !full {
-		body, hidden = collapse(body, keep)
-		body = slices.Clone(body)
+		body, hidden = cut(body, keep)
 	}
 
 	rows := make([]string, 0, len(body)+1)
+	hint := fg(style.TextSubtle, hiddenHint(hidden))
+
+	if hidden > 0 && tail {
+		rows = append(rows, hint)
+	}
 
 	for _, row := range body {
 		for piece := range strings.SplitSeq(ansi.Wrap(row, max(1, width), ""), "\n") {
@@ -229,8 +237,8 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 		}
 	}
 
-	if hidden > 0 {
-		rows = append(rows, fg(style.TextSubtle, hiddenHint(hidden)))
+	if hidden > 0 && !tail {
+		rows = append(rows, hint)
 	}
 
 	return rows
