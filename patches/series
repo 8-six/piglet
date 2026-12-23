@@ -12,3 +12,5 @@ editor/keep-discarded-draft.patch
 quit/mark-cut-run.patch
 paths/xdg-directories.patch
 quit/keep-owner-loop.patch
+startup/no-setup-dialog.patch
+startup/framed-question.patch

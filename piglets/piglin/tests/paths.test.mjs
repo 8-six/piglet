@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 
 import { startMockProvider } from './mock_provider.mjs';
-import { binary, enter, has, key, plainIcons, sleep, stop, stopSession, tmux, type, until, use } from './tmux.mjs';
+import { binary, enter, has, key, plainIcons, screen, sleep, stop, stopSession, tmux, type, until, use } from './tmux.mjs';
 
 let mock;
 let home;
@@ -85,6 +85,29 @@ describe('the files of piglin', () => {
     key('Escape');
     await until('the old message', has('› background'), 30_000);
     await until('the to-dos', has('0/2 to-dos'), 10_000);
+    assert.ok(!existsSync(join(home, '.pig')), '~/.pig exists');
+  });
+});
+
+describe('the first opening', () => {
+  after(stop);
+
+  it('goes to the chat, and asks about the project in the words of piglin', async () => {
+    home = mkdtempSync(join(tmpdir(), 'piglin-paths-'));
+    const project = join(home, 'project');
+    mkdirSync(join(project, '.pig'), { recursive: true });
+    writeFileSync(join(project, '.pig', 'settings.json'), '{}');
+    const session = `piglin-${process.pid}-${Date.now() % 100000}`;
+    use(session, home);
+    // env -i: a key in the environment of the machine is a provider.
+    tmux('new-session', '-d', '-s', session, '-x', '80', '-y', '24', '-c', project,
+      `env -i HOME='${home}' TERM=xterm-256color COLORTERM=truecolor PATH=/usr/bin:/bin '${binary}'`);
+    await until('the question', has('╭─ Trust project folder?'), 60_000);
+    assert.match(screen(), /This allows piglin to load \.pig/);
+    assert.match(screen(), /↑\/↓ choose • enter select • esc cancel/);
+    enter();
+    await until('the composer', has('╰─ mode '), 60_000);
+    assert.doesNotMatch(screen(), /PiG|Welcome/);
     assert.ok(!existsSync(join(home, '.pig')), '~/.pig exists');
   });
 });

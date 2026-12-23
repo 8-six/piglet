@@ -1,0 +1,171 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 21:19:01 +0000
+Subject: [PATCH] startup: ask before the frontend runs in piglin's frame and
+ words
+
+The question whether to trust a project, and the one for a session whose directory is gone, say piglin and look like the
+dialogs that follow.
+
+Patch: startup/framed-question.patch
+---
+ coding/cli/project_trust.go                 |  2 +-
+ internal/codingagent/startup_dialog.go      | 78 +++++++++++++++++++++
+ internal/codingagent/startup_dialog_test.go | 36 ++++++++++
+ internal/codingagent/startup_ui.go          |  2 +-
+ 4 files changed, 116 insertions(+), 2 deletions(-)
+ create mode 100644 internal/codingagent/startup_dialog.go
+ create mode 100644 internal/codingagent/startup_dialog_test.go
+
+diff --git a/coding/cli/project_trust.go b/coding/cli/project_trust.go
+index 5f3c511c9d794f153d88a87a4d45e95a1efb0ba4..2622faa3e71d2cc9403b511ec55f1a62ed519aad 100644
+--- a/coding/cli/project_trust.go
++++ b/coding/cli/project_trust.go
+@@ -117,7 +117,7 @@ func resolveProjectTrusted(ctx context.Context, opts projectTrustResolutionOptio
+ 
+ func formatProjectTrustPrompt(cwd, shadowedPiglet string) string {
+ 	// pig divergence (D2): the prompt names PiG's command and configuration directory.
+-	prompt := fmt.Sprintf("Trust project folder?\n%s\n\nThis allows pig to load %s settings and resources, install missing project packages, and execute project extensions.", cwd, codingagent.ConfigDirName())
++	prompt := fmt.Sprintf("Trust project folder?\n%s\n\nThis allows piglin to load %s settings and resources, install missing project packages, and execute project extensions.", cwd, codingagent.ConfigDirName())
+ 	if shadowedPiglet != "" {
+ 		// A Piglet is chosen before startup can ask, so the prompt says what trusting the project changes for it (Pi has no Piglets).
+ 		prompt += fmt.Sprintf("\n\nThis project also defines the Piglet %q in %s/piglets. It was not used for this run; once you trust the project it replaces the Piglet of that name.", shadowedPiglet, codingagent.ConfigDirName())
+diff --git a/internal/codingagent/startup_dialog.go b/internal/codingagent/startup_dialog.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..bc483da04b595751c2100158c6b754c93e003fe3
+--- /dev/null
++++ b/internal/codingagent/startup_dialog.go
+@@ -0,0 +1,78 @@
++package codingagent
++
++import (
++	"strings"
++
++	"github.com/Pi-in-Go/PiG/tui"
++	"github.com/Pi-in-Go/PiG/tui/widthx"
++)
++
++// startupDialog draws a startup choice list in the frame that the dialogs of piglin have, as no frontend runs yet. The selector it embeds
++// answers the keys.
++type startupDialog struct {
++	*tui.ExtensionSelectorComponent
++	title   string // the question
++	text    string // what follows it, "" for nothing
++	options []string
++}
++
++func newStartupDialog(title string, options []string, selector *tui.ExtensionSelectorComponent) *startupDialog {
++	title, text, _ := strings.Cut(title, "\n")
++	return &startupDialog{ExtensionSelectorComponent: selector, title: title, text: strings.TrimSpace(text), options: options}
++}
++
++const (
++	startupDialogMargin = 3  // cells beside the frame
++	startupDialogWide   = 50 // the least width that keeps the margin
++	startupDialogEdge   = 4  // the frame's border and padding, both sides
++)
++
++func (d *startupDialog) Render(width int) []string {
++	margin := startupDialogMargin
++	if width < startupDialogWide {
++		margin = 0
++	}
++	inner := width - 2*margin - startupDialogEdge
++	if inner < 1 {
++		return d.ExtensionSelectorComponent.Render(width)
++	}
++
++	t := tui.ActiveTheme()
++	indent := strings.Repeat(" ", margin)
++	border := func(s string) string { return t.Fg("borderMuted", s) }
++	title := widthx.TruncateToWidth(d.title, inner-1, "…", false)
++	rule := strings.Repeat("─", max(0, inner-1-widthx.VisibleWidth(title)))
++	lines := []string{"", indent + border("╭─ ") + t.Fg("accent", tui.ChalkBold(title)) + border(" "+rule+"╮")}
++	add := func(row string) {
++		pad := strings.Repeat(" ", max(0, inner-widthx.VisibleWidth(row)))
++		lines = append(lines, indent+border("│ ")+row+pad+border(" │"))
++	}
++
++	add("")
++	if d.text != "" {
++		for _, row := range tui.WrapText(d.text, inner) {
++			add(t.Fg("text", row))
++		}
++		add("")
++	}
++	for i, option := range d.options {
++		mark, token := "  ", "text"
++		if i == d.SelectedIndex() {
++			mark, token = "→ ", "accent"
++		}
++		for _, row := range tui.WrapText(option, max(1, inner-2)) {
++			add(t.Fg(token, mark+row))
++			mark = "  "
++		}
++	}
++	add("")
++	for _, row := range tui.WrapText(startupDialogHelp(t), inner) {
++		add(row)
++	}
++	return append(lines, indent+border("╰"+strings.Repeat("─", inner+2)+"╯"))
++}
++
++func startupDialogHelp(t *tui.Theme) string {
++	hint := func(key, does string) string { return t.Fg("muted", tui.ChalkBold(key)) + t.Fg("muted", " "+does) }
++	return hint("↑/↓", "choose") + t.Fg("muted", " • ") + hint("enter", "select") + t.Fg("muted", " • ") + hint("esc", "cancel")
++}
+diff --git a/internal/codingagent/startup_dialog_test.go b/internal/codingagent/startup_dialog_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..40320a4a738ad2cdb752fd3f2f3adec600f2bb71
+--- /dev/null
++++ b/internal/codingagent/startup_dialog_test.go
+@@ -0,0 +1,36 @@
++package codingagent
++
++import (
++	"strings"
++	"testing"
++
++	"github.com/Pi-in-Go/PiG/tui"
++	"github.com/Pi-in-Go/PiG/tui/widthx"
++)
++
++func TestStartupDialog_FramesTheChoicesAtEveryWidth(t *testing.T) {
++	options := []string{"Trust", "Trust parent folder (/home/someone/a/long/way/down)", "Do not trust"}
++	selector := tui.NewExtensionSelectorComponent("", options, nil, nil)
++	d := newStartupDialog("Trust project folder?\n/work\n\nThis allows piglin to load .pig settings and resources.", options, selector)
++	d.HandleInput("j")
++
++	for _, width := range []int{1, 12, 40, 80, 120} {
++		for _, row := range d.Render(width) {
++			if got := widthx.VisibleWidth(row); got > width {
++				t.Errorf("width %d: row of %d cells: %q", width, got, row)
++			}
++		}
++	}
++
++	text := widthx.StripAnsi(strings.Join(d.Render(80), "\n"))
++	for _, want := range []string{"   ╭─ Trust project folder? ─", "│ /work ", "│   Trust ", "│ → Trust parent", "↑/↓ choose • enter select • esc cancel"} {
++		if !strings.Contains(text, want) {
++			t.Errorf("no %q in:\n%s", want, text)
++		}
++	}
++
++	d.HandleInput("\r")
++	if !d.Done() || d.SelectedIndex() != 1 {
++		t.Errorf("done %v, selected %d", d.Done(), d.SelectedIndex())
++	}
++}
+diff --git a/internal/codingagent/startup_ui.go b/internal/codingagent/startup_ui.go
+index 6048ceadf449ba51f3f4140851299d9605ca4dff..7c0909a86a666876c41a35dfc186f0f9c19f5562 100644
+--- a/internal/codingagent/startup_ui.go
++++ b/internal/codingagent/startup_ui.go
+@@ -130,7 +130,7 @@ func newStartupSessionSelector(currentLoader, allLoader func(SessionListOptions)
+ func ShowStartupSelector(title string, options []string, opts StartupUIOptions) (index int, selected bool, err error) {
+ 	selector := newStartupSelector(title, options, opts)
+ 	blocked := DialogBlockedStatus(dialogBlockedKind(opts.BlockedKind, tui.ProgramStatusKindQuestion), title)
+-	completed, err := runStartupComponentBlocked(selector, opts, true, &blocked)
++	completed, err := runStartupComponentBlocked(newStartupDialog(title, options, selector), opts, true, &blocked)
+ 	if err != nil {
+ 		return -1, false, err
+ 	}

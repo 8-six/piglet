@@ -1,0 +1,74 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 21:09:50 +0000
+Subject: [PATCH] startup: open a Piglet without PiG's setup dialog
+
+The dialog welcomes to PiG, picks the pig of a header the Piglet does not show, and asks to share usage data that PiG
+never sends. Nothing is shared without it, as when it is skipped.
+
+Patch: startup/no-setup-dialog.patch
+---
+ coding/cli/first_time_setup_piglet.go      | 12 ++++++++++++
+ coding/cli/first_time_setup_piglet_test.go | 20 ++++++++++++++++++++
+ coding/cli/main.go                         |  2 +-
+ 3 files changed, 33 insertions(+), 1 deletion(-)
+ create mode 100644 coding/cli/first_time_setup_piglet.go
+ create mode 100644 coding/cli/first_time_setup_piglet_test.go
+
+diff --git a/coding/cli/first_time_setup_piglet.go b/coding/cli/first_time_setup_piglet.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..8e668131fc7c539dc60010b2440b19581d1e6328
+--- /dev/null
++++ b/coding/cli/first_time_setup_piglet.go
+@@ -0,0 +1,12 @@
++package cli
++
++import (
++	"github.com/Pi-in-Go/PiG/coding/piglet"
++	"github.com/Pi-in-Go/PiG/internal/codingagent"
++)
++
++// wantsFirstTimeSetup reports whether PiG's setup dialog opens first. A Piglet opens in its own frontend instead: the dialog picks the pig of
++// PiG's header and asks about usage data that PiG never sends, so not asking equals skipping it.
++func wantsFirstTimeSetup(active *piglet.Piglet, mode appMode, agentDir string) bool {
++	return active == nil && shouldRunFirstTimeSetup(mode, codingagent.AgentDirConfigured(), agentDir)
++}
+diff --git a/coding/cli/first_time_setup_piglet_test.go b/coding/cli/first_time_setup_piglet_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..4a67db21fb29408f9293db81ee8ad587311fc7f4
+--- /dev/null
++++ b/coding/cli/first_time_setup_piglet_test.go
+@@ -0,0 +1,20 @@
++package cli
++
++import (
++	"testing"
++
++	"github.com/Pi-in-Go/PiG/coding/piglet"
++)
++
++func TestWantsFirstTimeSetup_NotInAPiglet(t *testing.T) {
++	t.Setenv("PIG_CODING_AGENT_DIR", "")
++	fresh := t.TempDir()
++
++	if !wantsFirstTimeSetup(nil, appModeInteractive, fresh) {
++		t.Error("PiG itself skips its setup dialog")
++	}
++
++	if wantsFirstTimeSetup(&piglet.Piglet{}, appModeInteractive, fresh) {
++		t.Error("a Piglet opens PiG's setup dialog")
++	}
++}
+diff --git a/coding/cli/main.go b/coding/cli/main.go
+index 38be029de105a5a85a26c7e921fe4baac06eea8d..737481fe8e3d147df31b7c677ddd5fcc9ba8398f 100644
+--- a/coding/cli/main.go
++++ b/coding/cli/main.go
+@@ -1094,7 +1094,7 @@ func Main(cliArgs []string, options *MainOptions) {
+ 
+ 	// pig divergence (D88): first-time setup runs on an interactive start when settings.json does not exist yet; observed
+ 	// before anything this run writes creates it.
+-	firstTimeSetup := shouldRunFirstTimeSetup(processAppMode(flags), codingagent.AgentDirConfigured(), agentDir)
++	firstTimeSetup := wantsFirstTimeSetup(activePiglet, processAppMode(flags), agentDir)
+ 
+ 	// Run one-shot config migrations before loading services/resources so
+ 	// renamed directories (e.g. commands/ → prompts/) are visible on the
