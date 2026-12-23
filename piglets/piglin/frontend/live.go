@@ -151,7 +151,13 @@ func (s *session) pollLive() bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
+	focus := s.focusedModel()
+
 	refreshed := s.live.refresh(s.env.Getenv)
+	if refreshed {
+		s.modelsRead(focus)
+	}
+
 	changed := s.applySettings()
 	s.syncAnimation()
 

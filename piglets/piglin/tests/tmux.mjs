@@ -104,14 +104,17 @@ export function stop() {
 
 // startMock launches piglin in a fresh temp HOME against an OpenAI-compatible mock provider (see
 // ./mock_provider.mjs) configured in the agent's models.json. It returns the mock handle, whose close() the test
-// calls after stop(). Settings, when given, are written to piglin's settings file; theme defaults to dark.
+// calls after stop(). Settings, when given, are written to piglin's settings file; theme defaults to dark. claude is
+// the shell script to run as Claude Code.
 export async function startMock({
   width = 140, height = 40, settings, theme = 'dark', mock, provider = 'mock', model = 'mock-1', models = [model],
+  claude,
 } = {}) {
   const server = mock ?? (await startMockProvider());
   session = `piglin-${process.pid}-${Date.now() % 100000}`;
   dir = mkdtempSync(join(tmpdir(), 'piglin-mock-'));
-  for (const sub of ['agent', 'agent/piglin', 'agent/pig-agents', 'home', 'work', 'pighome']) mkdirSync(join(dir, sub));
+  for (const sub of ['agent', 'agent/piglin', 'agent/pig-agents', 'home', 'work', 'pighome', 'bin']) mkdirSync(join(dir, sub));
+  if (claude) writeFileSync(join(dir, 'bin', 'claude'), `#!/bin/sh\n${claude}\n`, { mode: 0o755 });
   writeFileSync(join(dir, 'agent', 'settings.json'), JSON.stringify({ theme, defaultProjectTrust: 'always' }));
   writeFileSync(join(dir, 'agent', 'models.json'), JSON.stringify({ providers: {
     [provider]: {
@@ -126,7 +129,7 @@ export async function startMock({
   const env = {
     HOME: join(dir, 'home'), PIG_HOME: join(dir, 'pighome'), PIG_CODING_AGENT_DIR: join(dir, 'agent'),
     PI_CODING_AGENT_DIR: join(dir, 'agent'), TERM: 'xterm-256color', COLORTERM: 'truecolor',
-    PATH: `${dirname(process.execPath)}:${process.env.PATH}`, ...goCaches(),
+    PATH: `${join(dir, 'bin')}:${dirname(process.execPath)}:${process.env.PATH}`, ...goCaches(),
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);

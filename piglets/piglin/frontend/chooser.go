@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/modellist"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/piglin/frontend/dialog"
@@ -32,6 +33,7 @@ type chooser struct {
 	filter   editor.Field
 	selected int    // index into the filtered entries
 	native   string // id of PiG's own selector this overlay stands in for, or ""
+	reading  bool   // the list has only the current model so far
 	nested   bool   // esc returns to the model overlay
 	slideID  string // model whose name and ID are scrolling
 	slideAt  int    // frame when that row first took focus
@@ -164,15 +166,68 @@ func (s *session) openChooser(kind string) {
 		return
 	}
 
-	s.choose.selected = firstChoice(entries)
-	for i, e := range entries {
-		if e.Current {
-			s.choose.selected = i
-		}
+	s.focusCurrent(entries)
+
+	if kind == modelpicker.PickModel {
+		s.askModels()
+		s.choose.reading = s.live.state.Models.Partial
 	}
 
 	s.mouse.clearSelection()
 	s.clearHover()
+}
+
+// focusCurrent selects the entry in use, else the first one.
+func (s *session) focusCurrent(entries []modelpicker.Entry) {
+	s.choose.selected = firstChoice(entries)
+
+	if i := slices.IndexFunc(entries, func(e modelpicker.Entry) bool { return e.Current }); i >= 0 {
+		s.choose.selected = i
+	}
+}
+
+// askModels has the list of models read again when it is old, and watches for it.
+func (s *session) askModels() {
+	modellist.Ask()
+	s.wakeLive()
+}
+
+// modelsRead gives a list that arrived to what waits for it. focus is the value of the row selected before.
+func (s *session) modelsRead(focus string) {
+	if models := s.live.state.Models; models == nil || models.Partial {
+		return
+	}
+
+	if s.choose.reading {
+		s.choose.reading = false
+		s.focusCurrent(s.entries())
+	}
+
+	same := func(e modelpicker.Entry) bool { return e.Value == focus }
+	if focus != "" {
+		if i := slices.IndexFunc(s.entries(), same); i >= 0 {
+			s.choose.selected = i
+		}
+	}
+
+	if step := s.stepWaits; step != 0 {
+		s.stepWaits = 0
+		s.stepModel(step)
+	}
+}
+
+// focusedModel is the value of the model overlay's selected row, "" without one.
+func (s *session) focusedModel() string {
+	if !s.choose.open || s.choose.kind != modelpicker.PickModel {
+		return ""
+	}
+
+	entries := s.entries()
+	if s.choose.selected < 0 || s.choose.selected >= len(entries) {
+		return ""
+	}
+
+	return entries[s.choose.selected].Value
 }
 
 // modelsUnknown reports that the model overlay has nothing to list because the extension has written no models.
@@ -206,8 +261,14 @@ func (s *session) chooserBlock() dialog.Block {
 
 	f := s.choose.filter
 	hints := []dialog.Hint{dialog.HintChoose, {Key: keyEnter, Desc: confirm}, dialog.HintClose}
+
+	status := ""
+	if s.choose.reading {
+		status = "Reading the models" + style.Ellipsis
+	}
+
 	choice := dialog.Choice{
-		Title: title, Rows: rows, Selected: min(s.choose.selected, len(rows)-1),
+		Title: title, Status: status, Rows: rows, Selected: min(s.choose.selected, len(rows)-1),
 		Filter: dialog.Input{Text: f.String(), Cursor: f.Cursor, Anchor: f.Anchor}, Hints: hints,
 	}
 

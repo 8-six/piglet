@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+
+	"github.com/8-six/piglin/frontend/modelpicker"
 )
 
 func TestRunCommand_OpensOrSends(t *testing.T) {
@@ -31,6 +33,26 @@ func TestSendCommand_NeedsAnEditorThatTakesInput(t *testing.T) {
 	s.stepModel(1)
 
 	if len(h.sent) != 0 || s.mouse.toastLevel != fe.ToastError {
+		t.Errorf("sent = %q", h.sent)
+	}
+}
+
+func TestStepModel_WaitsForTheList(t *testing.T) {
+	s, h := testSession(t)
+	withEditor(s, "")
+
+	s.live.state.Models = &modelpicker.List{Current: "p/b", Partial: true}
+	s.stepModel(1)
+
+	if len(h.sent) != 0 || s.mouse.toast != "" {
+		t.Errorf("sent = %q, toast = %q; want to wait", h.sent, s.mouse.toast)
+	}
+
+	withModels(s)
+	s.modelsRead("")
+	s.modelsRead("")
+
+	if !slices.Equal(h.sent, []string{"/model p/a"}) {
 		t.Errorf("sent = %q", h.sent)
 	}
 }

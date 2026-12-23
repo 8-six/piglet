@@ -35,6 +35,8 @@ type List struct {
 	// Levels are the thinking levels the current model takes, from the lowest.
 	Levels    []string `json:"levels,omitempty"`
 	Available []Model  `json:"available,omitempty"`
+	// Partial says that Available has only the current model until [modellist.Ask] is answered.
+	Partial bool `json:"partial,omitempty"`
 	// Pinned are specs shown before the others, under a dim `pinned` tag. The frontend fills it from the settings file.
 	Pinned []string `json:"pinned,omitempty"`
 }

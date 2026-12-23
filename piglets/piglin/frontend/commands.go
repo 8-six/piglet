@@ -47,6 +47,13 @@ func (s *session) runCommand(id string) {
 
 // stepModel switches to the model step places after the current one.
 func (s *session) stepModel(step int) {
+	if models := s.live.state.Models; models != nil && models.Partial {
+		s.stepWaits = step
+		s.askModels()
+
+		return
+	}
+
 	next, ok := s.chooseList().Neighbour(step)
 	if !ok {
 		s.showLevelToast("No other model to switch to", fe.ToastError)

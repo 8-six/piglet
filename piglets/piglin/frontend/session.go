@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/modellist"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/piglin/frontend/agents"
@@ -80,6 +81,7 @@ type session struct {
 	quitAsked         time.Time     // when ctrl+d last said what quitting stops
 	kitty             bool          // the terminal speaks the kitty keyboard protocol
 	held              heldCommand   // sent once PiG takes input
+	stepWaits         int           // the step to another model that waits for the list
 	animating         bool          // the frame ticker runs
 	animDone          chan struct{} // closed on Close to end the ticker
 }
@@ -99,6 +101,8 @@ func newSession(env fe.Env) *session {
 		s.colorless = !colored
 		_, _ = io.WriteString(env.Out, enterScreen) // writes to a [strings.Builder] cannot fail
 	}
+
+	modellist.Follow()
 
 	s.stopResize = s.watchResize()
 	s.stopLive = s.watchLive()

@@ -7,6 +7,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/modellist"
+	"github.com/8-six/piglin/extensions/pig-kit/providername"
 	"github.com/8-six/piglin/extensions/pig-kit/value"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
@@ -14,7 +16,7 @@ import (
 // modelsLife is how long the list of available models is reused before the registry is asked again.
 const modelsLife = time.Minute
 
-// modelsCache holds the available models. Reading them costs a round trip per provider, so it runs in the background.
+// modelsCache holds the available models. Reading them copies PiG's whole catalog, so it runs in the background.
 type modelsCache struct {
 	mu      sync.Mutex
 	dir     string
@@ -82,7 +84,9 @@ type modelFile struct {
 	Thinking  string       `json:"thinking,omitempty"`
 	Levels    []string     `json:"levels,omitempty"`
 	Available []modelEntry `json:"available,omitempty"`
-	Pinned    []string     `json:"pinned,omitempty"`
+	// Partial says that Available has only the current model, as nobody has asked for the others.
+	Partial bool     `json:"partial,omitempty"`
+	Pinned  []string `json:"pinned,omitempty"`
 }
 
 type modelEntry struct {
@@ -129,7 +133,11 @@ func modelList(ctx sdk.Context) []modelEntry {
 		if entry, ok := entryOf(model); ok {
 			name, seen := names[entry.Provider]
 			if !seen {
-				name, _ = ctx.ModelRegistry().GetProviderDisplayName(entry.Provider)
+				name = providername.Of(entry.Provider)
+				if name == "" { // the call copies the whole registry
+					name, _ = ctx.ModelRegistry().GetProviderDisplayName(entry.Provider)
+				}
+
 				names[entry.Provider] = name
 			}
 
@@ -140,10 +148,18 @@ func modelList(ctx sdk.Context) []modelEntry {
 
 	slices.SortFunc(entries, func(a, b modelEntry) int {
 		return cmp.Or(cmp.Compare(a.Provider, b.Provider), cmp.Compare(strings.ToLower(cmp.Or(a.Name, a.ID)),
-			strings.ToLower(cmp.Or(b.Name, b.ID))))
+			strings.ToLower(cmp.Or(b.Name, b.ID))), cmp.Compare(a.ID, b.ID))
 	})
 
 	return entries
+}
+
+// currentEntry is the model in use, without a read of the registry.
+func currentEntry(info *sdk.ModelInfo) modelEntry {
+	return modelEntry{
+		Provider: info.Provider, ID: info.ID, Name: info.Name, ProviderName: providername.Of(info.Provider),
+		ContextWindow: info.ContextWindow, Reasoning: info.Reasoning,
+	}
 }
 
 // modelFile is the current model and the cached list. The caller does not hold s.mu.
@@ -151,7 +167,7 @@ func (s *state) modelFile(ctx sdk.Context) *modelFile {
 	dir, _ := sdk.AgentDir()
 	available := modelsListCache.list(dir)
 
-	file := &modelFile{Current: ctx.ModelQualified(), Available: available}
+	file := &modelFile{Current: ctx.ModelQualified(), Available: available, Partial: available == nil}
 
 	settings, err := ctx.GetSettings()
 	if err == nil {
@@ -163,9 +179,15 @@ func (s *state) modelFile(ctx sdk.Context) *modelFile {
 		file.Thinking = level
 	}
 
-	current := slices.IndexFunc(available, func(m modelEntry) bool { return m.Provider+"/"+m.ID == file.Current })
-	if current >= 0 && available[current].Reasoning {
-		file.Levels = thinkingLevels
+	info, err := ctx.GetModelInfo()
+	if err == nil && info != nil {
+		if info.Reasoning {
+			file.Levels = thinkingLevels
+		}
+
+		if available == nil {
+			file.Available = []modelEntry{currentEntry(info)}
+		}
 	}
 
 	return file
@@ -181,7 +203,18 @@ func defaultModel(settings sdk.Settings) string {
 	return provider + "/" + model
 }
 
-// refreshModels runs after a write, or the registry calls would delay it.
+// serveModels has the list read when the frontend asks. It runs after a write, or the registry calls would delay it.
+func (s *state) serveModels(ctx sdk.Context) {
+	if !modellist.Followed() { // a frontend in another process cannot ask
+		s.refreshModels(ctx)
+
+		return
+	}
+
+	modellist.Serve(func() { s.refreshModels(ctx) })
+}
+
+// refreshModels reads the list in the background, when it is old, and writes it.
 func (s *state) refreshModels(ctx sdk.Context) {
 	dir, _ := sdk.AgentDir() // without an agent directory the list is cached under ""
 	modelsListCache.refresh(dir, func() []modelEntry { return modelList(ctx) }, func() { s.write(ctx) })

@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"strings"
 	"testing"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
@@ -26,6 +27,33 @@ func TestOpenChooser_SelectsTheCurrentModel(t *testing.T) {
 
 	if len(s.chooserBlock().Lines) == 0 || !s.closeChooser() || s.closeChooser() {
 		t.Error("the chooser did not draw and close once")
+	}
+}
+
+func TestModelsRead_FillsTheOpenOverlay(t *testing.T) {
+	s, _ := testSession(t)
+	s.live.state.Models = &modelpicker.List{
+		Current: "p/b", Partial: true, Available: []modelpicker.Model{{Provider: "p", ID: "b"}},
+	}
+	s.openChooser(modelpicker.PickModel)
+
+	if !s.choose.reading || !strings.Contains(strings.Join(s.chooserBlock().Lines, "\n"), "Reading the models") {
+		t.Errorf("chooser = %+v; want it to say that it reads the models", s.choose)
+	}
+
+	focus := s.focusedModel()
+
+	s.modelsRead(focus)
+
+	if !s.choose.reading {
+		t.Error("the overlay took the partial list for the whole one")
+	}
+
+	withModels(s)
+	s.modelsRead(focus)
+
+	if got := s.entries()[s.choose.selected]; s.choose.reading || !got.Current {
+		t.Errorf("selected = %+v; want the current model", got)
 	}
 }
 

@@ -70,3 +70,14 @@ func TestModelsCache_RetriesAFailedLoad(t *testing.T) {
 		t.Errorf("cache = %+v", &c)
 	}
 }
+
+func TestCurrentEntry_NamesTheProvider(t *testing.T) {
+	t.Parallel()
+
+	got := currentEntry(&sdk.ModelInfo{ID: "m", Name: "M", Provider: "openai", ContextWindow: 10, Reasoning: true})
+	if got != (modelEntry{
+		Provider: "openai", ID: "m", Name: "M", ProviderName: "OpenAI", ContextWindow: 10, Reasoning: true,
+	}) {
+		t.Errorf("entry = %+v", got)
+	}
+}

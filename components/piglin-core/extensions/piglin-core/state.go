@@ -110,7 +110,7 @@ func (s *state) write(ctx sdk.Context) {
 		ctx.Notify(fmt.Sprintf("piglin: live state: %v", err), "warning")
 	}
 
-	s.refreshModels(ctx)
+	s.serveModels(ctx)
 }
 
 // writeDelay gathers the events of a turn into one write.
