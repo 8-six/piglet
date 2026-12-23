@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/cards"
+	"github.com/8-six/piglin/extensions/pig-kit/reportscreen"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/8-six/piglin/extensions/pig-kit/subcommand"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
@@ -13,8 +15,8 @@ import (
 )
 
 var (
-	errSetUsage  = errors.New("usage: /prune set <key> <value>")
-	errHandUsage = errors.New("usage: /prune hand <call id>")
+	errSetUsage  = errors.New("/prune set needs a key and a value")
+	errHandUsage = errors.New("/prune hand needs the ID of a tool call")
 )
 
 // pruneDescription is /prune's help line.
@@ -56,7 +58,7 @@ func runPrune(ctx sdk.Context, p *engine.State, args string) error {
 		return setPrune(ctx, p, rest)
 	case "reload":
 		return reloadPrune(ctx, p)
-	case "status":
+	case "", "status":
 		return statusPrune(ctx, p)
 	case "stats":
 		return statsPrune(ctx, p)
@@ -150,17 +152,22 @@ func statusPrune(ctx sdk.Context, p *engine.State) error {
 
 	model := modelOf(ctx)
 	host, _ := hostCompaction(ctx, model)
-	ctx.Notify(p.StatusReport(model, window, used, host), "info")
 
-	return nil
+	return openReport(ctx, "Pruning", p.StatusReport(model, window, used, host))
 }
 
 func statsPrune(ctx sdk.Context, p *engine.State) error {
-	if ctx.HasUI() {
-		ctx.Notify(p.StatsReport(), "info")
+	if !ctx.HasUI() {
+		return nil
 	}
 
-	return nil
+	return openReport(ctx, "Pruning statistics", p.StatsReport())
+}
+
+func openReport(ctx sdk.Context, title, text string) error {
+	paint := cards.Painter(ctx)
+
+	return reportscreen.OpenFields(ctx, title, paint, text)
 }
 
 // handPrune confirms a warm hand prune when the UI can ask, then saves the hand prune entry.

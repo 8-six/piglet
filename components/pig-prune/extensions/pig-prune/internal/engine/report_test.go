@@ -151,3 +151,11 @@ func TestChanged_AndForget(t *testing.T) {
 		t.Fatal("Forget should force a change")
 	}
 }
+
+func TestTTLText_DropsTheZeroUnits(t *testing.T) {
+	for d, want := range map[time.Duration]string{time.Hour: "1h", 5 * time.Minute: "5m", 90 * time.Second: "1m30s"} {
+		if got := ttlText(d); got != want {
+			t.Errorf("%v = %q, want %q", d, got, want)
+		}
+	}
+}

@@ -204,8 +204,8 @@ func TestStatus_AndStatsReports(t *testing.T) {
 	status := s.StatusReport(model, 500_000, &used, CompactionSettings{})
 	for _, want := range []string{
 		"Profile:", "claude-sonnet-5-5", "read", "write", "observed", "Cache: warm",
-		"horizon=10", "removed=500", "tail=1000", "margin=2", "saving=50", "rebuild=40", "rebuildCost=20",
-		"Queued compress: 1", "Last nudge: 1", "Settings errors:", "unknownKey",
+		"prune, saving passes", "over 10 requests", "500 removed", "1.0k rebuilt", "margin 2", "Saving: 50", "rebuild of 40",
+		"20 paid", "Waiting: 1 call", "Last nudge: 1", "Settings errors:", "unknownKey",
 	} {
 		if !strings.Contains(status, want) {
 			t.Errorf("status missing %q:\n%s", want, status)
@@ -213,7 +213,7 @@ func TestStatus_AndStatsReports(t *testing.T) {
 	}
 
 	stats := s.StatsReport()
-	for _, want := range []string{"Requests: 1", "hand:", "compress:", "rebuild cost paid 20", "net savings", "1 warm"} {
+	for _, want := range []string{"Requests: 1", "Hand:", "Compress:", "Rebuild cost: 20", "Net savings", "1 while warm"} {
 		if !strings.Contains(stats, want) {
 			t.Errorf("stats missing %q:\n%s", want, stats)
 		}

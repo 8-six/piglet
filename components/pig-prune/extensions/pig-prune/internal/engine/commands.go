@@ -9,7 +9,7 @@ import (
 const pruneOff = "off"
 
 // ErrSubcommand reports an unsupported prune command.
-var ErrSubcommand = errors.New("unknown /prune subcommand")
+var ErrSubcommand = errors.New("/prune has no option")
 
 // Command applies a silent /prune subcommand: now, on or off.
 func (s *State) Command(sub string) error {
@@ -25,7 +25,7 @@ func (s *State) Command(sub string) error {
 		s.paused = sub == pruneOff
 		s.mu.Unlock()
 	default:
-		return fmt.Errorf("%w %q: use now, on or off", ErrSubcommand, sub)
+		return fmt.Errorf("%w %q; try now, on, off, results or status", ErrSubcommand, sub)
 	}
 
 	return nil

@@ -260,7 +260,7 @@ func (s *State) StatusReport(model Model, window int, used *int, host Compaction
 		status = "off"
 	}
 
-	fmt.Fprintf(&b, "Status: %s (%d requests)\n", status, f.Requests)
+	fmt.Fprintf(&b, "Status: %s, %s so far\n", status, rowtext.Plural(f.Requests, "request"))
 
 	label := model.ID
 	if model.Provider != "" {
@@ -276,13 +276,26 @@ func (s *State) StatusReport(model Model, window int, used *int, host Compaction
 		known = "known"
 	}
 
-	fmt.Fprintf(&b, "Profile: %s (%s); read %.3g, write %.3g; TTL %s (%s); pricing %s\n", label,
-		f.ProfileName, f.Read, f.Write, f.TTL, observed, known)
+	fmt.Fprintf(&b, "Profile: %s (%s)\nPrices: read %.3g, write %.3g (%s)\nCache life: %s (%s)\n", label,
+		f.ProfileName, f.Read, f.Write, known, ttlText(f.TTL), observed)
 	fmt.Fprintf(&b, "Cache: %s\n", f.CacheState)
-	fmt.Fprintf(&b, "Gate: apply=%v warm=%v reason=%q; horizon=%d removed=%d tail=%d margin=%.2g "+
-		"saving=%.1f rebuild=%.1f rebuildCost=%d\n", f.Apply, f.Warm, f.Reason, f.DecisionHorizon,
-		f.DecisionRemoved, f.DecisionTail, f.DecisionMargin, f.DecisionSaving, f.DecisionRebuild, f.DecisionPaid)
-	fmt.Fprintf(&b, "Queued compress: %d call(s), %s tokens\n", f.QueuedCompress, Short(f.QueuedTokens))
+
+	decision := "wait"
+	if f.Apply {
+		decision = "prune"
+	}
+
+	if f.Reason != "" {
+		decision += ", " + f.Reason
+	}
+
+	fmt.Fprintf(&b, "Last decision: %s\n", decision)
+	fmt.Fprintf(&b, "Saving: %.1f over %s, against a rebuild of %.1f (margin %.2g)\n", f.DecisionSaving,
+		rowtext.Plural(f.DecisionHorizon, "request"), f.DecisionRebuild, f.DecisionMargin)
+	fmt.Fprintf(&b, "Tokens: %s removed, %s rebuilt after them, %s paid for\n", Short(f.DecisionRemoved),
+		Short(f.DecisionTail), Short(f.DecisionPaid))
+	fmt.Fprintf(&b, "Waiting: %s to compress, %s tokens\n",
+		rowtext.Plural(f.QueuedCompress, "call"), Short(f.QueuedTokens))
 	fmt.Fprintf(&b, "Last nudge: %s\n", nudgeSummary(f))
 
 	settingsErrors := "none"
@@ -316,14 +329,27 @@ func (s *State) StatsReport() string {
 	var b strings.Builder
 
 	fmt.Fprintf(&b, "Requests: %d\n", st.Requests)
-	fmt.Fprintf(&b, "Saved: %s token-requests; rebuild cost paid %d; net savings %d\n",
+	fmt.Fprintf(&b, "Saved: %s token-requests\nRebuild cost: %d\nNet savings: %d\n",
 		Short(st.total()), st.RebuildCost, st.NetSavings)
-	fmt.Fprintf(&b, "Batches: %d free, %d warm\n", st.FreeApplies, st.WarmApplies)
+	fmt.Fprintf(&b, "Batches: %d while the cache was cold, %d while warm\n", st.FreeApplies, st.WarmApplies)
 
 	kinds := []string{kindDuplicate, kindSuperseded, kindFailed, kindCompress, kindHand}
 	for _, kind := range kinds {
-		fmt.Fprintf(&b, "- %s: %s tokens, %d applied\n", kind, Short(st.Saved[kind]), counts[kind])
+		name := strings.ToUpper(kind[:1]) + kind[1:]
+		fmt.Fprintf(&b, "%s: %s tokens, %d applied\n", name, Short(st.Saved[kind]), counts[kind])
 	}
 
 	return b.String()
+}
+
+// ttlText is a cache lifetime without the units that are zero: "1h", "5m".
+func ttlText(d time.Duration) string {
+	text := d.String()
+	for _, unit := range []string{"m0s", "h0m"} {
+		if strings.HasSuffix(text, unit) {
+			text = text[:len(text)-len("0s")]
+		}
+	}
+
+	return text
 }
