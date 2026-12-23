@@ -14,6 +14,7 @@ import (
 
 const (
 	codeMark = "\U000F7F3A" // stands for a code block in the Markdown, followed by the block's index
+	markLang = "text"       // the marker's language: Chroma tries every lexer on a block that names none
 	codePad  = "  "         // the cells before and after the code inside its panel
 	codeTab  = "    "
 )
@@ -50,7 +51,7 @@ func cutCode(src string) (string, []codeBlock) {
 			out = append(out, line)
 		case fence == "":
 			indent, fence = m[1], m[2]
-			out = append(out, indent+fence, indent+codeMark+strconv.Itoa(len(blocks)))
+			out = append(out, indent+fence+markLang, indent+codeMark+strconv.Itoa(len(blocks)))
 			blocks = append(blocks, codeBlock{lang: fenceLang(line[len(m[0]):])})
 		case m != nil && strings.HasPrefix(m[2], fence) && strings.TrimSpace(line[len(m[0]):]) == "":
 			closeBlock()

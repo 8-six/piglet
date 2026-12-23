@@ -12,7 +12,7 @@ func TestCutCode_TakesFencedBlocksOut(t *testing.T) {
 	text, blocks := cutCode("a\n```Go x\nfmt\n~~~\n````\nb\n  ``` bad?\n  \tc\n d")
 
 	want := strings.Join([]string{
-		"a", "```", codeMark + "0", "```", "b", "  ```", "  " + codeMark + "1", "  ```",
+		"a", "```text", codeMark + "0", "```", "b", "  ```text", "  " + codeMark + "1", "  ```",
 	}, "\n")
 	if text != want {
 		t.Errorf("text =\n%s", text)
