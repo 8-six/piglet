@@ -27,7 +27,9 @@ Needs [`pig-kit`](../pig-kit/README.md) beside it, as in a checkout, and OpenRou
   models or from your account.
 - **Account** has the icon of a warning after its name while the balance, a limit or the key needs a look.
 - A rule is for one model or for all. The one for the model goes over the other, and a provider blocked in either is
-  blocked. The rules go in the `provider` object of each request to OpenRouter, over the one in `models.json`.
+  blocked. The rules go in the `provider` object of each request to OpenRouter, over the one in `models.json`. Plain PiG
+  gives an extension no say in the summary of a compaction or a branch, so there the rules do not reach it; in piglin
+  they do.
 - A notice shows once per session when no provider or a single one passes the rules, a preferred one is failing or does
   not serve the model, the balance or a limit runs out, or the key expires.
 - The balance and usage are published on the `pig:quota` event, which `/quota` shows.
