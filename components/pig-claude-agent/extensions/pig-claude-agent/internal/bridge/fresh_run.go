@@ -190,7 +190,7 @@ func (r *freshRun) syncSession() *sdk.ModelEventStream {
 
 	r.cwd = b.sessionCwdFor(r.piSessionID)
 	// cliModel is the id sent to Claude Code (may carry [1m]); model["id"] is the pi-registered id.
-	r.cliModel = modelpolicy.ClaudeCodeModelID(str(r.model["id"]), b.longContext)
+	r.cliModel = modelpolicy.ClaudeCodeModelID(str(r.model["id"]), b.longContextSettings())
 	// Read before the sync: after an overflow retry, this mark is the only sign of the rewrite.
 	historyRewritten := r.rewrittenUnderQuery || b.hasRewriteMark(r.piSessionID)
 	sum := sha256.Sum256([]byte(r.systemPromptAppend))

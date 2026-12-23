@@ -1,8 +1,6 @@
 package pigclaudeagent
 
 import (
-	"errors"
-	"fmt"
 	"os"
 	"path/filepath"
 	"sync"
@@ -28,6 +26,8 @@ type app struct {
 	plans *planCache
 	// usable reports that Claude Code is installed and logged in, so its models can be offered.
 	usable bool
+	// login is the check that is still to run, nil when the answer was known at start.
+	login *loginCheck
 
 	mu      sync.Mutex // guards account
 	account string     // the session's account profile, "" for the default login
@@ -42,8 +42,16 @@ func newApp() *app {
 	// Known before the provider registers, since the plan decides which models get 1M.
 	usable := agentDir == "" || installed(cfg.Provider)
 
-	var plans *planCache
-	if usable {
+	var (
+		plans *planCache
+		login *loginCheck
+	)
+
+	switch {
+	case !usable:
+	case canWait(&cfg, agentDir):
+		plans, usable, login = newPlanCache(cfg.Provider, planFile(agentDir)), false, &loginCheck{}
+	default:
 		plans, usable = findPlan(&cfg, agentDir)
 	}
 
@@ -52,7 +60,9 @@ func newApp() *app {
 		Debug: os.Getenv("CLAUDE_BRIDGE_DEBUG") == "1",
 	})
 
-	return &app{bridge: b, config: cfg, agentDir: agentDir, plans: plans, usable: usable}
+	return &app{
+		bridge: b, config: cfg, agentDir: agentDir, plans: plans, usable: usable, login: login,
+	}
 }
 
 // installed reports whether there is a Claude Code to run.
@@ -82,22 +92,7 @@ func findPlan(cfg *config.Config, agentDir string) (plans *planCache, loggedIn b
 		return plans, true
 	}
 
-	plan, err := plans.lookup("")
-	if errors.Is(err, ccproto.ErrLoggedOut) { // an account profile has a login of its own
-		profiles, _ := accounts.Load(config.ReadPath(agentDir)) // a broken file has none
-
-		return plans, len(profiles.Profiles) > 0
-	}
-
-	if err != nil {
-		cfg.Problems = append(cfg.Problems, fmt.Sprintf("claude-bridge: plan detection failed: %v", err))
-	}
-
-	if plan != "" {
-		cfg.Provider.Plan = &plan
-	}
-
-	return plans, true
+	return plans, plans.apply(cfg, agentDir)
 }
 
 // planFile is where the detected plans are kept; "" outside a host.
@@ -165,10 +160,10 @@ func (a *app) currentAccount() string {
 	return a.account
 }
 
-// provider is the claude-bridge provider.
-func (a *app) provider() sdk.ProviderConfig {
+// provider is the claude-bridge provider with the models p allows.
+func (a *app) provider(p *config.ProviderConfig) sdk.ProviderConfig {
 	return sdk.ProviderConfig{
 		"name": providerName, "baseUrl": ProviderID, "apiKey": "not-used", "api": ProviderID,
-		"models": providerModels(a.config.Provider), "streamSimple": a.streamSimple,
+		"models": providerModels(p), "streamSimple": a.streamSimple,
 	}
 }

@@ -37,7 +37,7 @@ func TestNewApp_UsesTheConfiguredPlan(t *testing.T) {
 		t.Fatalf("app = %+v", a)
 	}
 
-	cfg := a.provider()
+	cfg := a.provider(a.config.Provider)
 	if cfg["api"] != ProviderID || cfg["streamSimple"] == nil {
 		t.Errorf("provider = %v", cfg)
 	}

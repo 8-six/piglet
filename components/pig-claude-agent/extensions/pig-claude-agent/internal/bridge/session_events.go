@@ -4,6 +4,9 @@ import (
 	"context"
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
+
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/modelpolicy"
 )
 
 // Each session may use its own Claude config directory.
@@ -36,6 +39,25 @@ func (b *Bridge) SetPlan(plan string) {
 	defer b.mu.Unlock()
 
 	b.plan = plan
+}
+
+// SetLogin applies the provider settings of a login found after New: the plan and the models it opens.
+func (b *Bridge) SetLogin(p *config.ProviderConfig) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	b.longContext = LongContextSettings(p)
+	if p.Plan != nil {
+		b.plan, b.pendingNotices = *p.Plan, nil // the notices ask for the plan
+	}
+}
+
+// longContextSettings is what decides the 1M context models.
+func (b *Bridge) longContextSettings() modelpolicy.LongContextSettings {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+
+	return b.longContext
 }
 
 // Plan is the plan as configured or detected, "" while unknown.

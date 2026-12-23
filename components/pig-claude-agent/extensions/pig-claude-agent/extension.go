@@ -19,7 +19,7 @@ func Extension() *sdk.Extension {
 
 func register(e *sdk.Extension, a *app) {
 	if a.usable { // else PiG would pick a model that cannot answer
-		e.RegisterProvider(ProviderID, a.provider())
+		e.RegisterProvider(ProviderID, a.provider(a.config.Provider))
 	}
 
 	e.RegisterCommand(ClaudeCommand, sdk.CommandOptions{
@@ -30,6 +30,11 @@ func register(e *sdk.Extension, a *app) {
 	b := a.bridge
 
 	e.OnSessionStart(sessionStart(a))
+
+	if a.login != nil {
+		e.OnSessionStart(offerLater(a))
+	}
+
 	e.OnEvent(sdk.EventBeforeAgentStart, beforeAgentStart(a))
 	e.OnEvent("agent_start", call(b.OnAgentStart))
 	e.OnEvent("turn_start", call(b.OnTurnStart))

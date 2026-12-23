@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"maps"
 	"os"
 	"os/exec"
@@ -12,6 +13,7 @@ import (
 
 	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
 
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/accounts"
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/bridge"
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/config"
@@ -45,6 +47,26 @@ func (c *planCache) forDir(dir string) (string, bool) {
 	plan, _ := c.lookup(dir) // an undetected plan is "", which the bridge takes as unknown
 
 	return plan, true
+}
+
+// apply sets cfg's plan to the default login's and reports whether an account can be used.
+func (c *planCache) apply(cfg *config.Config, agentDir string) (loggedIn bool) {
+	plan, err := c.lookup("")
+	if errors.Is(err, ccproto.ErrLoggedOut) { // an account profile has a login of its own
+		profiles, _ := accounts.Load(config.ReadPath(agentDir)) // a broken file has none
+
+		return len(profiles.Profiles) > 0
+	}
+
+	if err != nil {
+		cfg.Problems = append(cfg.Problems, fmt.Sprintf("claude-bridge: plan detection failed: %v", err))
+	}
+
+	if plan != "" {
+		cfg.Provider.Plan = &plan
+	}
+
+	return true
 }
 
 // lookup returns dir's plan from memory, the file or Claude Code.

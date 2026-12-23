@@ -127,7 +127,7 @@ func (b *Bridge) isolatedOptions(
 	}
 
 	cwd := b.sessionCwdFor(owner)
-	cliModel := modelpolicy.ClaudeCodeModelID(str(model["id"]), b.longContext)
+	cliModel := modelpolicy.ClaudeCodeModelID(str(model["id"]), b.longContextSettings())
 	effort := effortForReasoning(model, options["reasoning"])
 	thinkingOff := thinkingDisabledForReasoning(model, options["reasoning"])
 	b.debugf(
