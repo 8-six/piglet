@@ -270,14 +270,13 @@ func (s *session) chooserBlock() dialog.Block {
 		choice.Hints = []dialog.Hint{
 			dialog.HintChoose,
 			{Key: keyEnter, Desc: confirm},
-			dialog.HintPin,
-			{Key: "ctrl+n", Desc: "providers"},
-			dialog.HintFold, dialog.HintClose, // the fold signs say it too, so it is the first to go
+			{Key: "ctrl+n", Desc: "connect"},
+			dialog.HintPin, dialog.HintFold, dialog.HintClose, // the rows show a pin and fold signs, so these go first
 		}
 		if openRouterModel(entries, choice.Selected) != "" {
 			const afterEnter = 2
 
-			choice.Hints = slices.Insert(choice.Hints, afterEnter, dialog.Hint{Key: "ctrl+o", Desc: "routing"})
+			choice.Hints = slices.Insert(choice.Hints, afterEnter, dialog.Hint{Key: "ctrl+o", Desc: "routes"})
 		}
 
 		s.slideModel(entries, rows, choice.Selected)
