@@ -175,9 +175,8 @@ describe('settings dialog', () => {
       assert.ok(help.includes('tab tabs'), `${name}: footer lacks the tab hint\n${screen()}`);
 
       if (name === 'Permissions') {
-        const wanted = `Check each tool call against the rules. Saved to ` +
-          `${join(dir, 'agent', 'pig-agents', 'permissions.json')}. Rules go in its "permission" map, in pigpen's ` +
-          `format: a tool, or a tool with`;
+        const wanted = 'Check each tool call against the rules. Write the rules in pig-agents/permissions.json, under ' +
+          '"permission": allow, ask or deny. The last rule that matches wins. This is not a sandbox.';
         const compact = (s) => s.replaceAll(/\s+/g, '');
         assert.ok(compact(dialogText()).includes(compact(wanted)),
           `Permissions help is not shown in full\n${screen()}`);

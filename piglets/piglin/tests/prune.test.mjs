@@ -67,7 +67,7 @@ const command = async (text) => {
 describe('prune', () => {
   before(async () => {
     start(140, 50);
-    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+    await until('the editor', () => rows().some((row) => /│ {2}Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
     await sleep(1500);
   });
   after(stop);

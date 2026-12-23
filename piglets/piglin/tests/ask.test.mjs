@@ -83,8 +83,8 @@ describe('ask', () => {
     await open(single);
     const text = screen();
     assert.ok(overlayOpen() && text.includes('╰'), 'drawn in the dialog frame');
-    for (const want of ['Which database should the service use?', '→ ◦ 1. Postgres (Recommended)',
-      'Relational, the team knows it', '◦ 2. SQLite', 'Embedded, no server to run', 'Type something…',
+    for (const want of ['Which database should the service use?', '→ 1. Postgres (Recommended)',
+      'Relational, the team knows it', '2. SQLite', 'Embedded, no server to run', 'Type something…',
       'enter select']) {
       assert.ok(text.includes(want), `missing ${want}\n${text}`);
     }
@@ -124,12 +124,12 @@ describe('ask', () => {
     enter();
     await until('the second question', () => screen().includes('Which extras do you want?'));
     assert.ok(screen().includes('✓ Database'), 'the answered tab carries a check');
-    assert.ok(screen().includes('☐ 1. Metrics'), screen());
+    assert.ok(screen().includes('[ ] 1. Metrics'), screen());
     key('Space');
-    await until('the toggle', () => screen().includes('☑ 1. Metrics'));
+    await until('the toggle', () => screen().includes('[x] 1. Metrics'));
     key('Down');
     key('Space');
-    await until('both toggled', () => screen().includes('☑ 2. Tracing'));
+    await until('both toggled', () => screen().includes('[x] 2. Tracing'));
     enter();
     await until('the review tab', () => screen().includes('Postgres (Recommended)') && screen().includes('→ '), 30_000);
     assert.ok(screen().includes('Metrics, Tracing'), screen());
@@ -153,12 +153,12 @@ describe('ask', () => {
 
   it('wheel moves the focus and a click on an option chooses it like enter', async () => {
     await open(single);
-    assert.ok(screen().includes('→ ◦ 1. Postgres (Recommended)'), screen());
+    assert.ok(screen().includes('→ 1. Postgres (Recommended)'), screen());
     sgr(65, 60, 20);
-    await until('the focus moved down', () => screen().includes('→ ◦ 2. SQLite'));
+    await until('the focus moved down', () => screen().includes('→ 2. SQLite'));
     sgr(64, 60, 20);
-    await until('the focus moved back up', () => screen().includes('→ ◦ 1. Postgres (Recommended)'));
-    const row = rows().findIndex((line) => line.includes('◦ 2. SQLite'));
+    await until('the focus moved back up', () => screen().includes('→ 1. Postgres (Recommended)'));
+    const row = rows().findIndex((line) => line.includes('2. SQLite'));
     const column = rows()[row].indexOf('SQLite');
     sgr(0, column + 1, row + 1);
     sgr(0, column + 1, row + 1, 'm');
@@ -181,11 +181,11 @@ describe('ask', () => {
     click('SQLite');
     await until('the second question', () => screen().includes('Which extras do you want?'));
     click('Tracing');
-    await until('the toggle', () => screen().includes('☑ 2. Tracing'));
+    await until('the toggle', () => screen().includes('[x] 2. Tracing'));
     click('Tracing');
-    await until('the toggle off', () => screen().includes('☐ 2. Tracing'));
+    await until('the toggle off', () => screen().includes('[ ] 2. Tracing'));
     click('Metrics');
-    await until('the toggle on', () => screen().includes('☑ 1. Metrics'));
+    await until('the toggle on', () => screen().includes('[x] 1. Metrics'));
     click('Submit');
     await until('the review tab', () => screen().includes('enter submit'));
     click('Submit');
@@ -210,7 +210,7 @@ describe('ask', () => {
     assert.ok(text.includes(words), `the question lost words\n${screen()}`);
     const edge = [...lines[top]].indexOf('╮');
     assert.ok(body.every((row) => [...row][edge - 1] === ' '), `a row touches the right border\n${screen()}`);
-    const row = lines.findIndex((line, i) => i > top && line.includes('◦ 2. SQLite'));
+    const row = lines.findIndex((line, i) => i > top && line.includes('2. SQLite'));
     const column = lines[row].indexOf('SQLite');
     sgr(0, column + 1, row + 1);
     sgr(0, column + 1, row + 1, 'm');
@@ -224,10 +224,10 @@ describe('ask', () => {
     const top = lines.findIndex((row) => /╭─ Question/.test(row));
     const help = lines.findIndex((row) => row.includes('esc cancel'));
     assert.ok(help >= 0 && help === top, `the keys are not on the top border\n${screen()}`);
-    assert.ok(!lines.some((row) => row.includes('│ Ready')), `the composer still shows\n${screen()}`);
+    assert.ok(!lines.some((row) => row.includes('│  Ready')), `the composer still shows\n${screen()}`);
     assert.ok(lines.slice(0, top).some((row) => row.includes('Ask') || row.includes('ask')), `the chat is gone\n${screen()}`);
     key('Escape');
     await until('the dialog to close', () => !screen().includes('─ Question'));
-    await until('the composer back', has('│ Ready'));
+    await until('the composer back', has('│  Ready'));
   });
 });

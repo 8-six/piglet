@@ -185,7 +185,7 @@ describe('model overlay', () => {
     await until('the display names', has('Test Provider / Faux Model'));
     click('Faux Model');
     await until('the overlay', has('Select model'));
-    assert.ok(/Test Provider ─/.test(screen()) && /faux-1 ✓ 128k/.test(screen()) && /big 272k/.test(screen()) &&
+    assert.ok(/Test Provider ─/.test(screen()) && /● ✧ Faux Model +faux-1 128k/.test(screen()) && /big 272k/.test(screen()) &&
       screen().includes('Zeta Big'), screen());
     type('zeta');
     await until('the filter', () => !screen().includes('Test Provider ─') && screen().includes('Zeta Big'));
@@ -198,7 +198,7 @@ describe('model overlay', () => {
     await until('the model on the box', has('Test Provider / Faux Model'));
     key('C-l');
     await until('the overlay', has('Select model'));
-    assert.ok(/Test Provider ─/.test(screen()) && /faux-1 ✓ 128k/.test(screen()) && /big 272k/.test(screen()) &&
+    assert.ok(/Test Provider ─/.test(screen()) && /● ✧ Faux Model +faux-1 128k/.test(screen()) && /big 272k/.test(screen()) &&
       screen().includes('Zeta Big'), screen());
     csi('\x1b[27;1:1u');
     await until('esc closes', () => !screen().includes('Select model'), 5_000);
@@ -229,7 +229,7 @@ describe('model overlay', () => {
 
   it('draws a bare /model as our overlay, with groups and the current mark, and esc gives the editor back', async () => {
     await slash('/model', 'Select model');
-    await until('our groups', () => /Test Provider ─/.test(screen()) && /faux-1 ✓ 128k/.test(screen()));
+    await until('our groups', () => /Test Provider ─/.test(screen()) && /● ✧ Faux Model +faux-1 128k/.test(screen()));
     assert.ok(!screen().includes('scoped'), `PiG's own selector shows\n${screen()}`);
     csi('\x1b[27;1:1u');
     await until('esc closes', () => !screen().includes('Select model'), 5_000);

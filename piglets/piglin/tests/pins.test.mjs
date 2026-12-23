@@ -81,7 +81,7 @@ describe('pinned models', () => {
     click('faux-1');
     await until('the providers', () => /▾ test-faux ─+ 1 /.test(screen()) && /▾ zeta ─+ 1 /.test(screen()));
     press('Left');
-    await until('the closed provider', () => /▸ test-faux\s+✓ 1 /.test(screen()));
+    await until('the closed provider', () => /▸ test-faux\s+● 1 /.test(screen()));
     click('▾ zeta');
     await until('both closed', () => screen().includes('▸ zeta') && !screen().includes('Zeta Big'));
     assert.deepEqual(JSON.parse(readFileSync(settingsFile(), 'utf8')).closedProviders, ['test-faux', 'zeta']);

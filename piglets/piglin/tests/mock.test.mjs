@@ -26,7 +26,7 @@ describe('mock provider', () => {
     enter();
     await until('the streamed reply', () => screen().includes('OK from mock model.'), 30_000);
     await until('the speed figure', () => /\d+ tok\/s/.test(screen()), 30_000);
-    await until('the cache figure', () => /cache 60%/.test(screen()), 30_000);
+    await until('the cache figure', () => /60% cached/.test(screen()), 30_000);
     const posts = mock.requests.filter((request) => request.method === 'POST');
     assert.equal(posts.length, 1, JSON.stringify(mock.requests.map((request) => request.url)));
     assert.match(posts[0].url, /\/chat\/completions$/);
@@ -74,7 +74,7 @@ describe('mock provider', () => {
     enter();
     await until('the job to start', () => screen().includes('Started background job'), 30_000);
     await until('the finished job card', () => rows().some((row) =>
-      row.includes('Bash job') && row.includes('finished (exit 0)')), 30_000);
+      /│ bash job {2}\w+ {2}finished/.test(row)), 30_000);
     await until('the job output in the card', () => screen().includes('bg-done'), 10_000);
     assert.ok(!screen().includes('[pig-background]'), `raw message tag shows\n${screen()}`);
   });
@@ -85,7 +85,7 @@ describe('PiG commands on an empty chat', () => {
 
   before(async () => {
     ({ mock: provider } = await startMock());
-    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
+    await until('the editor', () => rows().some((row) => /│ {2}Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
       60_000);
     await sleep(1500);
   });

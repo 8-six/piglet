@@ -29,7 +29,7 @@ function start(width, height) {
 describe('default look', () => {
   before(async () => {
     start(100, 40);
-    await until('the composer', () => screen().includes('│ Ready'), 90_000);
+    await until('the composer', () => screen().includes('│  Ready'), 90_000);
   });
   after(stop);
 

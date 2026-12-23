@@ -52,8 +52,8 @@ describe('chat', () => {
   });
 
   it('draws the turn footer after the answer', async () => {
-    await until('the turn footer', () => /test-faux\/faux-1 · in (<1s|\d+s)/.test(screen()));
-    const line = rows().find((row) => /test-faux\/faux-1 · in (<1s|\d+s)/.test(row));
+    await until('the turn footer', () => /test-faux\/faux-1 · (<1s|\d+s)/.test(screen()));
+    const line = rows().find((row) => /test-faux\/faux-1 · (<1s|\d+s)/.test(row));
     const from = line.search(/test-faux\/faux-1/);
     assert.ok(!line.slice(from, from + 40).includes('─'), `the footer has no trailing rule\n${line}`);
   });

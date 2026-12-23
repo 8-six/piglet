@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, stop, overlayOpen, composerBottom, plainIcons } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, stop, overlayOpen, selBg, composerBottom, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -28,13 +28,11 @@ function start(width, height, settings = { theme: 'dark' }) {
     `env ${exports} '${binary}' --model test-faux/faux-1`);
 }
 
-// The dark theme's selection band: selectedBg = blueBg, as "r;g;b" for capture-pane -e.
 const colored = () => tmux('capture-pane', '-p', '-e', '-t', session).split('\n');
 const sgr = (code, column, row, end = 'M') => type(`\x1b[<${code};${column};${row}${end}`);
 const wheel = (up, column, row) => sgr(up ? 64 : 65, column, row);
 
 // The text painted on the primary background in a row, joined.
-const selBg = '33;59;73';
 const highlighted = (row) => [...row.matchAll(new RegExp(`48;2;${selBg}[;0-9]*m([^\\x1b]*)`, 'g'))].map((m) => m[1]).join('');
 const highlightedText = () => colored().map(highlighted).filter(Boolean).join('\n');
 
@@ -187,6 +185,6 @@ describe('mouse selection without theme colours', () => {
     const row = rows().findLastIndex((line) => line.includes('hello-top')) + 1;
     const column = rows()[row - 1].indexOf('hello-top');
     await drag(column, row, 'hello-top'.length);
-    await until('the selection band', () => colored()[row - 1].includes('\x1b[48;2;59;55;80mhello-top'));
+    await until('the selection band', () => colored()[row - 1].includes('\x1b[48;2;65;61;82mhello-top'));
   });
 });

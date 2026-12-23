@@ -226,7 +226,7 @@ describe('resume after a restart', () => {
     key('Down');
     await sleep(150);
     enter();
-    await until('the notice', has('✓ Resumed 1 subagent, 1 bash job'), 30_000);
+    await until('the notice', has('│ resumed  1 subagent, 1 bash job'), 30_000);
     await until('the subagent to finish', () => records('agent').at(-1)?.status === 'done', 40_000);
     await sleep(1000);
     capture('resumed-120');
@@ -309,7 +309,7 @@ describe('resume after a restart', () => {
     await until('the agent to be idle', () => records('turn').at(-1)?.status === 'done', 40_000);
     await submit('!echo from-the-user');
     await until('the command card', has('bash  $ echo from-the-user'), 20_000);
-    await until('the job report', has('✓ Bash job'), 50_000);
+    await until('the job report', has('│ bash job '), 50_000);
     await sleep(1500);
     stopSession();
     await launch('--continue');
@@ -317,7 +317,7 @@ describe('resume after a restart', () => {
     await until('the resume question', has('Resume 1 subagent?'), 20_000);
     key('Escape');
     // The reopened session is the user's, never a subagent's transcript.
-    await until('the replayed cards', () => screen().includes('✓ Bash job') &&
+    await until('the replayed cards', () => screen().includes('│ bash job ') &&
       screen().includes('bash  $ echo from-the-user'), 20_000);
   });
 });

@@ -37,7 +37,7 @@ async function startServer() {
 
 const row = (pattern) => rows().find((line) => pattern.test(line));
 const say = async (text) => { type(text); await sleep(200); enter(); };
-const ready = () => until('the empty editor', () => /│ Ready/.test(screen()), 60_000);
+const ready = () => until('the empty editor', () => /│ {2}Ready/.test(screen()), 60_000);
 
 describe('replies', () => {
   let mock;
@@ -73,8 +73,8 @@ describe('replies', () => {
     await until('the second model', has('Model: mock-2'));
     await ready();
     await say('again');
-    await until('the second footer', () => row(/mock\/mock-2 · in/), 30_000);
-    assert.ok(row(/mock\/mock-1 · in/), screen());
+    await until('the second footer', () => row(/mock\/mock-2 · /), 30_000);
+    assert.ok(row(/mock\/mock-1 · /), screen());
   });
 
   it('says a turn the user stopped was cancelled, without an error', async () => {

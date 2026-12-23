@@ -57,7 +57,7 @@ const fixture = {
 
 // openContext waits for the composer and the live file, then clicks the context figures on the box's bottom border.
 const openContext = async () => {
-  await until('the editor', () => screen().includes('│ Ready'), 60_000);
+  await until('the editor', () => screen().includes('│  Ready'), 60_000);
   await sleep(1500); // the live file is read every 500 ms
   const foot = rows().findLast((row) => row.trimStart().startsWith('╰─ mode ')) ?? '';
   click(foot.match(/\d+% \S+\/\S+/)[0]);
@@ -222,7 +222,7 @@ describe('context overlay (real extension data)', () => {
 
   it('shows the path and context figures once while /context and /prompts are open', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await until('the editor', () => screen().includes('│  Ready'), 60_000);
     await sleep(1500);
     const workDir = join(dir, 'work');
     const once = (label) => {
@@ -248,7 +248,7 @@ describe('context overlay (real extension data)', () => {
 
   it('draws /tools, /cost and /prompts in the shared frame with padding and hints', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await until('the editor', () => screen().includes('│  Ready'), 60_000);
     await sleep(1500);
     for (const [command, title] of [['/tools', 'Tools'], ['/cost', 'Cost'], ['/prompts', 'Prompts']]) {
       type(command);
@@ -280,7 +280,7 @@ describe('context overlay (real extension data)', () => {
 
   it('closes the report underneath when the Context overlay is closed with the mouse', async () => {
     start(140, 50);
-    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await until('the editor', () => screen().includes('│  Ready'), 60_000);
     await sleep(1500);
     type('/context');
     await sleep(500);
@@ -293,7 +293,7 @@ describe('context overlay (real extension data)', () => {
 
   it('shows the Context overlay for a typed /context, and esc closes it and gives the editor back', async () => {
     start(140, 50);
-    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await until('the editor', () => screen().includes('│  Ready'), 60_000);
     await sleep(1500);
     type('/context');
     await sleep(500);

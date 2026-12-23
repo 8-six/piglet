@@ -28,12 +28,12 @@ function start(width, height) {
     `env ${exports} '${binary}' --model test-faux/faux-1`);
 }
 
-// box is the composer's frame: the rows of its borders and the text between "│ " and " │" on each row inside.
+// box is the composer's frame: the rows of its borders and the text between "│  " and "  │" on each row inside.
 const box = () => {
   const lines = rows();
   const bottom = lines.findLastIndex((row) => row.trimStart().startsWith('╰'));
   const top = lines.slice(0, Math.max(0, bottom)).findLastIndex((row) => row.trimStart().startsWith('╭'));
-  const inner = lines.slice(top + 1, bottom).map((row) => row.replace(/^\s*│ ?/, '').replace(/\s*│\s*$/, ''));
+  const inner = lines.slice(top + 1, bottom).map((row) => row.replace(/^\s*│ {0,2}/, '').replace(/\s*│\s*$/, ''));
   return { top, bottom, inner };
 };
 const editorTop = () => box().top + 1;

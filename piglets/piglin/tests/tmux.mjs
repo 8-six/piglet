@@ -52,9 +52,12 @@ export async function until(what, ready, ms = 20_000) {
   }
 }
 
-// overlayOpen reports whether a frame other than the composer has a title on its top border.
+// selBg is the dark theme's band for what is focused or selected: 22% of the accent on the page.
+export const selBg = '62;62;82';
+
+// overlayOpen reports whether a frame other than the composer and its work pages has a title on its top border.
 export function overlayOpen() {
-  return rows().some((row) => /╭─ [^~/\s]/.test(row));
+  return rows().some((row) => /╭─ (?!To-dos |Subagents? |Background jobs? )[^~/\s]/.test(row));
 }
 
 // goCaches keeps Go's caches of the host, so an extension built in the pane does not rebuild the world.

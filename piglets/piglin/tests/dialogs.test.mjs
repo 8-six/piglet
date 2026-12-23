@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, stop, overlayOpen, composerTop, liveFiles, liveState, plainIcons } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, stop, overlayOpen, selBg, composerTop, liveFiles, liveState, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -45,7 +45,7 @@ describe('dialogs', () => {
 
   it('draws the model selector in a rounded frame in the theme primary', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await until('the editor', () => screen().includes('│  Ready'), 60_000);
     await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
@@ -57,7 +57,7 @@ describe('dialogs', () => {
 
   it('has its title on the border rule and a help line below the list', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await until('the editor', () => screen().includes('│  Ready'), 60_000);
     await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
@@ -70,11 +70,10 @@ describe('dialogs', () => {
 
   it('paints the selected row on the SelBg band with SelFg text', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await until('the editor', () => screen().includes('│  Ready'), 60_000);
     await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
-    const selBg = '33;59;73';
     const selected = colored().filter((row) => row.includes(`48;2;${selBg}m`));
     assert.equal(selected.length, 1, `want one selected row\n${colored().join('\n')}`);
     assert.ok(selected[0].includes('38;2;222;224;225m') && selected[0].includes('→'), `no SelFg text colour or cursor\n${selected[0]}`);
@@ -82,7 +81,7 @@ describe('dialogs', () => {
 
   it('stays usable through PiG: keys reach the selector and esc closes it', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await until('the editor', () => screen().includes('│  Ready'), 60_000);
     await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
@@ -90,12 +89,12 @@ describe('dialogs', () => {
     await until('the typed filter in the input row', () => rows().some((row) => row.includes('│') && row.includes('> faux')), 10_000);
     key('Escape');
     await until('the dialog to close', () => !overlayOpen(), 10_000);
-    assert.ok(screen().includes('│ Ready'), screen());
+    assert.ok(screen().includes('│  Ready'), screen());
   });
 
   it('keeps Commands, Model and Settings inside the terminal and above the box, which stays as it was', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await until('the editor', () => screen().includes('│  Ready'), 60_000);
     await modelsListed();
     await until('the name of the model', has('Test Faux'));
     const baseline = rows();
@@ -136,7 +135,7 @@ describe('dialogs', () => {
 
   it('keeps the dialog inside a small terminal', async () => {
     start(60, 16);
-    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await until('the editor', () => screen().includes('│  Ready'), 60_000);
     await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);

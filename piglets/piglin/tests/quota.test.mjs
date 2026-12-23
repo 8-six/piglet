@@ -61,7 +61,7 @@ const fixture = {
 
 // openQuota waits for the composer and the live file, then opens the overlay with /quota.
 const openQuota = async () => {
-  await until('the editor', () => screen().includes('│ Ready'), 60_000);
+  await until('the editor', () => screen().includes('│  Ready'), 60_000);
   await sleep(1500); // the live file is read every 500 ms
   type('/quota');
   await sleep(300);
@@ -88,7 +88,7 @@ describe('quota (live file fixture)', () => {
 
   it('opens from ctrl+p, drills into a window with enter and goes back with esc', async () => {
     start(140, 50, fixture);
-    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await until('the editor', () => screen().includes('│  Ready'), 60_000);
     await sleep(1500); // the live file is read every 500 ms
     key('C-p');
     await until('the commands', () => screen().includes('Switch model'));
@@ -129,7 +129,7 @@ describe('quota (live file fixture)', () => {
 
   it('does not show another provider\'s quota block without data', async () => {
     start(140, 50, { updatedAt: 1 });
-    await until('the editor', () => screen().includes('│ Ready'), 60_000);
+    await until('the editor', () => screen().includes('│  Ready'), 60_000);
     assert.ok(!screen().includes('Plan usage'), screen());
     key('C-p');
     await until('the commands', () => screen().includes('Switch model'));

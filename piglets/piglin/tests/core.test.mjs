@@ -87,7 +87,7 @@ describe('piglin-core extension', () => {
 
   it('draws an edit with its diff', async () => {
     await submit('Run: edit parity-edit-target.txt');
-    await until('the edit row', () => /│ edit {2}parity-edit-target\.txt \+1 −1/.test(screen()), 30_000);
+    await until('the edit row', () => /│ edit {2}parity-edit-target\.txt {2}\+1 −1/.test(screen()), 30_000);
     assert.match(screen(), /│ 1 - before REPLACE_ME after/);
     assert.match(screen(), /│ 1 \+ before REPLACED after/);
   });

@@ -77,7 +77,7 @@ describe('todo', () => {
     await until('the count and the card', () => boxFoot().includes('▸ 1/3 to-dos') &&
       screen().includes('│ to-do  1 of 3 done'), 30_000);
     assert.ok(!screen().includes('todos=['), 'the raw argument line is gone');
-    for (const want of ['│ [x] Plan the work', '│ [~] Writing the tests', '│ [ ] Ship it']) {
+    for (const want of ['│ ✓ Plan the work', '│ ⋯ Writing the tests', '│ ◦ Ship it']) {
       assert.ok(screen().includes(want), `${want}\n${screen()}`);
     }
   });
@@ -87,7 +87,7 @@ describe('todo', () => {
     await until('the page', () => rows().slice(rows().findLastIndex((row) => row.trimStart().startsWith('╭─')))
       .some((row) => row.includes('Ship it')), 10_000);
     key('Escape');
-    await until('the composer back', () => screen().includes('│ Ready'), 10_000);
+    await until('the composer back', () => screen().includes('│  Ready'), 10_000);
   });
 
   it('relays the list into the live file', async () => {
@@ -107,7 +107,7 @@ describe('todo', () => {
     await sleep(300);
     assert.ok(screen().includes('esc close'), 'an arrow keeps the page open');
     key('Escape');
-    await until('the composer back', () => screen().includes('│ Ready'), 10_000);
+    await until('the composer back', () => screen().includes('│  Ready'), 10_000);
   });
 
   it('rejects two items in progress and keeps the list', async () => {
@@ -125,7 +125,7 @@ describe('todo', () => {
   it('checks every item once everything is done', async () => {
     await sleep(1000);
     await submit(todos(...plan.map((todo) => ({ ...todo, status: 'completed' }))));
-    await until('all checked', () => screen().includes('│ to-do  3 of 3 done') && screen().includes('│ [x] Ship it'), 30_000);
+    await until('all checked', () => screen().includes('│ to-do  3 of 3 done') && screen().includes('│ ✓ Ship it'), 30_000);
   });
 
   it('scrolls a long list from /todo', async () => {
@@ -136,7 +136,7 @@ describe('todo', () => {
     key('End');
     await until('the end of the list', () => screen().includes('↑ 12 more') && screen().includes('Step 20.'), 10_000);
     key('Escape');
-    await until('the composer back', () => screen().includes('│ Ready'), 10_000);
+    await until('the composer back', () => screen().includes('│  Ready'), 10_000);
   });
 
   it('clears the list', async () => {

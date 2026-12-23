@@ -111,7 +111,7 @@ describe('agents (live file fixture)', () => {
     key('Escape');
     await until('the page to close', () => !screen().includes('find the parser'));
     await openAgents();
-    for (const want of ['Agents', 'primary', 'active', 'm switch mode', 'alt+w', 'esc close']) {
+    for (const want of ['Agents', 'primary', '→ ● plan', 'm switch mode', 'alt+w', 'esc close']) {
       assert.ok(screen().includes(want), `${want}\n${screen()}`);
     }
     key('Escape');
@@ -191,7 +191,7 @@ describe('agents (the extension)', () => {
 
   it('shows default at startup on the box and switches to plan on alt+a', async () => {
     start(140, 50);
-    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+    await until('the editor', () => rows().some((row) => /│ {2}Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
     await until('the report', () => liveFiles().length === 1 && liveState().agents?.modes?.length >= 3, 60_000);
     const report = liveState().agents;
     assert.equal(report.mode, 'default');
@@ -215,24 +215,24 @@ describe('agents (the extension)', () => {
 
   it('switches to the next mode on shift+tab and keeps the draft', async () => {
     start(140, 50);
-    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+    await until('the editor', () => rows().some((row) => /│ {2}Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
     await until('default mode at startup', () => foot().includes('mode default'), 60_000);
     tmux('send-keys', '-t', session, '-l', 'draft');
     tmux('send-keys', '-t', session, 'BTab');
     await until('plan', () => foot().includes('mode plan'), 30_000);
     tmux('send-keys', '-t', session, '-l', '\x1b[9;2u'); // shift+tab in the kitty form
     await until('explore', () => foot().includes('mode explore'), 30_000);
-    assert.ok(rows().some((row) => row.includes('│ draft')), `the draft is kept\n${screen()}`);
+    assert.ok(rows().some((row) => row.includes('│  draft')), `the draft is kept\n${screen()}`);
   });
 
   it('opens the mode picker from the bottom border and switches to the chosen primary mode', async () => {
     start(140, 50);
     await until('the mode report', () => liveFiles().length === 1 && liveState().agents?.modes?.length > 0, 60_000);
-    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+    await until('the editor', () => rows().some((row) => /│ {2}Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
     await until('the bottom border', () => foot().includes('mode default'));
     click('mode default');
     await until('the picker', has('Switch mode'));
-    assert.match(screen(), /default\s+✓/);
+    assert.match(screen(), /→ ● default/);
     assert.ok(screen().includes('explore'), screen());
     type('plan');
     await until('the filtered plan choice', () => rows().some((row) => /→\s+plan/.test(row)));

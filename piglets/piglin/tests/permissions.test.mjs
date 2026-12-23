@@ -81,7 +81,7 @@ describe('permissions', () => {
     await submit(todo('Allowed item'));
     await until('the dialog', () => screen().includes('Do you want to proceed?'), 30_000);
     const text = screen();
-    for (const want of ['╭─ Todo call ', '│  todo ', '→ 1. Yes', "2. Yes, and don't ask again for todo this session", '3. No',
+    for (const want of ['╭─ Todo call ', '│   todo ', '→ 1. Yes', "2. Yes, and don't ask again for todo this session", '3. No',
       '4. No, and tell the agent what to do instead', 'esc no']) {
       assert.ok(text.includes(want), `dialog lacks ${want}\n${text}`);
     }
@@ -205,7 +205,7 @@ describe('permissions', () => {
   it('applies base rules to children and denies a child ask', async () => {
     const child = (prompt) =>
       `Run: ext tool agent ${JSON.stringify({ prompt, subagent_type: 'default', run_in_background: false })}`;
-    const idle = () => screen().split('\n').some((row) => /│ Ready/.test(row));
+    const idle = () => screen().split('\n').some((row) => /│ {2}Ready/.test(row));
 
     policy({ bash: { action: 'deny', reason: 'Child shell is off' } });
     await submit(child(`Run: ext tool bash ${JSON.stringify({ command: 'echo child-denied-$((6*7))' })}`));
