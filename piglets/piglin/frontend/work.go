@@ -19,9 +19,7 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-const (
-	kindWork   = "work" // the counts on the box's bottom border
-)
+const kindWork = "work" // the counts on the box's bottom border
 
 // boxChat aligns the chat with the composer.
 func boxChat(geo layout.Geometry) layout.Geometry {

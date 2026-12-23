@@ -204,19 +204,16 @@ func costLines(palette style.Palette, c *Cost, width int) []string {
 		{"Cache write", c.CacheWrite, c.CacheWriteRate},
 	}
 
-	figures := make([]string, len(kinds))
+	figures, short := make([]string, len(kinds)), make([]string, len(kinds))
+	fits := true
 
-	for _, withRate := range []bool{true, false} { // the rates go from every row when one row has no room for its own
-		fits := true
+	for i, k := range kinds {
+		figures[i], short[i] = c.figures(k.tokens, k.rate)
+		fits = fits && ansi.StringWidth(k.label+figures[i]) < width
+	}
 
-		for i, k := range kinds {
-			figures[i] = c.figures(k.tokens, k.rate, withRate)
-			fits = fits && ansi.StringWidth(k.label+figures[i]) < width
-		}
-
-		if fits {
-			break
-		}
+	if !fits { // the rates go from every row when one row has no room for its own
+		figures = short
 	}
 
 	for i, k := range kinds {
@@ -243,18 +240,16 @@ func costLines(palette style.Palette, c *Cost, width int) []string {
 	return rows
 }
 
-// figures are the tokens of a kind and what they cost, with the price of a million between them when asked for.
-func (c *Cost) figures(tokens int, rate float64, withRate bool) string {
-	text := style.Short(tokens)
+// figures are the tokens of a kind and what they cost, with the price of a million between them and without it.
+func (c *Cost) figures(tokens int, rate float64) (full, short string) {
+	count := style.Short(tokens)
 	if !c.rated() {
-		return text
+		return count, count
 	}
 
-	if withRate {
-		text += fmt.Sprintf(" %s $%.2f/M", style.Times, rate)
-	}
+	cost := fmt.Sprintf(" = $%.2f", float64(tokens)*rate/perMillion)
 
-	return text + fmt.Sprintf(" = $%.2f", float64(tokens)*rate/perMillion)
+	return count + fmt.Sprintf(" %s $%.2f/M", style.Times, rate) + cost, count + cost
 }
 
 // extraLabel names a usage kind on the Cost page: "subagent" reads "Subagents".
