@@ -12,16 +12,16 @@ layout.
 
 ## Packages
 
-| Package                                                     | Tools                   | What it adds                                                                                         |
-| ----------------------------------------------------------- | ----------------------- | ---------------------------------------------------------------------------------------------------- |
+| Package                                                     | Tools                   | What it adds                                                                                          |
+| ----------------------------------------------------------- | ----------------------- | ----------------------------------------------------------------------------------------------------- |
 | [`piglin-core`](components/piglin-core/README.md)           | none                    | Crush tool cards, the live state the frontend reads, the context and cost reports, the settings relay |
-| [`pig-durable`](components/pig-durable/README.md)           | `agent`, `bash`, `goal` | agent modes, subagents, the permission gate, background jobs, `/goal`, resume after a restart        |
-| [`pig-question`](components/pig-question/README.md)         | `ask`                   | structured questions in a docked panel                                                               |
-| [`pig-prune`](components/pig-prune/README.md)               | `compress`, `recall`    | cache-aware pruning of stale tool output, recall of compacted history                                |
-| [`pig-claude-agent`](components/pig-claude-agent/README.md) | none                    | the `claude` provider through Claude Code                                                            |
-| [`pig-openkodo`](components/pig-openkodo/README.md)         | none                    | the `openkodo` provider                                                                              |
-| [`pig-quota`](components/pig-quota/README.md)               | none                    | plan usage of the model's provider: `/quota` and a status line                                       |
-| [`pig-todo`](components/pig-todo/README.md)                 | `todo`                  | the to-do list                                                                                       |
+| [`pig-durable`](components/pig-durable/README.md)           | `agent`, `bash`, `goal` | agent modes, subagents, the permission gate, background jobs, `/goal`, resume after a restart         |
+| [`pig-question`](components/pig-question/README.md)         | `ask`                   | structured questions in a docked panel                                                                |
+| [`pig-prune`](components/pig-prune/README.md)               | `compress`, `recall`    | cache-aware pruning of stale tool output, recall of compacted history                                 |
+| [`pig-claude-agent`](components/pig-claude-agent/README.md) | none                    | the `claude` provider through Claude Code                                                             |
+| [`pig-openkodo`](components/pig-openkodo/README.md)         | none                    | the `openkodo` provider                                                                               |
+| [`pig-quota`](components/pig-quota/README.md)               | none                    | plan usage of the model's provider: `/quota` and a status line                                        |
+| [`pig-todo`](components/pig-todo/README.md)                 | `todo`                  | the to-do list                                                                                        |
 
 A `pig-` Package works in plain PiG too (`pig install ./components/<name>`): its tools, cards, dialogs and widgets use
 only PiG's public extension API, and its state lives in `<agent dir>/<package name>/`. A `piglin-` Package only makes

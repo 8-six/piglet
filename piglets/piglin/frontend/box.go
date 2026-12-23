@@ -9,8 +9,8 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/piglin/frontend/corestate"
 	"github.com/8-six/piglin/frontend/layout"
-	"github.com/8-six/piglin/frontend/livefile"
 	"github.com/8-six/piglin/frontend/style"
 )
 
@@ -102,7 +102,7 @@ type boxChip struct{ id, text, gap string }
 func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string {
 	p := s.palette
 	live := s.live.view()
-	mode := boxChip{id: modePick, text: p.Fg(style.TextMuted, "mode ") + p.Fg(style.Accent, livefile.Mode(live))}
+	mode := boxChip{id: modePick, text: p.Fg(style.TextMuted, "mode ") + p.Fg(style.Accent, corestate.Mode(live))}
 
 	if s.hot.Hovered(modePick) {
 		mode.text = p.FgHover(style.TextMuted, ansi.Strip(mode.text))

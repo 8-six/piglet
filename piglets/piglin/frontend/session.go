@@ -10,11 +10,11 @@ import (
 
 	"github.com/8-six/piglin/frontend/agents"
 	"github.com/8-six/piglin/frontend/chat"
+	"github.com/8-six/piglin/frontend/corestate"
 	"github.com/8-six/piglin/frontend/ctxwindow"
 	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/keybinds"
 	"github.com/8-six/piglin/frontend/layout"
-	"github.com/8-six/piglin/frontend/livefile"
 	"github.com/8-six/piglin/frontend/prune"
 	"github.com/8-six/piglin/frontend/quota"
 	"github.com/8-six/piglin/frontend/report"
@@ -106,7 +106,7 @@ func newSession(env fe.Env) *session {
 	}
 
 	modellist.Follow()
-	livefile.Follow(s.wakeLive)
+	corestate.Follow(s.wakeLive)
 
 	s.stopResize = s.watchResize()
 	s.stopLive = s.watchLive()

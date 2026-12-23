@@ -10,14 +10,14 @@ import (
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
+	"github.com/8-six/piglin/frontend/corestate"
 	"github.com/8-six/piglin/frontend/ctxwindow"
 	"github.com/8-six/piglin/frontend/keybinds"
-	"github.com/8-six/piglin/frontend/livefile"
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// contextData is the breakdown the live file carries, empty before the extension wrote one.
-func contextData(live livefile.Live) ctxwindow.Data {
+// contextData is the breakdown the live state carries, empty before the extension wrote one.
+func contextData(live corestate.Live) ctxwindow.Data {
 	if live.Context == nil {
 		return ctxwindow.Data{}
 	}
@@ -28,7 +28,7 @@ func contextData(live livefile.Live) ctxwindow.Data {
 // contextTarget names the hot target of the box's context chip.
 const contextTarget = "chip"
 
-// syncContext gives the overlay the live file's figures and the clock its cache age is counted against.
+// syncContext gives the overlay the live state's figures and the clock its cache age is counted against.
 func (s *session) syncContext() {
 	s.ctx.Data, s.ctx.Grid = contextData(s.live.state).Known(), s.live.cfg.Grid()
 	s.ctx.Prune, s.ctx.Now = s.live.state.Prune, time.Now()
@@ -80,7 +80,7 @@ func (s *session) contextInput(input string) bool {
 		copyText(s.env.Out, s.ctx.Text())
 	case ctxwindow.OpenItem:
 		s.openContextItem()
-	default: // ContextRefresh repaints, and the frame reads the live file again
+	default: // ContextRefresh repaints, and the frame reads the live state again
 	}
 
 	s.mouse.clearSelection()

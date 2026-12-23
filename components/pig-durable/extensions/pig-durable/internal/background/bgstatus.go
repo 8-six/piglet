@@ -77,7 +77,7 @@ func publishJobs(ctx sdk.Context, r *jobs.Registry) {
 	ctx.SetStatus(statusKey, fmt.Sprintf("bg: %d %s · %s", len(running), noun, strings.Join(running, ", ")))
 }
 
-// Channels on the event bus. The piglin-core extension relays the jobs into the live file.
+// Channels on the event bus. The piglin-core extension relays the jobs into the live state.
 const (
 	// JobsChannel carries the background jobs, a list of [JobInfo].
 	JobsChannel = "pig:jobs"

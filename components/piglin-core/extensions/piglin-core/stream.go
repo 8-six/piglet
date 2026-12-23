@@ -49,7 +49,7 @@ func (s *state) messageEnded(data map[string]any) {
 	s.mu.Unlock()
 }
 
-// messageUpdated counts a delta and rewrites the live file at most every stats.StreamEvery.
+// messageUpdated counts a delta and publishes the live state at most every stats.StreamEvery.
 func (s *state) messageUpdated(data map[string]any, settings string) {
 	chars, counted, ok := stats.Update(data)
 	if !ok {

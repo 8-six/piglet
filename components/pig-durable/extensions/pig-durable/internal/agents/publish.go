@@ -14,11 +14,11 @@ import (
 )
 
 const (
-	// MaxListed is the most runs the report lists; the live file stays small however long the session is.
+	// MaxListed is the most runs the report lists; the live state stays small however long the session is.
 	MaxListed = 50
-	// ReportRunes is the longest run report kept in the live file.
+	// ReportRunes is the longest run report kept in the live state.
 	ReportRunes = 4000
-	// PromptRunes is the longest task prompt kept in the live file.
+	// PromptRunes is the longest task prompt kept in the live state.
 	PromptRunes = 1000
 )
 
@@ -135,7 +135,7 @@ func cut(s string, n int) string {
 	return s
 }
 
-// Channels on the event bus. The piglin-core extension relays the report and the pages into the live file.
+// Channels on the event bus. The piglin-core extension relays the report and the pages into the live state.
 const (
 	// AgentsChannel carries the current agents report.
 	AgentsChannel = "pig:agents"
@@ -156,7 +156,7 @@ const (
 // DefaultMode is the mode name that leaves the primary modes and returns to the session's own configuration.
 const DefaultMode = "default"
 
-// Report is what the extension publishes and piglin-core writes as "agents" in the live file. Times are Unix
+// Report is what the extension publishes and piglin-core adds as "agents" to the live state. Times are Unix
 // milliseconds.
 type Report struct {
 	// Mode is the active primary mode, [DefaultMode] when the session runs on its own configuration.

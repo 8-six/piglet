@@ -87,6 +87,6 @@ func TestOpenChooser_ReadsAListTheWatcherHasNotSeen(t *testing.T) {
 	s.openChooser(modelpicker.PickModel)
 
 	if !s.choose.open {
-		t.Error("the picker did not open on the models of the live file")
+		t.Error("the picker did not open on the models of the live state")
 	}
 }

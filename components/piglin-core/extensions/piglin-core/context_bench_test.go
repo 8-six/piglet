@@ -8,7 +8,7 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
-// The work of one live file write that grows with the session.
+// The work of one publish that grows with the session.
 func BenchmarkWriteWork(b *testing.B) {
 	body := strings.Repeat("a line of tool output\n", 180) // about 4 KB
 	branch := make([]sdk.BranchEntry, 0, 2000)

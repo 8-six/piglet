@@ -1,4 +1,4 @@
-// Package piglincore is piglin's core extension: tool card bodies, the live file, /sessions and the commands that
+// Package piglincore is piglin's core extension: tool card bodies, the live state, /sessions and the commands that
 // open the frontend's screens.
 package piglincore
 
@@ -56,7 +56,7 @@ func Extension() *sdk.Extension {
 	return e
 }
 
-// onLiveEvents registers the listeners that keep the live file in step with the session.
+// onLiveEvents registers the listeners that keep the live state in step with the session.
 func onLiveEvents(e *sdk.Extension, live *state) {
 	e.OnEvent(sdk.EventMessageStart, func(_ sdk.Context, data map[string]any) (any, error) {
 		live.messageStarted(data)

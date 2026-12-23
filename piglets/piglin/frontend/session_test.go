@@ -9,7 +9,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
-	"github.com/8-six/piglin/frontend/livefile"
+	"github.com/8-six/piglin/frontend/corestate"
 )
 
 // host records what a session asks PiG to do.
@@ -23,13 +23,13 @@ type host struct {
 	undos  int
 }
 
-// testSession is a session without the goroutines of [newSession], with its own agent directory and no live file.
+// testSession is a session without the goroutines of [newSession], with its own agent directory and no fixture.
 func testSession(tb testing.TB) (*session, *host) {
 	tb.Helper()
 
 	dir := tb.TempDir()
 	tb.Setenv("PIG_CODING_AGENT_DIR", dir)
-	tb.Setenv(livefile.FixtureEnv, filepath.Join(dir, "live.json"))
+	tb.Setenv(corestate.FixtureEnv, filepath.Join(dir, "live.json"))
 	tb.Setenv("DISPLAY", "")
 	tb.Setenv("WAYLAND_DISPLAY", "")
 

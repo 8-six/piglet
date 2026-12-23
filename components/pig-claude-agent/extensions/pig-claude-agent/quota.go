@@ -72,7 +72,7 @@ func windowSeconds(group string) int64 {
 	}
 }
 
-// Event bus channels. pig-quota shows the quota; piglin-core relays it to its live file.
+// Event bus channels. pig-quota shows the quota; piglin-core relays it to its live state.
 const (
 	// QuotaChannel carries one provider's quota. The contract lives in docs/ref/quota.md.
 	QuotaChannel = "pig:quota"

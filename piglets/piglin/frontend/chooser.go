@@ -7,9 +7,9 @@ import (
 	"github.com/8-six/piglin/extensions/pig-kit/modellist"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
+	"github.com/8-six/piglin/frontend/corestate"
 	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/editor"
-	"github.com/8-six/piglin/frontend/livefile"
 	"github.com/8-six/piglin/frontend/modelpicker"
 	"github.com/8-six/piglin/frontend/style"
 )
@@ -67,7 +67,7 @@ const (
 	modeCommand = "/agent mode "
 )
 
-// chooseList is the live file's models with the pins of the settings file.
+// chooseList is the live state's models with the pins of the settings file.
 func (s *session) chooseList() modelpicker.List {
 	list := modelpicker.List{}
 	if state := s.live.state.Models; state != nil {
@@ -86,13 +86,13 @@ func (s *session) modeEntries(query string) []modelpicker.Entry {
 		return nil
 	}
 
-	current := livefile.Mode(live)
+	current := corestate.Mode(live)
 	choices := []modelpicker.Entry{{
-		Value: livefile.DefaultMode, Title: livefile.DefaultMode, Current: current == livefile.DefaultMode,
+		Value: corestate.DefaultMode, Title: corestate.DefaultMode, Current: current == corestate.DefaultMode,
 	}}
 
 	for _, m := range live.Agents.Modes {
-		if m.Primary() && !strings.EqualFold(m.Name, livefile.DefaultMode) {
+		if m.Primary() && !strings.EqualFold(m.Name, corestate.DefaultMode) {
 			choices = append(choices, modelpicker.Entry{
 				Value: m.Name, Title: m.Name,
 				Current: strings.EqualFold(m.Name, current),
@@ -141,7 +141,7 @@ func (s *session) openChooser(kind string) {
 	s.choose.filter.Cursor, s.choose.filter.Anchor = 0, 0
 
 	entries := s.entries()
-	if len(entries) == 0 || s.modelsUnknown() { // the live file may be newer than what the watcher last read
+	if len(entries) == 0 || s.modelsUnknown() { // the live state may be newer than what the watcher last read
 		s.refreshLive()
 		entries = s.entries()
 	}

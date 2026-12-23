@@ -11,9 +11,9 @@ import (
 
 	"github.com/8-six/piglin/frontend/agents"
 	"github.com/8-six/piglin/frontend/chat"
+	"github.com/8-six/piglin/frontend/corestate"
 	"github.com/8-six/piglin/frontend/format"
 	"github.com/8-six/piglin/frontend/jobs"
-	"github.com/8-six/piglin/frontend/livefile"
 	"github.com/8-six/piglin/frontend/style"
 )
 
@@ -81,15 +81,15 @@ func (s *session) listPage(title string, running int, items []workRow, width int
 		spec := style.Status(r.status)
 		name := r.name + strings.Repeat(" ", nameCells-ansi.StringWidth(r.name)+2) //nolint:mnd // a gap
 		left := p.Fg(spec.Token, spec.Glyph) + " " + p.Fg(style.Text, name) + p.Fg(style.TextMuted, r.text)
-		rows[i] = livefile.Pad(left, p.Fg(style.FgMoreSubtle, r.facts), inner)
-		plain[i] = ansi.Strip(livefile.Pad(spec.Glyph+" "+name+r.text, r.facts, inner))
+		rows[i] = corestate.Pad(left, p.Fg(style.FgMoreSubtle, r.facts), inner)
+		plain[i] = ansi.Strip(corestate.Pad(spec.Glyph+" "+name+r.text, r.facts, inner))
 	}
 
 	return append(s.pageHead(title, count, width), s.pickRows(rows, plain, min(s.workSel, len(items)-1), width)...)
 }
 
 // agentPage lists the subagent runs, newest first.
-func (s *session) agentPage(live livefile.Live, now time.Time, width int) []string {
+func (s *session) agentPage(live corestate.Live, now time.Time, width int) []string {
 	items := make([]workRow, len(live.Agents.Runs))
 	for i, r := range live.Agents.Runs {
 		items[i] = workRow{r.Status, r.Mode, r.Description, runFacts(r, now)}
@@ -143,9 +143,9 @@ func jobOutcome(j jobs.Job) string {
 }
 
 // todoPage is the to-do checklist, with the boxes the chat card draws.
-func (s *session) todoPage(tasks []livefile.Task, width int) []string {
+func (s *session) todoPage(tasks []corestate.Task, width int) []string {
 	p := s.palette
-	out := s.pageHead("To-dos", s.todoDone(livefile.Live{Tasks: tasks})+" done", width)
+	out := s.pageHead("To-dos", s.todoDone(corestate.Live{Tasks: tasks})+" done", width)
 
 	rows := make([]string, len(tasks))
 

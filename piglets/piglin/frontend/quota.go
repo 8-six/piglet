@@ -8,7 +8,7 @@ import (
 	"github.com/8-six/piglin/frontend/quota"
 )
 
-// syncQuota gives the overlay the live file's quota, the clock and the sections the settings hide.
+// syncQuota gives the overlay the live state's quota, the clock and the sections the settings hide.
 func (s *session) syncQuota() {
 	if s.live.state.Quota != nil {
 		s.quota.Data = *s.live.state.Quota

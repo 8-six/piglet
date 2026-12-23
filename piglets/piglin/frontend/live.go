@@ -7,7 +7,7 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/frontend/chat"
-	"github.com/8-six/piglin/frontend/livefile"
+	"github.com/8-six/piglin/frontend/corestate"
 	"github.com/8-six/piglin/frontend/settings"
 )
 
@@ -19,8 +19,8 @@ const (
 // liveState follows what piglin-core publishes for the session.
 type liveState struct {
 	sessionFile string
-	reader      livefile.Reader
-	state       livefile.Live
+	reader      corestate.Reader
+	state       corestate.Live
 
 	cfgReader settings.Reader
 	cfg       settings.Settings
@@ -29,7 +29,7 @@ type liveState struct {
 }
 
 // view is the live state as the settings let the box show it.
-func (l *liveState) view() livefile.Live {
+func (l *liveState) view() corestate.Live {
 	live := l.state
 	if !l.cfg.ShowGit() {
 		live.Git = nil
@@ -88,7 +88,7 @@ func (l *liveState) refresh() bool {
 	return changed
 }
 
-// wakeLive tells the watcher that a state was published. It never blocks; see [livefile.Follow].
+// wakeLive tells the watcher that a state was published. It never blocks; see [corestate.Follow].
 func (s *session) wakeLive() {
 	select {
 	case s.liveWake <- struct{}{}:

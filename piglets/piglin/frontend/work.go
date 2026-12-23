@@ -10,10 +10,10 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/piglin/frontend/corestate"
 	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/editor"
 	"github.com/8-six/piglin/frontend/layout"
-	"github.com/8-six/piglin/frontend/livefile"
 	"github.com/8-six/piglin/frontend/modelpicker"
 	"github.com/8-six/piglin/frontend/states"
 	"github.com/8-six/piglin/frontend/style"
@@ -89,7 +89,7 @@ func (s *session) modelChips(foot fe.Footer, effort, named, counts bool) []boxCh
 		}
 	}
 
-	if m := livefile.Meter(p, foot, s.live.view(), 0, false); m != "" {
+	if m := corestate.Meter(p, foot, s.live.view(), 0, false); m != "" {
 		if !counts {
 			m, _, _ = strings.Cut(m, " ")
 		}
@@ -147,7 +147,7 @@ func modelID(foot fe.Footer, current string) (provider, model string) {
 }
 
 // todoDone is "1 of 4".
-func (s *session) todoDone(live livefile.Live) string {
+func (s *session) todoDone(live corestate.Live) string {
 	done := 0
 
 	for _, t := range live.Tasks {
@@ -177,7 +177,7 @@ func (s *session) boxHeading(foot fe.Footer, width int, title string) string {
 		left += boxChipSep
 	}
 
-	where := livefile.Where(s.palette, foot, s.live.view(), max(0, room-ansi.StringWidth(left)))
+	where := corestate.Where(s.palette, foot, s.live.view(), max(0, room-ansi.StringWidth(left)))
 
 	// Beside the keys, the location shows whole or not at all.
 	cut := s.showsKeys() && strings.Contains(where, style.Ellipsis)

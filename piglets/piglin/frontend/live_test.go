@@ -8,12 +8,12 @@ import (
 
 	"github.com/8-six/piglin/extensions/pig-kit/livestate"
 
-	"github.com/8-six/piglin/frontend/livefile"
+	"github.com/8-six/piglin/frontend/corestate"
 )
 
 func TestLiveState_ReadsTheFileAndHidesByDefault(t *testing.T) {
 	s, _ := testSession(t)
-	path := filepath.Clean(os.Getenv(livefile.FixtureEnv))
+	path := filepath.Clean(os.Getenv(corestate.FixtureEnv))
 
 	err := os.WriteFile(path, []byte(`{"updatedAt":1}`), 0o600) //nolint:gosec // the test's own temp file
 	if err != nil {
@@ -27,11 +27,11 @@ func TestLiveState_ReadsTheFileAndHidesByDefault(t *testing.T) {
 
 func TestServeLive_ReadsAfterAPublish(t *testing.T) {
 	s, _ := testSession(t)
-	t.Setenv(livefile.FixtureEnv, "")
+	t.Setenv(corestate.FixtureEnv, "")
 
 	s.live.sessionFile = t.Name()
 
-	livefile.Follow(s.wakeLive)
+	corestate.Follow(s.wakeLive)
 	defer livestate.Follow(nil)
 
 	stop := s.watchLive()
@@ -78,11 +78,11 @@ func TestWakeLive_NeverBlocks(t *testing.T) {
 	}
 }
 
-// writeLive replaces the session's live file.
+// writeLive replaces the fixture.
 func writeLive(tb testing.TB, text string) {
 	tb.Helper()
 
-	path := filepath.Clean(os.Getenv(livefile.FixtureEnv))
+	path := filepath.Clean(os.Getenv(corestate.FixtureEnv))
 
 	err := os.WriteFile(path, []byte(text), 0o600) //nolint:gosec // the test's own temp file
 	if err != nil {

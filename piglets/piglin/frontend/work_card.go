@@ -8,10 +8,10 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/piglin/frontend/corestate"
 	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/keybinds"
 	"github.com/8-six/piglin/frontend/keys"
-	"github.com/8-six/piglin/frontend/livefile"
 	"github.com/8-six/piglin/frontend/style"
 )
 
@@ -31,7 +31,7 @@ func (s *session) openPage(name string) {
 	s.workOpen, s.workPage, s.workSel, s.workTop, s.workDetail = true, name, 0, 0, false
 
 	if name == pageTodos {
-		at := slices.IndexFunc(s.live.view().Tasks, func(t livefile.Task) bool { return t.Status == todoInProgress })
+		at := slices.IndexFunc(s.live.view().Tasks, func(t corestate.Task) bool { return t.Status == todoInProgress })
 		s.workTop = max(0, at-s.workRoom()/2)
 	}
 }

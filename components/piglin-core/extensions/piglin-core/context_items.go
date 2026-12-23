@@ -51,7 +51,7 @@ func excerpt(text string) string {
 	return text[:cut] + rowtext.GlyphEllipsis
 }
 
-// The live file's "context" object feeds the frontend's Context overlay (frontend/contextview.Data reads it).
+// The live state's "context" object feeds the frontend's Context overlay (frontend/contextview.Data reads it).
 const (
 	previewItems = 5   // previews per category
 	previewChars = 400 // characters of one excerpt

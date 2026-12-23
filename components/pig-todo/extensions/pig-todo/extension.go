@@ -100,7 +100,7 @@ func Extension() *sdk.Extension {
 const (
 	toolName  = "todo"
 	widgetKey = "pig-todo"
-	// channel carries the list to piglin-core, which writes it into the live file the frontend reads.
+	// channel carries the list to piglin-core, which adds it to the live state the frontend reads.
 	channel = "pig:todos"
 	// request asks for the list again; piglin-core sends it once it listens on channel.
 	request = "pig:todos:request"

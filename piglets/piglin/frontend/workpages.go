@@ -7,8 +7,8 @@ import (
 	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 
+	"github.com/8-six/piglin/frontend/corestate"
 	"github.com/8-six/piglin/frontend/jobs"
-	"github.com/8-six/piglin/frontend/livefile"
 	"github.com/8-six/piglin/frontend/style"
 )
 
@@ -37,7 +37,7 @@ const (
 )
 
 // workChips are the counts on the border.
-func workChips(live livefile.Live, form chipForm) []workChip {
+func workChips(live corestate.Live, form chipForm) []workChip {
 	short := form != chipsWhole
 
 	var chips []workChip
@@ -46,7 +46,7 @@ func workChips(live livefile.Live, form chipForm) []workChip {
 		if n := live.Agents.Active(); n > 0 {
 			chips = append(chips, workChip{pageAgents, icon.Agent.Lead() + rowtext.Plural(n, "agent")})
 		}
-	} else if c := livefile.RunningCount(live); c != "" {
+	} else if c := corestate.RunningCount(live); c != "" {
 		chips = append(chips, workChip{pageAgents, icon.Agent.Lead() + c})
 	}
 
@@ -54,7 +54,7 @@ func workChips(live livefile.Live, form chipForm) []workChip {
 		chips = append(chips, workChip{pageJobs, icon.Shell.Lead() + rowtext.Plural(n, "job")})
 	}
 
-	if c := livefile.TodoCount(live); c != "" {
+	if c := corestate.TodoCount(live); c != "" {
 		if form == chipsLeast {
 			c = strings.TrimSuffix(c, " to-dos")
 		}

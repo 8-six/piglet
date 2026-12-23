@@ -59,7 +59,7 @@ func (s *state) listen(ctx sdk.Context) {
 	})
 }
 
-// listenRelayed relays pig-prune, pig-durable and settings pages to the live file.
+// listenRelayed relays pig-prune, pig-durable and settings pages to the live state.
 func (s *state) listenRelayed(ctx sdk.Context) {
 	s.on(ctx, pruneChannel, func(data any) error { return s.storeRaw(&s.prune, "prune report", data) })
 	s.on(ctx, agentsChannel, func(data any) error { return s.storeRaw(&s.agents, "agents report", data) })
@@ -73,7 +73,7 @@ func (s *state) listenRelayed(ctx sdk.Context) {
 	_ = ctx.Events().Emit(todoRequest, nil)     // events are best effort; without the bus the panel stays empty
 }
 
-// on listens on channel; store keeps the payload and the live file is republished after it. The sender waits for this,
+// on listens on channel; store keeps the payload and the live state is republished after it. The sender waits for this,
 // so nothing is read from PiG.
 func (s *state) on(ctx sdk.Context, channel string, store func(data any) error) {
 	_, _ = ctx.Events().On(channel, func(_ sdk.Context, data any) error {
@@ -126,7 +126,7 @@ func (s *state) storeTodos(data any) error {
 	return nil
 }
 
-// storeRaw keeps a report as it came, so the live file relays it whole; what names it in the error.
+// storeRaw keeps a report as it came, so the live state relays it whole; what names it in the error.
 func (s *state) storeRaw(dst *json.RawMessage, what string, data any) error {
 	raw, err := json.Marshal(data)
 	if err != nil {

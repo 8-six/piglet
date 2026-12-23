@@ -77,7 +77,7 @@ func sessionDeletable(id, path, current string) error {
 	return nil
 }
 
-// removeSessionSidecars removes the session's live file and its .items directory.
+// removeSessionSidecars removes the live file and the .items directory.
 func removeSessionSidecars(agentDir, sessionPath string) error {
 	live := livePath(agentDir, sessionPath)
 

@@ -6,7 +6,7 @@ import (
 	"github.com/8-six/piglin/extensions/piglin-core/internal/stats"
 )
 
-// report is what the live file's context and cost objects are built from.
+// report is what the live state's context and cost objects are built from.
 type report struct {
 	Model string
 	// Used is PiG's token count in context, Window the model's window; Known is false while PiG lacks the count.

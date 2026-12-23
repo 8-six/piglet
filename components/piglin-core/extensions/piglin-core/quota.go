@@ -15,7 +15,7 @@ type quotaEntry struct {
 	raw json.RawMessage
 }
 
-// Raw is the payload as it came, which the live file relays to the frontend untouched.
+// Raw is the payload as it came, which the live state relays to the frontend untouched.
 func (e quotaEntry) Raw() json.RawMessage { return e.raw }
 
 // parseQuota reads an event payload; ok is false without provider or window.

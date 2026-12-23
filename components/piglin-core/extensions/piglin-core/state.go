@@ -23,7 +23,7 @@ var overlayShortcuts = map[string]struct { //nolint:gochecknoglobals // shortcut
 	"ctrl+,": {"Open the Piglin settings", settingsCommand},
 }
 
-// state is what the live file carries that PiG does not hold itself.
+// state is what the live state carries that PiG does not hold itself.
 type state struct {
 	writeMu     sync.Mutex // serializes host snapshots and guards extra
 	extra       extraLog
@@ -51,7 +51,7 @@ type state struct {
 	subscribe   sync.Once
 }
 
-// write publishes the live file when its content changed since the last write.
+// write publishes the live state when its content changed since the last write.
 func (s *state) write(ctx sdk.Context) {
 	s.writeMu.Lock()
 	defer s.writeMu.Unlock()
@@ -123,8 +123,8 @@ func (s *state) republish(session string) error {
 // writeDelay gathers the events of a turn into one write.
 const writeDelay = 200 * time.Millisecond
 
-// writeSoon writes the live file after writeDelay, off the event handler: building it reads the whole branch, and PiG
-// waits for the handler.
+// writeSoon publishes the live state after writeDelay, off the event handler: building it reads the whole branch, and
+// PiG waits for the handler.
 func (s *state) writeSoon(ctx sdk.Context) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -180,7 +180,7 @@ func (s *state) publish(session string, live liveState) error {
 	return nil
 }
 
-// quotaRaw is the live file's quota: the current provider's payload, nil when it has none. The caller holds mu.
+// quotaRaw is the live state's quota: the current provider's payload, nil when it has none. The caller holds mu.
 func (s *state) quotaRaw(provider string) json.RawMessage {
 	if q := pickQuota(s.quotas, provider); q != nil {
 		return q.Raw()
@@ -189,7 +189,7 @@ func (s *state) quotaRaw(provider string) json.RawMessage {
 	return nil
 }
 
-// open lets the live file be written again, for a session started after [state.remove].
+// open lets the live state be published again, for a session started after [state.remove].
 func (s *state) open() {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -197,7 +197,7 @@ func (s *state) open() {
 	s.closed = false
 }
 
-// remove deletes the live file when the session ends.
+// remove drops the live state when the session ends.
 func (s *state) remove() {
 	s.mu.Lock()
 	stop, done := s.stopGit, s.gitDone
@@ -217,7 +217,7 @@ func (s *state) remove() {
 		stop()
 
 		if done != nil {
-			<-done // the watcher must not rewrite the live file after it is removed
+			<-done // the watcher must not publish the state after it is dropped
 		}
 	}
 

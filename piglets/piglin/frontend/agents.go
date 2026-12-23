@@ -7,7 +7,7 @@ import (
 	"github.com/8-six/piglin/frontend/keybinds"
 )
 
-// syncAgents gives the overlay the live file's report.
+// syncAgents gives the overlay the live state's report.
 func (s *session) syncAgents() {
 	if d := s.live.state.Agents; d != nil {
 		s.agents.Data = *d

@@ -9,7 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/agents"
-	"github.com/8-six/piglin/frontend/livefile"
+	"github.com/8-six/piglin/frontend/corestate"
 	"github.com/8-six/piglin/frontend/modelpicker"
 	"github.com/8-six/piglin/frontend/style"
 	"github.com/8-six/piglin/frontend/working"
@@ -20,7 +20,7 @@ const (
 	bgStatusLead  = "bg: " // the status pig-durable sets while background jobs run
 )
 
-func liveRuns(live livefile.Live) []agents.Run {
+func liveRuns(live corestate.Live) []agents.Run {
 	if live.Agents == nil {
 		return nil
 	}
@@ -80,7 +80,7 @@ func (s *session) trimBlankRows(rows []string) []string {
 }
 
 // workStatuses is the status of every subagent and job by ID, for the cards that started them.
-func workStatuses(live livefile.Live) map[string]string {
+func workStatuses(live corestate.Live) map[string]string {
 	out := make(map[string]string, len(live.Jobs))
 	for _, j := range live.Jobs {
 		out[j.ID] = jobOutcome(j)

@@ -27,7 +27,7 @@ type settingsFile struct {
 	ToolBlocks  string `json:"toolBlocks,omitempty"`
 	ContextGrid string `json:"contextGrid,omitempty"`
 
-	// The quota sections of the frontend's Piglin tab, and LiveUsage, which the live file reads.
+	// The quota sections of the frontend's Piglin tab, and LiveUsage, which the live state heeds.
 	QuotaCredits   *bool `json:"quotaCredits,omitempty"`
 	QuotaModels    *bool `json:"quotaModels,omitempty"`
 	QuotaHistory   *bool `json:"quotaHistory,omitempty"`

@@ -4,8 +4,8 @@ import (
 	"testing"
 
 	"github.com/8-six/piglin/frontend/agents"
+	"github.com/8-six/piglin/frontend/corestate"
 	"github.com/8-six/piglin/frontend/jobs"
-	"github.com/8-six/piglin/frontend/livefile"
 )
 
 // withWork gives the session a running subagent, two background jobs and a to-do list.
@@ -16,7 +16,7 @@ func withWork(s *session) {
 			Model: "m", Thinking: "high", Tool: "read", Turns: 2, MaxTurns: 5, Tokens: 100, Branch: "b",
 		},
 	}}
-	s.live.state.Tasks = []livefile.Task{
+	s.live.state.Tasks = []corestate.Task{
 		{Content: "done", Status: todoCompleted}, {Content: "now", Status: todoInProgress}, {Content: "later"},
 	}
 	s.live.state.Jobs = []jobs.Job{{ID: "j1", Command: "make"}, {ID: "j2", Command: "sleep 9"}}
@@ -56,7 +56,7 @@ func TestWorkPages_KeepWhatEnded(t *testing.T) {
 		t.Errorf("page = %q", s.page())
 	}
 
-	s.live.state.Tasks = []livefile.Task{{Content: "a"}}
+	s.live.state.Tasks = []corestate.Task{{Content: "a"}}
 
 	if s.page() != pageTodos {
 		t.Errorf("the page opens on %q, not on what the border counts", s.page())

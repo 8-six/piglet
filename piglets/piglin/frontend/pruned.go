@@ -7,7 +7,7 @@ import (
 	"github.com/8-six/piglin/frontend/prune"
 )
 
-// syncPruned gives the Pruned overlay the calls of the live file's prune report.
+// syncPruned gives the Pruned overlay the calls of the live state's prune report.
 func (s *session) syncPruned() {
 	s.pruned.Calls = nil
 	if d := s.live.state.Prune; d != nil {

@@ -6,8 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/piglin/frontend/corestate"
 	"github.com/8-six/piglin/frontend/ctxwindow"
-	"github.com/8-six/piglin/frontend/livefile"
 )
 
 func TestContextViewer_OpensAndCloses(t *testing.T) {
@@ -23,7 +23,7 @@ func TestContextViewer_OpensAndCloses(t *testing.T) {
 		t.Error("esc was not taken")
 	}
 
-	if contextData(livefile.Live{}).Window != 0 || s.contextClick(mousePoint{}) {
+	if contextData(corestate.Live{}).Window != 0 || s.contextClick(mousePoint{}) {
 		t.Error("no report has data")
 	}
 }

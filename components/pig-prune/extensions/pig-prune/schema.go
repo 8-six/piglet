@@ -1,6 +1,6 @@
 package pigprune
 
-// Channels on the event bus. The piglin-core extension relays the report and the pages into the live file.
+// Channels on the event bus. The piglin-core extension relays the report and the pages into the live state.
 const (
 	// PruneChannel carries pruning reports to the frontend.
 	PruneChannel = "pig:prune"
@@ -8,7 +8,7 @@ const (
 	PruneRequest = "pig:prune:request"
 )
 
-// Report is what the extension publishes and piglin-core writes as "prune" in the live file. Tokens are estimates.
+// Report is what the extension publishes and piglin-core adds as "prune" to the live state. Tokens are estimates.
 type Report struct {
 	Enabled bool `json:"enabled"` // pruning on in the settings
 	Paused  bool `json:"paused"`  // /prune off

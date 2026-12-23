@@ -6,7 +6,7 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/piglin/frontend/livefile"
+	"github.com/8-six/piglin/frontend/corestate"
 )
 
 func TestWorkKey_TurnsPagesAndOpensDetails(t *testing.T) {
@@ -59,7 +59,7 @@ func TestWorkClick_OpensAndClosesAPage(t *testing.T) {
 		t.Error("a second click did not close")
 	}
 
-	s.live.state = livefile.Live{}
+	s.live.state = corestate.Live{}
 
 	if got := s.workCard(80); !strings.Contains(ansi.Strip(got[0]), "Nothing is running") || s.pageItems() != 0 {
 		t.Errorf("empty = %q", got)

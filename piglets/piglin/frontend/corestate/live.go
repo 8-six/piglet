@@ -1,5 +1,5 @@
-// Package livefile reads the live state piglin-core publishes.
-package livefile
+// Package corestate is the live state piglin-core publishes and how the box words it.
+package corestate
 
 import (
 	"fmt"

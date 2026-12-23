@@ -9,7 +9,7 @@ import (
 	"github.com/8-six/piglin/frontend/report"
 )
 
-// openReport shows one of the report viewers (/tools, /cost, /prompts) from the live file's data.
+// openReport shows one of the report viewers (/tools, /cost, /prompts) from the live state's data.
 func (s *session) openReport(title string) {
 	s.refreshLive()
 	s.syncReport()
@@ -19,7 +19,7 @@ func (s *session) openReport(title string) {
 	s.mouse.clearSelection()
 }
 
-// syncReport gives the report viewer the live file's data.
+// syncReport gives the report viewer the live state's data.
 func (s *session) syncReport() {
 	s.reportView.Tools = s.live.state.Tools
 	s.reportView.Cost = s.live.state.Cost

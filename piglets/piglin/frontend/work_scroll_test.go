@@ -7,12 +7,12 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/piglin/frontend/livefile"
+	"github.com/8-six/piglin/frontend/corestate"
 )
 
 // longTodos is a list of n to-dos with the one at current in progress.
-func longTodos(n, current int) []livefile.Task {
-	tasks := make([]livefile.Task, n)
+func longTodos(n, current int) []corestate.Task {
+	tasks := make([]corestate.Task, n)
 	for i := range tasks {
 		tasks[i].Content = "step " + strconv.Itoa(i) + "."
 	}

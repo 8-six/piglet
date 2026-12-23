@@ -7,7 +7,7 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/piglin/frontend/agents"
-	"github.com/8-six/piglin/frontend/livefile"
+	"github.com/8-six/piglin/frontend/corestate"
 	"github.com/8-six/piglin/frontend/modelpicker"
 )
 
@@ -28,7 +28,7 @@ func TestStatuses_SplitTheBackgroundJobs(t *testing.T) {
 }
 
 func TestRuns_OnlyTheLiveOnes(t *testing.T) {
-	live := livefile.Live{Agents: &agents.Data{Runs: []agents.Run{
+	live := corestate.Live{Agents: &agents.Data{Runs: []agents.Run{
 		{ID: "a", Status: "running"}, {ID: "b", Status: "done"},
 	}}}
 
@@ -36,7 +36,7 @@ func TestRuns_OnlyTheLiveOnes(t *testing.T) {
 		t.Errorf("runs = %+v", got)
 	}
 
-	if got := workStatuses(live); got["b"] != "done" || len(workStatuses(livefile.Live{})) != 0 {
+	if got := workStatuses(live); got["b"] != "done" || len(workStatuses(corestate.Live{})) != 0 {
 		t.Errorf("statuses = %v", got)
 	}
 }

@@ -9,7 +9,7 @@ import (
 
 // The bus channels of the settings pages.
 const (
-	// Channel carries a [Tab] to piglin-core, which writes it into the live file the frontend reads.
+	// Channel carries a [Tab] to piglin-core, which adds it to the live state the frontend reads.
 	Channel = "pig:settings"
 	// Request asks every extension to publish its page again, as piglin-core may subscribe after it started.
 	Request = "pig:settings:request"

@@ -11,7 +11,7 @@ type Totals struct {
 }
 
 const (
-	// StreamEvery is the least time between two live-file writes while streaming.
+	// StreamEvery is the least time between two publishes while streaming.
 	StreamEvery = 250 * time.Millisecond
 
 	// CharsPerToken is the rough size of a token, which turns streamed characters into a predicted token count.
@@ -21,7 +21,7 @@ const (
 	RoleAssistant = "assistant"
 )
 
-// StreamingFile is "streaming" in the live file.
+// StreamingFile is "streaming" in the live state.
 type StreamingFile struct {
 	Out   int  `json:"out"`
 	Guess bool `json:"guess,omitempty"`

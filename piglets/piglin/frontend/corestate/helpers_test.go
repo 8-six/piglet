@@ -1,4 +1,4 @@
-package livefile
+package corestate
 
 import (
 	"strings"

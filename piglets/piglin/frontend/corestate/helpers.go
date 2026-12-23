@@ -1,6 +1,6 @@
-package livefile
+package corestate
 
-// What the box and work card show from the live file.
+// What the box and work card show from the live state.
 
 import (
 	"fmt"

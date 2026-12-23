@@ -8,7 +8,7 @@ import (
 	"github.com/8-six/piglin/extensions/piglin-core/internal/git"
 )
 
-// watchGit runs git periodically and on request, rewriting the live file when the status changes.
+// watchGit runs git periodically and on request, publishing the live state when the status changes.
 func (s *state) watchGit(dir string) {
 	ctx, cancel := context.WithCancel(context.Background())
 	kick := make(chan struct{}, 1)
@@ -59,7 +59,7 @@ func (s *state) refreshGit() {
 	}
 }
 
-// refreshGitNow reads the status of dir and, when it changed, republishes the last live file with it.
+// refreshGitNow reads the status of dir and, when it changed, republishes the last live state with it.
 func (s *state) refreshGitNow(ctx context.Context, dir string) {
 	status := git.Read(ctx, dir)
 

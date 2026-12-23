@@ -77,7 +77,7 @@ func (c *modelsCache) fill(dir string, load func() []modelEntry, ready func()) {
 // thinkingLevels are PiG's levels from the lowest; the frontend sends the pick to PiG's own /thinking.
 var thinkingLevels = []string{"off", "minimal", "low", "medium", "high", "xhigh"} //nolint:gochecknoglobals
 
-// modelFile is the `models` object of the live file, read by frontend/modelpicker.List.
+// modelFile is the `models` object of the live state, read by frontend/modelpicker.List.
 type modelFile struct {
 	Current   string       `json:"current,omitempty"`
 	Default   string       `json:"default,omitempty"`
