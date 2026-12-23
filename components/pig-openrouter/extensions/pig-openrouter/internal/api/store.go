@@ -14,15 +14,21 @@ type Store struct {
 	// Source is the client for the next request.
 	Source func() Client
 
-	mu        sync.Mutex // guards the fields below
+	mu    sync.Mutex // guards the fields below and what answers holds
+	now   *answers
+	watch func()
+}
+
+// answers is what one client was told. Another key or address starts new ones, so an answer on its way is kept with the
+// client that asked for it.
+type answers struct {
+	client    Client
 	endpoints map[string]kept[[]Endpoint]
 	zdr       kept[ZDR]
 	providers kept[[]Provider]
 	key       kept[*Key]
 	credits   kept[*Credits]
 	last      *Generation
-	secret    string // the key that key, credits and last belong to
-	watch     func()
 }
 
 // kept is a value, when it was read, and how the last read went.
@@ -64,19 +70,24 @@ func (s *Store) View(model string) View {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	of := s.endpoints[BaseModel(model)]
-	out := View{
-		Endpoints: of.value, ZDR: s.zdr.value, Providers: s.providers.value, Key: s.key.value, Credits: s.credits.value,
-		Last: s.last, Reading: of.busy && of.at.IsZero(), Err: of.err, CreditsErr: s.credits.err,
-		KeyErr: s.key.err, ReadingAccount: s.key.busy && s.key.at.IsZero(),
+	now := s.now
+	if now == nil {
+		return View{}
 	}
 
-	if !s.key.at.IsZero() && !s.credits.at.IsZero() {
-		out.AccountAt = s.credits.at
+	of := now.endpoints[BaseModel(model)]
+	out := View{
+		Endpoints: of.value, ZDR: now.zdr.value, Providers: now.providers.value, Key: now.key.value,
+		Credits: now.credits.value, Last: now.last, Reading: of.busy && of.at.IsZero(), Err: of.err,
+		CreditsErr: now.credits.err, KeyErr: now.key.err, ReadingAccount: now.key.busy && now.key.at.IsZero(),
+	}
+
+	if !now.key.at.IsZero() && !now.credits.at.IsZero() {
+		out.AccountAt = now.credits.at
 	}
 
 	if model == "" {
-		out.Reading, out.Err = s.providers.busy && s.providers.at.IsZero(), s.providers.err
+		out.Reading, out.Err = now.providers.busy && now.providers.at.IsZero(), now.providers.err
 	}
 
 	return out
@@ -93,44 +104,42 @@ func (s *Store) Watch(changed func()) {
 // ReadModel reads the endpoints of model when they are missing or old.
 func (s *Store) ReadModel(model string) {
 	model = BaseModel(model)
-	client := s.client()
+	now := s.answers()
 
 	read(s, endpointsLife, func(use func(*kept[[]Endpoint])) {
-		if s.endpoints == nil {
-			s.endpoints = map[string]kept[[]Endpoint]{}
-		}
-
-		of := s.endpoints[model]
+		of := now.endpoints[model]
 		use(&of)
-		s.endpoints[model] = of
-	}, func(ctx context.Context) ([]Endpoint, error) { return client.Endpoints(ctx, model) })
+		now.endpoints[model] = of
+	}, func(ctx context.Context) ([]Endpoint, error) { return now.client.Endpoints(ctx, model) })
 }
 
 // ReadZDR reads which endpoints have zero data retention when the list is missing or old.
 func (s *Store) ReadZDR() {
-	read(s, listsLife, func(use func(*kept[ZDR])) { use(&s.zdr) }, s.client().ZDR)
+	now := s.answers()
+	read(s, listsLife, func(use func(*kept[ZDR])) { use(&now.zdr) }, now.client.ZDR)
 }
 
 // ReadProviders reads the list of providers when it is missing or old.
 func (s *Store) ReadProviders() {
-	read(s, listsLife, func(use func(*kept[[]Provider])) { use(&s.providers) }, s.client().Providers)
+	now := s.answers()
+	read(s, listsLife, func(use func(*kept[[]Provider])) { use(&now.providers) }, now.client.Providers)
 }
 
 // ReadAccount reads the key and the balance when they are missing or old, and nothing without a key.
 func (s *Store) ReadAccount() {
-	client := s.client()
-	if client.Key == "" {
+	now := s.answers()
+	if now.client.Key == "" {
 		return
 	}
 
-	read(s, accountLife, func(use func(*kept[*Key])) { use(&s.key) }, client.KeyInfo)
-	read(s, accountLife, func(use func(*kept[*Credits])) { use(&s.credits) }, client.Credits)
+	read(s, accountLife, func(use func(*kept[*Key])) { use(&now.key) }, now.client.KeyInfo)
+	read(s, accountLife, func(use func(*kept[*Credits])) { use(&now.credits) }, now.client.Credits)
 }
 
 // ReadReply reads the record of the reply called id, which OpenRouter writes a moment after the reply ends.
 func (s *Store) ReadReply(id string) {
-	client := s.client()
-	if client.Key == "" || id == "" {
+	now := s.answers()
+	if now.client.Key == "" || id == "" {
 		return
 	}
 
@@ -138,13 +147,13 @@ func (s *Store) ReadReply(id string) {
 		for _, wait := range []time.Duration{time.Second, 3 * time.Second, 6 * time.Second} {
 			time.Sleep(wait)
 
-			got, err := client.Generation(context.Background(), id)
+			got, err := now.client.Generation(context.Background(), id)
 			if errors.Is(err, ErrNotFound) {
 				continue
 			}
 
 			if err == nil {
-				s.set(func() { s.last = got })
+				s.set(func() { now.last = got })
 			}
 
 			return
@@ -152,18 +161,18 @@ func (s *Store) ReadReply(id string) {
 	}()
 }
 
-// client is the source's client. Another key forgets what the last one could see.
-func (s *Store) client() Client {
+// answers is what the source's client was told so far.
+func (s *Store) answers() *answers {
 	client := s.Source()
 
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
-	if client.Key != s.secret {
-		s.secret, s.key, s.credits, s.last = client.Key, kept[*Key]{}, kept[*Credits]{}, nil
+	if s.now == nil || s.now.client != client {
+		s.now = &answers{client: client, endpoints: map[string]kept[[]Endpoint]{}}
 	}
 
-	return client
+	return s.now
 }
 
 // read starts fetch when the value is no longer fresh and no fetch of it runs. at gives access to the value and is

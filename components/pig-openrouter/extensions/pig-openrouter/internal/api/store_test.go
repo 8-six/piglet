@@ -83,6 +83,39 @@ func TestStore_ForgetsTheAccountOfAnotherKey(t *testing.T) {
 	}
 }
 
+func TestStore_KeepsALateAnswerFromTheNextKey(t *testing.T) {
+	t.Parallel()
+
+	release := make(chan struct{})
+
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		label := r.Header.Get("Authorization")
+		if label == "Bearer old" {
+			<-release
+		}
+
+		_, _ = w.Write([]byte(`{"data":{"label":"` + label + `"}}`))
+	}))
+	t.Cleanup(server.Close)
+
+	client := Client{Base: server.URL, Key: "old"}
+	s := &Store{Source: func() Client { return client }}
+	wait := watching(s)
+
+	s.ReadAccount()
+
+	client.Key = "new"
+
+	s.ReadAccount()
+	wait(t, 2)
+	close(release)
+	wait(t, 2)
+
+	if got := s.View("").Key; got == nil || got.Label != "Bearer new" {
+		t.Errorf("Key = %+v, want the new key's", got)
+	}
+}
+
 func TestView_Country(t *testing.T) {
 	t.Parallel()
 
