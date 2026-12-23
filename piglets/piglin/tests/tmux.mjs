@@ -70,11 +70,15 @@ export function stopSession() {
   let pid = 0;
   try { pid = Number(tmux('display-message', '-p', '-t', session, '#{pane_pid}').trim()); } catch { /* no pane */ }
   try { tmux('kill-session', '-t', session); } catch { /* already gone */ }
-  if (pid > 0) waitForExit(pid, 10_000);
+  if (pid <= 0) return;
+  waitForExit(pid, 10_000);
+  // The pane's process leads its group. A child of a probe that timed out can outlive it and write to HOME.
+  try { process.kill(-pid, 'SIGKILL'); } catch { return; }
+  waitForExit(-pid, 2_000);
 }
 
-// waitForExit blocks until the process pid is gone or ms passed. Teardown hooks are synchronous, so it waits with
-// Atomics.wait on a private buffer rather than with a timer.
+// waitForExit blocks until the process pid, or the group -pid, is gone or ms passed. Teardown hooks are synchronous,
+// so it waits with Atomics.wait on a private buffer rather than with a timer.
 function waitForExit(pid, ms) {
   const tick = new Int32Array(new SharedArrayBuffer(4));
   const deadline = Date.now() + ms;
