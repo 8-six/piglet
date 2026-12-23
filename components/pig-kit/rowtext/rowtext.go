@@ -7,6 +7,8 @@ import (
 	"strings"
 	"time"
 	"unicode/utf8"
+
+	"github.com/8-six/piglin/extensions/pig-kit/termtext"
 )
 
 const (
@@ -77,12 +79,15 @@ func Plural(n int, word string) string {
 
 // Typography that is the same in every icon set. What a set changes is in the icon package.
 const (
-	GlyphSeparator = "·" // between parts of one line
-	GlyphBullet    = "•" // between footer hints
-	GlyphRule      = "─" // a section rule
-	GlyphEllipsis  = "…" // text cut short
-	GlyphTimes     = "×" // a multiplication in the cost report
-	GlyphDiagonal  = "╱" // a dialog title's fill
+	GlyphSeparator = "·"   // between parts of one line
+	GlyphBullet    = "•"   // between footer hints
+	GlyphRule      = "─"   // a section rule
+	GlyphEllipsis  = "…"   // text cut short
+	GlyphTimes     = "×"   // a multiplication in the cost report
+	GlyphDiagonal  = "╱"   // a dialog title's fill
+	GlyphRail      = "│"   // the left edge of a card
+	GlyphTicked    = "[x]" // an option that is chosen, one of several that can be
+	GlyphUnticked  = "[ ]" // an option that is not
 )
 
 // Paint colours text with a theme token; the nil Paint leaves text plain, as when there is no UI to draw on.
@@ -95,6 +100,15 @@ func (p Paint) Do(token, text string) string {
 	}
 
 	return p(token, text)
+}
+
+// Strong is Do in bold, plain for a nil Paint.
+func (p Paint) Strong(token, text string) string {
+	if p == nil {
+		return text
+	}
+
+	return "\x1b[1m" + p(token, text) + "\x1b[22m"
 }
 
 // Theme tokens of PiG's theme the screens paint with.
@@ -116,8 +130,13 @@ func Heading(p Paint, label string, width int) string {
 	return p.Do(TokenDim, label) + " " + p.Do(TokenBorder, rule)
 }
 
-// Pair puts left and right on one row, right-aligned in width; at least one space separates them.
+// Pair puts left and right on one row, right-aligned in width; at least one space separates them. A left that does not
+// fit is cut, and loses its colours with it.
 func Pair(left, right string, width int) string {
+	if room := width - Visible(right) - 1; Visible(left) > room {
+		left = Cut(termtext.Plain(left), max(room, 0))
+	}
+
 	gap := width - Visible(left) - Visible(right)
 
 	return left + strings.Repeat(" ", max(gap, 1)) + right

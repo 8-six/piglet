@@ -41,7 +41,31 @@ func TestScreen_EmptyShowsOnlyTheCloseMarker(t *testing.T) {
 	t.Parallel()
 
 	out := New("T", nil, nil).Render(0)
-	if got := out[len(out)-1]; got != "esc close" {
+	if got := out[len(out)-1]; got != " esc close" {
 		t.Errorf("hint = %q", got)
+	}
+}
+
+func TestFields_AlignsAndWrapsTheValues(t *testing.T) {
+	t.Parallel()
+
+	got := Fields(nil, "Status: on\nA longer label: "+strings.Repeat("word ", 14)+"\nplain\n", Width)
+	want := "Status          on\nA longer label  " + strings.TrimSpace(strings.Repeat("word ", 10)) +
+		"\n                " + strings.TrimSpace(strings.Repeat("word ", 4)) + "\nplain"
+
+	if strings.Join(got, "\n") != want {
+		t.Errorf("fields =\n%s\nwant\n%s", strings.Join(got, "\n"), want)
+	}
+}
+
+func TestScreen_LaysFieldsOutForTheWidth(t *testing.T) {
+	t.Parallel()
+
+	s := New("T", nil, nil)
+	s.fields = "Status: on, one request so far"
+
+	got := strings.Join(s.Render(28), "|")
+	if !strings.Contains(got, " Status  on, one|         request so|         far") {
+		t.Errorf("rows = %q", got)
 	}
 }
