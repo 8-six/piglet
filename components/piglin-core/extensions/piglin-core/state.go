@@ -39,7 +39,8 @@ type state struct {
 	stream      stats.StreamLog
 	liveChecked time.Time     // when the liveUsage setting was last read
 	liveOff     bool          // the liveUsage setting was off at liveChecked
-	last        liveFile      // the last file built from PiG's data, which a git change republishes
+	last        liveFile      // the parts read from PiG by the last write, which republish completes
+	provider    string        // the model's provider at the last write
 	kick        chan struct{} // asks the git watcher for a run now
 	stopGit     func()
 	gitDone     chan struct{} // closed when the git watcher goroutine has returned
@@ -90,20 +91,15 @@ func (s *state) write(ctx sdk.Context) {
 		ctx.Notify(fmt.Sprintf("piglin: context item texts: %v", err), "warning")
 	}
 
-	provider := ctx.ModelProvider()
-
-	s.mu.Lock()
 	live := liveFile{
-		Prune: s.prune, Agents: s.agents, Jobs: s.jobs,
-		SettingsTabs: s.settingsTabs(),
-		Quota:        s.quotaRaw(provider),
-		Todos:        s.todos, Git: s.git,
 		Models: models, Context: contextReport, Tools: toolEntries(prompt, r.Calls),
 		Cost: costFileOf(r), SystemPrompt: prompt.text, Commands: extensionCommands(ctx),
 	}
-	live.Streaming = s.stream.File()
-	s.last = live
-	err = s.publish(path, live)
+	provider := ctx.ModelProvider()
+
+	s.mu.Lock()
+	s.last, s.provider = live, provider
+	err = s.republish(path)
 	s.mu.Unlock()
 
 	if err != nil {
@@ -111,6 +107,21 @@ func (s *state) write(ctx sdk.Context) {
 	}
 
 	s.serveModels(ctx)
+}
+
+// republish writes the parts of the last write with the current reports, git status and stream. An empty path is a
+// session not written yet, whose first write has them. The caller holds mu.
+func (s *state) republish(path string) error {
+	if path == "" {
+		return nil
+	}
+
+	live := s.last
+	live.Prune, live.Agents, live.Jobs = s.prune, s.agents, s.jobs
+	live.SettingsTabs, live.Quota = s.settingsTabs(), s.quotaRaw(s.provider)
+	live.Todos, live.Git, live.Streaming = s.todos, s.git, s.stream.File()
+
+	return s.publish(path, live)
 }
 
 // writeDelay gathers the events of a turn into one write.
@@ -166,9 +177,7 @@ func (s *state) publish(path string, live liveFile) error {
 		return nil
 	}
 
-	live.UpdatedAt = time.Now().UnixNano()
-
-	err = writeLive(path, live)
+	err = writeLive(path, body)
 	if err != nil {
 		return err
 	}

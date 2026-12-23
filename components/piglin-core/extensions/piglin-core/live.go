@@ -1,18 +1,22 @@
 package piglincore
 
 import (
+	"bytes"
 	"crypto/sha256"
 	"encoding/hex"
 	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
+	"time"
+
+	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
 
 	"github.com/8-six/piglin/extensions/piglin-core/internal/git"
 	"github.com/8-six/piglin/extensions/piglin-core/internal/stats"
 )
 
-// liveFile is what the frontend reads; add fields there first. UpdatedAt is Unix nanoseconds.
+// liveFile is what the frontend reads; add fields there first. UpdatedAt is Unix nanoseconds, set by writeLive.
 type liveFile struct {
 	UpdatedAt int64           `json:"updatedAt"`
 	Quota     json.RawMessage `json:"quota,omitempty"`
@@ -71,8 +75,12 @@ type costFile struct {
 	Extra          []stats.Extra `json:"extra,omitempty"`
 }
 
-// liveDirMode is the mode of the live directory.
-const liveDirMode = 0o750
+const (
+	liveDirMode  = 0o750
+	liveFileMode = 0o600
+
+	stampBytes = 20 // the digits of a time in nanoseconds
+)
 
 // livePath is <agentDir>/piglin/live/<hash of session file>.json, as in livefile.Path.
 func livePath(agentDir, sessionFile string) string {
@@ -85,42 +93,17 @@ func livePath(agentDir, sessionFile string) string {
 	return filepath.Join(agentDir, "piglin", "live", hex.EncodeToString(sum[:8])+".json")
 }
 
-// writeLive stores live at path atomically, so the reader never sees half a file.
-func writeLive(path string, live liveFile) error {
-	data, err := json.Marshal(live)
-	if err != nil {
-		return fmt.Errorf("encode live state: %w", err)
-	}
-
+// writeLive stores body, an encoded [liveFile] without its time, at path with the time of now.
+func writeLive(path string, body []byte) error {
 	dir := filepath.Dir(path)
 
-	err = os.MkdirAll(dir, liveDirMode)
+	err := os.MkdirAll(dir, liveDirMode)
 	if err != nil {
 		return fmt.Errorf("create %s: %w", dir, err)
 	}
 
-	tmp, err := os.CreateTemp(dir, ".live-*")
-	if err != nil {
-		return fmt.Errorf("create temp file in %s: %w", dir, err)
-	}
+	stamped := fmt.Appendf(make([]byte, 0, len(body)+stampBytes), `{"updatedAt":%d%s`, time.Now().UnixNano(),
+		bytes.TrimPrefix(body, []byte(`{"updatedAt":0`)))
 
-	_, err = tmp.Write(data)
-	if closeErr := tmp.Close(); err == nil {
-		err = closeErr
-	}
-
-	if err != nil {
-		_ = os.Remove(tmp.Name()) // best-effort cleanup; the file may already be gone
-
-		return fmt.Errorf("write %s: %w", tmp.Name(), err)
-	}
-
-	err = os.Rename(tmp.Name(), path)
-	if err != nil {
-		_ = os.Remove(tmp.Name()) // best-effort cleanup; the file may already be gone
-
-		return fmt.Errorf("replace %s: %w", path, err)
-	}
-
-	return nil
+	return atomicfile.Write(path, stamped, liveFileMode)
 }

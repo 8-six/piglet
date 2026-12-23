@@ -14,7 +14,7 @@ func TestWriteLive_ReplacesTheFile(t *testing.T) {
 		t.Fatal("a live path needs both inputs")
 	}
 
-	err := writeLive(path, liveFile{SystemPrompt: "p"})
+	err := writeLive(path, []byte(`{"updatedAt":0,"systemPrompt":"p"}`))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -27,7 +27,7 @@ func TestWriteLive_ReplacesTheFile(t *testing.T) {
 	var live liveFile
 
 	err = json.Unmarshal(data, &live)
-	if err != nil || live.SystemPrompt != "p" {
+	if err != nil || live.SystemPrompt != "p" || live.UpdatedAt == 0 {
 		t.Errorf("live = %+v, %v", live, err)
 	}
 }

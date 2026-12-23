@@ -59,20 +59,11 @@ func (s *state) messageUpdated(data map[string]any, settings string) {
 	now := time.Now()
 
 	s.mu.Lock()
-	if !s.liveUsageOn(now, settings) {
-		s.mu.Unlock()
+	defer s.mu.Unlock()
 
-		return
+	if s.liveUsageOn(now, settings) && s.stream.Add(now, chars, counted) {
+		_ = s.republish(s.path) // the live file is best effort; the next change rewrites it
 	}
-
-	due := s.stream.Add(now, chars, counted)
-	live, path := s.last, s.path
-	live.Streaming = s.stream.File()
-
-	if due && path != "" {
-		_ = s.publish(path, live) // the live file is best effort; the next change rewrites it
-	}
-	s.mu.Unlock()
 }
 
 // liveUsageOn reports whether the liveUsage setting is on, reading the file at most every liveCheck.

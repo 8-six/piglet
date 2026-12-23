@@ -73,15 +73,18 @@ func (s *state) listenRelayed(ctx sdk.Context) {
 	_ = ctx.Events().Emit(todoRequest, nil)     // events are best effort; without the bus the panel stays empty
 }
 
-// on listens on channel; store keeps the payload and the live file is republished after it.
+// on listens on channel; store keeps the payload and the live file is republished after it. The sender waits for this,
+// so nothing is read from PiG.
 func (s *state) on(ctx sdk.Context, channel string, store func(data any) error) {
-	_, _ = ctx.Events().On(channel, func(ctx sdk.Context, data any) error {
+	_, _ = ctx.Events().On(channel, func(_ sdk.Context, data any) error {
 		err := store(data)
 		if err != nil {
 			return err
 		}
 
-		s.write(ctx)
+		s.mu.Lock()
+		_ = s.republish(s.path) // the live file is best effort; the next change rewrites it
+		s.mu.Unlock()
 
 		return nil
 	})

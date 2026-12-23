@@ -1,6 +1,7 @@
 package piglincore
 
 import (
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"testing"
@@ -59,5 +60,30 @@ func TestState_AClosedStatePublishesNothing(t *testing.T) {
 	_, statErr = os.Stat(path)
 	if err != nil || statErr != nil {
 		t.Errorf("an open state did not write: %v, %v", err, statErr)
+	}
+}
+
+func TestState_RepublishAddsWhatChangedToTheLastWrite(t *testing.T) {
+	t.Parallel()
+
+	s := &state{last: liveFile{SystemPrompt: "p"}}
+
+	err := s.republish("")
+	if err != nil || s.lastBytes != nil {
+		t.Fatalf("a session without a file wrote %s: %v", s.lastBytes, err)
+	}
+
+	s.todos = []todoItem{{Content: "a"}}
+
+	err = s.republish(filepath.Join(t.TempDir(), "live.json"))
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	var live liveFile
+
+	err = json.Unmarshal(s.lastBytes, &live)
+	if err != nil || live.SystemPrompt != "p" || len(live.Todos) != 1 {
+		t.Errorf("live = %+v, %v", live, err)
 	}
 }

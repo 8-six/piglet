@@ -71,12 +71,6 @@ func (s *state) refreshGitNow(ctx context.Context, dir string) {
 	}
 
 	s.git = status
-	live, path := s.last, s.path
-	live.Git = status
-	s.last = live // the live file is best effort; the next change rewrites it
-
-	if path != "" {
-		_ = s.publish(path, live) // the live file is best effort; the next change rewrites it
-	}
+	_ = s.republish(s.path) // the live file is best effort; the next change rewrites it
 	s.mu.Unlock()
 }
