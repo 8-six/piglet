@@ -11,3 +11,4 @@ tui/history-usage.patch
 editor/keep-discarded-draft.patch
 quit/mark-cut-run.patch
 paths/xdg-directories.patch
+quit/keep-owner-loop.patch

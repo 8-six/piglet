@@ -166,6 +166,20 @@ function crash() {
   stopSession();
 }
 
+// running tells whether a process of this test's piglin runs command.
+function running(command) {
+  const args = command.replaceAll(' ', '\0');
+
+  return readdirSync('/proc').filter((name) => /^\d+$/.test(name)).some((pid) => {
+    try {
+      return readFileSync(`/proc/${pid}/cmdline`, 'utf8') === `${args}\0` &&
+        readFileSync(`/proc/${pid}/environ`, 'utf8').includes(agentDir());
+    } catch {
+      return false; // it ended while being read
+    }
+  });
+}
+
 const submit = async (text) => {
   type(text);
   await sleep(150);
@@ -291,6 +305,34 @@ describe('resume after a restart', () => {
     assert.equal(records('turn').at(-1).status, 'running');
     await launch('--continue');
     await until('the question', has('the goal, the last turn?'), 30_000);
+  });
+
+  // PiG ends by force after 5 s when its shutdown hangs.
+  it('ends like a quit when the terminal closes in the middle of a turn', async () => {
+    prepare();
+    const told = join(dir, 'session_shutdown');
+    mkdirSync(join(agentDir(), 'extensions'));
+    writeFileSync(join(agentDir(), 'extensions', 'probe.ts'), `import { writeFileSync } from 'node:fs';
+export default (pi) => pi.on('session_shutdown', (event) => writeFileSync('${told}', event.reason));\n`);
+    await launch();
+    await submit('SPAWN');
+    await until('the job', () => running('sleep 31'), 40_000);
+    await until('the agent to be idle', () => records('turn').at(-1)?.status === 'done', 30_000);
+    await submit('/goal SLOW crawl');
+    await until('the command', () => running('sleep 32'), 40_000);
+
+    const start = Date.now();
+    stopSession();
+    const took = Date.now() - start;
+
+    assert.ok(existsSync(told), `no session_shutdown, piglin took ${took} ms to end`);
+    assert.equal(readFileSync(told, 'utf8'), 'quit');
+    assert.ok(!running('sleep 31'), 'the job outlived piglin');
+    assert.ok(!running('sleep 32'), 'the command outlived piglin');
+    assert.ok(took < 4000, `piglin took ${took} ms to end`);
+
+    await launch('--continue');
+    await until('the question', has('Resume 1 subagent, 1 bash job, the goal, the last turn?'), 30_000);
   });
 
   it('does not offer a turn stopped with esc before the terminal closed', async () => {

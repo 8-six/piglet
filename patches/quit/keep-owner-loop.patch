@@ -1,0 +1,173 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 21:01:41 +0000
+Subject: [PATCH] quit: do not hold the shutdown when the terminal is lost
+
+A signal's shutdown waits for the owner loop to settle the run. A closed terminal held that loop, or ended it with the
+error of a terminal that could not be started again, so PiG waited for its 5 second limit and ended by force. The loop
+now goes on until the shutdown is done. The limit stays.
+
+Patch: quit/keep-owner-loop.patch
+---
+ internal/codingagent/interactive_frontend.go  |  2 +-
+ internal/codingagent/interactive_input.go     |  3 +
+ .../codingagent/interactive_signals_unix.go   |  5 +-
+ internal/codingagent/terminal_lost.go         | 10 +++
+ internal/codingagent/terminal_lost_test.go    | 81 +++++++++++++++++++
+ 5 files changed, 99 insertions(+), 2 deletions(-)
+ create mode 100644 internal/codingagent/terminal_lost.go
+ create mode 100644 internal/codingagent/terminal_lost_test.go
+
+diff --git a/internal/codingagent/interactive_frontend.go b/internal/codingagent/interactive_frontend.go
+index 57b4471bc2b96d251eec8721cf4629a6d3d6e76b..e34543719d7b129909e4b526a07a1ba7e8dcc514 100644
+--- a/internal/codingagent/interactive_frontend.go
++++ b/internal/codingagent/interactive_frontend.go
+@@ -504,7 +504,7 @@ func (m *InteractiveMode) leaveFrontendAsync(reason string) {
+ // configured ANSI renderer, repainting the whole component tree. Open
+ // overlays belong to the outgoing renderer and are closed.
+ func (m *InteractiveMode) leaveFrontend(reason string) {
+-	if m.surface == nil || m.tuiTornDown {
++	if m.surface == nil || m.tuiTornDown || m.leavesTerminalAlone() {
+ 		return
+ 	}
+ 	m.rendererMu.Lock()
+diff --git a/internal/codingagent/interactive_input.go b/internal/codingagent/interactive_input.go
+index 7808d059af5a8a54042f3227f50d64ee7f795bfd..68298e84554d06cd893c358d41e5b0bd22dfc47a 100644
+--- a/internal/codingagent/interactive_input.go
++++ b/internal/codingagent/interactive_input.go
+@@ -172,6 +172,9 @@ func (m *InteractiveMode) emergencyTerminalExit(reason string) {
+ 		// return for stopInteractiveTui and Run() exits 0, while a blocked shutdown handler
+ 		// still hits the bound and exits 129.
+ 		time.AfterFunc(bound, finish)
++		if m.onOwnerLoop() {
++			return // the shutdown waits for this loop
++		}
+ 		for !m.requestExit.Load() {
+ 			time.Sleep(time.Millisecond)
+ 		}
+diff --git a/internal/codingagent/interactive_signals_unix.go b/internal/codingagent/interactive_signals_unix.go
+index 9a988a9f8fae84f8dcd9e941116a4eead61c2945..f47ccbaa5990e9b560c45dcc727aa17bbc1f72c4 100644
+--- a/internal/codingagent/interactive_signals_unix.go
++++ b/internal/codingagent/interactive_signals_unix.go
+@@ -91,6 +91,9 @@ func (m *InteractiveMode) rearmTerminal() {
+ }
+ 
+ func (m *InteractiveMode) rearmWithOps(ops suspendOperations) {
++	if m.leavesTerminalAlone() {
++		return
++	}
+ 	foreground, err := ops.foreground()
+ 	if err != nil {
+ 		return
+@@ -267,7 +270,7 @@ func (m *InteractiveMode) onSuspendContinue(onContinue func() error, onCancel fu
+ 				parked := false
+ 				if err := m.postToMain(ctx, func() {
+ 					defer close(applied)
+-					if ctx.Err() != nil {
++					if ctx.Err() != nil || m.leavesTerminalAlone() {
+ 						onCancel()
+ 						return
+ 					}
+diff --git a/internal/codingagent/terminal_lost.go b/internal/codingagent/terminal_lost.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..ff4c00e50e3883cf7e781df4ddf42422e2e3d392
+--- /dev/null
++++ b/internal/codingagent/terminal_lost.go
+@@ -0,0 +1,10 @@
++package codingagent
++
++import "github.com/Pi-in-Go/PiG/tui"
++
++// leavesTerminalAlone reports whether a signal ends the process or the terminal is gone. Starting the terminal again,
++// for another renderer or after a SIGCONT, would then fail and end the owner loop, which the shutdown needs to settle
++// the run; a hang-up sends SIGCONT beside SIGHUP.
++func (m *InteractiveMode) leavesTerminalAlone() bool {
++	return m.signalShutdownDone.Load() || tui.OutputTerminalHungUp()
++}
+diff --git a/internal/codingagent/terminal_lost_test.go b/internal/codingagent/terminal_lost_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..5ac2749635dcd46ec20df3588dbcd3e2515826db
+--- /dev/null
++++ b/internal/codingagent/terminal_lost_test.go
+@@ -0,0 +1,81 @@
++//go:build linux || darwin
++
++package codingagent
++
++import (
++	"context"
++	"os"
++	"os/exec"
++	"strings"
++	"syscall"
++	"testing"
++	"time"
++)
++
++const ownerLoopTerminalLostChildEnv = "PIG_OWNER_LOOP_TERMINAL_LOST_CHILD"
++
++// TestOwnerLoopTerminalLostChild runs in a child process, because the bounded exit ends the process.
++func TestOwnerLoopTerminalLostChild(t *testing.T) {
++	if os.Getenv(ownerLoopTerminalLostChildEnv) == "" {
++		t.Skip("child process only")
++	}
++
++	m := NewInteractiveMode(nil, InteractiveModeOptions{CWD: "/work", AgentDir: t.TempDir(), AppVersion: "9.9.9"})
++	m.signalShutdownWait = time.Second
++	m.signalShutdownDone.Store(true)
++	defer m.enterOwnerLoop()()
++
++	m.exitIfDeadTerminal(&os.PathError{Op: "write", Path: "/dev/tty", Err: syscall.EIO})
++	_, _ = os.Stdout.WriteString("returned\n")
++
++	select {} // a shutdown that never ends: the bound still ends the process
++}
++
++// The shutdown of a signal waits for the owner loop to settle the run, so a dead terminal does not hold that loop. The
++// time limit of the exit stays.
++func TestDeadTerminalDoesNotHoldTheOwnerLoopDuringAShutdown(t *testing.T) {
++	ctx, cancel := context.WithTimeout(t.Context(), time.Minute)
++	defer cancel()
++
++	cmd := exec.CommandContext(ctx, os.Args[0], "-test.run=^TestOwnerLoopTerminalLostChild$")
++	cmd.Env = append(os.Environ(), ownerLoopTerminalLostChildEnv+"=1", "PIG_HOME="+t.TempDir())
++	output, _ := cmd.CombinedOutput()
++
++	if !strings.Contains(string(output), "returned") {
++		t.Errorf("the owner loop was held until the exit\n%s", output)
++	}
++
++	if code := cmd.ProcessState.ExitCode(); code != 129 {
++		t.Errorf("exit code %d, want 129 at the limit", code)
++	}
++}
++
++// A hang-up sends SIGCONT beside SIGHUP. Taking the lost terminal again would fail and end the owner loop.
++func TestContinueDuringAShutdownLeavesTheTerminalAlone(t *testing.T) {
++	m := &InteractiveMode{}
++	m.signalShutdownDone.Store(true)
++
++	m.rearmWithOps(suspendOperations{
++		foreground:    func() (bool, error) { t.Error("probed the terminal"); return true, nil },
++		stop:          func() { t.Error("stopped the terminal") },
++		start:         func() error { t.Error("started the terminal"); return syscall.EIO },
++		requestRender: func() { t.Error("rendered") },
++	})
++
++	if m.inputLoopErr != nil {
++		t.Errorf("inputLoopErr = %v, want the owner loop to go on", m.inputLoopErr)
++	}
++}
++
++// A frontend stops drawing when its terminal is lost. Another renderer would fail to start and end the owner loop.
++func TestFrontendIsNotReplacedDuringAShutdown(t *testing.T) {
++	session := &fakeFrontendSession{}
++	m, _ := newFrontendProbe(t, &statusFrontend{session: statusFrontendSession{session}}, "regular")
++	m.signalShutdownDone.Store(true)
++
++	m.leaveFrontend("test")
++
++	if m.surface == nil || session.closed != 0 {
++		t.Errorf("the frontend was replaced (closed %d times), want it left to the shutdown", session.closed)
++	}
++}

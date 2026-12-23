@@ -7,7 +7,7 @@ import { dirname, join } from 'node:path';
 import { after, afterEach, before, beforeEach, describe, it } from 'node:test';
 
 import { startMockProvider } from './mock_provider.mjs';
-import { binary, enter, has, plainIcons, sleep, stop, stopSession, tmux, type, until, use } from './tmux.mjs';
+import { binary, enter, has, key, plainIcons, sleep, stop, stopSession, tmux, type, until, use } from './tmux.mjs';
 
 let mock;
 let home;
@@ -81,6 +81,8 @@ describe('the files of piglin', () => {
       'only settings are in the configuration directory');
 
     await launch('--continue');
+    await until('the question about the cut job', has('Resume 1 bash job?'), 30_000);
+    key('Escape');
     await until('the old message', has('› background'), 30_000);
     await until('the to-dos', has('0/2 to-dos'), 10_000);
     assert.ok(!existsSync(join(home, '.pig')), '~/.pig exists');
