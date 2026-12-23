@@ -1,6 +1,7 @@
 package routing
 
 import (
+	"cmp"
 	"slices"
 
 	"github.com/8-six/piglin/extensions/pig-openrouter/internal/api"
@@ -100,10 +101,22 @@ func (r *Rule) leavesOut(e *api.Endpoint) string {
 		return OutNotPreferred
 	case r.MaxPrice.under(&e.Price):
 		return OutPrice
-	case len(r.Quantizations) > 0 && !slices.Contains(r.Quantizations, e.Quantization):
+	case len(r.Quantizations) > 0 && !r.takes(e.Quantization):
 		return OutQuantization
 	default:
 		return ""
+	}
+}
+
+// takes reports whether the rule's quantizations have q. As at OpenRouter, fp4 and fp8 stand for their variants too.
+func (r *Rule) takes(q string) bool {
+	switch q = cmp.Or(q, "unknown"); q {
+	case "mxfp4", "nvfp4":
+		return slices.Contains(r.Quantizations, q) || slices.Contains(r.Quantizations, "fp4")
+	case "mxfp8":
+		return slices.Contains(r.Quantizations, q) || slices.Contains(r.Quantizations, "fp8")
+	default:
+		return slices.Contains(r.Quantizations, q)
 	}
 }
 

@@ -45,6 +45,19 @@ func TestRoutes_SaysWhyEachIsLeftOut(t *testing.T) {
 	}
 }
 
+func TestTakes_FamiliesAsOpenRouterDoes(t *testing.T) {
+	t.Parallel()
+
+	rule := Rule{Quantizations: []string{"fp4", "mxfp8", "unknown"}}
+	for q, want := range map[string]bool{
+		"fp4": true, "nvfp4": true, "mxfp4": true, "mxfp8": true, "fp8": false, "": true,
+	} {
+		if got := rule.takes(q); got != want {
+			t.Errorf("takes(%q) = %v", q, got)
+		}
+	}
+}
+
 func TestRoutes_PutsThePreferredFirst(t *testing.T) {
 	t.Parallel()
 
