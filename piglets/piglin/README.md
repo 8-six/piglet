@@ -62,7 +62,8 @@ Lists use `up`/`down` (wraps), `pgup`/`pgdn`, `home`/`end`, `enter`, `esc` and `
 
 `/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, `/quota`, `/agents`, `/todo`, `/pruned`, `/prune`, `/agent`,
 `/agent-stop`, `/agent-bg`, `/agent-clean`, `/agent-reload`, `/bg`, `/goal` and `/claude`, plus PiG's own. `/hotkeys`
-opens the keybinds overlay. An unknown command stays in the editor instead of going to the model.
+opens the keybinds overlay, and `/resume` the session list with the sessions of every folder. An unknown
+command stays in the editor instead of going to the model.
 
 ## Context overlay
 

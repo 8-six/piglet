@@ -3,6 +3,8 @@ package dialog
 import (
 	"strconv"
 
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+
 	"github.com/8-six/piglin/frontend/style"
 )
 
@@ -14,6 +16,11 @@ type Choice struct {
 	// Filter is the filter row's text, with its cursor and selection.
 	Filter Input
 	Hints  []Hint
+	// Views are the lists that tab turns, and View the one showing; none for a single list.
+	Views []string
+	View  string
+	// Status is a message about the list, "" for none.
+	Status string
 }
 
 // Choose draws c as Crush's picker dialog.
@@ -25,9 +32,15 @@ func (m *Modal) Choose(palette style.Palette, id string, c Choice, area Area) Bl
 
 	m.Query = &c.Filter
 
+	views := make([]fe.SelectorTab, len(c.Views))
+	for i, name := range c.Views {
+		views[i] = fe.SelectorTab{ID: name, Label: name}
+	}
+
 	return m.picker(palette, id, picker{
 		ids: ids, title: c.Title, searchable: true, query: c.Filter.Text, rows: c.Rows, selected: c.Selected,
-		hints: c.Hints,
+		hints: c.Hints, info: radios(palette, views, c.View),
+		heading: notes(palette, fe.Selector{Status: c.Status}, frameWidth(area)-BorderCells),
 	}, area)
 }
 

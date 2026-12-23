@@ -84,7 +84,7 @@ func (s *session) dialogInput(input string) bool {
 
 // editorKey takes the keys of the editor that do more here than in PiG.
 func (s *session) editorKey(input string, ed fe.Editor) bool {
-	return s.quitKey(input, ed) || s.hotkeysKey(input, ed) || s.composerKey(input, ed)
+	return s.quitKey(input, ed) || s.ownCommandKey(input, ed) || s.composerKey(input, ed)
 }
 
 // Escape then ctrl+u on a legacy terminal, which PiG reads as alt+ctrl+u.

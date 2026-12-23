@@ -128,13 +128,22 @@ func (s *session) settingsTabs(n fe.Settings) []setTab {
 	return []setTab{all}
 }
 
-// pageTabs are one tab per extension page, filtered by query.
+// pageTabs are the tabs of the extension pages, filtered by query. Pages with one title share a tab.
 func (s *session) pageTabs(query string) []setTab {
 	pages := settings.Sorted(s.live.state.SettingsTabs)
 	tabs := make([]setTab, 0, len(pages))
 
 	for i := range pages {
-		tabs = append(tabs, setTab{name: pages[i].Title, rows: s.pageRows(&pages[i], query)})
+		rows := s.pageRows(&pages[i], query)
+
+		at := slices.IndexFunc(tabs, func(t setTab) bool { return t.name == pages[i].Title })
+		if at < 0 {
+			tabs = append(tabs, setTab{name: pages[i].Title, rows: rows})
+
+			continue
+		}
+
+		tabs[at].rows = append(tabs[at].rows, rows...)
 	}
 
 	return tabs

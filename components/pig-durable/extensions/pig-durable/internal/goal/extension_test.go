@@ -110,7 +110,7 @@ func TestGoalSettings_Page(t *testing.T) {
 	path := goalPath(t.TempDir())
 	page := settingsPage(path)
 
-	if page.ID != "pig-goal" || page.Title != "Goal" || page.Order != 65 || page.File != path {
+	if page.ID != "pig-goal" || page.Title != "Tasks" || page.Order != 65 || page.File != path {
 		t.Fatalf("page = %+v", page)
 	}
 

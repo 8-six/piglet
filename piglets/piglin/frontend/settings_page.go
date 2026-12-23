@@ -83,7 +83,7 @@ func (s *session) fieldHelp(tab setTab, at int) string {
 		help = r.spec.Help
 	} else if r.field != nil {
 		help = r.field.Help
-		if at == tab.first() && r.page.Note != "" {
+		if r.page.Note != "" && at == slices.IndexFunc(tab.rows, func(o setRow) bool { return o.page == r.page }) {
 			help = strings.TrimSpace(help + " " + r.page.Note)
 		}
 

@@ -30,15 +30,8 @@ func (s *session) sessionsInput(input string) bool {
 		return true
 	}
 
-	if s.sessionModalKey(key) {
-		s.mouse.clearSelection()
-		_ = s.paint() // a failed repaint is retried by the next one
-
-		return true
-	}
-
 	entries := s.sessionEntries()
-	if s.sessionActionKey(key, entries) {
+	if s.sessionModalKey(key) || s.sessionActionKey(key, entries) {
 		s.mouse.clearSelection()
 		_ = s.paint() // a failed repaint is retried by the next one
 
@@ -92,6 +85,12 @@ func (s *session) sessionModalKey(key keys.Key) bool {
 
 // sessionActionKey runs ctrl+r rename or ctrl+d delete on the highlighted session row and reports whether key was one.
 func (s *session) sessionActionKey(key keys.Key, entries []sessionEntry) bool {
+	if key.Name == keys.Tab {
+		s.turnSessions()
+
+		return true
+	}
+
 	at := min(s.sessions.selected, len(entries)-1)
 	if !key.Char("r") && !key.Char("d") || at < 0 {
 		return false

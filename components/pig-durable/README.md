@@ -77,7 +77,7 @@ process the shell leaves running does not hold the call.
 - While active, each settled turn sends a continuation until the model reports `complete` or `blocked`, a budget ends,
   or you abort.
 - Continuations follow the normal permission rules.
-- Settings: the "Goal" page, `<agent dir>/pig-goal/goal.json`: `maxText` (4000), `maxTurns` (20), `maxTokens` (200000).
+- Settings: "Goal" on the "Tasks" page, `<agent dir>/pig-goal/goal.json`: `maxText` (4000), `maxTurns` (20), `maxTokens` (200000).
 
 ## Files
 

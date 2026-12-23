@@ -5,7 +5,6 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
-	"slices"
 	"strings"
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
@@ -17,17 +16,12 @@ func sessionsDelete(ctx sdk.Context, id string) error {
 		return errMissingSessionID
 	}
 
-	infos, err := sdk.SessionManagerList(ctx, ctx.Cwd(), nil, nil)
+	target, err := sessionPath(ctx, id)
 	if err != nil {
-		return fmt.Errorf("list sessions: %w", err)
+		return err
 	}
 
-	at := slices.IndexFunc(infos, func(info sdk.SessionInfo) bool { return info.ID == id })
-	if at < 0 {
-		return fmt.Errorf("%w %q", errNoSession, id)
-	}
-
-	path := filepath.Clean(infos[at].Path)
+	path := filepath.Clean(target)
 
 	err = sessionDeletable(id, path, currentSessionPath(ctx))
 	if err != nil {
@@ -52,7 +46,8 @@ func sessionsDelete(ctx sdk.Context, id string) error {
 	return nil
 }
 
-// sessionDeletable refuses the current session and anything but a .jsonl file in the session directory.
+// sessionDeletable refuses the current session and anything but a .jsonl file in the session directory
+// or in one beside it.
 func sessionDeletable(id, path, current string) error {
 	if current == "" {
 		return fmt.Errorf("delete session %q: %w (%s)", id, errUnknownCurrentFile, deleteNote)
@@ -65,7 +60,7 @@ func sessionDeletable(id, path, current string) error {
 		return fmt.Errorf("%w %q", errCurrentSession, id)
 	}
 
-	if filepath.Dir(clean) != dir || !strings.HasSuffix(filepath.Base(clean), ".jsonl") {
+	if !sameStore(filepath.Dir(clean), dir) || !strings.HasSuffix(filepath.Base(clean), ".jsonl") {
 		return fmt.Errorf("%w: session %q at %s, directory %s (%s)",
 			errUnsafeSessionPath, id, clean, dir, deleteNote)
 	}

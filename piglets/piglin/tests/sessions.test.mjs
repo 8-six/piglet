@@ -19,12 +19,11 @@ function sessionDir() {
 const fixturePaths = {};
 
 // writeFixture writes one session file with a session_info name.
-function writeFixture(id, name, modified) {
-  const dir = sessionDir();
+function writeFixture(id, name, modified, cwd = workDir(), dir = sessionDir()) {
   mkdirSync(dir, { recursive: true });
   const iso = (ms) => new Date(ms).toISOString();
   const header = JSON.stringify({
-    type: 'session', version: 3, id, cwd: workDir(), timestamp: iso(modified - 3_600_000),
+    type: 'session', version: 3, id, cwd, timestamp: iso(modified - 3_600_000),
   });
   const info = JSON.stringify({ type: 'session_info', id: 'n', timestamp: iso(modified), name });
   const message = JSON.stringify({
@@ -135,6 +134,30 @@ describe('own session list', () => {
     await until('the current session marked', () => screen().includes('● Alpha plan'), 10_000);
     key('Escape');
     await until('the list to close', closed, 10_000);
+  });
+
+  it('lists every folder on /resume and switches to a session of another one', async () => {
+    const other = join(workDir(), '..', 'other');
+    mkdirSync(other);
+    writeFixture('gamma-id', 'Gamma elsewhere', Date.now() - 60_000, other, join(sessionDir(), '..', '--other--'));
+    type('/resume');
+    await sleep(300);
+    enter();
+    await until('the sessions of every folder', () => /Gamma elsewhere .*other {2}1m/.test(screen()) &&
+      /─ Sessions ─.*This folder.*All/.test(screen()), 10_000);
+    key('Tab');
+    await until('this folder only', () => !screen().includes('Gamma elsewhere') && screen().includes('Alpha plan'), 5_000);
+    key('BTab');
+    await until('all again', () => screen().includes('Gamma elsewhere'), 5_000);
+    clickText('Gamma elsewhere');
+    await until('the session of the other folder', () => screen().includes('Gamma elsewhere prompt'), 30_000);
+    await until('its folder on the border', () => /╭─ .*\/other ─/.test(screen()), 10_000);
+    type('/resume');
+    await sleep(300);
+    enter();
+    await until('the first folder', () => screen().includes('Alpha plan'), 10_000);
+    clickText('Alpha plan');
+    await until('back', () => screen().includes('Alpha plan prompt'), 30_000);
   });
 
   it('renames a session from the list and reads the new name back', async () => {

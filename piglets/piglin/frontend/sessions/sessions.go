@@ -44,6 +44,8 @@ type Row struct {
 	Path string
 	// ID is the session id from the file header, "" for a session with no file yet.
 	ID string
+	// Cwd is the folder the session ran in.
+	Cwd string
 	// Title is the session's name, else the first line of its first user message, else "(empty session)".
 	Title string
 	// Modified is the last entry's time, else the header's, else the file's.
@@ -52,7 +54,7 @@ type Row struct {
 	Current bool
 }
 
-// Reader lists a workspace's sessions and caches each file's summary by path, size and mtime.
+// Reader lists sessions and caches each file's summary by path, size and mtime.
 type Reader struct {
 	cache map[string]cached
 }
@@ -72,13 +74,7 @@ func (r *Reader) List(dir, currentPath, currentName string, now time.Time) []Row
 		}
 	}
 
-	slices.SortStableFunc(rows, func(a, b Row) int {
-		if c := b.Modified.Compare(a.Modified); c != 0 {
-			return c
-		}
-
-		return strings.Compare(filepath.Base(b.Path), filepath.Base(a.Path))
-	})
+	sortRows(rows)
 
 	if currentPath == "" || slices.ContainsFunc(rows, func(row Row) bool { return row.Path == currentPath }) {
 		return rows
@@ -87,6 +83,17 @@ func (r *Reader) List(dir, currentPath, currentName string, now time.Time) []Row
 	current := Row{Path: currentPath, Title: titleOf(currentName, ""), Modified: now, Current: true}
 
 	return append([]Row{current}, rows...)
+}
+
+// sortRows puts the newest modified first, ties by file basename descending.
+func sortRows(rows []Row) {
+	slices.SortStableFunc(rows, func(a, b Row) int {
+		if c := b.Modified.Compare(a.Modified); c != 0 {
+			return c
+		}
+
+		return strings.Compare(filepath.Base(b.Path), filepath.Base(a.Path))
+	})
 }
 
 // cached is one file's summary and the stat key it was read at.
@@ -100,6 +107,7 @@ type cached struct {
 // summary is the parts of a session file the list shows.
 type summary struct {
 	id       string
+	cwd      string
 	title    string
 	modified time.Time
 }
@@ -140,7 +148,8 @@ func (r *Reader) scan(dir string) (rows []Row, seen map[string]bool) {
 		}
 
 		rows = append(rows, Row{
-			Path: path, ID: c.summary.id, Title: c.summary.title, Modified: c.summary.modified, Current: false,
+			Path: path, ID: c.summary.id, Cwd: c.summary.cwd, Title: c.summary.title, Modified: c.summary.modified,
+			Current: false,
 		})
 	}
 
@@ -206,8 +215,9 @@ func readSummary(path string, mtime time.Time) (summary, bool) {
 	}
 
 	id, _ := jsonString(header["id"])
+	cwd, _ := jsonString(header["cwd"])
 
-	return summary{id: id, title: titleOf(p.name, p.first), modified: modified}, true
+	return summary{id: id, cwd: cwd, title: titleOf(p.name, p.first), modified: modified}, true
 }
 
 // parsed is what the entries of one session file add to its header.

@@ -15,6 +15,10 @@ const (
 	Request = "pig:settings:request"
 )
 
+// TasksTitle is the title that the pages of goals, resumed work and background jobs share. Pages with one title
+// make one tab.
+const TasksTitle = "Tasks"
+
 // Tab is a settings page.
 type Tab struct {
 	// ID identifies the page.

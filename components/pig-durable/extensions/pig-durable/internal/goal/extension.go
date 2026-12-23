@@ -244,15 +244,15 @@ type TabGroup = settingspage.Group
 type TabField = settingspage.Field
 
 const (
-	typeInt   = "int"
-	pageTitle = "Goal"
-	tabOrder  = 65 // after the Agents page
-	textMin   = 100
-	textMax   = 20000
-	turnsMin  = 1
-	turnsMax  = 500
-	tokensMin = 1000
-	tokensMax = 10000000
+	typeInt    = "int"
+	groupTitle = "Goal"
+	tabOrder   = 65 // after the Agents page
+	textMin    = 100
+	textMax    = 20000
+	turnsMin   = 1
+	turnsMax   = 500
+	tokensMin  = 1000
+	tokensMax  = 10000000
 )
 
 // announcer announces the page at session start and on request.
@@ -274,9 +274,9 @@ func settingsPage(file string) Tab {
 	d := defaultSettings()
 
 	return Tab{
-		ID: "pig-goal", Title: pageTitle, Order: tabOrder, File: file,
+		ID: "pig-goal", Title: settingspage.TasksTitle, Order: tabOrder, File: file,
 		Note: "Saved to " + file + ". Applies to new or edited goals; a running or resumed goal keeps its stored limits.",
-		Groups: []TabGroup{{Title: pageTitle, Fields: []TabField{
+		Groups: []TabGroup{{Title: groupTitle, Fields: []TabField{
 			{
 				Key: "maxText", Label: "Objective length", Type: typeInt, Min: textMin, Max: textMax, Unit: "chars",
 				Default: d.MaxText,

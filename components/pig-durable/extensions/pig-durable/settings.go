@@ -80,10 +80,10 @@ func saveAutoResume(path string) error {
 	return atomicfile.Write(path, append(data, '\n'), settingsMode)
 }
 
-// settingsPage is the Resume page for the global file at path.
+// settingsPage is the Resume part of the tasks page, for the global file at path.
 func settingsPage(path string) settingspage.Tab {
 	return settingspage.Tab{
-		ID: "pig-durable", Title: "Resume", Order: recoveryOrder, File: path,
+		ID: "pig-durable", Title: settingspage.TasksTitle, Order: recoveryOrder, File: path,
 		Note: "Applies the next time a session is opened.",
 		Groups: []settingspage.Group{{Title: "Resume", Fields: []settingspage.Field{{
 			Key: autoResumeKey, Label: "Resume without asking", Type: "bool", Default: false,

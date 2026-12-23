@@ -67,23 +67,18 @@ func sessionsSwitch(ctx sdk.Context, id string) error {
 		return errMissingSessionID
 	}
 
-	infos, err := sdk.SessionManagerList(ctx, ctx.Cwd(), nil, nil)
+	target, err := sessionPath(ctx, id)
 	if err != nil {
-		return fmt.Errorf("list sessions: %w", err)
+		return err
 	}
 
-	at := slices.IndexFunc(infos, func(info sdk.SessionInfo) bool { return info.ID == id })
-	if at < 0 {
-		return fmt.Errorf("%w %q", errNoSession, id)
-	}
-
-	if path := currentSessionPath(ctx); infos[at].Path == path {
+	if target == currentSessionPath(ctx) {
 		return nil
 	}
 
-	_, err = ctx.SwitchSession(infos[at].Path, nil)
+	_, err = ctx.SwitchSession(target, nil)
 	if err != nil {
-		return fmt.Errorf("switch to %s: %w", infos[at].Path, err)
+		return fmt.Errorf("switch to %s: %w", target, err)
 	}
 
 	return nil
@@ -102,28 +97,23 @@ func sessionsRename(ctx sdk.Context, rest string) error {
 		return setSessionName(ctx, name)
 	}
 
-	infos, err := sdk.SessionManagerList(ctx, ctx.Cwd(), nil, nil)
+	target, err := sessionPath(ctx, id)
 	if err != nil {
-		return fmt.Errorf("list sessions: %w", err)
+		return err
 	}
 
-	at := slices.IndexFunc(infos, func(info sdk.SessionInfo) bool { return info.ID == id })
-	if at < 0 {
-		return fmt.Errorf("%w %q", errNoSession, id)
-	}
-
-	if infos[at].Path == currentSessionPath(ctx) {
+	if target == currentSessionPath(ctx) {
 		return setSessionName(ctx, name)
 	}
 
-	manager, err := sdk.SessionManagerOpen(ctx, infos[at].Path, nil, nil)
+	manager, err := sdk.SessionManagerOpen(ctx, target, nil, nil)
 	if err != nil {
-		return fmt.Errorf("open session %s: %w", infos[at].Path, err)
+		return fmt.Errorf("open session %s: %w", target, err)
 	}
 
 	_, err = manager.AppendSessionInfo(name)
 	if err != nil {
-		return fmt.Errorf("rename session %s: %w", infos[at].Path, err)
+		return fmt.Errorf("rename session %s: %w", target, err)
 	}
 
 	return nil

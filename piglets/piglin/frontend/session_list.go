@@ -2,7 +2,6 @@ package frontend
 
 import (
 	"cmp"
-	"path/filepath"
 	"slices"
 	"strconv"
 	"time"
@@ -10,6 +9,7 @@ import (
 	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/editor"
 	"github.com/8-six/piglin/frontend/sessions"
+	"github.com/8-six/piglin/frontend/style"
 )
 
 const (
@@ -29,8 +29,14 @@ type sessionList struct {
 	rows     []sessions.Row
 	now      time.Time
 	reader   sessions.Reader
-	rename   *sessionRename  // open rename input, nil while the list itself shows
-	confirm  *sessionConfirm // open delete confirmation, nil while the list itself shows
+
+	scope     string         // the view shown
+	all       []sessions.Row // every folder's sessions, as last read
+	allReader sessions.Reader
+	loading   bool // a goroutine reads them, and has allReader
+
+	rename  *sessionRename  // open rename input, nil while the list itself shows
+	confirm *sessionConfirm // open delete confirmation, nil while the list itself shows
 }
 
 // sessionRename is the open rename input: the session's id ("" for the current empty row) and the name typed so far.
@@ -48,7 +54,7 @@ type sessionConfirm struct {
 // sessionEntry is one row of the session list: the New session action or a session from disk.
 type sessionEntry struct {
 	title      string
-	age        string
+	info       string
 	id         string
 	current    bool
 	newSession bool
@@ -57,29 +63,8 @@ type sessionEntry struct {
 
 // openSessions shows the workspace's session list, read from the session files on every open.
 func (s *session) openSessions() {
-	now := time.Now()
-	foot := s.currentFooter()
-	path := s.live.sessionFile
-	dir := ""
-
-	if path != "" {
-		dir = filepath.Dir(path)
-	}
-
-	s.sessions.now = now
-	s.sessions.filter = editor.NewField("")
-	s.sessions.rows = s.sessions.reader.List(dir, path, foot.SessionName, now)
-	s.sessions.selected = 0
-	s.sessions.rename = nil
-	s.sessions.confirm = nil
-
-	for i, e := range s.sessionEntries() {
-		if e.current {
-			s.sessions.selected = i
-
-			break
-		}
-	}
+	s.resetSessions()
+	s.showSessions(scopeFolder)
 
 	s.viewer = viewerSessions
 	s.clearHover()
@@ -111,7 +96,7 @@ func (s *session) sessionEntries() []sessionEntry {
 
 	for _, row := range s.sessions.rows {
 		add(sessionEntry{
-			title: row.Title, age: sessions.Age(s.sessions.now, row.Modified), id: row.ID, current: row.Current,
+			title: row.Title, info: s.sessionInfo(row), id: row.ID, current: row.Current,
 		})
 	}
 
@@ -148,7 +133,7 @@ func (s *session) sessionListBlock() dialog.Block {
 	rows := make([]dialog.Row, len(entries))
 
 	for i, e := range entries {
-		rows[i] = dialog.Row{Title: e.title, Info: e.age, Current: e.current, Match: e.match}
+		rows[i] = dialog.Row{Title: e.title, Info: e.info, Current: e.current, Match: e.match}
 	}
 
 	f := s.sessions.filter
@@ -156,11 +141,18 @@ func (s *session) sessionListBlock() dialog.Block {
 		{Key: keyEnter, Desc: "choose"},
 		{Key: "ctrl+r", Desc: "rename"},
 		{Key: "ctrl+d", Desc: "delete"},
+		{Key: "tab", Desc: "switch"},
 		dialog.HintClose,
 	}
 
+	status := ""
+	if s.sessions.loading && s.sessions.scope == scopeAll {
+		status = "Reading every folder's sessions" + style.Ellipsis
+	}
+
 	return s.modal.Choose(s.palette, sessionsID, dialog.Choice{
-		Title: sessionsTitle, Rows: rows, Selected: min(s.sessions.selected, len(rows)-1),
+		Title: sessionsTitle, Views: []string{scopeFolder, scopeAll}, View: s.sessions.scope, Status: status,
+		Rows: rows, Selected: min(s.sessions.selected, len(rows)-1),
 		Filter: dialog.Input{Text: f.String(), Cursor: f.Cursor, Anchor: f.Anchor}, Hints: hints,
 	}, s.dialogArea())
 }

@@ -63,6 +63,7 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
   never pushes the columns after it. Right-hand figures (time, tokens, status) have fixed cells and right-align.
 - Label and value rows use a dot leader with one space on each side: `Label ····· value`. The value right-aligns to the
   row's edge.
+- Extension pages with one title share a settings tab; each page keeps its group headers and its note.
 - Group long lists under headers (`modelpicker.Entry.Header`) while the filter is empty; the cursor steps over headers.
   A filtered list is flat. The Commands overlay shows each command's keys, or its slash command, on the right.
 

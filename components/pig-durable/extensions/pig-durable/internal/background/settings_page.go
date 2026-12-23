@@ -41,7 +41,7 @@ func announcer() func(sdk.Context) {
 // settingsPage is the page the frontend draws for this extension's settings file in the agent directory dir.
 func settingsPage(dir string) Tab {
 	return Tab{
-		ID: "pig-background", Title: "Background tasks", Order: bashTabOrder, File: settings.GlobalPath(dir),
+		ID: "pig-background", Title: settingspage.TasksTitle, Order: bashTabOrder, File: settings.GlobalPath(dir),
 		Note: "Applies to the next command. A project .pi/pig-background.json may only lower the foreground timeout.",
 		Groups: []TabGroup{{Title: "Background tasks", Fields: []TabField{
 			{

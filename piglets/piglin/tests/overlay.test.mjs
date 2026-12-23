@@ -132,7 +132,7 @@ describe('settings dialog', () => {
     assert.match(readFileSync(settingsFile(), 'utf8'), /"toolLines": 15/);
   });
 
-  it('keeps one height and the tab hint on all twelve tabs, and wraps the Permissions help', async () => {
+  it('keeps one height and the tab hint on all ten tabs, and wraps the Permissions help', async () => {
     await until('the settings title', () => screen().includes('─ Settings ─'), 20_000);
     await until('the extension settings pages', () => liveFiles().length > 0 &&
       (liveState().settingsTabs?.length ?? 0) >= 7, 30_000);
@@ -140,8 +140,8 @@ describe('settings dialog', () => {
     const tabs = [
       ['General', 'Auto-compact'], ['Display', 'Show hardware cursor'], ['Images', 'Auto-resize images'],
       ['Piglin', 'Tool card lines'], ['Pruning', 'Repeated calls'], ['Permissions', 'Permission rules'],
-      ['Agents', 'Start in mode'], ['Goal', 'Objective length'], ['Resume', 'Resume without asking'],
-      ['Background tasks', 'Foreground timeout'], ['Claude Code', 'Metered 1M context'], ['Quota', 'OpenKodo'],
+      ['Agents', 'Start in mode'], ['Tasks', 'Objective length'],
+      ['Claude Code', 'Metered 1M context'], ['Quota', 'OpenKodo'],
     ];
 
     let height = 0;

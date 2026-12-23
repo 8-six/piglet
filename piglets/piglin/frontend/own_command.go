@@ -10,23 +10,42 @@ import (
 	"github.com/8-six/piglin/frontend/keys"
 )
 
-// hotkeysCommand is PiG's list of its own keys, some of which do something else here.
-const hotkeysCommand = "/hotkeys"
+// ownCommand is what a command of PiG's opens here instead, nil for any other: /hotkeys lists keys some of which do
+// something else, and /resume lists what the session list has.
+func (s *session) ownCommand(name string) func() {
+	switch name {
+	case "hotkeys":
+		return s.openKeybinds
+	case "resume":
+		return s.openAllSessions
+	default:
+		return nil
+	}
+}
 
-// hotkeysKey opens the keybinds overlay on the enter that would run /hotkeys, typed or picked in the completion.
-func (s *session) hotkeysKey(input string, ed fe.Editor) bool {
+// ownCommandKey runs an ownCommand on the enter that would run PiG's, typed or picked in the completion.
+func (s *session) ownCommandKey(input string, ed fe.Editor) bool {
 	key, ok := keys.Parse(input)
 	if !ok || key.Name != keys.Enter || key.Release || key.Shift || key.Ctrl || key.Alt || s.env.Edit == nil {
 		return false
 	}
 
-	text := strings.TrimSpace(ed.Text)
-	if text != hotkeysCommand && (!strings.HasPrefix(text, "/") || s.completion() != hotkeysCommand[1:]) {
+	name, isCommand := strings.CutPrefix(strings.TrimSpace(ed.Text), "/")
+	if !isCommand {
+		return false
+	}
+
+	open := s.ownCommand(name)
+	if open == nil {
+		open = s.ownCommand(s.completion())
+	}
+
+	if open == nil {
 		return false
 	}
 
 	s.env.Edit(editor.ClearEdit(ed.Text))
-	s.openKeybinds()
+	open()
 
 	return true
 }
