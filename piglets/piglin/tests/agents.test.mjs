@@ -3,10 +3,10 @@
 import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, sleep, has, rowOf, liveDir, liveFiles, liveState, until, goCaches, stop, overlayOpen, plainIcons } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, sleep, has, rowOf, until, goCaches, stop, overlayOpen, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -192,23 +192,8 @@ describe('agents (the extension)', () => {
   it('shows default at startup on the box and switches to plan on alt+a', async () => {
     start(140, 50);
     await until('the editor', () => rows().some((row) => /│ {2}Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
-    await until('the report', () => liveFiles().length === 1 && liveState().agents?.modes?.length >= 3, 60_000);
-    const report = liveState().agents;
-    assert.equal(report.mode, 'default');
-    assert.deepEqual(report.modes.map((mode) => [mode.name, mode.role]).sort(),
-      [['default', 'all'], ['explore', 'all'], ['plan', 'all']]);
-    assert.equal(report.maxConcurrent, 4);
-    const tabs = liveState().settingsTabs ?? [];
-    const permissions = tabs.find((tab) => tab.id === 'pig-agents-permissions');
-    const agents = tabs.find((tab) => tab.id === 'pig-agents');
-    assert.equal(permissions?.title, 'Permissions');
-    assert.equal(permissions?.order, 45);
-    assert.equal(agents?.title, 'Agents');
-    assert.equal(agents?.order, 60);
-
     await until('default mode at startup', () => foot().includes('mode default'), 30_000);
     tmux('send-keys', '-t', session, '-l', '\x1b[97;3u'); // alt+a in the kitty form
-    await until('the mode is active', () => liveFiles().length === 1 && liveState().agents?.mode === 'plan', 30_000);
     await until('the mode on the box', () => foot().includes('mode plan'), 30_000);
     assert.ok(!overlayOpen(), `nothing opened\n${screen()}`);
   });
@@ -227,7 +212,6 @@ describe('agents (the extension)', () => {
 
   it('opens the mode picker from the bottom border and switches to the chosen primary mode', async () => {
     start(140, 50);
-    await until('the mode report', () => liveFiles().length === 1 && liveState().agents?.modes?.length > 0, 60_000);
     await until('the editor', () => rows().some((row) => /│ {2}Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
     await until('the bottom border', () => foot().includes('mode default'));
     click('mode default');

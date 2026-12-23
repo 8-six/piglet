@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, primary, liveDir, liveFiles, liveState, until, goCaches, stopSession, stop, overlayOpen, composerBottom, plainIcons } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, primary, until, goCaches, stopSession, stop, overlayOpen, composerBottom, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -88,11 +88,6 @@ describe('todo', () => {
       .some((row) => row.includes('Ship it')), 10_000);
     key('Escape');
     await until('the composer back', () => screen().includes('│  Ready'), 10_000);
-  });
-
-  it('relays the list into the live file', async () => {
-    await until('todos in the live file', () => liveFiles().length === 1 && liveState().todos?.length === 3, 30_000);
-    assert.deepEqual(liveState().todos.map((todo) => todo.status), ['completed', 'in_progress', 'pending']);
   });
 
   it('opens the to-dos page from ctrl+p and closes it with escape', async () => {

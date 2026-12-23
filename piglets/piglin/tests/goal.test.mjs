@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
   binary, use, tmux, type, enter, key, screen, rows, resize, sleep, until, stop, stopSession,
-  liveState, workDir, goCaches, plainIcons
+  workDir, goCaches, plainIcons
 } from './tmux.mjs';
 
 const POST = 'POST';

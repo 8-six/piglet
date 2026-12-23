@@ -165,9 +165,7 @@ func currentEntry(info *sdk.ModelInfo) modelEntry {
 // modelFile is the current model and the cached list. The caller does not hold s.mu.
 func (s *state) modelFile(ctx sdk.Context) *modelFile {
 	dir, _ := sdk.AgentDir()
-	available := modelsListCache.list(dir)
-
-	file := &modelFile{Current: ctx.ModelQualified(), Available: available, Partial: available == nil}
+	file := &modelFile{Current: ctx.ModelQualified()}
 
 	settings, err := ctx.GetSettings()
 	if err == nil {
@@ -180,17 +178,26 @@ func (s *state) modelFile(ctx sdk.Context) *modelFile {
 	}
 
 	info, err := ctx.GetModelInfo()
-	if err == nil && info != nil {
-		if info.Reasoning {
-			file.Levels = thinkingLevels
-		}
-
-		if available == nil {
-			file.Available = []modelEntry{currentEntry(info)}
-		}
+	if err != nil {
+		info = nil
 	}
 
+	if info != nil && info.Reasoning {
+		file.Levels = thinkingLevels
+	}
+
+	file.offer(modelsListCache.list(dir), info)
+
 	return file
+}
+
+// offer sets the models to choose from: list, or the current model alone until someone asked for the list.
+func (f *modelFile) offer(list []modelEntry, current *sdk.ModelInfo) {
+	f.Available, f.Partial = list, list == nil
+
+	if list == nil && current != nil {
+		f.Available = []modelEntry{currentEntry(current)}
+	}
 }
 
 // defaultModel is the saved provider-qualified default, when both settings are present.

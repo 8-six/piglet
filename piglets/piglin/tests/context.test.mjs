@@ -1,7 +1,7 @@
 // Sidebar e2e: drives the built piglin binary in tmux with PiG's faux provider.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, dialogText, until, goCaches, stop, overlayOpen, plainIcons } from './tmux.mjs';
@@ -206,12 +206,8 @@ describe('context overlay (real extension data)', () => {
 
   it('lists System Prompt and built-in tools from the extension', async () => {
     start(140, 50);
-    const live = () => join(dir, 'agent', 'piglin', 'live');
-    await until('the live context', () => {
-      if (!existsSync(live())) return false;
-      const names = readdirSync(live()).filter((name) => name.endsWith('.json'));
-      return names.length > 0 && JSON.parse(readFileSync(join(live(), names[0]), 'utf8')).context?.categories?.length > 0;
-    }, 60_000);
+    await until('the box', () => /╰─ mode \w/.test(screen()), 60_000); // piglin-core names the mode
+    await sleep(1000);
     await openContext();
     await until('the overlay', () => screen().includes('System Prompt'));
     assert.ok(screen().includes('Free space'), `Free space missing from the usage table\n${screen()}`);

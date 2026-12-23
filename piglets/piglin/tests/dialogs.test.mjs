@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, stop, overlayOpen, selBg, composerTop, liveFiles, liveState, plainIcons } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, stop, overlayOpen, selBg, composerTop, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -34,9 +34,9 @@ const colored = () => tmux('capture-pane', '-p', '-e', '-t', session).split('\n'
 // The dialog's border row, the one holding the top-left corner.
 const topRow = () => colored().find((row) => /╭─ \S/.test(row.replace(/\x1b\[[0-9;:]*m/g, '')));
 
-// modelsListed waits for the models: ctrl+l has nothing to open before piglin-core lists them.
+// modelsListed waits for piglin-core, which gives the box its context figures: ctrl+l has nothing to open before it.
 const modelsListed = async () => {
-  await until('the models', () => liveFiles().length > 0 && liveState().models?.available?.length > 0, 30_000);
+  await until('the box', () => /╰─ mode .* Test Faux/.test(screen()), 30_000);
   await sleep(300);
 };
 

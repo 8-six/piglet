@@ -81,3 +81,21 @@ func TestCurrentEntry_NamesTheProvider(t *testing.T) {
 		t.Errorf("entry = %+v", got)
 	}
 }
+
+func TestModelFile_OffersTheCurrentModelUntilTheListIsAsked(t *testing.T) {
+	t.Parallel()
+
+	var file modelFile
+
+	file.offer(nil, &sdk.ModelInfo{Provider: "p", ID: "now"})
+
+	if !file.Partial || len(file.Available) != 1 || file.Available[0].ID != "now" {
+		t.Errorf("before the list: %+v", file)
+	}
+
+	file.offer([]modelEntry{{Provider: "p", ID: "a"}, {Provider: "p", ID: "b"}}, nil)
+
+	if file.Partial || len(file.Available) != 2 {
+		t.Errorf("with the list: %+v", file)
+	}
+}

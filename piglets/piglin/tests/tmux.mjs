@@ -2,7 +2,7 @@
 // its session name and work directory to use() before the first helper call.
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { startMockProvider } from './mock_provider.mjs';
@@ -39,11 +39,6 @@ export const composerTop = (lines = rows()) => {
 // primary is the dark theme's primary colour as an SGR truecolor argument.
 export const primary = [0xa7, 0x98, 0xd7].join(';');
 
-// The piglin-core extension's live files under the pane's agent directory.
-export const liveDir = () => join(dir, 'agent', 'piglin', 'live');
-export const liveFiles = () => (existsSync(liveDir()) ? readdirSync(liveDir()).filter((name) => name.endsWith('.json')) : []);
-export const liveState = () => JSON.parse(readFileSync(join(liveDir(), liveFiles()[0]), 'utf8'));
-
 export async function until(what, ready, ms = 20_000) {
   const deadline = Date.now() + ms;
   while (!ready()) {
@@ -67,7 +62,7 @@ export function goCaches() {
 }
 
 // stopSession kills the pane and keeps its files, for a restart in the same directory. It returns once the pane's
-// process has exited: piglin still writes its live files while it shuts down, so removing the directory before
+// process has exited: piglin still writes files while it shuts down, so removing the directory before
 // that races with those writes and fails with ENOTEMPTY.
 export function stopSession() {
   let pid = 0;

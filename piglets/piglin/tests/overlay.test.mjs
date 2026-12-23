@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, dialogText, liveFiles, liveState, overlayOpen, plainIcons } from './tmux.mjs';
+import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, dialogText, overlayOpen, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -138,8 +138,6 @@ describe('settings dialog', () => {
 
   it('keeps one height and the tab hint on all ten tabs, and wraps the Permissions help', async () => {
     await until('the settings title', () => screen().includes('─ Settings ─'), 20_000);
-    await until('the extension settings pages', () => liveFiles().length > 0 &&
-      (liveState().settingsTabs?.length ?? 0) >= 7, 30_000);
 
     const tabs = [
       ['General', 'Auto-compact'], ['Display', 'Show hardware cursor'], ['Images', 'Auto-resize images'],

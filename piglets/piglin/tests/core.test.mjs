@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, liveDir, liveFiles, liveState, until, goCaches, stop, overlayOpen, plainIcons } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, overlayOpen, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -67,13 +67,10 @@ describe('piglin-core extension', () => {
   });
   after(stop);
 
-  it('writes the live file the frontend reads and shows the context on the box', async () => {
-    await until('the live file', () => liveFiles().length === 1, 30_000);
-    assert.ok(liveState().updatedAt > 0);
+  it('shows the context on the box', async () => {
     await submit('reply with exactly: hello-live');
     await until('the answer', () => rows().filter((row) => row.includes('hello-live')).length >= 2);
     await until('a context percentage', () => /\d+% [\d.]+k?\/128k/.test(boxFoot()), 30_000);
-    await until('the context in the live file', () => liveState().context?.categories?.length > 0, 30_000);
   });
 
   it('draws a read as one row on its rail and opens to numbered lines', async () => {

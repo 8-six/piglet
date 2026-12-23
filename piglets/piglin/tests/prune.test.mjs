@@ -2,10 +2,10 @@
 import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { execFileSync } from 'node:child_process';
-import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, liveDir, liveFiles, liveState, until, goCaches, stopSession, stop, plainIcons } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, overlayOpen, until, goCaches, stopSession, stop, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -87,26 +87,25 @@ describe('prune', () => {
     type('/prune off');
     await sleep(300);
     enter();
-    await until('the paused prune', () => liveState().prune?.paused === true, 30_000);
-    await until('the prune off chip', () => screen().includes('prune off'), 10_000);
+    await until('the prune off chip', () => screen().includes('prune off'), 30_000);
     type('/prune on');
     await sleep(300);
     enter();
-    await until('pruning on again', () => liveState().prune?.paused === false, 30_000);
+    await until('pruning on again', () => !screen().includes('prune off'), 30_000);
   });
 
-  it('relays its figures and its settings page into the live file', async () => {
-    await until('the prune report', () => liveFiles().length === 1 && liveState().prune?.enabled === true, 30_000);
-    const live = liveState();
-    assert.equal(live.prune.cap.maxTokens, 128000 - 16384);
-    assert.equal(live.prune.cap.window, 128000);
-    assert.equal(live.prune.cap.active, true);
-    assert.equal(live.prune.compress.enabled, true);
-    const page = live.settingsTabs.find((tab) => tab.id === 'pig-prune');
-    assert.ok(page, 'the Pruning page is relayed');
-    const keys = page.groups.flatMap((group) => group.fields.map((field) => field.key));
-    assert.equal(keys.length, 17);
-    assert.ok(page.groups.every((group) => group.fields.every((field) => field.help && field.default !== undefined)));
+  it('shows its figures in the Context overlay', async () => {
+    key('C-p');
+    await until('the commands', has('Switch model'));
+    type('pruning');
+    await until('the filter', () => screen().includes('Pruning') && !screen().includes('Switch model'));
+    enter();
+    await until('the cap, the window less the reserve', () => {
+      key('Down');
+      return /│\s+Cap\s+\S+\/111.\dk/.test(screen());
+    });
+    key('Escape');
+    await until('the overlay closed', () => !overlayOpen());
   });
 
   it('reads two files so compression has real tool calls', async () => {
@@ -123,11 +122,6 @@ describe('prune', () => {
     await until('the summary', () => screen().includes('kept the paths'), 30_000);
     await until('the result', () => screen().includes('Compressed the output of 2 tool call(s)'), 30_000);
     assert.ok(!screen().includes('tool_call_ids=['), 'the raw argument line is gone');
-  });
-
-  it('counts the compressed outputs in the report', async () => {
-    await until('the count', () => liveState().prune?.compress?.results === 2, 30_000);
-    assert.equal(liveState().prune.applied.results.compress, 2);
   });
 
   it('recalls what a compaction took out of the context', async () => {
@@ -150,8 +144,10 @@ describe('prune', () => {
     writeFileSync(project, JSON.stringify({ enabled: 'yes' }));
     await command('/prune reload');
     await until('the invalid settings warning', () => screen().includes('must be true or false'), 30_000);
-    await until('the reported settings error',
-      () => liveState().prune?.settings?.errors?.some((text) => text.includes('enabled')), 30_000);
+    await command('/prune');
+    await until('the reported settings error', () => overlayOpen() && /Settings errors .*pig-prune\.json/.test(screen()));
+    key('Escape');
+    await until('the report closed', () => !overlayOpen());
     writeFileSync(project, JSON.stringify({}));
   });
 });
