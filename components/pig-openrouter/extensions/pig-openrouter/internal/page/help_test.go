@@ -3,6 +3,8 @@ package page
 import (
 	"strings"
 	"testing"
+
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 )
 
 func TestClickHelp_PressesTheKey(t *testing.T) {
@@ -36,6 +38,20 @@ func TestClickHelp_PressesTheKey(t *testing.T) {
 
 	if !click("esc close") {
 		t.Error("esc does not close")
+	}
+}
+
+func TestHelp_KeepsEnterWhenLittleFits(t *testing.T) {
+	t.Parallel()
+
+	p, _ := testPage(t)
+
+	if row := p.Render(testWidth)[p.helpRow]; !strings.HasPrefix(row, " ↑/↓ choose") {
+		t.Errorf("wide: %q", row)
+	}
+
+	if row := strings.TrimSpace(p.Render(narrowWidth)[p.helpRow]); row != "enter open "+rowtext.GlyphBullet+" esc close" {
+		t.Errorf("narrow: %q", row)
 	}
 }
 

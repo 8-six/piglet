@@ -32,6 +32,7 @@ Needs [`pig-kit`](../pig-kit/README.md) beside it, as in a checkout, and OpenRou
   they do.
 - A notice shows once per session when no provider or a single one passes the rules, a preferred one is failing or does
   not serve the model, the balance or a limit runs out, or the key expires.
+- Plain PiG draws no frame around the screen, and a click beside it does not close it: press `esc`.
 - The balance and usage are published on the `pig:quota` event, which `/quota` shows.
 
 ## Settings

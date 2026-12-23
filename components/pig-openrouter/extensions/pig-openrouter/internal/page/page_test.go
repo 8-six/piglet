@@ -12,7 +12,10 @@ import (
 	"github.com/8-six/piglin/extensions/pig-openrouter/internal/routing"
 )
 
-const testWidth = 74
+const (
+	testWidth   = 74
+	narrowWidth = 32 // of a terminal of 40 columns
+)
 
 // testPage is a page of a model with three providers, whose rules are saved in memory.
 func testPage(t *testing.T) (*Page, *api.View) {

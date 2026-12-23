@@ -40,7 +40,7 @@ func TestRender_SaysWhyThereIsNothing(t *testing.T) {
 		"No providers for this model":   func(_ *Page, v *api.View) { v.Endpoints, v.Err = nil, api.ErrNotFound },
 		"The providers could not be":    func(_ *Page, v *api.View) { v.Endpoints, v.Err = nil, api.ErrStatus },
 		"Reading is off":                func(p *Page, v *api.View) { v.Endpoints, p.Settings.Read = nil, new(false) },
-		"no OpenRouter model in use":    func(p *Page, v *api.View) { p.Model, v.Providers = "", nil },
+		"no model in use":               func(p *Page, v *api.View) { p.Model, v.Providers = "", nil },
 		"All providers":                 func(p *Page, _ *api.View) { p.Model = "" },
 		"Beta turbo":                    func(p *Page, _ *api.View) { p.filter = "cache" },
 		"Only Beta may answer":          func(p *Page, _ *api.View) { p.Settings.Routing.Only = []string{"beta/turbo"} },

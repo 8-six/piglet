@@ -172,6 +172,10 @@ func (p *Page) filterField(width int) string {
 	}
 
 	placeholder := "Type to filter: a name, zdr, cache, fp8, us, <0.5"
+	if p.Model == "" { // which has no offers, so no features or prices
+		placeholder = "Type to filter: a name or a country, such as us"
+	}
+
 	if rowtext.Visible(placeholder) > room {
 		placeholder = "Type to filter"
 	}
@@ -186,7 +190,7 @@ func (p *Page) summary(all []routing.Route, width int) string {
 
 	switch {
 	case p.Model == "":
-		name, text = "All providers", "no OpenRouter model in use"
+		name, text = "All providers", "no model in use"
 	case len(all) == 0:
 	case open < len(all):
 		text = fmt.Sprintf("%d of %d providers may answer", open, len(all))

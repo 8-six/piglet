@@ -2,6 +2,7 @@ package page
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/8-six/piglin/extensions/pig-openrouter/internal/routing"
@@ -30,6 +31,20 @@ func TestTurnProvider_PrefersBlocksAndUndoes(t *testing.T) {
 
 	if own := p.Settings.Models["a/m"]; !own.Empty() {
 		t.Errorf("a second press leaves %+v", own)
+	}
+}
+
+func TestDrawProvider_KeepsTheLabelsWhenNarrow(t *testing.T) {
+	t.Parallel()
+
+	p, _ := testPage(t)
+	p.opened = "beta/turbo"
+	text := strings.Join(p.Render(narrowWidth), "\n")
+
+	contains(t, text, "Price   $2 in", "$4 out", "Rules   it may answer")
+
+	if strings.Contains(text, "cached") {
+		t.Errorf("a fact that does not fit is not dropped:\n%s", text)
 	}
 }
 
