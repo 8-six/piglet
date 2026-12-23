@@ -17,6 +17,9 @@ func sessionStart(live *state) func(sdk.Context, map[string]any) (any, error) {
 			ctx.Notify(fmt.Sprintf("piglin: skill completion: %v", err), "warning")
 		}
 
+		agentDir, _ := sdk.AgentDir() // "" clears nothing
+		clearOldLiveFolder(agentDir)
+
 		live.open()
 		live.listen(ctx)
 		live.watchGit(ctx.Cwd())
