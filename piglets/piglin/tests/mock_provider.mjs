@@ -70,7 +70,7 @@ async function handleChat(res, req, state) {
   }
   content = String(content);
 
-  if (/429/.test(content)) {
+  if (/\b429\b/.test(content)) {
     sendError(res, 429);
     return;
   }
