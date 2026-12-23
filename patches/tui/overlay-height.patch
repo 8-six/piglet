@@ -1,0 +1,141 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 23:40:47 +0000
+Subject: [PATCH] tui: draw an extension's component again when only the height
+ changes
+
+An extension is told of a new height but, unlike with a new width, does not draw for it, so its open screen kept the
+rows of the height before until the next key. The host now invalidates the open ones after it sends the height.
+
+Patch: tui/overlay-height.patch
+---
+ internal/codingagent/ext_ui_context.go      |  3 ++
+ internal/codingagent/interactive.go         |  2 +
+ internal/codingagent/interactive_layout.go  |  1 +
+ internal/codingagent/overlay_height.go      | 21 +++++++++
+ internal/codingagent/overlay_height_test.go | 49 +++++++++++++++++++++
+ 5 files changed, 76 insertions(+)
+ create mode 100644 internal/codingagent/overlay_height.go
+ create mode 100644 internal/codingagent/overlay_height_test.go
+
+diff --git a/internal/codingagent/ext_ui_context.go b/internal/codingagent/ext_ui_context.go
+index 6dd0ea2ad6a6f82603f1c1ea889f995043e4e7d9..c57152c4f4a386b372000970bccd07dcc4e5c835 100644
+--- a/internal/codingagent/ext_ui_context.go
++++ b/internal/codingagent/ext_ui_context.go
+@@ -928,6 +928,9 @@ func (u *ExtUIContext) remoteOwnerLoop() (context.Context, func(context.Context,
+ func (u *ExtUIContext) serveRemoteInput(ctx context.Context, runOnOwner func(context.Context, func()), overlay *customOverlay, host extension.RemoteOverlayHost, published bool) bool {
+ 	focusHost, _ := host.(extension.RemoteOverlayFocusHost)
+ 	invalidateHost, _ := host.(extension.RemoteOverlayInvalidateHost)
++	if u.m != nil {
++		defer u.m.servedOverlays.add(overlay)()
++	}
+ 	for !overlay.Done() {
+ 		inputCh, changed := overlay.inputRoute()
+ 		// Pi's TUI.invalidate reaches the component (tui.ts:951-954): each invalidation the owner loop counted is published here.
+diff --git a/internal/codingagent/interactive.go b/internal/codingagent/interactive.go
+index 9f3bde4ac3efe29bfcd34e4beb2e94d49f422fe4..7632cbe53b78ac40ab4e08538a88e1d89b6e63a6 100644
+--- a/internal/codingagent/interactive.go
++++ b/internal/codingagent/interactive.go
+@@ -126,6 +126,8 @@ type compactionQueuedMessage struct {
+ 
+ // InteractiveMode runs the full interactive TUI session.
+ type InteractiveMode struct {
++	servedOverlays servedOverlays
++
+ 	// toolCards are the tool cards by tool name and call, which a later tool renderer resolution draws again (D89).
+ 	// toolCardRecords counts them; recordToolCard sweeps collected cards when it passes toolCardSweepAt.
+ 	toolCards       map[string]map[string]toolCardRecord
+diff --git a/internal/codingagent/interactive_layout.go b/internal/codingagent/interactive_layout.go
+index 2ff7020625484650cde0bcd105f6d8616d259e82..1343da52e3d6908b08f5c3ea32f41a7fe1749b2b 100644
+--- a/internal/codingagent/interactive_layout.go
++++ b/internal/codingagent/interactive_layout.go
+@@ -60,6 +60,7 @@ func (m *InteractiveMode) onTerminalHeightChange(height int) {
+ 	if m.opts.SubprocessHost != nil {
+ 		m.opts.SubprocessHost.NotifyHeight(height)
+ 	}
++	m.servedOverlays.invalidate()
+ 	m.viewClientResized()
+ 	if dialog := m.shownExtensionDialog(); dialog != nil {
+ 		m.setExtensionDialogViewMode(true, m.extensionDialogLines(dialog.component))
+diff --git a/internal/codingagent/overlay_height.go b/internal/codingagent/overlay_height.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..4c9bab1dc486bcba9762c24f037b5001c7e0648d
+--- /dev/null
++++ b/internal/codingagent/overlay_height.go
+@@ -0,0 +1,21 @@
++package codingagent
++
++import "sync"
++
++// servedOverlays are the remote components on the screen.
++type servedOverlays struct{ open sync.Map }
++
++// add keeps overlay until the returned func runs.
++func (s *servedOverlays) add(overlay *customOverlay) (remove func()) {
++	s.open.Store(overlay, struct{}{})
++	return func() { s.open.Delete(overlay) }
++}
++
++// invalidate has each component drawn again. An extension keeps a height_change without drawing, unlike a width_change,
++// so its component would stay at the height before.
++func (s *servedOverlays) invalidate() {
++	s.open.Range(func(overlay, _ any) bool {
++		overlay.(*customOverlay).Invalidate()
++		return true
++	})
++}
+diff --git a/internal/codingagent/overlay_height_test.go b/internal/codingagent/overlay_height_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..96a0933516c0bdd78e7e9c5bd7608367a0bde653
+--- /dev/null
++++ b/internal/codingagent/overlay_height_test.go
+@@ -0,0 +1,49 @@
++package codingagent
++
++import (
++	"context"
++	"testing"
++	"time"
++
++	"github.com/Pi-in-Go/PiG/coding/extension"
++)
++
++type countingInvalidateHost struct {
++	extension.RemoteOverlayHost
++	calls chan int
++}
++
++func (h *countingInvalidateHost) OnInvalidate(count int) { h.calls <- count }
++
++// An extension's component is drawn for the height it was told of, so it is asked for new rows when that changes.
++func TestHeightChangeInvalidatesTheOpenRemoteComponents(t *testing.T) {
++	m, _ := newExtensionDialogProbeSized(t, 100, 40)
++	overlay := newCustomOverlay(func() {})
++	host := &countingInvalidateHost{calls: make(chan int, 1)}
++	ctx, cancel := context.WithCancel(t.Context())
++	served := make(chan struct{})
++	overlay.Invalidate()
++	go func() {
++		defer close(served)
++		(&ExtUIContext{m: m}).serveRemoteInput(ctx, func(context.Context, func()) {}, overlay, host, false)
++	}()
++	await := func(what string) {
++		t.Helper()
++		select {
++		case <-host.calls:
++		case <-time.After(10 * time.Second):
++			t.Fatalf("no invalidation for %s", what)
++		}
++	}
++	await("the one before the component was served")
++	m.onTerminalHeightChange(30)
++	await("the height change")
++
++	cancel()
++	<-served
++	overlay.takeInvalidations()
++	m.onTerminalHeightChange(20)
++	if n := overlay.takeInvalidations(); n != 0 {
++		t.Fatalf("a closed component got %d invalidations, want 0", n)
++	}
++}
