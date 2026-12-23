@@ -116,10 +116,11 @@ export function plainIcons(agent) {
 // startMock launches piglin in a fresh temp HOME against an OpenAI-compatible mock provider (see
 // ./mock_provider.mjs) configured in the agent's models.json. It returns the mock handle, whose close() the test
 // calls after stop(). Settings, when given, are written to piglin's settings file; theme defaults to dark. claude is
-// the shell script to run as Claude Code, compaction PiG's setting of that name.
+// the shell script to run as Claude Code, compaction PiG's setting of that name, and providers more entries of
+// models.json.
 export async function startMock({
   width = 140, height = 40, settings, theme = 'dark', mock, provider = 'mock', model = 'mock-1', models = [model],
-  claude, compaction,
+  claude, compaction, providers,
 } = {}) {
   const server = mock ?? (await startMockProvider());
   session = `piglin-${process.pid}-${Date.now() % 100000}`;
@@ -135,6 +136,7 @@ export async function startMock({
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 128000, maxTokens: 4096,
       })),
     },
+    ...providers,
   } }));
   if (settings) writeFileSync(join(dir, 'agent', 'piglin', 'settings.json'), JSON.stringify(settings));
   const env = {

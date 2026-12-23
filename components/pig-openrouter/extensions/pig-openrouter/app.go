@@ -1,6 +1,7 @@
 package pigopenrouter
 
 import (
+	"cmp"
 	"path/filepath"
 	"sync"
 	"time"
@@ -103,28 +104,13 @@ func (a *app) used(ctx sdk.Context, _ map[string]any) (any, error) {
 // take keeps the client and the model in use, and reports whether it is OpenRouter's.
 func (a *app) take(ctx sdk.Context) bool {
 	var (
-		client = api.Client{}
-		model  = ""
-		name   = ""
+		client      api.Client
+		model, name string
 	)
 
-	models := ctx.ModelRegistry()
-
 	if ctx.ModelProvider() == providerID {
-		model, name = ctx.Model(), ctx.Model()
-
-		known, err := models.Find(providerID, model)
-		if err == nil {
-			if text, _ := known["name"].(string); text != "" {
-				name = text
-			}
-
-			client.Base, _ = known["baseUrl"].(string)
-		}
-	}
-
-	if key := models.GetApiKeyForProvider(providerID); key != nil {
-		client.Key = *key
+		model = ctx.Model()
+		name, client = known(ctx.ModelRegistry(), model)
 	}
 
 	a.mu.Lock()
@@ -133,6 +119,26 @@ func (a *app) take(ctx sdk.Context) bool {
 	a.client, a.model, a.name = client, model, name
 
 	return model != ""
+}
+
+// known is how the model with id reads, and the client for its address. The key is the one of that address, so without
+// an address there is no key either.
+func known(models sdk.ModelRegistry, id string) (string, api.Client) {
+	model, err := models.Find(providerID, id)
+	base, _ := model["baseUrl"].(string)
+
+	if err != nil || base == "" {
+		return id, api.Client{}
+	}
+
+	client := api.Client{Base: base}
+	if key := models.GetApiKeyForProvider(providerID); key != nil {
+		client.Key = *key
+	}
+
+	name, _ := model["name"].(string)
+
+	return cmp.Or(name, id), client
 }
 
 // load reads the settings file and starts or stops changing requests. A broken file keeps the last rules, and the

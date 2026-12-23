@@ -141,6 +141,18 @@ describe('openrouter', () => {
     await until('the chat', () => !screen().includes('OpenRouter ─'));
   });
 
+  it('sends the key to the address of the provider while another one is in use', async () => {
+    mock = await startMockProvider({ get: openRouter() });
+    const providers = { openrouter: {
+      baseUrl: mock.url, api: 'openai-completions', apiKey: 'secret',
+      models: [{ id: model, name: 'Large', contextWindow: 128000, maxTokens: 4096 }],
+    } };
+    await startMock({ mock, providers, width: 120, height: 44 });
+    await until('the composer', has('│  Ready'), 60_000);
+    await send('/openrouter account');
+    await until('the key', () => mock.requests.some((r) => r.url === '/v1/key'));
+  });
+
   it('opens from the model list', async () => {
     await start();
     key('C-l');

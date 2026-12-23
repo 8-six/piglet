@@ -104,23 +104,36 @@ const width = 74
 // margin is free on each side, as a frontend draws its frame in from the edges: a wider row would wrap in it.
 const margin = 4
 
-// about is the model the screen is about and its name: the one asked for, else the one in use.
+// about is the model the screen is about and its name: the one asked for, else the one in use. The client becomes the
+// one of that model; without a model it is the one of the first that OpenRouter has.
 func (a *app) about(ctx sdk.Context, asked string) (model, name string) {
-	if asked == "" {
-		a.mu.Lock()
-		defer a.mu.Unlock()
+	a.mu.Lock()
+	model, name = a.model, a.name
+	a.mu.Unlock()
 
-		return a.model, a.name
+	if asked == "" && model != "" {
+		return model, name
 	}
 
-	known, err := ctx.ModelRegistry().Find(providerID, asked)
-	if err == nil {
-		if name, _ := known["name"].(string); name != "" {
-			return asked, name
+	from := asked
+	if from == "" {
+		all, err := ctx.ModelRegistry().GetModelsOfType(sdk.ModelTypeChat, providerID)
+		if err == nil && len(all) > 0 {
+			from, _ = all[0]["id"].(string)
 		}
 	}
 
-	return asked, asked
+	name, client := known(ctx.ModelRegistry(), from)
+
+	a.mu.Lock()
+	a.client = client
+	a.mu.Unlock()
+
+	if asked == "" {
+		return "", ""
+	}
+
+	return asked, name
 }
 
 // read asks for all the screen shows, unless the settings forbid it.
