@@ -288,8 +288,9 @@ func (r *freshRun) run(ctx, queryCtx context.Context, cancelQuery context.Cancel
 			q.mu.Unlock()
 			b.drainForAbort(q)
 			// Interrupt asks the CLI to stop gracefully and close kills it; both are needed.
-			b.killClient(ctx, client)
+			// The cancel comes first: the end of the killed client must not read as the end of the turn.
 			cancelQuery()
+			b.killClient(ctx, client)
 		})
 	}
 	stopOwnerAbort := context.AfterFunc(ctx, onAbort)
@@ -312,6 +313,7 @@ func (r *freshRun) run(ctx, queryCtx context.Context, cancelQuery context.Cancel
 
 			stopOwnerAbort()
 			unbind()
+			abortOnce.Do(func() {}) // waits for an abort that is running, and leaves a later one nothing to do
 			q.mu.Lock()
 			q.bindRunSignal = nil
 			q.commitRecording = nil
