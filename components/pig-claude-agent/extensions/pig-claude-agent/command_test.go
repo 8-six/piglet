@@ -47,9 +47,9 @@ func TestClaudeCommand_RejectsUnknownUse(t *testing.T) {
 	p := servedCommand(t, testApp(t))
 
 	for args, want := range map[string]string{
-		"":           "usage: /claude",
-		"fast maybe": "usage: /claude fast",
-		"remove":     "usage: /claude",
+		"":           "/claude takes",
+		"fast maybe": "/claude fast takes",
+		"remove":     "/claude takes",
 		"add a b":    "an account name is",
 	} {
 		if failure := p.command(args); !strings.Contains(failure, want) {

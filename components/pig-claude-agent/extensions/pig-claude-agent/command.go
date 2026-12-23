@@ -19,7 +19,7 @@ const (
 )
 
 // errClaudeUsage is what /claude answers to a subcommand it does not know.
-var errClaudeUsage = errors.New("usage: /claude fast [on|off] | account [name] [now] | add <name> | remove <name>")
+var errClaudeUsage = errors.New("/claude takes fast, account, add <name> or remove <name>")
 
 // claudeCommand is /claude <subcommand> [args].
 func claudeCommand(a *app) sdk.CommandFunc {
@@ -61,7 +61,7 @@ func subcommands(a *app) []subcommand.Command {
 }
 
 // errFastUsage is what /claude fast answers to an argument that is neither on nor off.
-var errFastUsage = errors.New("usage: /claude fast [on|off]")
+var errFastUsage = errors.New("/claude fast takes on or off")
 
 // fastCommand is /claude fast [on|off]; without an argument it toggles.
 func fastCommand(a *app, ctx sdk.Context, arg string) error {
