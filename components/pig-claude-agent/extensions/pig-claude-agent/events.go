@@ -7,6 +7,7 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/bridge"
+	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/ccproto"
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/promptcapture"
 )
 
@@ -113,6 +114,15 @@ func sessionCompact(a *app) sdk.EventFunc {
 // call forwards an event that carries nothing the bridge reads.
 func call(fn func(bridge.Host)) sdk.EventFunc {
 	return forward(func(h bridge.Host, _ map[string]any) { fn(h) })
+}
+
+// endProbes ends the checks of Claude Code's login and version when PiG quits. A switch of session leaves them running.
+func endProbes() sdk.EventFunc {
+	return forward(func(_ bridge.Host, data map[string]any) {
+		if data["reason"] == "quit" {
+			ccproto.EndProbes()
+		}
+	})
 }
 
 // bashTimeout is Claude Code's default bash timeout, in seconds.

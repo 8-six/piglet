@@ -1,7 +1,10 @@
 package pigclaudeagent
 
 import (
+	"os"
+	"path/filepath"
 	"testing"
+	"time"
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
@@ -56,5 +59,50 @@ func TestDefaultBashTimeout_OnlyForClaudeForegroundBash(t *testing.T) {
 
 	if defaultBashTimeout(event("bash", map[string]any{}), "other") {
 		t.Error("another provider got a timeout")
+	}
+}
+
+func TestEndProbes_ActsOnlyWhenPiGQuits(t *testing.T) {
+	started := filepath.Join(t.TempDir(), "started")
+	c := newPlanCache(claudeSaying(t, "x"), filepath.Join(t.TempDir(), "plans.json"))
+
+	exe := filepath.Join(t.TempDir(), "claude")
+	c.provider.PathToClaudeCodeExecutable = &exe
+
+	//nolint:gosec // G306: the test runs it
+	err := os.WriteFile(exe, []byte("#!/bin/sh\n: > '"+started+"'; sleep 2\necho '{\"subscriptionType\":\"max\"}'\n"),
+		0o700)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for reason, want := range map[string]string{"new": "max", "quit": ""} {
+		_ = os.Remove(started) // absent the first time
+
+		plan := make(chan string, 1)
+
+		go func() {
+			got, _ := c.detect(reason)
+			plan <- got
+		}()
+
+		for range 200 {
+			_, err = os.Stat(started)
+			if err == nil {
+				break
+			}
+
+			time.Sleep(10 * time.Millisecond)
+		}
+
+		_, _ = endProbes()(sdk.Context{}, map[string]any{"reason": reason}) // it never fails
+
+		if got := <-plan; got != want {
+			t.Errorf("%s: plan = %q, want %q", reason, got, want)
+		}
+	}
+
+	if _, stored := c.stored()["quit"]; stored {
+		t.Error("the interrupted check was stored")
 	}
 }

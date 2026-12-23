@@ -95,6 +95,10 @@ func (c *planCache) lookup(dir string) (string, error) {
 // later starts do not wait for it again. A missing login is forgotten instead: each start asks until there is one.
 func (c *planCache) detect(dir string) (string, error) {
 	plan, err := bridge.DetectPlanIn(context.Background(), c.provider, dir)
+	if errors.Is(err, context.Canceled) { // PiG quits; that says nothing about the plan
+		return "", err
+	}
+
 	if errors.Is(err, ccproto.ErrLoggedOut) || errors.Is(err, exec.ErrNotFound) {
 		c.rewrite(func(plans map[string]string) { delete(plans, dir) })
 

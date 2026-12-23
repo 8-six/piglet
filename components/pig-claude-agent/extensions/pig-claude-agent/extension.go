@@ -44,6 +44,7 @@ func register(e *sdk.Extension, a *app) {
 	e.OnEvent("session_compact_failed", call(b.OnSessionCompactFailed))
 	e.OnEvent("session_tree", call(b.OnSessionTree))
 	e.OnEvent("session_shutdown", call(b.OnSessionShutdown))
+	e.OnEvent("session_shutdown", endProbes())
 	e.OnEvent("tool_call", toolCall())
 
 	if a.agentDir != "" {

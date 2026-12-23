@@ -55,19 +55,15 @@ var VersionTimeout = 10 * time.Second //nolint:gochecknoglobals // read-only tab
 
 // Version runs `<exe> --version` and returns the leading semver ("2.1.310 (Claude Code)" gives "2.1.310").
 func Version(ctx context.Context, exe string) (string, error) {
-	probe, cancel := context.WithTimeout(ctx, VersionTimeout)
-	defer cancel()
+	probe := newProbe(ctx, VersionTimeout)
+	defer probe.end()
 
 	name, args, err := commandLine(exe, "--version")
 	if err != nil {
 		return "", err
 	}
 
-	//nolint:gosec // G204: the executable is the configured Claude Code CLI
-	cmd := exec.CommandContext(probe, name, args...)
-	// A grandchild can keep stdout open after the kill; stop waiting for it.
-	cmd.WaitDelay = time.Second
-	out, err := cmd.Output()
+	out, err := probe.command(name, args...).Output() //nolint:contextcheck // the probe is the context
 
 	if ctx.Err() != nil {
 		return "", ctx.Err()
@@ -98,24 +94,26 @@ var AuthStatusTimeout = 5 * time.Second //nolint:gochecknoglobals // read-only t
 var ErrLoggedOut = errors.New("Claude Code is not logged in") //nolint:staticcheck // a product name starts it
 
 // SubscriptionTypeIn reads the subscription of the login in configDir ("" for the default), or [ErrLoggedOut].
+// [EndProbes] makes it [context.Canceled].
 func SubscriptionTypeIn(ctx context.Context, exe, configDir string) (string, error) {
-	probe, cancel := context.WithTimeout(ctx, AuthStatusTimeout)
-	defer cancel()
+	probe := newProbe(ctx, AuthStatusTimeout)
+	defer probe.end()
 
 	name, args, err := commandLine(exe, "auth", "status", "--json")
 	if err != nil {
 		return "", err
 	}
 
-	//nolint:gosec // G204: the executable is the configured Claude Code CLI
-	cmd := exec.CommandContext(probe, name, args...)
-
-	cmd.WaitDelay = time.Second
+	cmd := probe.command(name, args...) //nolint:contextcheck // the probe is the context
 	if configDir != "" {
 		cmd.Env = append(os.Environ(), "CLAUDE_CONFIG_DIR="+configDir)
 	}
 	// Logged out exits non-zero but still prints the JSON, so the output decides.
 	out, runErr := cmd.Output()
+
+	if errors.Is(probe.Err(), context.Canceled) {
+		return "", context.Canceled
+	}
 
 	var status struct {
 		LoggedIn         *bool  `json:"loggedIn"`
