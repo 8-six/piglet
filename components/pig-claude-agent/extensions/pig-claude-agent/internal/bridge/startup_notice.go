@@ -9,9 +9,6 @@ import (
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/modelpolicy"
 )
 
-// noticeRuleWidth is the width of the rule that closes the startup notice.
-const noticeRuleWidth = 64
-
 // Characters of the system prompt shown before and after the offset where a capture miss diverges.
 const (
 	missContextBefore = 40
@@ -23,7 +20,7 @@ func (b *Bridge) queueStartupNotices() {
 	cfg := b.deps.Config
 	if cfg.StartupNoticeShown == "" && (cfg.Provider == nil || cfg.Provider.Plan == nil) {
 		b.pendingNotices = append(
-			b.pendingNotices, `Are you using a Max plan? You need to set provider.plan to "max" to unlock 1M context in Opus.`,
+			b.pendingNotices, `On a Claude Max plan, set provider.plan to "max" for Opus with 1M context.`,
 		)
 	}
 }
@@ -91,14 +88,6 @@ func (b *Bridge) showStartupNoticeOnce(host Host) {
 	if err != nil {
 		b.debugf("startup notice: cannot record it as shown: %v", err)
 	}
-	// The inner reset drops back to the terminal default rather than the host's dim.
-	title := "\x1b[33mWelcome to pi-claude-bridge\x1b[39m — settings live in " + path
 
-	lines := []string{title}
-	for _, n := range append(notices, "This message only appears once. See README.md for more.") {
-		lines = append(lines, "• "+n)
-	}
-
-	lines = append(lines, strings.Repeat("─", noticeRuleWidth))
-	host.Notify(strings.Join(lines, "\n"), "info")
+	host.Notify(strings.Join(notices, "\n")+"\nSettings: "+path, "info")
 }
