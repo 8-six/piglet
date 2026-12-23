@@ -68,3 +68,20 @@ func TestReport_CostShowsRecordedUsage(t *testing.T) {
 		t.Errorf("an unpriced model shows per-token prices:\n%s", plain)
 	}
 }
+
+func TestReport_CostDropsTheRatesWhenNarrow(t *testing.T) {
+	c := &Cost{Input: 18_000, CacheRead: 18_000, InputRate: 3, CacheReadRate: 0.3, Messages: 1}
+
+	for width, want := range map[int]string{50: "18k × $3.00/M = $0.05", 28: "18k = $0.05"} {
+		rows := costLines(testPalette(), c, width)
+		if got := ansi.Strip(strings.Join(rows, "\n")); !strings.Contains(got, want) {
+			t.Errorf("width %d lacks %q:\n%s", width, want, got)
+		}
+
+		for _, row := range rows {
+			if ansi.StringWidth(row) > width {
+				t.Errorf("width %d: %q is too wide", width, row)
+			}
+		}
+	}
+}
