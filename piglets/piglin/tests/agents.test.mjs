@@ -52,9 +52,9 @@ const click = (text) => {
 
 const openAgents = async () => {
   key('C-p');
-  await until('the commands', () => screen().includes('Switch Model'));
+  await until('the commands', () => screen().includes('Switch model'));
   type('agents');
-  await until('the filter', () => screen().includes('Agents') && !screen().includes('Switch Model'));
+  await until('the filter', () => screen().includes('Agents') && !screen().includes('Switch model'));
   enter();
   await until('the overlay', has('enter open'));
 };
@@ -156,13 +156,13 @@ describe('agents (live file fixture)', () => {
     await until('the hover colour', () => colored()[row - 1] !== before);
   });
 
-  it('lists the Agents and Switch Mode entries in ctrl+p', async () => {
+  it('lists the Agents and Switch mode entries in ctrl+p', async () => {
     start(140, 50, { makeLive: live });
     await until('the count', () => screen().includes('1 subagent running'), 60_000);
     key('C-p');
-    await until('the commands', () => screen().includes('Switch Model'));
+    await until('the commands', () => screen().includes('Switch model'));
     type('mode');
-    await until('the entry', () => /Switch Mode(?!l)/.test(screen()));
+    await until('the entry', () => /Switch mode(?!l)/.test(screen()));
   });
 
   it('draws the Agents page of /settings and writes its fields to the file', async () => {
@@ -230,8 +230,8 @@ describe('agents (the extension)', () => {
     await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
     await until('the bottom border', () => foot().includes('mode default'));
     click('mode default');
-    await until('the picker', has('Switch Mode'));
-    assert.match(screen(), /Default\s+✓/);
+    await until('the picker', has('Switch mode'));
+    assert.match(screen(), /default\s+✓/);
     assert.ok(screen().includes('explore'), screen());
     type('plan');
     await until('the filtered plan choice', () => rows().some((row) => /→\s+plan/.test(row)));

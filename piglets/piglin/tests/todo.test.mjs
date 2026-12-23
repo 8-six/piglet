@@ -96,9 +96,9 @@ describe('todo', () => {
 
   it('opens the to-dos page from ctrl+p and closes it with escape', async () => {
     key('C-p');
-    await until('the commands', () => screen().includes('Switch Model'), 30_000);
-    type('to-do list');
-    await until('the entry', () => screen().includes('To-Do List') && !screen().includes('Switch Model'));
+    await until('the commands', () => screen().includes('Switch model'), 30_000);
+    type('to-dos');
+    await until('the entry', () => screen().includes('To-dos') && !screen().includes('Switch model'));
     enter();
     await until('the page', () => !overlayOpen() && screen().includes('1 of 3 done') && screen().includes('esc close'),
       30_000);

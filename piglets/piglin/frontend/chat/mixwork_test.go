@@ -14,7 +14,7 @@ func TestSetWork_UpdatesTheCardsOfRunningWork(t *testing.T) {
 	}
 	c := Chat{entries: []entry{{node: agent, lines: []string{"x"}}, {node: job, lines: []string{"x"}}}}
 
-	c.SetWork(map[string]string{"a-1": statusRunning}, []string{"make"})
+	c.SetWork(map[string]string{"a-1": statusRunning, "j1": statusRunning})
 
 	for i, card := range []fe.ToolCard{agent, job} {
 		if c.mixCardStatus(card) != statusRunning || c.entries[i].lines != nil {
@@ -22,7 +22,13 @@ func TestSetWork_UpdatesTheCardsOfRunningWork(t *testing.T) {
 		}
 	}
 
-	c.SetWork(nil, nil)
+	c.SetWork(map[string]string{"j1": "exit 3"})
+
+	if word, _ := c.stateWord(job, c.mixState(job)); word != "exit 3" || c.mixState(job) != stateFailed {
+		t.Errorf("failed job: %q, state %v", word, c.mixState(job))
+	}
+
+	c.SetWork(nil)
 
 	if c.backgroundStatus(agent) != "" || c.backgroundStatus(job) != "" || c.mixCardStatus(job) != "done" {
 		t.Error("finished work still runs")

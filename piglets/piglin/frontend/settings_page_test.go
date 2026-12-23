@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/dialog"
@@ -78,5 +79,25 @@ func TestSettingsState_ReopensOnTheLastTab(t *testing.T) {
 
 	if got := s.settingsState("two", tabs).tab; got != "B" {
 		t.Errorf("tab = %q", got)
+	}
+}
+
+func TestSettingsBlock_NamesAPageThatARowOpened(t *testing.T) {
+	s, _ := testSession(t)
+	s.picker.opened, s.picker.lastTab = "Warnings", "Display"
+
+	block := s.settingsBlock("w", fe.Settings{Items: []fe.Setting{
+		{ID: "x", Label: "Extra usage", Description: "Warn about it", Value: "true", Values: []string{"true", "false"}},
+	}})
+	text := ansi.Strip(strings.Join(block.Lines, "\n"))
+
+	for _, want := range []string{"─ Settings / Warnings ─", "Extra usage", "Warn about it", "esc back"} {
+		if !strings.Contains(text, want) {
+			t.Errorf("no %q in\n%s", want, text)
+		}
+	}
+
+	if strings.Contains(text, "tabs") || s.picker.lastTab != "Display" {
+		t.Errorf("tabs show, or the last tab is %q:\n%s", s.picker.lastTab, text)
 	}
 }

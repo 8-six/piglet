@@ -85,12 +85,15 @@ func (c *Chat) typedRows(width, panel int, text string) (rows []string, code []b
 	return rows, code
 }
 
-// mixTurnFooter is "test-faux/faux-1 · in 2s · 41 tok/s · in 3.1k · out 120", muted, after the turn's last reply.
+// mixTurnFooter is the model, when known, and the figures, muted, after the turn's last reply.
 func (c *Chat) mixTurnFooter(model Model, usage *fe.TurnUsage, width int) []string {
 	p := c.palette
 	sep := p.Fg(style.FgMoreSubtle, " "+style.DetailSeparator+" ")
-	text := ModelSpec(p, model.Provider, model.Name) + sep +
-		p.Fg(style.FgMoreSubtle, strings.Join(turnFigures(usage), " "+style.DetailSeparator+" "))
+	text := p.Fg(style.FgMoreSubtle, strings.Join(turnFigures(usage), " "+style.DetailSeparator+" "))
+
+	if model.Name != "" {
+		text = ModelSpec(p, model.Provider, model.Name) + sep + text
+	}
 
 	return []string{ansi.Truncate(strings.Repeat(" ", mixPad)+text, width, style.Ellipsis)}
 }

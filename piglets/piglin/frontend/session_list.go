@@ -138,10 +138,10 @@ func (s *session) sessionListBlock() dialog.Block {
 
 	f := s.sessions.filter
 	hints := []dialog.Hint{
-		{Key: keyEnter, Desc: "choose"},
+		{Key: keyEnter, Desc: "select"},
 		{Key: "ctrl+r", Desc: "rename"},
 		{Key: "ctrl+d", Desc: "delete"},
-		{Key: "tab", Desc: "switch"},
+		dialog.HintTabs,
 		dialog.HintClose,
 	}
 

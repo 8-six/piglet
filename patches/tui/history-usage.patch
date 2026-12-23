@@ -1,0 +1,124 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 13:28:28 +0000
+Subject: [PATCH] transcript: give the turns of a restored session their usage
+
+Only a live turn carried TurnUsage, so a resumed or reloaded session lost the time and tokens under its replies.
+
+Patch: tui/history-usage.patch
+---
+ internal/codingagent/interactive_events.go    | 10 +------
+ .../codingagent/interactive_transcript.go     |  1 +
+ internal/codingagent/turn_usage.go            | 30 +++++++++++++++++++
+ internal/codingagent/turn_usage_test.go       | 25 ++++++++++++++++
+ 4 files changed, 57 insertions(+), 9 deletions(-)
+ create mode 100644 internal/codingagent/turn_usage.go
+ create mode 100644 internal/codingagent/turn_usage_test.go
+
+diff --git a/internal/codingagent/interactive_events.go b/internal/codingagent/interactive_events.go
+index db06741c1e09e5c58bb1646a6447ac624288fbf7..6084f71935d3ae045f2a4a2e5c24e6dbfdcd855b 100644
+--- a/internal/codingagent/interactive_events.go
++++ b/internal/codingagent/interactive_events.go
+@@ -13,7 +13,6 @@ import (
+ 
+ 	"github.com/Pi-in-Go/PiG/agent"
+ 	"github.com/Pi-in-Go/PiG/ai"
+-	"github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+ 	"github.com/Pi-in-Go/PiG/internal/jsonopts"
+ 	"github.com/Pi-in-Go/PiG/tui"
+ )
+@@ -560,14 +559,7 @@ func (m *InteractiveMode) applyAgentEvent(ev agent.AgentEvent) {
+ 				if !m.evTurnStartedAt.IsZero() {
+ 					dur = time.Since(m.evTurnStartedAt)
+ 				}
+-				m.evCurrentBlock.SetTurnUsage(&frontend.TurnUsage{
+-					Input:      finished.Usage.Input,
+-					Output:     finished.Usage.Output,
+-					CacheRead:  finished.Usage.CacheRead,
+-					CacheWrite: finished.Usage.CacheWrite,
+-					Cost:       finished.Usage.Cost.Total,
+-					Duration:   dur,
+-				})
++				m.evCurrentBlock.SetTurnUsage(turnUsage(finished, dur))
+ 			}
+ 		}
+ 		// Mirrors upstream message_end (interactive-mode.ts:2774-2793):
+diff --git a/internal/codingagent/interactive_transcript.go b/internal/codingagent/interactive_transcript.go
+index d52bf8f013c1a7427b0879ed926d0e0d55f9e989..f43c5430b12f74d2507679c9f76fa5cc737b2f96 100644
+--- a/internal/codingagent/interactive_transcript.go
++++ b/internal/codingagent/interactive_transcript.go
+@@ -396,6 +396,7 @@ func (m *InteractiveMode) renderSessionEntryListWithLive(entries []SessionEntry,
+ 			// A message read back never streams.
+ 			block.FinishStreaming()
+ 			updateAssistantMessageBlock(block, msg.Assistant)
++			block.SetTurnUsage(turnUsage(msg.Assistant, storedDuration(msg.Assistant, meta.Timestamp)))
+ 			m.chatContainer.Add(block)
+ 			m.assistantBlocks = append(m.assistantBlocks, block)
+ 			// Tool-use blocks.
+diff --git a/internal/codingagent/turn_usage.go b/internal/codingagent/turn_usage.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..54289e9cf1a40824eedd3054f77a0b67975aea0a
+--- /dev/null
++++ b/internal/codingagent/turn_usage.go
+@@ -0,0 +1,30 @@
++package codingagent
++
++import (
++	"time"
++
++	"github.com/Pi-in-Go/PiG/agent"
++	"github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
++)
++
++// turnUsage is what a frontend shows of a message's usage, nil when the provider reported none.
++func turnUsage(message *agent.AssistantMessage, took time.Duration) *frontend.TurnUsage {
++	usage := message.Usage
++	if usage == nil {
++		return nil
++	}
++	return &frontend.TurnUsage{
++		Input: usage.Input, Output: usage.Output, CacheRead: usage.CacheRead, CacheWrite: usage.CacheWrite,
++		Cost: usage.Cost.Total, Duration: took,
++	}
++}
++
++// storedDuration is how long a message of the session file took: from its start, which the message carries, to when its
++// entry was written. It is zero when either is unknown.
++func storedDuration(message *agent.AssistantMessage, written string) time.Duration {
++	end, err := time.Parse(time.RFC3339Nano, written)
++	if err != nil || message.Timestamp <= 0 {
++		return 0
++	}
++	return max(0, end.Sub(time.UnixMilli(message.Timestamp)))
++}
+diff --git a/internal/codingagent/turn_usage_test.go b/internal/codingagent/turn_usage_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..134ba4507745ffbf96d00e287cd54610fa2c2066
+--- /dev/null
++++ b/internal/codingagent/turn_usage_test.go
+@@ -0,0 +1,25 @@
++package codingagent
++
++import (
++	"testing"
++	"time"
++
++	"github.com/Pi-in-Go/PiG/agent"
++	"github.com/Pi-in-Go/PiG/ai"
++)
++
++func TestStoredTurnUsage(t *testing.T) {
++	message := &agent.AssistantMessage{Timestamp: 1_000_000}
++	if turnUsage(message, 0) != nil {
++		t.Error("usage without figures")
++	}
++	message.Usage = &ai.Usage{Input: 3, Output: 2}
++	written := time.UnixMilli(1_002_500).UTC().Format(time.RFC3339Nano)
++	got := turnUsage(message, storedDuration(message, written))
++	if got.Input != 3 || got.Output != 2 || got.Duration != 2500*time.Millisecond {
++		t.Errorf("usage = %+v", got)
++	}
++	if storedDuration(message, "") != 0 || storedDuration(message, "1970-01-01T00:00:00Z") != 0 {
++		t.Error("an unknown time gave a duration")
++	}
++}

@@ -16,13 +16,17 @@ const (
 	// KeyPages is the footer name of the page keys.
 	KeyPages = "pgup/pgdn"
 
-	// DescClose is the footer label of esc.
-	DescClose = "close"
-	// DescChoose is the footer label of the arrow keys.
-	DescChoose = "choose"
+	// KeySides is the footer name of the left and right keys.
+	KeySides = style.ArrowLeft + "/" + style.Arrow
+	// KeyArrows is the footer name of the up and down keys.
+	KeyArrows = style.ArrowUp + "/" + style.ArrowDown
+
+	// The words of every footer: the arrow keys choose, enter selects or says what it does, and esc closes the overlay,
+	// goes back to the page before or cancels an edit.
+	descClose  = "close"
+	descChoose = "choose"
 
 	keyEsc     = "esc"
-	keyArrows  = style.ArrowUp + "/" + style.ArrowDown
 	descScroll = "scroll"
 )
 
@@ -33,13 +37,14 @@ type Hint struct{ Key, Desc string }
 //
 //nolint:gochecknoglobals // fixed hints
 var (
-	HintChoose = Hint{keyArrows, DescChoose}
-	HintScroll = Hint{keyArrows, descScroll}
+	HintChoose = Hint{KeyArrows, descChoose}
+	HintScroll = Hint{KeyArrows, descScroll}
 	HintPages  = Hint{KeyPages, "page"}
-	HintClose  = Hint{keyEsc, DescClose}
+	HintClose  = Hint{keyEsc, descClose}
 	HintBack   = Hint{keyEsc, "back"}
-	HintFold   = Hint{style.ArrowLeft + "/" + style.Arrow, "fold"}
+	HintFold   = Hint{KeySides, "fold"}
 	HintPin    = Hint{"p", "pin"}
+	HintTabs   = Hint{"tab", "tabs"}
 )
 
 // HelpLine is the footer of every overlay. esc stays visible when narrow.

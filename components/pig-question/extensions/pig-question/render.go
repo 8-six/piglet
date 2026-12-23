@@ -1,6 +1,7 @@
 package pigquestion
 
 import (
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
@@ -17,6 +18,8 @@ const (
 	tokenSuccess = "success"
 	tokenBorder  = "border"
 	tokenCode    = "mdCodeBlock"
+
+	tokenSelected = "selectedBg"
 )
 
 const (
@@ -140,23 +143,19 @@ func (m *model) view(p paint, width int) []string {
 }
 
 func (m *model) hints() []hint {
-	move := hint{"↑/↓", "move"}
+	move := hint{"↑/↓", "choose"}
+	answer := hint{"1-" + strconv.Itoa(len(m.questions[m.tab].Options)+1), "answer"}
 
 	switch {
 	case m.typing:
 		return []hint{{"type", "your answer"}, {enterKey, "done"}, {"esc", "back"}}
 	case m.questions[m.tab].MultiSelect:
-		return []hint{move, {"space", "toggle"}, {enterKey, "next"}, tabsHint(), dismissHint()}
+		return []hint{answer, move, {"space", "toggle"}, {enterKey, "next"}, tabsHint(), dismissHint()}
 	case len(m.questions) > 1:
-		return []hint{move, {enterKey, "choose"}, tabsHint(), dismissHint()}
+		return []hint{answer, move, {enterKey, "select"}, tabsHint(), dismissHint()}
 	default:
-		return []hint{move, {enterKey, "choose"}, dismissHint()}
+		return []hint{answer, move, {enterKey, "select"}, dismissHint()}
 	}
-}
-
-// focusGlyph marks the focused option, as Pi marks a selected row.
-func focusGlyph() string {
-	return "→"
 }
 
 // title is the dialog's title in the accent.
@@ -179,6 +178,17 @@ func (p paint) underline(text string) string {
 	}
 
 	return "\x1b[4m" + text + "\x1b[24m"
+}
+
+// band is the focused row, on the colour of a selected row across width.
+func (p paint) band(text string, width int) string {
+	if p == nil {
+		return text
+	}
+
+	text += strings.Repeat(" ", max(0, width-utf8.RuneCountInString(text)))
+
+	return p(tokenSelected, p(tokenText, text, false), true)
 }
 
 // optionRows draws row i of the open question: its glyph, label and description. The last row is the typed answer.
@@ -204,23 +214,25 @@ func (m *model) optionRows(p paint, i, width int) []string {
 		glyphToken = tokenSuccess
 	}
 
-	labels := labelLines(label, width-indentCells)
-	line := "  " + p.fg(glyphToken, glyph) + " " + p.fg(tokenText, labels[0])
+	number := strconv.Itoa(i+1) + ". "
+	labels := labelLines(label, width-indentCells-len(number))
+	indent := strings.Repeat(" ", indentCells+len(number))
+	line := "  " + p.fg(glyphToken, glyph) + " " + p.fg(tokenText, number+labels[0])
 
 	if focused {
-		line = p.fg(tokenAccent, focusGlyph()) + " " + p.fg(glyphToken, glyph) + " " + p.bold(tokenAccent, labels[0])
+		line = p.band(rowtext.GlyphCurrent+" "+glyph+" "+number+labels[0], width)
 	}
 
-	described := wrap(desc, width-indentCells)
+	described := wrap(desc, width-len(indent))
 	rows := make([]string, 1, 1+len(described))
 	rows[0] = line
 
 	for _, text := range labels[1:] {
-		rows = append(rows, strings.Repeat(" ", indentCells)+p.fg(tokenText, text))
+		rows = append(rows, indent+p.fg(tokenText, text))
 	}
 
 	for _, text := range described {
-		rows = append(rows, strings.Repeat(" ", indentCells)+p.fg(tokenMuted, text))
+		rows = append(rows, indent+p.fg(tokenMuted, text))
 	}
 
 	return rows
@@ -338,6 +350,6 @@ func footer(p paint, hints []hint, width int) []string {
 const enterKey = "enter"
 
 // The hints several footers share.
-func tabsHint() hint { return hint{"←→", "tabs"} }
+func tabsHint() hint { return hint{"←/→", "tabs"} }
 
-func dismissHint() hint { return hint{"esc", "dismiss"} }
+func dismissHint() hint { return hint{"esc", "cancel"} }

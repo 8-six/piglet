@@ -102,7 +102,9 @@ func TestBox_CountsAndKeysWinOverNamesWhenNarrow(t *testing.T) {
 	withWork(s)
 
 	foot := fe.Footer{Model: "a-model-with-a-long-name", Provider: "some-provider", Cwd: "/a/long/path/to/some/work"}
-	if got := ansi.Strip(s.boxControls(foot, layout.Rect{W: 58}, false)); !strings.Contains(got, "1 agent · 2 bg · 1/3") {
+
+	got := ansi.Strip(s.boxControls(foot, layout.Rect{W: 58}, false))
+	if !strings.Contains(got, "1 agent · 2 jobs · 1/3") {
 		t.Errorf("border = %q", got)
 	}
 
@@ -113,8 +115,26 @@ func TestBox_CountsAndKeysWinOverNamesWhenNarrow(t *testing.T) {
 		{Key: "esc", Desc: "no"},
 	}
 
-	got := ansi.Strip(s.boxHeading(foot, 58, "Edit file"))
+	got = ansi.Strip(s.boxHeading(foot, 58, "Edit file"))
 	if !strings.Contains(got, "1-4 answer • esc no") || strings.Contains(got, style.Ellipsis) {
 		t.Errorf("border = %q", got)
+	}
+}
+
+func TestShellText_NamesWhereTheTextGoes(t *testing.T) {
+	for text, want := range map[string]string{
+		"hello": "", "!ls": "bash", " !!ls": "bash, not shown to the agent", "say !": "",
+	} {
+		s, _ := testSession(t)
+		s.dock.apply(fe.Op{Kind: fe.Insert, ID: "editor", Node: fe.Editor{Text: text}})
+
+		line := ansi.Strip(s.boxControls(fe.Footer{}, layout.Rect{W: 80}, false))
+		if got := s.shellText(); got != want || want != "" && !strings.Contains(line, "╰─ "+want+" ─") {
+			t.Errorf("%q = %q in %q", text, got, line)
+		}
+
+		if (s.edgeToken() == style.BashMode) != (want != "") {
+			t.Errorf("%q has the wrong border", text)
+		}
 	}
 }

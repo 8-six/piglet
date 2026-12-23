@@ -4,26 +4,20 @@ package chat
 
 import (
 	"maps"
-	"slices"
+	"regexp"
 	"strings"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 )
 
-// liveWork is what the frontend knows about work started in the background.
-type liveWork struct {
-	runs map[string]string // subagent id to its status
-	jobs []string          // the commands of the background jobs that still run
-}
-
-// SetWork updates subagent and job states and redraws their cards.
-func (c *Chat) SetWork(runs map[string]string, jobs []string) {
-	if maps.Equal(runs, c.work.runs) && slices.Equal(jobs, c.work.jobs) {
+// SetWork updates the subagents and jobs, each by ID with its status or "exit N", and redraws their cards.
+func (c *Chat) SetWork(work map[string]string) {
+	if maps.Equal(work, c.work) {
 		return
 	}
 
-	// A card changes when its work is known before the update or after it: a job that ends drops out of the list.
+	// A card changes when its work is known before the update or after it: old work drops out of the list.
 	was := make([]string, len(c.entries))
 
 	for i := range c.entries {
@@ -32,7 +26,7 @@ func (c *Chat) SetWork(runs map[string]string, jobs []string) {
 		}
 	}
 
-	c.work = liveWork{runs: maps.Clone(runs), jobs: slices.Clone(jobs)}
+	c.work = maps.Clone(work)
 
 	for i := range c.entries {
 		if card, ok := c.entries[i].node.(fe.ToolCard); ok && (was[i] != "" || c.backgroundStatus(card) != "") {
@@ -49,25 +43,17 @@ func (c *Chat) backgroundStatus(card fe.ToolCard) string {
 
 	output := strings.TrimSpace(ansi.Strip(card.Output))
 
-	if m := startedAgent.FindStringSubmatch(output); m != nil {
-		status, ok := c.work.runs[m[1]]
-		if !ok {
-			return ""
+	for _, started := range []*regexp.Regexp{startedAgent, startedJob} {
+		if m := started.FindStringSubmatch(output); m != nil {
+			return c.work[m[1]]
 		}
-
-		return status
-	}
-
-	if startedJob.MatchString(output) {
-		if slices.Contains(c.work.jobs, strings.TrimSpace(summarize(card).target)) {
-			return statusRunning
-		}
-
-		return ""
 	}
 
 	return ""
 }
+
+// exitPrefix starts the status of a job that failed, "exit 3".
+const exitPrefix = "exit "
 
 // mixCardStatus is the card's status, or the status of the work it started in the background.
 func (c *Chat) mixCardStatus(card fe.ToolCard) string {
@@ -75,7 +61,12 @@ func (c *Chat) mixCardStatus(card fe.ToolCard) string {
 		return statusInterrupted
 	}
 
-	if status := c.backgroundStatus(card); status != "" {
+	status := c.backgroundStatus(card)
+	if strings.HasPrefix(status, exitPrefix) {
+		return statusFailed
+	}
+
+	if status != "" {
 		return status
 	}
 

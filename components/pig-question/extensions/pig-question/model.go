@@ -68,7 +68,7 @@ func (m *model) update(k key, typed string) {
 		m.tab = (m.tab + m.tabs() - 1) % m.tabs()
 	case keyRight:
 		m.tab = (m.tab + 1) % m.tabs()
-	case keyUp, keyDown:
+	case keyUp, keyDown, keyHome, keyEnd:
 		m.move(k)
 	case keySpace:
 		if !m.review() {
@@ -76,6 +76,8 @@ func (m *model) update(k key, typed string) {
 		}
 	case keyEnter:
 		m.enter()
+	case keyText:
+		m.digit(typed)
 	default:
 	}
 }
@@ -86,13 +88,29 @@ func (m *model) move(k key) {
 	}
 
 	rows := len(m.questions[m.tab].Options) + 1
-	step := 1
 
-	if k == keyUp {
-		step = rows - 1
+	switch k { //nolint:exhaustive // only the moving keys come here
+	case keyUp:
+		m.cursor[m.tab] = (m.cursor[m.tab] + rows - 1) % rows
+	case keyHome:
+		m.cursor[m.tab] = 0
+	case keyEnd:
+		m.cursor[m.tab] = rows - 1
+	default:
+		m.cursor[m.tab] = (m.cursor[m.tab] + 1) % rows
+	}
+}
+
+// digit answers with the option of that number, as space does on its row.
+func (m *model) digit(typed string) {
+	if m.review() || len(typed) != 1 {
+		return
 	}
 
-	m.cursor[m.tab] = (m.cursor[m.tab] + step) % rows
+	if at := int(typed[0] - '1'); typed[0] >= '1' && at <= len(m.questions[m.tab].Options) {
+		m.cursor[m.tab] = at
+		m.space()
+	}
 }
 
 // space toggles the focused option of a multi-select, chooses it in a single one, or starts the typed answer.

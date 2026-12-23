@@ -68,15 +68,19 @@ func (v *View) headline(palette style.Palette, text int) string {
 	return ansi.Truncate(left+strings.Repeat(" ", gap)+right, text, style.Ellipsis)
 }
 
-// shade is a category's colour: one theme token, or halfway between two.
-type shade struct{ from, to style.Token }
+// shade is a category's colour, one theme token or halfway between two, and its glyph on a terminal without colours.
+type shade struct {
+	from, to style.Token
+	mark     string
+}
 
-// categoryShades gives every category its own colour, as the map and the list draw one glyph for all.
-var categoryShades = map[string]shade{ //nolint:gochecknoglobals // fixed colours
-	"system": {style.Primary, ""}, "instructions": {style.Secondary, ""}, "skills": {style.Info, ""},
-	"builtin": {style.Success, ""}, IDCustom: {style.Warning, ""}, "calls": {style.Success, style.Info},
-	"output": {style.Warning, style.Error}, "user": {style.FgBase, ""}, "assistant": {style.Primary, style.FgBase},
-	IDCompacted: {style.Info, style.FgBase}, IDBuffer: {style.FgSubtle, ""},
+//nolint:gochecknoglobals // fixed colours
+var categoryShades = map[string]shade{
+	"system": {style.Primary, "", style.Cell}, "instructions": {style.Secondary, "", "#"},
+	"skills": {style.Info, "", "%"}, "builtin": {style.Success, "", "&"}, IDCustom: {style.Warning, "", "+"},
+	"calls": {style.Success, style.Info, "="}, "output": {style.Warning, style.Error, "$"},
+	"user": {style.FgBase, "", "@"}, "assistant": {style.Primary, style.FgBase, "*"},
+	IDCompacted: {style.Info, style.FgBase, "~"}, IDBuffer: {style.FgSubtle, "", ":"},
 }
 
 // categoryCell draws used space and the buffer as blocks over a quiet free-space track.
@@ -88,6 +92,9 @@ func categoryCell(palette style.Palette, id string) string {
 	text := style.Cell
 
 	sh, ok := categoryShades[id]
+	if ok && len(palette) == 0 {
+		text = sh.mark
+	}
 
 	switch {
 	case !ok:

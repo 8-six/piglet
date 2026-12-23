@@ -236,12 +236,12 @@ describe('model overlay', () => {
     await until('the composer takes text', has('typed after'));
   });
 
-  it('draws a bare /thinking as our Reasoning Effort overlay and applies a choice', async () => {
-    await slash('/thinking', 'Reasoning Effort');
+  it('draws a bare /thinking as our Reasoning effort overlay and applies a choice', async () => {
+    await slash('/thinking', 'Reasoning effort');
     assert.ok(!screen().includes('Thinking Level'), `PiG's own selector shows\n${screen()}`);
     key('Up');
     key('Enter');
-    await until('the overlay closes', () => !screen().includes('Reasoning Effort'), 10_000);
+    await until('the overlay closes', () => !screen().includes('Reasoning effort'), 10_000);
     await until('the composer is back', () => { type('x'); return has('x')(); });
   });
 });

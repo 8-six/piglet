@@ -67,8 +67,8 @@ const (
 
 	Times   = "×" // the multiplication sign in the cost report
 	Check   = StatusSuccessGlyph
-	StarOn  = "★"
-	StarOff = "☆"
+	StarOn  = "✦"
+	StarOff = "✧"
 	Spinner = "⋯"
 	Arrow   = "→"
 
@@ -95,7 +95,6 @@ const (
 	WarningIcon = StatusWarningGlyph
 	ErrorIcon   = StatusFailedGlyph // before an LSP's error count, as WarningIcon before its warning count
 	ImageIcon   = "▣"
-	TextIcon    = "≡"
 	Minus       = "−"
 	EmDash      = "—"
 
@@ -103,7 +102,7 @@ const (
 	ArrowDown = "↓"
 	ArrowLeft = "←"
 
-	// Cell is the one glyph of the Context map and its legend; categories differ by colour only.
+	// Cell is the one glyph of the Context map and its legend; without colours each category has its own.
 	Cell = "█"
 
 	// BarTrack is the glyph of the empty part of a bar and of a sparkline's padding.

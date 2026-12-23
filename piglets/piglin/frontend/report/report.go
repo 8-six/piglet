@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/dialog"
@@ -236,7 +237,7 @@ func costLines(palette style.Palette, c *Cost, width int) []string {
 	}
 
 	rows = append(rows, "", pair(palette.Fg(style.FgBase, "Total"), costText(palette, c), width), "",
-		palette.Fg(style.FgMoreSubtle, fmt.Sprintf("%d assistant messages on this branch.", c.Messages)))
+		palette.Fg(style.FgMoreSubtle, rowtext.Plural(c.Messages, "assistant message")+" on this branch."))
 
 	if !c.rated() {
 		rows = append(rows, palette.Fg(style.TextMuted, "The model has no per-token price (billed by plan)."))

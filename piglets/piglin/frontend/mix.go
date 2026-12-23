@@ -79,15 +79,17 @@ func (s *session) trimBlankRows(rows []string) []string {
 	return rows
 }
 
-// runStatuses is the status of every subagent by id, for the cards that started them.
-func runStatuses(live livefile.Live) map[string]string {
-	if live.Agents == nil {
-		return nil
+// workStatuses is the status of every subagent and job by ID, for the cards that started them.
+func workStatuses(live livefile.Live) map[string]string {
+	out := make(map[string]string, len(live.Jobs))
+	for _, j := range live.Jobs {
+		out[j.ID] = jobOutcome(j)
 	}
 
-	out := make(map[string]string, len(live.Agents.Runs))
-	for _, r := range live.Agents.Runs {
-		out[r.ID] = r.Status
+	if live.Agents != nil {
+		for _, r := range live.Agents.Runs {
+			out[r.ID] = r.Status
+		}
 	}
 
 	return out

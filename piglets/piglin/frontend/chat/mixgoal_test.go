@@ -63,14 +63,14 @@ func TestChat_FinishedJobStopsReadingAsRunning(t *testing.T) {
 		Arguments: map[string]any{"command": "sleep 4", "background": true},
 	}
 	c.Apply(fe.Op{Kind: fe.Insert, ID: "1", Node: card})
-	c.SetWork(nil, []string{"sleep 4"})
+	c.SetWork(map[string]string{"abc123": statusRunning})
 
 	if got := c.backgroundStatus(card); got != statusRunning {
 		t.Fatalf("status = %q", got)
 	}
 
 	c.entries[0].lines = []string{"stale"}
-	c.SetWork(nil, nil)
+	c.SetWork(nil)
 
 	if c.entries[0].lines != nil {
 		t.Fatal("the card of an ended job must be drawn again")
@@ -81,7 +81,7 @@ func TestChat_StoppedSubagentDoesNotReadAsRunning(t *testing.T) {
 	c := &Chat{}
 	card := fe.ToolCard{Name: toolAgent, Status: fe.ToolDone, Output: "Started subagent a-1 (explore)."}
 
-	c.SetWork(map[string]string{"a-1": "stopped"}, nil)
+	c.SetWork(map[string]string{"a-1": "stopped"})
 
 	if c.mixState(card) != stateWarned || c.mixCardStatus(card) != "stopped" {
 		t.Fatalf("state = %v, status = %q", c.mixState(card), c.mixCardStatus(card))

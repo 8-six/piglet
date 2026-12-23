@@ -133,14 +133,13 @@ func (c *Chat) turnText(text fe.MarkdownText, width int, header string) []string
 	return append([]string{header}, body...)
 }
 
-// turnFooter is "◇ model via provider in <dur> · <tok/s> · in · out · cache".
-func (c *Chat) turnFooter(id string, usage *fe.TurnUsage, width int) []string {
-	model := c.modelOf(id)
-	if usage == nil || model.Name == "" {
+// turnFooter is "provider/model · in 2s · 41 tok/s · 3.1k in · 120 out · cache 80%".
+func (c *Chat) turnFooter(id string, turn fe.AssistantTurn, width int) []string {
+	if turn.TurnUsage == nil {
 		return nil
 	}
 
-	return c.mixTurnFooter(model, usage, width)
+	return c.mixTurnFooter(c.modelOf(id, turn.MessageID), turn.TurnUsage, width)
 }
 
 // minSpeedTime is the shortest turn whose output speed means anything.
@@ -155,11 +154,11 @@ func turnFigures(u *fe.TurnUsage) []string {
 	}
 
 	if u.Input > 0 {
-		parts = append(parts, "in "+style.Compact(u.Input))
+		parts = append(parts, style.Compact(u.Input)+" in")
 	}
 
 	if u.Output > 0 {
-		parts = append(parts, "out "+style.Compact(u.Output))
+		parts = append(parts, style.Compact(u.Output)+" out")
 	}
 
 	if prompt := u.CacheRead + u.Input; prompt > 0 {

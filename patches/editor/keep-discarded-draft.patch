@@ -1,0 +1,56 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 13:32:43 +0000
+Subject: [PATCH] editor: keep the text that ctrl+c clears in the prompt
+ history
+
+A long draft was gone for good; Up now brings it back.
+
+Patch: editor/keep-discarded-draft.patch
+---
+ internal/codingagent/discarded_draft_test.go | 23 ++++++++++++++++++++
+ internal/codingagent/interactive_input.go    |  1 +
+ 2 files changed, 24 insertions(+)
+ create mode 100644 internal/codingagent/discarded_draft_test.go
+
+diff --git a/internal/codingagent/discarded_draft_test.go b/internal/codingagent/discarded_draft_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..b6951f1ed3711dc279ab66705dccfb6cc3d07361
+--- /dev/null
++++ b/internal/codingagent/discarded_draft_test.go
+@@ -0,0 +1,23 @@
++package codingagent
++
++import (
++	"context"
++	"testing"
++
++	"github.com/Pi-in-Go/PiG/coding/extension"
++)
++
++func TestCtrlCKeepsTheDraftInTheHistory(t *testing.T) {
++	m, _, ctx := extensionCompletionMode(t, func(_ context.Context, current *extension.AutocompleteProvider) (*extension.AutocompleteProvider, error) {
++		return current, nil
++	})
++	dispatchRead(t, ctx, m, splitKeys("a draft")...)
++	dispatchRead(t, ctx, m, "\x03")
++	if got := m.editor.Text(); got != "" {
++		t.Fatalf("editor after ctrl+c = %q", got)
++	}
++	dispatchRead(t, ctx, m, "\x1b[A")
++	if got := m.editor.Text(); got != "a draft" {
++		t.Fatalf("up after ctrl+c = %q", got)
++	}
++}
+diff --git a/internal/codingagent/interactive_input.go b/internal/codingagent/interactive_input.go
+index ce25c493dc33a4f57b629d504ed98725865c5a1b..7808d059af5a8a54042f3227f50d64ee7f795bfd 100644
+--- a/internal/codingagent/interactive_input.go
++++ b/internal/codingagent/interactive_input.go
+@@ -1091,6 +1091,7 @@ func (m *InteractiveMode) handleEditorAction(ctx context.Context, action keyActi
+ 		// Upstream clearEditor() just clears the text and re-renders; it
+ 		// shows no "cleared" status (interactive-mode.ts:3629). Pig used
+ 		// to flash "cleared" here, which diverged.
++		m.editor.AddToHistory(m.editor.GetExpandedText())
+ 		m.ClearEditor()
+ 
+ 	case outcomeToggleTools:

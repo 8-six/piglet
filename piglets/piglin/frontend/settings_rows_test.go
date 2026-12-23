@@ -30,7 +30,7 @@ func TestSettingsTabs_AFilterMakesOneList(t *testing.T) {
 	s, _ := testSession(t)
 	withPage(t, s)
 
-	node := fe.Settings{Items: []fe.Setting{{ID: "x", Label: "PiG's own", Value: "true"}}}
+	node := fe.Settings{Searchable: true, Items: []fe.Setting{{ID: "x", Label: "PiG's own", Value: "true"}}}
 
 	tabs := s.settingsTabs(node)
 	last := tabs[len(tabs)-1]

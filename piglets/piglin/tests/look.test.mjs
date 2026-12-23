@@ -44,6 +44,6 @@ describe('default look', () => {
     enter();
     await until('the read card', () => rows().some((row) => /│ read {2}notes\.txt/.test(row)), 90_000);
     const card = rows().find((row) => /│ read {2}notes\.txt/.test(row));
-    assert.ok(!/[✓✔✗✘●○◇]/.test(card), card);
+    assert.ok(!/[✓✔✗✘●○◦◇]/.test(card), card);
   });
 });

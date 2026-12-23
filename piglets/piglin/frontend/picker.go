@@ -46,6 +46,7 @@ type pickerState struct {
 
 	set     settingsUI
 	lastTab string // the settings tab shown last
+	opened  string // the label of the settings row whose page opened last
 }
 
 // isPickerEntry reports a dock entry that is PiG's selector or settings list.

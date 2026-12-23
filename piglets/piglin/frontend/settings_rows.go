@@ -19,6 +19,7 @@ type settingsUI struct {
 	tallest int    // the rows of the longest tab seen
 	node    string // id of the PiG settings node this state belongs to
 	tab     string
+	single  bool              // a page without tabs
 	onTabs  bool              // the keys move between tabs instead of rows
 	picked  map[string]string // row id picked per tab
 	edit    *editor.Field     // the value being typed into the picked row
@@ -69,22 +70,11 @@ type setTab struct {
 
 // settingsTabs groups the settings: PiG's items in PiG's order by tab, then piglin's own.
 func (s *session) settingsTabs(n fe.Settings) []setTab {
+	if isSubpage(n) {
+		return []setTab{s.subpage(n)}
+	}
+
 	query := s.picker.filter.String()
-	byName := map[string]*setTab{}
-	order := []string{settings.TabGeneral, settings.TabDisplay, settings.TabImages}
-
-	for _, name := range order {
-		byName[name] = &setTab{name: name}
-	}
-
-	for i := range n.Items {
-		item := &n.Items[i]
-		tab := byName[settings.TabFor(item.ID)]
-		tab.rows = append(tab.rows, setRow{
-			id: item.ID, label: item.Label, value: s.shownValue(item), source: tab.name, item: item,
-		})
-	}
-
 	specs := settings.Specs()
 	core := setTab{name: settings.TabPiglin}
 
@@ -99,15 +89,7 @@ func (s *session) settingsTabs(n fe.Settings) []setTab {
 		})
 	}
 
-	var tabs []setTab
-
-	for _, name := range order {
-		if len(byName[name].rows) > 0 {
-			tabs = append(tabs, *byName[name])
-		}
-	}
-
-	tabs = append(tabs, core)
+	tabs := append(s.hostTabs(n), core)
 	tabs = append(tabs, s.pageTabs(query)...)
 
 	if query == "" {
@@ -126,6 +108,55 @@ func (s *session) settingsTabs(n fe.Settings) []setTab {
 	})
 
 	return []setTab{all}
+}
+
+// hostTabs are PiG's settings by tab, without the empty tabs.
+func (s *session) hostTabs(n fe.Settings) []setTab {
+	byName := map[string]*setTab{}
+	order := []string{settings.TabGeneral, settings.TabDisplay, settings.TabImages}
+
+	for _, name := range order {
+		byName[name] = &setTab{name: name}
+	}
+
+	for i := range n.Items {
+		item := &n.Items[i]
+		if settings.Unused(item.ID) {
+			continue
+		}
+
+		tab := byName[settings.TabFor(item.ID)]
+		tab.rows = append(tab.rows, setRow{
+			id: item.ID, label: item.Label, value: s.shownValue(item), source: tab.name, item: item,
+		})
+	}
+
+	tabs := make([]setTab, 0, len(order))
+
+	for _, name := range order {
+		if len(byName[name].rows) > 0 {
+			tabs = append(tabs, *byName[name])
+		}
+	}
+
+	return tabs
+}
+
+// isSubpage reports a page that a row of PiG's settings opened. The settings themselves have a filter.
+func isSubpage(n fe.Settings) bool { return !n.Searchable }
+
+// subpage is the rows of a page that a row opened, under that row's label.
+func (s *session) subpage(n fe.Settings) setTab {
+	tab := setTab{name: cmp.Or(s.picker.opened, tabsTitle)}
+
+	for i := range n.Items {
+		item := &n.Items[i]
+		tab.rows = append(tab.rows, setRow{
+			id: item.ID, label: item.Label, value: s.shownValue(item), source: tab.name, item: item,
+		})
+	}
+
+	return tab
 }
 
 // pageTabs are the tabs of the extension pages, filtered by query. Pages with one title share a tab.

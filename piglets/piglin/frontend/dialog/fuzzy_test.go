@@ -35,7 +35,7 @@ func TestRank_PutsWhatWasTypedFirst(t *testing.T) {
 	t.Parallel()
 
 	for query, order := range map[string][]string{
-		"switch mode": {"Switch Mode", "Switch Model", "Switch To My Other Desk"},
+		"switch mode": {"Switch mode", "Switch model", "Switch To My Other Desk"},
 		"theme":       {"Theme", "Theme colors", "Light theme", "Mytheme", "The Mean", "Default thinking level"},
 	} {
 		for i := 1; i < len(order); i++ {

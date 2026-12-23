@@ -8,14 +8,15 @@ import (
 
 func TestPassing_KeepsAnswersInTheChat(t *testing.T) {
 	for text, want := range map[string]bool{
-		"Mode: plan": true, "No background jobs.": true, "Goal paused": false, "Added work. Log in once": false,
+		"Mode: plan": true, "No background jobs.": true, "Session name set: a": true, "Session compacted 2 times": false,
+		"Goal paused": false, "Added work. Log in once": false,
 	} {
-		if got := Passing(fe.Toast{Text: text, Source: "pig-durable"}); got != want {
+		if got := Passing(fe.Toast{Text: text}); got != want {
 			t.Errorf("%q = %v", text, got)
 		}
 	}
 
-	if Passing(fe.Toast{Text: "Mode: plan", Source: HostSource}) {
-		t.Error("a notice of PiG passes")
+	if Passing(fe.Toast{Text: "Restored nothing", Level: fe.ToastError}) {
+		t.Error("an error passes")
 	}
 }

@@ -34,23 +34,28 @@ func (s *session) showLevelToast(text string, level fe.ToastLevel) {
 	})
 }
 
-// toastKind maps PiG's levels to the notice badges.
-func toastKind(level fe.ToastLevel) string {
+// toastKind maps PiG's levels to the notice badges. A notice that nothing was there confirms nothing.
+func toastKind(text string, level fe.ToastLevel) string {
 	switch level { //nolint:exhaustive // anything but warning or error is an info toast
 	case fe.ToastWarning:
 		return "warning"
 	case fe.ToastError:
 		return "error"
 	default:
-		return "info"
 	}
+
+	if strings.HasPrefix(text, "No") {
+		return "note"
+	}
+
+	return "info"
 }
 
 // surfaceNotice shows a notice of the transcript as a toast: one that only passes, or a warning while the
 // chat is empty.
 func (s *session) surfaceNotice(op fe.Op) {
 	toast, ok := op.Node.(fe.Toast)
-	if !ok || toast.Source == "" || toast.Source == chat.HostSource {
+	if !ok || !chat.Passing(toast) && (toast.Source == "" || toast.Source == chat.HostSource) {
 		return
 	}
 

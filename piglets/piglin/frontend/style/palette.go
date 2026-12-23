@@ -228,6 +228,7 @@ var roles = map[Token]string{ //nolint:gochecknoglobals // the one token table
 	Border: "border", BorderFocus: "borderAccent", Surface: "cardBg",
 	SelBg: "selectedBg", SelFg: "text", Chip: "accent",
 	OnPrimary: "pageBg", BgBase: "pageBg", BgLessVisible: "toolPendingBg", Separator: "borderMuted",
+	BashMode:          "bashMode",
 	SuccessMoreSubtle: "toolDiffAdded", SuccessMostSubtle: "toolSuccessBg",
 	DestructiveSubtle: "toolErrorBg", WarningSubtle: "searchMatchBg",
 	InfoMoreSubtle: "thinkingLow", InfoMostSubtle: "infoBg",

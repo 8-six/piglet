@@ -283,7 +283,7 @@ describe('resume after a restart', () => {
     prepare();
     await launch();
     await submit('QUESTION');
-    await until('the dialog', has('enter choose'), 30_000);
+    await until('the dialog', has('enter select'), 30_000);
     await sleep(500);
     assert.ok(!screen().includes('interrupted'), screen());
   });

@@ -87,7 +87,7 @@ func (s *session) modeEntries(query string) []modelpicker.Entry {
 
 	current := livefile.Mode(live)
 	choices := []modelpicker.Entry{{
-		Value: livefile.DefaultMode, Title: "Default", Current: current == livefile.DefaultMode,
+		Value: livefile.DefaultMode, Title: livefile.DefaultMode, Current: current == livefile.DefaultMode,
 	}}
 
 	for _, m := range live.Agents.Modes {
@@ -190,13 +190,13 @@ func (s *session) chooserBlock() dialog.Block {
 		rows[i] = chooserRow(s.choose.kind, e, query)
 	}
 
-	title, confirm := "Select model", "confirm"
+	title, confirm := "Select model", "select"
 
 	switch s.choose.kind {
 	case modelpicker.PickThinking:
-		title = "Reasoning Effort"
+		title = "Reasoning effort"
 	case modePick:
-		title = "Switch Mode"
+		title = "Switch mode"
 	case providerPick:
 		title, confirm = providersTitle, "open"
 	case palettePick:

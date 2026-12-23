@@ -81,6 +81,7 @@ func (c *Chat) userLines(text string, width int) []string {
 
 const (
 	statusRunning = "running"
+	statusFailed  = "failed"
 	// statusInterrupted is a call with no result while nothing runs: a restart or a crash cut it off.
 	statusInterrupted = "interrupted"
 	welcomeCwdMin     = 8

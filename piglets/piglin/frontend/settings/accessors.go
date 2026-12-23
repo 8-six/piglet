@@ -42,7 +42,7 @@ type Settings struct {
 	QuotaAnalytics *bool `json:"quotaAnalytics,omitempty"`
 	// LiveUsage updates the context figures while a message streams; on unless turned off.
 	LiveUsage *bool `json:"liveUsage,omitempty"`
-	// PinnedModels are the `provider/id` specs the model overlay lists first and Next and Previous Model cycle first.
+	// PinnedModels are the `provider/id` specs the model overlay lists first and Next and Previous model cycle first.
 	PinnedModels []string `json:"pinnedModels,omitempty"`
 	// ClosedProviders are the provider names whose models the model overlay hides under their header.
 	ClosedProviders []string `json:"closedProviders,omitempty"`

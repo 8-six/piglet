@@ -54,7 +54,7 @@ const (
 	quotaReportTitle    = "Quota"
 	agentsReportTitle   = "Agents"
 	todoReportTitle     = "To-Do"
-	prunedReportTitle   = "Pruned Results"
+	prunedReportTitle   = "Pruned results"
 	sessionsReportTitle = "Sessions"
 	minReportLines      = 2 // the title row and the close marker
 )

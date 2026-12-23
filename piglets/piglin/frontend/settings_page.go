@@ -50,9 +50,13 @@ func (s *session) settingsBlock(id string, n fe.Settings) dialog.Block {
 		rows[at].Info = ""
 	}
 
-	names := make([]string, len(tabs))
+	title, names := tabsTitle, make([]string, len(tabs))
 	for i, t := range tabs {
 		names[i] = t.name
+	}
+
+	if isSubpage(n) {
+		title, names = tabsTitle+" / "+tab.name, nil
 	}
 
 	var filter *dialog.Input
@@ -65,7 +69,7 @@ func (s *session) settingsBlock(id string, n fe.Settings) dialog.Block {
 	}
 
 	return s.modal.Tabs(s.palette, id, dialog.Tabs{
-		Title: tabsTitle, Names: names, Current: slices.Index(names, tab.name), Rows: rows, Selected: selected,
+		Title: title, Names: names, Current: slices.Index(names, tab.name), Rows: rows, Selected: selected,
 		Filter: filter, Status: st.status, Note: s.fieldHelp(tab, at), Hints: s.settingsHints(st, tab, at), OnTabs: st.onTabs,
 		Tallest: st.tallest,
 	}, s.dialogArea())
@@ -79,9 +83,13 @@ func (s *session) fieldHelp(tab setTab, at int) string {
 	r := tab.rows[at]
 
 	help := ""
-	if r.spec != nil {
+
+	switch {
+	case r.spec != nil:
 		help = r.spec.Help
-	} else if r.field != nil {
+	case r.item != nil:
+		help = r.item.Description
+	case r.field != nil:
 		help = r.field.Help
 		if r.page.Note != "" && at == slices.IndexFunc(tab.rows, func(o setRow) bool { return o.page == r.page }) {
 			help = strings.TrimSpace(help + " " + r.page.Note)
@@ -90,10 +98,11 @@ func (s *session) fieldHelp(tab setTab, at int) string {
 		if r.note == projectNote {
 			help = strings.TrimSpace(help + " " + r.page.Project + " sets this and wins; a change here edits the global file.")
 		}
+	default:
 	}
 
 	if s.picker.filter.String() != "" {
-		help = strings.TrimSpace(r.source + " " + style.DetailSeparator + " " + help)
+		help = strings.TrimSuffix(r.source+" "+style.DetailSeparator+" "+help, " "+style.DetailSeparator+" ")
 	}
 
 	return help
@@ -111,12 +120,19 @@ func (s *session) settingsHints(st *settingsUI, tab setTab, at int) []dialog.Hin
 		hints = append([]dialog.Hint{{Key: keyEsc, Desc: "clear filter"}}, hints...)
 	}
 
-	hints = append(hints, dialog.Hint{Key: "tab/shift+tab", Desc: "tabs"})
+	if !st.single {
+		hints = append(hints, dialog.HintTabs)
+	}
+
 	if !st.onTabs && at < len(tab.rows) {
 		hints = append(hints, settingRowHints(tab.rows[at], filtering)...)
 	}
 
-	if !filtering {
+	switch {
+	case filtering:
+	case st.single:
+		hints = append(hints, dialog.HintBack)
+	default:
 		hints = append(hints, dialog.HintClose)
 	}
 
@@ -133,7 +149,7 @@ func settingRowHints(r setRow, filtering bool) []dialog.Hint {
 	text := r.spec != nil && r.spec.Kind == settings.Text || r.field != nil && r.field.Typed() && !r.numeric()
 
 	if !filtering && !boolean && !text {
-		hints = append(hints, dialog.Hint{Key: style.ArrowLeft + "/" + style.Arrow, Desc: "change"})
+		hints = append(hints, dialog.Hint{Key: dialog.KeySides, Desc: "change"})
 	}
 
 	if !filtering && boolean {
@@ -201,7 +217,9 @@ func (s *session) settingsState(id string, tabs []setTab) *settingsUI {
 		st.tab = tabs[0].name
 	}
 
-	if s.picker.filter.String() == "" {
+	st.single = len(tabs) == 1
+
+	if s.picker.filter.String() == "" && !st.single {
 		s.picker.lastTab = st.tab
 	}
 

@@ -69,7 +69,7 @@ func Loading(palette style.Palette, spinner, label string) string {
 	return palette.Fg(style.Info, spinner) + " " + palette.Fg(style.TextMuted, label)
 }
 
-// Toast renders the icon and message of a toast by level: success ✓, warning !, error ×, info ✓.
+// Toast renders the icon and message of a toast by level: success ✓, warning !, error ×, info ✓, note •.
 func Toast(palette style.Palette, message, level string, width int) string {
 	glyph, token := StatusForToast(level)
 	text := glyph + " " + message
@@ -81,13 +81,15 @@ func Toast(palette style.Palette, message, level string, width int) string {
 	return " " + palette.Bold(token, glyph) + " " + palette.Fg(token, strings.TrimPrefix(text, glyph+" ")) + " "
 }
 
-// StatusForToast returns the icon and token for a toast level ("info", "warning" or "error").
+// StatusForToast returns the icon and token for a toast level ("info", "note", "warning" or "error").
 func StatusForToast(level string) (string, style.Token) {
 	switch level {
 	case "warning":
 		return style.StatusWarningGlyph, style.Warning
 	case "error":
 		return style.StatusFailedGlyph, style.Error
+	case "note":
+		return style.Bullet, style.TextMuted
 	default:
 		return style.StatusSuccessGlyph, style.Success
 	}

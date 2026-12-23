@@ -154,12 +154,12 @@ func closesWork(k keys.Key) bool {
 
 // workHints are the keys of the active page, shown on the top border.
 func (s *session) workHints() []dialog.Hint {
-	turn := dialog.Hint{Key: "←→", Desc: "page"}
+	turn := dialog.Hint{Key: dialog.KeySides, Desc: "page"}
 	if len(s.workPages()) < 2 { //nolint:mnd // one page has nowhere to turn
 		turn = dialog.Hint{}
 	}
 
-	scroll := dialog.Hint{Key: "↑↓", Desc: "scroll"}
+	scroll := dialog.HintScroll
 	if s.workRows <= s.workShown {
 		scroll = dialog.Hint{}
 	}
@@ -173,13 +173,13 @@ func (s *session) workHints() []dialog.Hint {
 
 	switch {
 	case s.workDetail:
-		hints = []dialog.Hint{scroll, stop, turn, {Key: keyEsc, Desc: "back"}}
+		hints = []dialog.Hint{scroll, stop, turn, dialog.HintBack}
 	case s.pageItems() == 0:
 		hints = []dialog.Hint{turn, dialog.HintClose}
 	case s.page() == pageTodos:
 		hints = []dialog.Hint{scroll, turn, dialog.HintClose}
 	default:
-		hints = []dialog.Hint{{Key: "↑↓", Desc: "select"}, {Key: "enter", Desc: "view"}, stop, turn, dialog.HintClose}
+		hints = []dialog.Hint{dialog.HintChoose, {Key: "enter", Desc: "view"}, stop, turn, dialog.HintClose}
 	}
 
 	out := hints[:0]

@@ -18,8 +18,16 @@ func TestToast_ShowsItsLevel(t *testing.T) {
 	for level, want := range map[fe.ToastLevel]string{
 		fe.ToastInfo: "info", fe.ToastWarning: "warning", fe.ToastError: "error",
 	} {
-		if got := toastKind(level); got != want {
+		if got := toastKind("Saved", level); got != want {
 			t.Errorf("kind = %q, want %q", got, want)
+		}
+	}
+}
+
+func TestToastKind_NothingThereIsNeutral(t *testing.T) {
+	for _, text := range []string{"No list yet", "Nothing to prune."} {
+		if got := toastKind(text, fe.ToastInfo); got != "note" {
+			t.Errorf("%q = %q", text, got)
 		}
 	}
 }

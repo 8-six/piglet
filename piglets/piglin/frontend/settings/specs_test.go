@@ -47,3 +47,9 @@ func TestTabFor_DefaultsToGeneral(t *testing.T) {
 		t.Error("tabs are wrong")
 	}
 }
+
+func TestUnused_HidesWhatTheFrontendDraws(t *testing.T) {
+	if !Unused("editor-padding") || Unused("theme") {
+		t.Error("the wrong settings are hidden")
+	}
+}

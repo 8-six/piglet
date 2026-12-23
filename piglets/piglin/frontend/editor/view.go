@@ -35,13 +35,6 @@ type Options struct {
 func ViewWith(palette style.Palette, ed fe.Editor, width, pick int, state State, opt Options) []string {
 	var lines []string
 
-	chips := Chips(ed.Text)
-	if len(chips) > 0 {
-		lines = append(lines, ChipRow(palette, chips, width))
-	}
-
-	first := len(lines)
-
 	if ed.Text == "" {
 		placeholder := Placeholder(state, pick)
 		if ed.Placeholder != "" {
@@ -57,7 +50,7 @@ func ViewWith(palette style.Palette, ed fe.Editor, width, pick int, state State,
 		lines = append(lines, textRows(palette, ed, width, opt)...)
 	}
 
-	for len(lines) < first+MinTextRows {
+	for len(lines) < MinTextRows {
 		lines = append(lines, "")
 	}
 
@@ -84,7 +77,14 @@ func paintRow(palette style.Palette, atoms []Atom, opt Options) string {
 
 	for _, a := range atoms {
 		if a.Block == nil {
-			_, _ = out.WriteString(paintSpan(palette, a.Text, a.Start, opt.From, opt.To))
+			text := paintSpan(palette, a.Text, a.Start, opt.From, opt.To)
+			if opt.From >= opt.To {
+				text = pasteMarker.ReplaceAllStringFunc(text, func(mark string) string {
+					return palette.Fg(style.Accent, mark)
+				})
+			}
+
+			_, _ = out.WriteString(text)
 
 			continue
 		}

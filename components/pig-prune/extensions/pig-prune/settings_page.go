@@ -147,8 +147,8 @@ func capGroup(d engine.Settings) TabGroup {
 		},
 		{
 			Key: "contextCap.maxTokens", Label: "Cap tokens", Type: typeInt, Min: 0, Max: maxCap, Step: capStep, Unit: "tokens",
-			Default: d.ContextCap.MaxTokens,
-			Help:    "Explicit cap in tokens; 0 derives it from the model's context window minus PiG's reserveTokens.",
+			Zero: "automatic", Default: d.ContextCap.MaxTokens,
+			Help: "Explicit cap in tokens; 0 derives it from the model's context window minus PiG's reserveTokens.",
 		},
 		{
 			Key: "compress.enabled", Label: "Compress tool", Type: typeBool, Default: d.Compress.Enabled,

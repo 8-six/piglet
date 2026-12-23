@@ -54,3 +54,27 @@ func TestModel_EscapeCancels(t *testing.T) {
 		t.Errorf("model = %+v", m)
 	}
 }
+
+func TestModel_DigitsHomeAndEnd(t *testing.T) {
+	m := newModel([]question{{Options: []option{{Label: "a"}, {Label: "b"}}}})
+
+	m.update(keyEnd, "")
+
+	if m.cursor[0] != 2 {
+		t.Errorf("end = %d", m.cursor[0])
+	}
+
+	m.update(keyHome, "")
+	m.update(keyText, "4")
+	m.update(keyText, "x")
+
+	if m.cursor[0] != 0 || m.done {
+		t.Errorf("home and unknown digits: %+v", m)
+	}
+
+	m.update(keyText, "2")
+
+	if !m.done || !m.picked[0][1] {
+		t.Errorf("2 did not answer: %+v", m)
+	}
+}

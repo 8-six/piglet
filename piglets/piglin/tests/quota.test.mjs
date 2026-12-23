@@ -90,9 +90,9 @@ describe('quota (live file fixture)', () => {
     await until('the editor', () => screen().includes('│ Ready'), 60_000);
     await sleep(1500); // the live file is read every 500 ms
     key('C-p');
-    await until('the commands', () => screen().includes('Switch Model'));
+    await until('the commands', () => screen().includes('Switch model'));
     type('quota');
-    await until('the filter', () => screen().includes('Quota') && !screen().includes('Switch Model'));
+    await until('the filter', () => screen().includes('Quota') && !screen().includes('Switch model'));
     enter();
     await until('the overlay', () => screen().includes('Credits and spend'));
     key('Down');
@@ -131,7 +131,7 @@ describe('quota (live file fixture)', () => {
     await until('the editor', () => screen().includes('│ Ready'), 60_000);
     assert.ok(!screen().includes('Plan usage'), screen());
     key('C-p');
-    await until('the commands', () => screen().includes('Switch Model'));
+    await until('the commands', () => screen().includes('Switch model'));
     type('quota');
     enter();
     await until('the empty overlay', () => screen().includes('No quota data yet'));

@@ -62,7 +62,7 @@ describe('dialogs', () => {
     await until('the selector frame', () => overlayOpen(), 20_000);
     const title = rows().find((row) => /╭─ \S/.test(row));
     assert.match(title, /╭─ Select model ─{4,}╮/, `no title on the border rule\n${screen()}`);
-    const help = rows().findIndex((row) => row.includes('enter confirm') && row.includes('esc close'));
+    const help = rows().findIndex((row) => row.includes('enter select') && row.includes('esc close'));
     const bottom = rows().findIndex((row) => row.includes('╰'));
     assert.ok(help > 0 && help === bottom - 1, `help line not just above the bottom border\n${screen()}`);
   });

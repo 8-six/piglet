@@ -7,3 +7,5 @@ commands/provider-and-model-scope.patch
 login/secret-and-cancel.patch
 tui/dialog-lines.patch
 commands/name-notice.patch
+tui/history-usage.patch
+editor/keep-discarded-draft.patch

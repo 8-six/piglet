@@ -3,7 +3,6 @@ package editor
 import (
 	"regexp"
 	"strconv"
-	"strings"
 	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
@@ -11,85 +10,10 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-const (
-	maxChipName = 15
-	chipGap     = 1
-)
-
-// textIcon is Crush's icon for a text attachment.
-const textIcon = style.TextIcon
-
+// pasteMarker is what PiG writes in the text for a long paste.
 var pasteMarker = regexp.MustCompile(`\[paste #(\d+)(?: (\+\d+ lines|\d+ chars))?\]`)
 
-// Chips lists the attachments PiG shows in the editor text as paste markers, one label per marker.
-func Chips(text string) []string {
-	matches := pasteMarker.FindAllStringSubmatch(text, -1)
-	labels := make([]string, 0, len(matches))
-
-	for _, m := range matches {
-		labels = append(labels, "paste #"+m[1])
-	}
-
-	return labels
-}
-
-// FitChips drops chips from the end until the row fits width, leaving room for an "N more…" hint.
-func FitChips(labels []string, width int) (shown []string, more int) {
-	used := 0
-
-	for i, label := range labels {
-		label = ansi.Truncate(label, maxChipName, style.Ellipsis)
-		need := chipWidth(label) + chipGap
-
-		if used+need > width || (i < len(labels)-1 && used+need+moreWidth(len(labels)-i-1) > width) {
-			return shown, len(labels) - i
-		}
-
-		shown = append(shown, label)
-		used += need
-	}
-
-	return shown, 0
-}
-
-func chipWidth(label string) int {
-	return ansi.StringWidth(" " + textIcon + " " + label + " ")
-}
-
-func moreWidth(n int) int {
-	return ansi.StringWidth(strconv.Itoa(n) + " more" + style.Ellipsis)
-}
-
-// ChipRow paints the chips above the text, or "" without chips.
-func ChipRow(palette style.Palette, labels []string, width int) string {
-	shown, more := FitChips(labels, width)
-	row := &strings.Builder{}
-
-	for _, label := range shown {
-		chip := " " + textIcon + " " + label + " "
-		// Writes to a [strings.Builder] cannot fail.
-		_, _ = row.WriteString(palette.Bg(style.Chip, palette.Fg(style.OnPrimary, chip)) + " ")
-	}
-
-	if more > 0 {
-		_, _ = row.WriteString(palette.Fg(style.FgSubtle, strconv.Itoa(more)+" more"+style.Ellipsis))
-	}
-
-	return row.String()
-}
-
-// TextRow is how many rows above the first text row the editor draws: one for the attachment chip row.
-func TextRow(text string) int {
-	n := 0
-
-	if len(Chips(text)) > 0 {
-		return n + 1
-	}
-
-	return n
-}
-
-// imageIcon is the glyph of an image block, next to the text attachment's icon.
+// imageIcon is the glyph of an image block.
 const imageIcon = style.ImageIcon
 
 // imagePath is the file PiG writes for an image pasted from the clipboard and inserts into the text as its path.
@@ -185,20 +109,21 @@ func ReplaceBlocks(text string, label func(Block) string) string {
 	})
 }
 
-//nolint:gochecknoglobals // Crush's fixed placeholder texts
-var (
-	readyPlaceholders   = []string{"Ready!", "Ready...", "Ready?", "Ready for instructions"}
-	workingPlaceholders = []string{"Working!", "Working...", "Processing...", "Thinking..."}
-)
+// readyPlaceholders are Crush's texts.
+//
+//nolint:gochecknoglobals // a fixed list
+var readyPlaceholders = []string{"Ready!", "Ready...", "Ready?", "Ready for instructions"}
 
-// Placeholder is the hint shown while the editor is empty; pick selects one of Crush's texts and stays fixed per run.
+// workingPlaceholder says what the editor is for meanwhile. The chat shows that the agent works.
+const workingPlaceholder = "Send a message while it works"
+
+// Placeholder is the hint shown while the editor is empty; pick selects one of the ready texts and stays fixed per run.
 func Placeholder(state State, pick int) string {
-	texts := readyPlaceholders
 	if state == Working {
-		texts = workingPlaceholders
+		return workingPlaceholder
 	}
 
-	return texts[pick%len(texts)]
+	return readyPlaceholders[pick%len(readyPlaceholders)]
 }
 
 // startingPlaceholder replaces the ready placeholder while PiG's input loop is not yet taking input.

@@ -35,6 +35,7 @@ type Field struct {
 	Max     int    `json:"max,omitempty"`
 	Step    int    `json:"step,omitempty"`
 	Unit    string `json:"unit,omitempty"`
+	Zero    string `json:"zero,omitempty"` // the word that shows for 0
 	Default any    `json:"default"`
 }
 
@@ -220,13 +221,21 @@ func (f Field) text(v any) string {
 		return "none"
 	case TypeInt:
 		n, _ := v.(int)
-		if f.Unit != "" {
-			return format.Tokens(n) + " " + f.Unit
-		}
 
-		return strconv.Itoa(n)
+		return f.number(n)
 	default:
 		return fmt.Sprint(v)
+	}
+}
+
+func (f Field) number(n int) string {
+	switch {
+	case n == 0 && f.Zero != "":
+		return f.Zero
+	case f.Unit != "":
+		return format.Tokens(n) + " " + f.Unit
+	default:
+		return strconv.Itoa(n)
 	}
 }
 

@@ -312,9 +312,9 @@ describe('goal', () => {
     await until('the completed goal', () => goal()?.status === 'completed', 10_000);
 
     key('C-p');
-    await until('the commands', () => screen().includes('Switch Model'));
+    await until('the commands', () => screen().includes('Switch model'));
     type('goal');
-    await until('no Goal palette row', () => !screen().includes('Switch Model') && screen().includes('No matches.'));
+    await until('no Goal palette row', () => !screen().includes('Switch model') && screen().includes('No matches.'));
     key('Escape');
     await until('the commands to close', () => !screen().includes('No matches.'));
 

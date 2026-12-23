@@ -2,8 +2,8 @@
   
   Which database?
   
-  → ○ Postgres
-      Relational
-    ○ Type something…
+  → ◦ 1. Postgres
+         Relational
+    ◦ 2. Type something…
   
-  ↑/↓ move • enter choose • esc dismiss
+  1-2 answer • ↑/↓ choose • enter select • esc cancel

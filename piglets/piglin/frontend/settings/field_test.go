@@ -76,3 +76,10 @@ func TestField_TextsOfTheOtherTypes(t *testing.T) {
 		t.Error("text is wrong")
 	}
 }
+
+func TestField_ZeroHasAWord(t *testing.T) {
+	f := Field{Key: "n", Type: TypeInt, Unit: "turns", Zero: "unlimited", Default: 0}
+	if got := f.Shown(Doc{}); got != "unlimited" {
+		t.Errorf("0 = %q", got)
+	}
+}

@@ -3,6 +3,8 @@ package chat
 // Tool cards: a rail colored by status. Status is said in words.
 
 import (
+	"cmp"
+
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -58,7 +60,7 @@ func (c *Chat) stateWord(card fe.ToolCard, state cardState) (word string, token 
 	case stateDenied:
 		return "denied", style.Error
 	case stateFailed:
-		return "failed", style.Error
+		return cmp.Or(c.backgroundStatus(card), statusFailed), style.Error
 	case stateWarned:
 		return c.mixCardStatus(card), style.Warning
 	default: // a call that worked needs no word

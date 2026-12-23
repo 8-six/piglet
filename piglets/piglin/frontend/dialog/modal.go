@@ -1,6 +1,7 @@
 package dialog
 
 import (
+	"cmp"
 	"slices"
 	"strconv"
 	"strings"
@@ -67,17 +68,17 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area
 
 	helpHints := []Hint{HintChoose, {KeyEnter, hintSelect}}
 	if numbered {
-		helpHints = []Hint{{"1-" + strconv.Itoa(len(sel.Items)), "pick"}, HintChoose, {KeyEnter, hintSelect}}
+		helpHints = []Hint{{"1-" + strconv.Itoa(len(sel.Items)), hintAnswer}, HintChoose, {KeyEnter, hintSelect}}
 	}
 
 	if len(sel.Tabs) >= minTabs {
-		helpHints = append(helpHints, Hint{"tab", "switch"})
+		helpHints = append(helpHints, HintTabs)
 	}
 
 	helpHints = append(helpHints, HintClose)
 
 	return m.picker(palette, id, picker{
-		node: id, ids: ids, title: sel.Title, info: radios(palette, sel.Tabs, sel.Tab),
+		node: id, ids: ids, title: plainTitle(sel.Title), info: radios(palette, sel.Tabs, sel.Tab),
 		heading:    notes(palette, sel, frameWidth(area)-BorderCells),
 		searchable: sel.Searchable, query: sel.Query, rows: list, selected: selected, loading: sel.Loading,
 		hints: helpHints,
@@ -129,7 +130,11 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, area Area) Block 
 
 	width := max(0, frameWidth(area)-BorderCells)
 	strip, spans := TabStrip(palette, t.Names, t.Current, t.Done, t.OnTabs, width, m.TabHover)
-	heading := []string{strip}
+
+	var heading []string
+	if len(t.Names) > 0 {
+		heading = []string{strip}
+	}
 
 	statusToken := style.FgMostSubtle
 	description := t.Note
@@ -211,3 +216,16 @@ func (m *Modal) confirmSelector(palette style.Palette, id string, sel fe.Selecto
 		Hints: []Hint{{Key: "y", Desc: "confirm"}, {Key: "n", Desc: "cancel"}},
 	}, area)
 }
+
+// titles are PiG's titles as this frontend writes one: a capital on the first word only, and no colon.
+//
+//nolint:gochecknoglobals // a fixed table
+var titles = map[string]string{
+	"Session Tree": "Session tree", "Fork from Message": "Fork from message",
+	"Model Configuration": "Model configuration", "Select provider to configure:": "Select provider",
+	"Select authentication method:":   "Select sign-in method",
+	"Resume Session (All)":            "Resume session (all)",
+	"Resume Session (Current Folder)": "Resume session (this folder)",
+}
+
+func plainTitle(title string) string { return cmp.Or(titles[title], title) }

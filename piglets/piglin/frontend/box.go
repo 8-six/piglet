@@ -101,6 +101,10 @@ func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string
 		mode.text = p.FgHover(style.TextMuted, ansi.Strip(mode.text))
 	}
 
+	if text := s.shellText(); text != "" {
+		mode = boxChip{text: p.Fg(style.BashMode, text)}
+	}
+
 	const workOverhead = 5 // the toggle, space and separator
 
 	room := max(0, e.W-boxLabelRoom)
@@ -131,9 +135,34 @@ func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string
 	start := e.X + boxInset
 	end := e.Right() - boxInset
 
-	return boxBorder(p, e.W, style.RoundBottomLeft, style.RoundBottomRight,
+	return s.boxBorder(e.W, style.RoundBottomLeft, style.RoundBottomRight,
 		s.fitBoxChips(left, e.Y, start, start+leftRoom, false, active),
 		s.fitBoxChips(right, e.Y, end-rightWidth, end, true, active))
+}
+
+// shellText says that the composer's text goes to the shell, "" for a message. After "!!" the agent does not see the
+// output.
+func (s *session) shellText() string {
+	ed, _ := editorNode(s.dock)
+	text := strings.TrimSpace(ed.Text)
+
+	switch {
+	case strings.HasPrefix(text, "!!"):
+		return "bash, not shown to the agent"
+	case strings.HasPrefix(text, "!"):
+		return "bash"
+	default:
+		return ""
+	}
+}
+
+// edgeToken is the colour of the box.
+func (s *session) edgeToken() style.Token {
+	if s.shellText() != "" {
+		return style.BashMode
+	}
+
+	return style.Separator
 }
 
 // chipText joins the painted chips with room for the separator.
@@ -199,8 +228,9 @@ func fitRightChips(chips []boxChip, room int) []boxChip {
 }
 
 // boxBorder is "╭─ left ──────── right ─╮". Callers budget the labels.
-func boxBorder(p style.Palette, width int, open, end, left, right string) string {
-	edge := func(text string) string { return p.Fg(style.Separator, text) }
+func (s *session) boxBorder(width int, open, end, left, right string) string {
+	token := s.edgeToken()
+	edge := func(text string) string { return s.palette.Fg(token, text) }
 	room := max(0, width-4) //nolint:mnd // the corner and a dash at each end
 
 	if right != "" {

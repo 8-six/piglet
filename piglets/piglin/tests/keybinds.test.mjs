@@ -106,11 +106,11 @@ describe('commands overlay', () => {
     key('C-p');
     await until('the overlay', has('Commands'));
     assert.ok(!screen().includes('MCP & LSP'), `removed MCP palette row still shown\n${screen()}`);
-    for (const word of ['Switch Model', 'Next Model', 'Context', 'Pruning']) { // the list scrolls past the rest
+    for (const word of ['Switch model', 'Next model', 'Context', 'Pruning']) { // the list scrolls past the rest
       assert.ok(screen().includes(word), `${word} missing\n${screen()}`);
     }
     type('keyb');
-    await until('the filter', () => !screen().includes('Switch Model') && screen().includes('Keybinds'));
+    await until('the filter', () => !screen().includes('Switch model') && screen().includes('Keybinds'));
     assert.ok(rows().some((row) => row.includes('Keybinds') && row.includes('?')), 'the row shows the key');
     enter();
     await until('the keybinds overlay', () => screen().includes('Overlays') && screen().includes('Editing'));
@@ -136,7 +136,7 @@ describe('commands overlay', () => {
     } });
     await until('the model on the box', () => screen().includes(name), 30_000);
     key('C-p');
-    await until('the Commands overlay', has('Switch Model'));
+    await until('the Commands overlay', has('Switch model'));
   });
 
   it('opens the whole settings from ctrl+, and from the commands overlay, and closes on esc', async () => {
@@ -147,7 +147,7 @@ describe('commands overlay', () => {
     key('Escape');
     await until('the dialog to close', () => !screen().includes('Auto-compact'));
     key('C-p');
-    await until('the commands overlay', has('Switch Model'));
+    await until('the commands overlay', has('Switch model'));
     type('Settings');
     await sleep(300);
     enter();
@@ -160,9 +160,9 @@ describe('commands overlay', () => {
 
   it('opens Tools and To-do from the commands overlay and closes them', async () => {
     await open();
-    for (const [entry, marker] of [['Tools', 'local'], ['To-Do', 'No list yet']]) {
+    for (const [entry, marker] of [['Tools', 'local'], ['To-dos', 'No list yet']]) {
       key('C-p');
-      await until('the commands overlay', has('Switch Model'));
+      await until('the commands overlay', has('Switch model'));
       type(entry);
       await sleep(300);
       enter();
@@ -186,6 +186,6 @@ describe('commands overlay', () => {
     for (const text of ['clear the editor', 'quit (empty editor)', 'suspend', 'chat top / bottom']) {
       assert.ok(body.includes(text), `${text} missing\n${body}`);
     }
-    assert.match(body, /│ ctrl\+c\s+clear the editor; pressed twice, quit/);
+    assert.match(body, /│ ctrl\+c\s+clear the editor, ↑ undoes that; twice, quit/);
   });
 });

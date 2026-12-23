@@ -45,16 +45,16 @@ func summarize(card fe.ToolCard) summary {
 	switch card.Name {
 	case toolRead:
 		s.target = readTarget(args, s.target)
-		s.detail = plural(countLines(readText(card.Output)), "line", "lines")
+		s.detail = readDetail(card.Output)
 	case "grep":
 		s.target = scalar(args["pattern"])
-		s.detail = plural(countLines(card.Output), "match", "matches")
+		s.detail = found(card.Output, "match", "matches")
 	case toolFind:
 		s.target = scalar(args["pattern"])
-		s.detail = plural(countLines(card.Output), "file", "files")
+		s.detail = found(card.Output, "file", "files")
 	case "ls":
 		s.target = firstOf(scalar(args["path"]), ".")
-		s.detail = plural(countLines(card.Output), "entry", "entries")
+		s.detail = found(card.Output, "entry", "entries")
 	case toolBash:
 		s.target = firstOf(scalar(args["command"]), s.target)
 		s.detail = bashDetail(card)
@@ -67,11 +67,29 @@ func summarize(card fe.ToolCard) summary {
 	default:
 	}
 
-	if card.Status == fe.ToolPending || card.Status == fe.ToolRunning {
+	if running(card) || card.Status != fe.ToolDone && card.Name != toolBash { // an error is not a result to count
 		s.detail = ""
 	}
 
 	return s
+}
+
+// found counts the results in output, one a line. PiG writes a sentence when there are none.
+func found(output, one, many string) string {
+	if strings.HasPrefix(output, "No ") || strings.HasPrefix(output, "(empty") {
+		return "no " + many
+	}
+
+	return plural(countLines(output), one, many)
+}
+
+// readDetail is the number of lines read, or "image".
+func readDetail(output string) string {
+	if strings.HasPrefix(output, "Read image file") {
+		return "image"
+	}
+
+	return plural(countLines(readText(output)), "line", "lines")
 }
 
 // readTarget is the path with the line range the call asked for, `main.go:1-80`.

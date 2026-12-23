@@ -10,7 +10,8 @@ import (
 )
 
 func TestMixMessages_PromptMarkerAndFooter(t *testing.T) {
-	c := Chat{footer: fe.Footer{Provider: "p", Model: "m"}}
+	c := Chat{models: map[string]Model{"a": {Provider: "p", Name: "m"}}}
+	turn := fe.AssistantTurn{TurnUsage: &fe.TurnUsage{Output: 5, Input: 3100}}
 
 	if got := plainText(c.mixUser("hello", 40)); !strings.Contains(got, "› hello") {
 		t.Errorf("user = %q", got)
@@ -20,11 +21,15 @@ func TestMixMessages_PromptMarkerAndFooter(t *testing.T) {
 		t.Errorf("assistant = %q", got)
 	}
 
-	if got := plainText(c.turnFooter("", &fe.TurnUsage{Output: 5}, 60)); !strings.Contains(got, "p/m") {
-		t.Errorf("footer = %q", got)
+	for id, want := range map[string]string{
+		"a": "  p/m · in <1s · 3.1k in · 5 out", "stored": "  in <1s · 3.1k in · 5 out",
+	} {
+		if got := plainText(c.turnFooter(id, turn, 60)); !strings.HasPrefix(got, want) {
+			t.Errorf("footer = %q", got)
+		}
 	}
 
-	if c.turnFooter("", nil, 60) != nil {
+	if c.turnFooter("", fe.AssistantTurn{}, 60) != nil {
 		t.Error("no usage has a footer")
 	}
 

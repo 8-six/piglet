@@ -121,7 +121,7 @@ func (c *Chat) rows(width int) (rows, targets []string) {
 		}
 
 		if turn, ok := c.entries[i].node.(fe.AssistantTurn); ok && c.endsPrompt(i) {
-			add(c.turnFooter(c.entries[i].id, turn.TurnUsage, width), "", nil)
+			add(c.turnFooter(c.entries[i].id, turn, width), "", nil)
 		}
 	}
 

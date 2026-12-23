@@ -171,7 +171,7 @@ describe('settings dialog', () => {
       }
 
       const help = lines[bottom - 1];
-      assert.ok(help.includes('tab/shift+tab tabs'), `${name}: footer lacks the tab hint\n${screen()}`);
+      assert.ok(help.includes('tab tabs'), `${name}: footer lacks the tab hint\n${screen()}`);
 
       if (name === 'Permissions') {
         const wanted = `Check each tool call against the rules. Saved to ` +
@@ -261,7 +261,7 @@ describe("PiG's lists", () => {
       enter();
       await sleep(1500);
     }
-    await command('/tree', 'Session Tree');
+    await command('/tree', 'Session tree');
     key('Tab');
     await until('the next view', has('[no-tools]'), 5_000);
     key('BTab');

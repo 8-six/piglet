@@ -19,9 +19,9 @@ type entry struct {
 
 // Chat is the transcript. The zero value is ready. Guarded by the session's lock.
 type Chat struct {
-	bodyBg                 style.Token // a card body's background, by the card's status
-	welcoming              bool        // the last render drew the welcome, nothing else
-	work                   liveWork    // the background work, for the cards that started it
+	bodyBg                 style.Token       // a card body's background, by the card's status
+	welcoming              bool              // the last render drew the welcome, nothing else
+	work                   map[string]string // the background work by ID, for the cards that started it
 	entries                []entry
 	expanded               map[string]bool
 	startupOver            bool            // FinishStartup ran; notices mounted from now on draw

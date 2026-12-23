@@ -29,11 +29,11 @@ func TestWorkChips_LongAndShort(t *testing.T) {
 	long := workChipText(workChips(s.live.view(), chipsWhole))
 	short := workChipText(workChips(s.live.view(), chipsShort))
 
-	if long == short || short != "1 agent · 2 bg · 1/3 todos" {
+	if long == short || short != "1 agent · 2 jobs · 1/3 to-dos" {
 		t.Errorf("long %q, short %q", long, short)
 	}
 
-	if least := workChipText(workChips(s.live.view(), chipsLeast)); least != "1 agent · 2 bg · 1/3" {
+	if least := workChipText(workChips(s.live.view(), chipsLeast)); least != "1 agent · 2 jobs · 1/3" {
 		t.Errorf("least = %q", least)
 	}
 

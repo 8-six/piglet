@@ -182,9 +182,14 @@ const (
 var tabOf = map[string]string{
 	"show-images": TabImages, "image-width-cells": TabImages, "auto-resize-images": TabImages,
 	"block-images": TabImages, "theme": TabDisplay, "hide-thinking": TabDisplay, "mermaid-rendering": TabDisplay,
-	"show-hardware-cursor": TabDisplay, "editor-padding": TabDisplay, "output-padding": TabDisplay,
-	"autocomplete-max-visible": TabDisplay, "clear-on-shrink": TabDisplay, "terminal-progress": TabDisplay,
+	"show-hardware-cursor": TabDisplay, "clear-on-shrink": TabDisplay, "terminal-progress": TabDisplay,
 	"light-theme": TabDisplay, "dark-theme": TabDisplay,
+}
+
+// Unused reports a PiG setting that has no effect here, as the frontend draws the editor, the replies and the
+// completion list itself.
+func Unused(id string) bool {
+	return id == "editor-padding" || id == "output-padding" || id == "autocomplete-max-visible"
 }
 
 // TabFor is the tab of a PiG setting id.

@@ -63,7 +63,7 @@ describe('own session list', () => {
     enter();
     await until('the session list', () => screen().includes('─ Sessions ─') && screen().includes('New session') &&
       screen().includes('● (empty session)'), 30_000);
-    for (const text of ['Type to filter', 'enter choose', 'r rename', 'd delete', 'esc close']) {
+    for (const text of ['Type to filter', 'enter select', 'r rename', 'd delete', 'esc close']) {
       assert.ok(screen().includes(text), `${text} missing\n${screen()}`);
     }
     assert.ok(rows().some((row) => row.includes('│') && row.includes('● (empty session)')), screen());
@@ -80,7 +80,7 @@ describe('own session list', () => {
 
     key('C-p');
     await until('the commands overlay', () => screen().includes('─ Commands ─') &&
-      screen().includes('Switch Model'), 10_000);
+      screen().includes('Switch model'), 10_000);
     type('Sessions');
     await sleep(300);
     enter();

@@ -152,6 +152,7 @@ func (s *session) putBlocks(grid [][]segment, blocks []dialog.Block) {
 		pane := blockPane(n, block, s.columns)
 		block.Lines = s.register(pane)
 		s.hotBlock(block, pane.area)
+		s.hotHints(block)
 
 		for i, line := range block.Lines {
 			row := block.Y + i

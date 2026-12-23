@@ -129,7 +129,7 @@ func (s *session) settingsMove(st *settingsUI, tab setTab, at int, cmd dialog.Co
 		return
 	}
 
-	if cmd == dialog.CmdUp && at == tab.first() {
+	if cmd == dialog.CmdUp && at == tab.first() && !st.single {
 		st.onTabs = true
 
 		return
@@ -202,6 +202,7 @@ func (s *session) activateItem(id string, st *settingsUI, row setRow, dir int) {
 
 	if item.Submenu || len(item.Values) < 2 {
 		if dir == 1 {
+			s.picker.opened = row.label
 			s.act(fe.Action{Node: id, Kind: fe.Choose, Item: item.ID})
 		}
 

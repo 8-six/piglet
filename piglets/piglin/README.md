@@ -35,7 +35,8 @@ them off.
 | `ctrl+b`                           | move a waiting subagent to the background          |
 | `ctrl+shift+b`                     | move a running bash command to the background      |
 | `shift+arrows`, `shift+home`/`end` | select; `ctrl+c` copies, `ctrl+x` cuts             |
-| `ctrl+c`                           | clear the editor                                   |
+| `ctrl+c`                           | clear the editor; `up` brings the text back        |
+| `!`, `!!` before the text          | run it in bash; the agent does not see `!!`        |
 | `ctrl+d`                           | quit, while empty; twice when jobs or agents run   |
 | `alt+w`                            | subagents and jobs, with `x` to stop, and to-dos   |
 | `ctrl+o`, `ctrl+t`                 | expand every card; show the thinking               |
@@ -58,6 +59,7 @@ Lists use `up`/`down` (wraps), `pgup`/`pgdn`, `home`/`end`, `enter`, `esc` and `
 - The wheel scrolls the pane under the pointer.
 - Drag selects, double click a word, triple click a line. Releasing copies (OSC 52, `wl-copy` or `xclip`).
 - Click a tool card to expand it; `space` then does it again. For the keyboard alone there is `ctrl+o`.
+- Click a key in the footer of a dialog, such as `esc close`, to press it.
 - Click the counts on the box's bottom border for subagents, jobs and to-dos.
 - Click the model, thinking level, mode or context meter to change or open it.
 

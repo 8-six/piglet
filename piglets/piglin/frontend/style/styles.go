@@ -97,6 +97,7 @@ var tokenDefaults = map[Token][2]string{ //nolint:gochecknoglobals // the one fa
 	SelBg:             {"#3b3750", "#d9d2ee"},
 	SelFg:             {"#ffffff", "#1d1b18"},
 	Chip:              {accentDark, accentLight},
+	BashMode:          {"#a6da95", "#588458"},
 	OnPrimary:         {"#1c1b22", "#faf9f5"},
 	BgBase:            {"#24232c", "#faf9f5"},
 	BgLessVisible:     {"#2c2b37", "#ebe8e0"},

@@ -207,7 +207,7 @@ func (s *session) prepareChat(foot fe.Footer) {
 	s.chat.SetIdle(composing && !isWorking(s.dock) && !s.waitingNow())
 	s.chat.SetSpinner(s.spinner())
 
-	s.chat.SetWork(runStatuses(s.live.view()), bgCommands(foot))
+	s.chat.SetWork(workStatuses(s.live.view()))
 }
 
 // registerHot registers the clickable chat rows.

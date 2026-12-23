@@ -32,6 +32,22 @@ func TestSummarize_TargetAndDetailByTool(t *testing.T) {
 			summary{target: "c", detail: "exit 2 in 1s"},
 		},
 		{
+			fe.ToolCard{Name: toolRead, Status: fe.ToolError, Output: "no such file", Arguments: map[string]any{"path": "f"}},
+			summary{target: "f"},
+		},
+		{
+			fe.ToolCard{Name: toolRead, Status: fe.ToolDone, Output: "Read image file [image/png]", Arguments: map[string]any{
+				"path": "f",
+			}},
+			summary{target: "f", detail: "image"},
+		},
+		{
+			fe.ToolCard{Name: toolGrep, Status: fe.ToolDone, Output: "No matches found", Arguments: map[string]any{
+				"pattern": "p",
+			}},
+			summary{target: "p", detail: "no matches"},
+		},
+		{
 			fe.ToolCard{Name: toolFind, Status: fe.ToolRunning, Arguments: map[string]any{"pattern": "p"}},
 			summary{target: "p"},
 		},

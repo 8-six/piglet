@@ -61,6 +61,8 @@ type Field struct {
 	Step int `json:"step,omitempty"`
 	// Unit labels a number's value, such as seconds, jobs or tokens.
 	Unit string `json:"unit,omitempty"`
+	// Zero is the word that shows for 0, such as unlimited.
+	Zero string `json:"zero,omitempty"`
 	// Default is the value used when the setting is absent.
 	Default any `json:"default"`
 }

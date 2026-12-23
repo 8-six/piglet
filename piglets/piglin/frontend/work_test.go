@@ -23,11 +23,6 @@ func TestBoxModel_ModelThinkingAndNames(t *testing.T) {
 	if len(chips) < 2 || ansi.Strip(chips[0].text) != "p / m" || ansi.Strip(chips[1].text) != "Low" {
 		t.Errorf("chips = %+v", chips)
 	}
-
-	jobs := fe.Footer{ExtensionStatuses: []string{"bg: 2 jobs · a, b"}}
-	if got := bgCommands(jobs); !slices.Equal(got, []string{"a", "b"}) {
-		t.Errorf("commands = %q", got)
-	}
 }
 
 func TestLiftHints_TakesTheKeyRow(t *testing.T) {

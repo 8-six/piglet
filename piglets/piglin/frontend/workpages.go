@@ -2,7 +2,6 @@ package frontend
 
 import (
 	"slices"
-	"strconv"
 	"strings"
 
 	"github.com/8-six/piglin/frontend/agents"
@@ -50,16 +49,13 @@ func workChips(live livefile.Live, form chipForm) []workChip {
 	}
 
 	if n := jobs.Running(live.Jobs); n > 0 {
-		text := agents.Plural(n, "bg job")
-		if short {
-			text = strconv.Itoa(n) + " bg"
-		}
-
-		chips = append(chips, workChip{pageJobs, text})
+		chips = append(chips, workChip{pageJobs, agents.Plural(n, "job")})
 	}
 
 	if c := livefile.TodoCount(live); c != "" {
-		c = strings.TrimSuffix(c, " to-dos") + map[chipForm]string{chipsWhole: " to-dos", chipsShort: " todos"}[form]
+		if form == chipsLeast {
+			c = strings.TrimSuffix(c, " to-dos")
+		}
 
 		chips = append(chips, workChip{pageTodos, c})
 	}
@@ -67,7 +63,7 @@ func workChips(live livefile.Live, form chipForm) []workChip {
 	return chips
 }
 
-// workChipText joins the chips: "2 subagents running · 1 bg job · 1/4 to-dos".
+// workChipText joins the chips: "2 subagents running · 1 job · 1/4 to-dos".
 func workChipText(chips []workChip) string {
 	parts := make([]string, len(chips))
 	for i, c := range chips {

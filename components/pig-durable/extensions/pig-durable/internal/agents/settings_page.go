@@ -62,7 +62,7 @@ func permissionSettingsPage(file string) Tab {
 		ID: "pig-agents-permissions", Title: permissionsTitle, Order: permissionTabOrder, File: file,
 		Note: "Saved to " + file + ". Rules go in its \"permission\" map, in pigpen's format: a tool, or a tool " +
 			"with wildcard patterns over its command or path, set to allow, ask or deny; the last matching rule wins. " +
-			"A convenience, not a sandbox: docs/ref/permissions.md lists what a rule cannot catch.",
+			"A convenience, not a sandbox: a command can do its work in ways that no pattern matches.",
 		Groups: []TabGroup{{Title: permissionsTitle, Fields: []TabField{
 			field("enabled", "Permission rules", typeBool, false, "Check each tool call against the rules."),
 			field("yoloMode", "Yolo mode", typeBool, false, "Allow what the rules would ask about."),
@@ -110,7 +110,7 @@ func settingsPage(file string) Tab {
 				},
 				{
 					Key: "subagents.defaultMaxTurns", Label: "Turn limit", Type: typeInt, Max: maxTurnsLimit, Step: settingsStep,
-					Unit: "turns", Default: d.Subagents.DefaultMaxTurns,
+					Unit: "turns", Zero: "unlimited", Default: d.Subagents.DefaultMaxTurns,
 					Help: "Turns a run may take when its mode sets no limit; 0 is unlimited.",
 				},
 				{

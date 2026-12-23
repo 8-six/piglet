@@ -48,7 +48,7 @@ func (r *Restore) Render(palette style.Palette, area dialog.Area, hover int) dia
 	if len(calls) == 0 {
 		r.view = 1
 
-		for _, line := range states.Empty(palette, "Nothing is pruned", "", inner) {
+		for _, line := range states.Empty(palette, "Nothing is pruned", emptyHint, inner) {
 			parts = append(parts, " "+line)
 		}
 	} else {
@@ -73,7 +73,7 @@ func (r *Restore) Render(palette style.Palette, area dialog.Area, hover int) dia
 	}
 
 	lines := dialog.Render(palette, width, dialog.Frame{
-		Title: "Pruned Results", Parts: parts, Help: dialog.HelpLine(palette, hints, width-dialog.BorderCells),
+		Title: "Pruned results", Parts: parts, Help: dialog.HelpLine(palette, hints, width-dialog.BorderCells),
 	})
 	x, y := dialog.Place("", area, width, len(lines))
 
@@ -188,3 +188,6 @@ func (r *Restore) move(cmd dialog.Command) {
 	default:
 	}
 }
+
+// emptyHint says when results are pruned, and how to do it now.
+const emptyHint = "Old tool results are pruned when that costs no cache. /prune now does it on the next request."

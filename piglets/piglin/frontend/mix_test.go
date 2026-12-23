@@ -36,7 +36,7 @@ func TestRuns_OnlyTheLiveOnes(t *testing.T) {
 		t.Errorf("runs = %+v", got)
 	}
 
-	if got := runStatuses(live); got["b"] != "done" || runStatuses(livefile.Live{}) != nil {
+	if got := workStatuses(live); got["b"] != "done" || len(workStatuses(livefile.Live{})) != 0 {
 		t.Errorf("statuses = %v", got)
 	}
 }

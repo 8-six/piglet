@@ -7,7 +7,7 @@ const (
 	StatusWarningGlyph = "!" // warning, blocked, dismissed, paused
 	StatusRunningGlyph = Spinner
 	StatusCurrentGlyph = "●" // active or current
-	StatusPendingGlyph = "○" // pending, queued, idle or inactive
+	StatusPendingGlyph = "◦" // pending, queued, idle or inactive
 )
 
 // StatusSpec is the glyph and token colour for one status.

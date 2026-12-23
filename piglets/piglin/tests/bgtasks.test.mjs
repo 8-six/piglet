@@ -79,7 +79,7 @@ describe('bash tool and /bg', () => {
   it('asks for a second ctrl+d while a job runs', async () => {
     await open();
     await ask('Run: ext tool bash {"command":"sleep 60","background":true}');
-    await until('the job on the border', hasRow(/╰─ mode .*1 bg/), 30_000);
+    await until('the job on the border', hasRow(/╰─ mode .*1 job/), 30_000);
     await until('the agent is free', hasRow(/│ Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
     key('C-d');
     await until('the question', has('ctrl+d again quits and stops 1 job'), 10_000);
@@ -92,7 +92,7 @@ describe('bash tool and /bg', () => {
   it('asks for a second ctrl+c while a job runs, and quits on it', async () => {
     await open();
     await ask('Run: ext tool bash {"command":"sleep 60","background":true}');
-    await until('the job on the border', hasRow(/╰─ mode .*1 bg/), 30_000);
+    await until('the job on the border', hasRow(/╰─ mode .*1 job/), 30_000);
     await until('the agent is free', hasRow(/│ Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
     key('C-c');
     await until('the question', has('ctrl+c again quits and stops 1 job'), 10_000);
@@ -105,7 +105,7 @@ describe('bash tool and /bg', () => {
   it('shows the output of a job on alt+w and stops it with x', async () => {
     await open();
     await ask('Run: ext tool bash {"command":"echo building; sleep 60","background":true}');
-    await until('the job on the border', hasRow(/╰─ mode .*1 bg/), 30_000);
+    await until('the job on the border', hasRow(/╰─ mode .*1 job/), 30_000);
     await until('the agent is free', hasRow(/│ Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
     key('M-w');
     await until('the jobs', hasRow(/bash {2}echo building; sleep 60/));

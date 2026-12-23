@@ -16,6 +16,8 @@ const (
 	keyDown
 	keyLeft
 	keyRight
+	keyHome
+	keyEnd
 	keySpace
 	keyEnter
 	keyBackspace
@@ -32,6 +34,8 @@ var keyNames = []struct { //nolint:gochecknoglobals // read-only table
 	{keyDown, []string{tui.Key.Down}},
 	{keyLeft, []string{tui.Key.Left, tui.Key.Shift(tui.Key.Tab)}},
 	{keyRight, []string{tui.Key.Right, tui.Key.Tab}},
+	{keyHome, []string{tui.Key.Home}},
+	{keyEnd, []string{tui.Key.End}},
 	{keySpace, []string{tui.Key.Space}},
 	{keyEnter, []string{tui.Key.Enter}},
 	{keyBackspace, []string{tui.Key.Backspace}},

@@ -95,6 +95,7 @@ const (
 	kindCard       = "card"       // a chat entry
 	kindRow        = "row"        // a dialog row
 	kindTab        = "tab"        // a dialog tab label
+	kindHint       = "hint"       // a key of a dialog's footer
 	kindCompletion = "completion" // an item of the completion list
 	kindContext    = "context"    // the box's context chip
 )
@@ -139,7 +140,7 @@ func (s *session) opener(id string) func() {
 func (s *session) hotClick(at mousePoint) bool {
 	id := s.hot.At(at.Row, at.Col)
 
-	if s.completionClick(at) {
+	if s.completionClick(at) || s.hintClick(at) {
 		return true
 	}
 

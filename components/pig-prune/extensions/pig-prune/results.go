@@ -20,7 +20,7 @@ func showResults(ctx sdk.Context, p *engine.State) error {
 
 	paint := cards.Painter(ctx)
 
-	return reportscreen.Open(ctx, "Pruned Results", paint, resultRows(paint, p.Pruned()))
+	return reportscreen.Open(ctx, "Pruned results", paint, resultRows(paint, p.Pruned()))
 }
 
 func resultRows(p rowtext.Paint, pruned []engine.Pruned) []string {

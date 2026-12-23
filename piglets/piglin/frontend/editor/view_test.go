@@ -31,10 +31,10 @@ func TestViewWith_PadsTheEmptyEditor(t *testing.T) {
 	}
 }
 
-func TestViewWith_DrawsChipsAndTheCursor(t *testing.T) {
+func TestViewWith_DrawsTheCursor(t *testing.T) {
 	rows := view(fe.Editor{Text: "[paste #1] hi", Cursor: 0}, Options{})
 
-	if !strings.Contains(ansi.Strip(rows[0]), "paste #1") || !strings.HasPrefix(rows[1], style.Reverse("[")) {
+	if !strings.HasPrefix(rows[0], style.Reverse("[")) {
 		t.Errorf("rows = %q", rows)
 	}
 

@@ -33,7 +33,7 @@ func boxChat(geo layout.Geometry) layout.Geometry {
 
 // sides draws the left and right borders of r from row top to row bottom, bottom excluded.
 func (s *session) sides(top, bottom int, r layout.Rect, put func(layout.Rect, []string, bool)) {
-	edge := s.palette.Fg(style.Separator, "│")
+	edge := s.palette.Fg(s.edgeToken(), "│")
 
 	for y := top; y < bottom; y++ {
 		put(layout.Rect{X: r.X, Y: y, W: 1, H: 1}, []string{edge}, false)
@@ -147,21 +147,6 @@ func (s *session) todoDone(live livefile.Live) string {
 	return strconv.Itoa(done) + " of " + strconv.Itoa(len(live.Tasks))
 }
 
-// bgCommands are the commands pig-durable's status names, one per running job.
-func bgCommands(foot fe.Footer) []string {
-	text := bgJobs(foot)
-	if text == "" {
-		return nil
-	}
-
-	_, list, found := strings.Cut(text, " · ")
-	if !found {
-		return nil
-	}
-
-	return strings.Split(list, ", ")
-}
-
 // boxHeading puts the location on the top border, beside any docked title, notice or contextual actions.
 func (s *session) boxHeading(foot fe.Footer, width int, title string) string {
 	room := max(0, width-boxLabelRoom)
@@ -189,20 +174,20 @@ func (s *session) boxHeading(foot fe.Footer, width int, title string) string {
 
 	left = ansi.Truncate(left, room, style.Ellipsis)
 
-	return boxBorder(s.palette, width, style.RoundTopLeft, style.RoundTopRight, left, right)
+	return s.boxBorder(width, style.RoundTopLeft, style.RoundTopRight, left, right)
 }
 
 // boxDetail gives notices and actions for the open page room before extension statuses.
 func (s *session) boxDetail(foot fe.Footer, room int) string {
 	switch {
 	case s.mouse.toast != "":
-		return states.Toast(s.palette, s.mouse.toast, toastKind(s.mouse.toastLevel), room)
+		return states.Toast(s.palette, s.mouse.toast, toastKind(s.mouse.toast, s.mouse.toastLevel), room)
 	case s.floatingOpen(): // the dialog has its own key row; one row of keys at a time
 		return ""
 	case len(s.waitHints) > 0:
 		return s.fitHints(s.waitHints, room, "choose", "select")
 	case len(s.dockHints) > 0:
-		return s.fitHints(s.dockHints, room, "move", "toggle", "tabs")
+		return s.fitHints(s.dockHints, room, "choose", "toggle", "tabs")
 	case s.workOpen:
 		return s.workHintRow(room)
 	case s.live.cfg.ShowStatuses():

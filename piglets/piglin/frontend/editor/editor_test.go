@@ -3,7 +3,7 @@ package editor
 import "testing"
 
 func TestPlaceholder_FollowsTheState(t *testing.T) {
-	if Placeholder(Ready, 0) != readyPlaceholders[0] || Placeholder(Working, 1) != workingPlaceholders[1] {
+	if Placeholder(Ready, 0) != readyPlaceholders[0] || Placeholder(Working, 1) != workingPlaceholder {
 		t.Error("the placeholder ignores the state")
 	}
 

@@ -76,7 +76,7 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 		Kitty: true, Slash: "/prune results",
 	},
 	{
-		Category: CategoryOverlays, Keys: "ctrl+shift+t", Desc: "to-do list", ID: BindTodo,
+		Category: CategoryOverlays, Keys: "ctrl+shift+t", Desc: "to-dos", ID: BindTodo,
 		Kitty: true, Slash: "/todo",
 	},
 	{
@@ -140,7 +140,7 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	},
 	{Category: CategoryDialogs, Keys: "ctrl+n", Desc: "connect or disconnect a provider (models)"},
 	{Category: CategoryDialogs, Keys: "type", Desc: "filter the list"},
-	{Category: CategoryDialogs, Keys: dialog.KeyEnter, Desc: dialog.DescChoose, Name: keys.Enter},
+	{Category: CategoryDialogs, Keys: dialog.KeyEnter, Desc: "select", Name: keys.Enter},
 	{Category: CategoryDialogs, Keys: "esc or ctrl+c", Desc: "close; q too, where there is no filter", Name: keys.Escape},
 
 	{Category: CategoryMouse, Keys: "click", Desc: "open, select, expand"},
@@ -156,7 +156,9 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 
 	{Category: CategorySession, Keys: dialog.KeyEnter, Desc: "send"},
 	{Category: CategorySession, Keys: "esc", Desc: "cancel the agent"},
-	{Category: CategorySession, Keys: "ctrl+c", Desc: "clear the editor; pressed twice, quit"},
+	{
+		Category: CategorySession, Keys: "ctrl+c", Desc: "clear the editor, " + style.ArrowUp + " undoes that; twice, quit",
+	},
 	{Category: CategorySession, Keys: "ctrl+d", Desc: "quit (empty editor)"},
 	{Category: CategorySession, Keys: "ctrl+z", Desc: "suspend", Legacy: true},
 }

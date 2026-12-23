@@ -62,15 +62,15 @@ describe('pinned models', () => {
     await until('the model on the box', has('faux-1'), 60_000);
     click('faux-1');
     await until('the overlay', has('Select model'));
-    assert.ok(!screen().includes('★') && screen().includes('p pin'), screen());
+    assert.ok(!screen().includes('✦') && screen().includes('p pin'), screen());
     press('Down');
-    await until('the second row is selected', () => rowText('Zeta Big').includes('☆'));
+    await until('the second row is selected', () => rowText('Zeta Big').includes('✧'));
     type('p');
-    await until('the star is filled', () => rowText('Zeta Big').includes('★'));
+    await until('the star is filled', () => rowText('Zeta Big').includes('✦'));
     assert.deepEqual(JSON.parse(readFileSync(settingsFile(), 'utf8')).pinnedModels, ['zeta/big']);
     await until('pinned rows come first', () => rowOf('Zeta Big') < rowOf('faux-1'));
     type('p');
-    await until('the pin is gone', () => !screen().includes('★'));
+    await until('the pin is gone', () => !screen().includes('✦'));
     assert.ok(!JSON.parse(readFileSync(settingsFile(), 'utf8')).pinnedModels?.length);
   });
 
@@ -107,9 +107,9 @@ describe('pinned models', () => {
     click('Connect or manage providers');
     await until('the providers page', has('Connect a provider'));
     click('Connect a provider');
-    await until("PiG's sign-in", () => /authentication method|API key/i.test(screen()), 10_000);
+    await until("PiG's sign-in", () => /sign-in method|API key/i.test(screen()), 10_000);
     press('Escape');
-    await until('esc to close it', () => !/authentication method/i.test(screen()), 5_000);
+    await until('esc to close it', () => !/sign-in method/i.test(screen()), 5_000);
     type('/model');
     await sleep(300);
     enter();
@@ -117,9 +117,9 @@ describe('pinned models', () => {
     press('C-n');
     await until('the providers page', has('Disconnect a provider'));
     enter();
-    await until("PiG's sign-in again", () => /authentication method/i.test(screen()), 10_000);
+    await until("PiG's sign-in again", () => /sign-in method/i.test(screen()), 10_000);
     press('Escape');
-    await until('esc to close it again', () => !/authentication method/i.test(screen()), 5_000);
+    await until('esc to close it again', () => !/sign-in method/i.test(screen()), 5_000);
   });
 
   it('shows pins stored earlier, toggles them with a click on the star and filters with p', async () => {
@@ -130,12 +130,12 @@ describe('pinned models', () => {
     await sleep(1200);
     click('faux-1');
     await until('the overlay', has('Select model'));
-    await until('the pinned model on top', () => rowOf('Zeta Big') < rowOf('faux-1') && rowText('Zeta Big').includes('★'));
+    await until('the pinned model on top', () => rowOf('Zeta Big') < rowOf('faux-1') && rowText('Zeta Big').includes('✦'));
     const row = rowOf('Zeta Big');
-    const column = rows()[row - 1].indexOf('★') + 1;
+    const column = rows()[row - 1].indexOf('✦') + 1;
     type(`\x1b[<0;${column};${row}M`);
     type(`\x1b[<0;${column};${row}m`);
-    await until('the click unpins', () => !screen().includes('★'));
+    await until('the click unpins', () => !screen().includes('✦'));
     type('z');
     await until('a typed p filters once text is there', () => screen().includes('Zeta Big') && !screen().includes('test-faux ─'));
     type('p');
@@ -158,7 +158,7 @@ describe('context on the box', () => {
     press('Escape');
     await until('the overlay closes', () => !screen().includes('No context data yet'));
     key('C-p');
-    await until('the commands', has('Switch Model'));
+    await until('the commands', has('Switch model'));
     type('context');
     enter();
     await until('the overlay from ctrl+p', has('No context data yet'));

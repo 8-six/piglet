@@ -80,9 +80,9 @@ const (
 	GlyphDone      = "✓" // a finished to-do item or check
 	GlyphCurrent   = "→" // the current item: a chosen answer, the task a to-do header names
 	GlyphRunning   = "⋯" // the to-do item in progress
-	GlyphPending   = "○" // a to-do item not started
+	GlyphPending   = "◦" // a to-do item not started
 	GlyphOn        = "●" // a status dot that is on: an active tool, the current session, a context bucket
-	GlyphOff       = "○" // a status dot that is off
+	GlyphOff       = "◦" // a status dot that is off
 	GlyphModel     = "◇" // the model in a report header
 	GlyphError     = "×" // an error count
 	GlyphSeparator = "·" // between parts of one line
@@ -92,8 +92,8 @@ const (
 	GlyphTimes     = "×" // a multiplication in the cost report
 	GlyphDiagonal  = "╱" // a dialog title's fill
 	GlyphFocus     = "▸" // the focused option of a dialog
-	GlyphBoxOn     = "■" // a chosen option of a multiple-choice question
-	GlyphBoxOff    = "□" // an unchosen option of a multiple-choice question
+	GlyphBoxOn     = "☑" // a chosen option of a multiple-choice question
+	GlyphBoxOff    = "☐" // an unchosen option of a multiple-choice question
 )
 
 // Paint colours text with a theme token; the nil Paint leaves text plain, as when there is no UI to draw on.

@@ -25,7 +25,7 @@ describe('overlay slash commands', () => {
     const commands = [
       ['/quota', 'Quota', 'No quota data yet'],
       ['/agent', 'Agents', 'm switch mode'],
-      ['/prune results', 'Pruned Results', 'Nothing is pruned'],
+      ['/prune results', 'Pruned results', 'Nothing is pruned'],
     ];
 
     for (const [command, title, marker] of commands) {

@@ -31,6 +31,7 @@ const (
 	BgLessVisible  Token = "bgLessVisible"
 	BgLeastVisible       = Surface
 	Separator      Token = "separator"
+	BashMode       Token = "bashMode"
 
 	SuccessMoreSubtle Token = "successMoreSubtle"
 	SuccessMostSubtle Token = "successMostSubtle"

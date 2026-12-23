@@ -78,9 +78,9 @@ describe('pruning (live file fixture)', () => {
     await until('the editor', () => screen().includes('│ Ready'), 60_000);
     await sleep(1500); // the live file is read every 500 ms
     key('C-p');
-    await until('the commands', () => screen().includes('Switch Model'));
+    await until('the commands', () => screen().includes('Switch model'));
     type('pruning');
-    await until('the filter', () => screen().includes('Pruning') && !screen().includes('Switch Model'));
+    await until('the filter', () => screen().includes('Pruning') && !screen().includes('Switch model'));
     enter();
     await until('the section', () => screen().includes('18.4k tokens over 12 requests'));
     for (const want of ['Repeated calls', 'Failed calls', '3 results', 'waiting for the cache to cool', '210k/350k', '60%']) {
@@ -97,9 +97,9 @@ describe('pruning (live file fixture)', () => {
     await until('the editor', () => screen().includes('│ Ready'), 60_000);
     await sleep(1500); // the live file is read every 500 ms
     key('C-p');
-    await until('the commands', () => screen().includes('Switch Model'));
+    await until('the commands', () => screen().includes('Switch model'));
     type('pruned results');
-    await until('the entry', () => screen().includes('Pruned Results') && !screen().includes('Switch Model'));
+    await until('the entry', () => screen().includes('Pruned results') && !screen().includes('Switch model'));
     enter();
     await until('the overlay', () => screen().includes('turn 1 read src/old.go'));
     assert.ok(rowOf('turn 2 bash') < rowOf('turn 1 read'), `newest first\n${screen()}`);
@@ -116,13 +116,13 @@ describe('pruning (live file fixture)', () => {
     await until('the editor', () => screen().includes('│ Ready'), 60_000);
     await sleep(1500); // the live file is read every 500 ms
     key('C-p');
-    await until('the commands', () => screen().includes('Switch Model'));
+    await until('the commands', () => screen().includes('Switch model'));
     type('prune');
-    await until('the actions', () => ['Prune Now', 'Prune On', 'Prune Off'].every((title) => screen().includes(title)));
+    await until('the actions', () => ['Prune now', 'Prune on', 'Prune off'].every((title) => screen().includes(title)));
     key('Down');
     key('Down');
     enter();
-    await until('the list closes', () => !screen().includes('Prune Now'), 10_000);
+    await until('the list closes', () => !screen().includes('Prune now'), 10_000);
     await sleep(800);
     assert.ok(!overlayOpen(), `nothing else opened\n${screen()}`);
     type('still typing');

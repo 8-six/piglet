@@ -32,8 +32,10 @@ func (c *Chat) thinkingLines(id string, t fe.Thinking, width int, duration time.
 	inner := max(1, textWidth(width)-messagePad)
 	bar := c.palette.Fg(style.TextSubtle, style.BorderThin)
 
+	label := thinkingLabel(t, duration)
+
 	if t.Hidden {
-		return prefixed([]string{c.palette.Fg(style.TextMuted, "Thinking...")}, strings.Repeat(" ", messagePad))
+		return prefixed([]string{c.palette.Fg(style.TextMuted, label)}, strings.Repeat(" ", messagePad))
 	}
 
 	text := readableThinking(t.Text)
@@ -42,12 +44,7 @@ func (c *Chat) thinkingLines(id string, t fe.Thinking, width int, duration time.
 			return nil
 		}
 
-		return prefixed([]string{c.palette.Fg(style.TextMuted, "Thinking...")}, strings.Repeat(" ", messagePad))
-	}
-
-	label := "Thinking..."
-	if !t.Streaming && duration > 0 {
-		label = "Thought for " + format.Duration(duration)
+		return prefixed([]string{c.palette.Fg(style.TextMuted, label)}, strings.Repeat(" ", messagePad))
 	}
 
 	header := bar + " " + c.palette.Fg(style.TextMuted, label)
@@ -65,6 +62,17 @@ func (c *Chat) thinkingLines(id string, t fe.Thinking, width int, duration time.
 	}
 
 	return append([]string{header}, lines...)
+}
+
+func thinkingLabel(t fe.Thinking, duration time.Duration) string {
+	switch {
+	case t.Streaming:
+		return "Thinking..."
+	case duration > 0:
+		return "Thought for " + format.Duration(duration)
+	default:
+		return "Thought"
+	}
 }
 
 // readableThinking removes encrypted reasoning tokens ("rt1.0.<base64>").

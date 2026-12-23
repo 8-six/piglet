@@ -14,7 +14,7 @@ func (s *session) blockAt(p pane, at mousePoint) (editor.Block, bool) {
 		return editor.Block{}, false
 	}
 
-	row := at.Row - p.area.Y - s.editorRow - editor.TextRow(ed.Text)
+	row := at.Row - p.area.Y - s.editorRow
 
 	return editor.BlockAtCell(ed.Text, ed.Cursor, p.area.W, row, at.Col-p.area.X)
 }
