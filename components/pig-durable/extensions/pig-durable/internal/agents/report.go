@@ -4,7 +4,6 @@ import (
 	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-kit/cards"
-	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
@@ -12,9 +11,6 @@ import (
 )
 
 const (
-	cardPad    = "  "   // the chat's card column, where tool card headers start
-	cardIndent = "    " // a card body's column, two cells in from its header
-
 	reportRowLimit = 8 // of the reply, until the card is expanded
 	shortIDRunes   = 4 // of an ID's random part
 )
@@ -40,21 +36,19 @@ func reportCard(p rowtext.Paint, details map[string]any, opts sdk.MessageRenderO
 	result, _ := details[subagent.DetailResult].(string)
 	failure, _ := details[subagent.DetailError].(string)
 
-	glyph, token := icon.Done.String(), rowtext.TokenSuccess
+	token := rowtext.TokenSuccess
 	if status != string(subagent.Done) {
-		glyph, token = icon.Failed.String(), rowtext.TokenError
+		token = rowtext.TokenError
 	}
 
 	turns := number(details[subagent.DetailTurns])
 	figures := status + " in " + took(number(details[subagent.DetailSeconds])) + " · " + rowtext.Plural(turns, "turn")
-	head := cardPad + p.Do(token, glyph) + " " + p.Do(rowtext.TokenAccent, "Subagent") + " " + mode + "  " +
-		p.Do(rowtext.TokenDim, shortID(id)+" · "+figures)
-	rows := []string{head}
-	room := width - len(cardIndent) - len(cardPad)
+	card := cards.Message{Token: token, Name: "subagent", Target: mode, Detail: shortID(id) + " · " + figures}
+	room := cards.MessageWidth(width)
 
 	if failure != "" {
 		for _, line := range rowtext.Wrap(failure, room) {
-			rows = append(rows, cardIndent+p.Do(rowtext.TokenError, line))
+			card.Body = append(card.Body, p.Do(rowtext.TokenError, line))
 		}
 	}
 
@@ -63,27 +57,29 @@ func reportCard(p rowtext.Paint, details map[string]any, opts sdk.MessageRenderO
 		limit = 0
 	}
 
-	return append(rows, replyRows(p, result, limit, room)...)
+	card.Body = append(card.Body, replyRows(p, result, limit, room)...)
+
+	return card.Rows(p, width)
 }
 
 // replyRows is the run's reply, wrapped to room cells and cut to limit rows; 0 keeps them all.
 func replyRows(p rowtext.Paint, result string, limit, room int) []string {
 	result = strings.TrimSpace(result)
 	if result == "" {
-		return []string{cardIndent + p.Do(rowtext.TokenDim, emptyText)}
+		return []string{p.Do(rowtext.TokenDim, emptyText)}
 	}
 
 	var rows []string
 
 	for _, line := range plainRows(cards.SplitRows(result)) {
 		for _, part := range rowtext.Wrap(line, room) {
-			rows = append(rows, cardIndent+p.Do(rowtext.TokenMuted, part))
+			rows = append(rows, p.Do(rowtext.TokenMuted, part))
 		}
 	}
 
 	if hidden := len(rows) - limit; limit > 0 && hidden > 0 {
 		more := rowtext.GlyphEllipsis + " " + rowtext.Plural(hidden, "more line")
-		rows = append(rows[:limit], cardIndent+p.Do(rowtext.TokenDim, more))
+		rows = append(rows[:limit], p.Do(rowtext.TokenDim, more))
 	}
 
 	return rows

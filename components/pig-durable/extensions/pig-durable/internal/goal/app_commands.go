@@ -37,13 +37,13 @@ func parse(args string, maxText int) (kind, text string, err error) {
 	case commandPause, commandResume, commandClear, commandDone:
 		return raw, "", nil
 	case commandEdit:
-		return "", "", fmt.Errorf("%w: /%s edit <text>", errUsage, CommandName)
+		return "", "", errNoObjective
 	}
 
 	if rest, ok := strings.CutPrefix(raw, commandEdit+" "); ok {
 		text = strings.TrimSpace(rest)
 		if text == "" {
-			return "", "", fmt.Errorf("%w: /%s edit <text>", errUsage, CommandName)
+			return "", "", errNoObjective
 		}
 
 		err = validateText(text, maxText)

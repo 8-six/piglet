@@ -1,6 +1,8 @@
 package agents
 
 import (
+	"regexp"
+	"strconv"
 	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-kit/cards"
@@ -88,21 +90,28 @@ func reportRows(p rowtext.Paint, text string) []string {
 	}
 
 	bodyRows := plainRows(strings.Split(rest, "\n"))
-	rows := make([]string, 0, len(bodyRows)+len([]string{head, ""}))
-	rows = append(rows, p.Do(rowtext.TokenDim, headRow(head)), "")
+	rows := make([]string, 0, len(bodyRows)+1)
+	rows = append(rows, p.Do(rowtext.TokenDim, headRow(head)))
 
 	return append(rows, bodyRows...)
 }
 
-// headRow shortens a report's first line, "Subagent <id> (<mode>) done after 3s, 1 turn(s).", for the card.
+// reportHead is a report's first line: "Subagent <id> (<mode>) done after 3s, 1 turn(s).".
+var reportHead = regexp.MustCompile(`^Subagent (\S+) \([^)]*\) (.+) after (\S+), (\d+) turn\(s\)\.$`)
+
+// headRow shortens a report's first line for the card, whose header has the mode: "<id> · done in 3s · 1 turn".
 func headRow(head string) string {
-	words := strings.SplitN(head, " ", len([]string{"Subagent", "id", "rest"}))
-	if len(words) < len([]string{"Subagent", "id", "rest"}) {
+	m := reportHead.FindStringSubmatch(head)
+	if m == nil {
 		return head
 	}
 
-	rest := strings.Replace(words[2], "1 turn(s).", "1 turn", 1)
-	rest = strings.Replace(rest, " after 0s,", " after <1s,", 1)
+	took := m[3]
+	if took == "0s" {
+		took = "<1s"
+	}
 
-	return words[0] + " " + shortID(words[1]) + " " + strings.Replace(rest, "turn(s).", "turns", 1)
+	turns, _ := strconv.Atoi(m[4]) // digits only
+
+	return shortID(m[1]) + " · " + m[2] + " in " + took + " · " + rowtext.Plural(turns, "turn")
 }

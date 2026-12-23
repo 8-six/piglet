@@ -1,6 +1,8 @@
 package agents
 
 import (
+	"path/filepath"
+
 	"github.com/8-six/piglin/extensions/pig-kit/settingspage"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
@@ -60,9 +62,8 @@ func permissionSettingsPage(file string) Tab {
 
 	return Tab{
 		ID: "pig-agents-permissions", Title: permissionsTitle, Order: permissionTabOrder, File: file,
-		Note: "Saved to " + file + ". Rules go in its \"permission\" map, in pigpen's format: a tool, or a tool " +
-			"with wildcard patterns over its command or path, set to allow, ask or deny; the last matching rule wins. " +
-			"A convenience, not a sandbox: a command can do its work in ways that no pattern matches.",
+		Note: "Write the rules in " + filepath.Join(filepath.Base(filepath.Dir(file)), filepath.Base(file)) +
+			", under \"permission\": allow, ask or deny. The last rule that matches wins. This is not a sandbox.",
 		Groups: []TabGroup{{Title: permissionsTitle, Fields: []TabField{
 			field("enabled", "Permission rules", typeBool, false, "Check each tool call against the rules."),
 			field("yoloMode", "Yolo mode", typeBool, false, "Allow what the rules would ask about."),

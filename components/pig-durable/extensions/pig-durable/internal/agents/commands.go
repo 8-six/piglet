@@ -35,7 +35,7 @@ func agentCommand(a *agents) sdk.CommandFunc {
 		case reloadCommand:
 			a.reload(ctx)
 		default:
-			ctx.Notify(usage, "warning")
+			return errUsage
 		}
 
 		return nil
@@ -43,14 +43,14 @@ func agentCommand(a *agents) sdk.CommandFunc {
 }
 
 // Subcommands of /agent.
+var errUsage = errors.New("/agent takes mode, stop <id>, bg, clean or reload, or nothing to open the agents")
+
 const (
 	modeCommand       = "mode"
 	stopCommand       = "stop"
 	backgroundCommand = "bg"
 	cleanCommand      = "clean"
 	reloadCommand     = "reload"
-
-	usage = "usage: /agent [mode [name] | stop <id> | bg | clean [id|all] [--force] | reload]"
 
 	commandDescription    = "Agent modes and subagents"
 	cycleDescription      = "Switch to the next primary mode"
@@ -119,7 +119,7 @@ func background(a *agents, ctx sdk.Context) {
 // stop stops the running subagent with the ID.
 func (a *agents) stop(ctx sdk.Context, id string) {
 	if id == "" {
-		ctx.Notify("usage: /agent stop <id>", "warning")
+		ctx.Notify("/agent stop needs the ID of a subagent", "warning")
 
 		return
 	}

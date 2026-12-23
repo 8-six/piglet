@@ -18,9 +18,9 @@ func TestCutOff_NoticeRows(t *testing.T) {
 		turn: true,
 	}
 
-	text := strings.Join(noticeRows(nil, work.details(), 100), "\n")
+	text := strings.Join(noticeRows(nil, work.details(), 100, false), "\n")
 	for _, want := range []string{
-		"Resumed 1 subagent, 1 bash job, the last turn", "subagent explore #1", "bash job 242d810c",
+		"resumed  1 subagent, 1 bash job, the last turn", "subagent explore #1", "bash job 242d810c",
 		"$ make all", "output.log", "cut off",
 	} {
 		if !strings.Contains(text, want) {
@@ -32,8 +32,8 @@ func TestCutOff_NoticeRows(t *testing.T) {
 		t.Error("a command shows its first line")
 	}
 
-	for _, row := range noticeRows(nil, work.details(), 30) {
-		if rowtext.Visible(row) > 30 && !strings.Contains(row, "Resumed") {
+	for _, row := range noticeRows(nil, work.details(), 30, false) {
+		if rowtext.Visible(row) > 30 {
 			t.Errorf("row is wider than the screen: %q", row)
 		}
 	}

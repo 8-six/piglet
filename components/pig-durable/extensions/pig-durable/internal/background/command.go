@@ -3,8 +3,10 @@ package background
 import (
 	"errors"
 	"fmt"
-	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/cards"
+	"github.com/8-six/piglin/extensions/pig-kit/reportscreen"
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/8-six/piglin/extensions/pig-kit/subcommand"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
@@ -18,7 +20,7 @@ const (
 )
 
 var (
-	errBGUsage      = errors.New("usage: /bg [list | stop <id>]")
+	errBGUsage      = errors.New("/bg takes list or stop <id>, or nothing to move the running command to the background")
 	errNoRunningJob = errors.New("no running background job")
 )
 
@@ -31,7 +33,7 @@ func bgCommand(r *jobs.Registry) sdk.CommandFunc {
 		case name == "":
 			text, level := promote(r)
 			if level != promoted {
-				text = jobList(r)
+				return showJobs(ctx, r)
 			}
 
 			ctx.Notify(text, "info")
@@ -39,9 +41,7 @@ func bgCommand(r *jobs.Registry) sdk.CommandFunc {
 
 			return nil
 		case name == bgList && id == "":
-			ctx.Notify(jobList(r), "info")
-
-			return nil
+			return showJobs(ctx, r)
 		case name == bgStop && id != "":
 			return stopJob(r, id)
 		default:
@@ -93,24 +93,39 @@ func promote(r *jobs.Registry) (text, level string) {
 	return "No foreground bash command is running.", "warning"
 }
 
-// jobList is the running background jobs, one a line.
-func jobList(r *jobs.Registry) string {
-	var lines []string
+// showJobs lists the running jobs. The piglin frontend knows the screen by its title and shows its own instead.
+func showJobs(ctx sdk.Context, r *jobs.Registry) error {
+	publishJobs(ctx, r)
+
+	paint := cards.Painter(ctx)
+
+	rows := jobRows(paint, r)
+	if len(rows) == 0 || !ctx.HasUI() {
+		ctx.Notify("No background jobs.", "info")
+
+		return nil
+	}
+
+	rows = append(rows, "", paint.Do(rowtext.TokenMuted, "/bg stop <id> ends one."))
+
+	return reportscreen.Open(ctx, "Background jobs", paint, rows)
+}
+
+// jobRows are the running background jobs, one a row.
+func jobRows(p rowtext.Paint, r *jobs.Registry) []string {
+	var rows []string
 
 	jobsMu.Lock()
 
 	for _, job := range r.List() {
 		if s := job.Snapshot(); s.Running && s.Background {
-			lines = append(lines, job.ID+"  "+firstLine(commands[job]))
+			command := rowtext.Cut(firstLine(commands[job]), max(reportscreen.Width-len(job.ID)-len("  "), 1))
+			rows = append(rows, p.Do(rowtext.TokenMuted, job.ID)+"  "+p.Do(rowtext.TokenText, command))
 		}
 	}
 	jobsMu.Unlock()
 
-	if len(lines) == 0 {
-		return "No background jobs."
-	}
-
-	return "Background jobs, /bg stop <id> ends one:\n" + strings.Join(lines, "\n")
+	return rows
 }
 
 // notifyPromotion promotes and tells the user what happened.

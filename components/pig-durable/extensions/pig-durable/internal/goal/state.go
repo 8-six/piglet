@@ -63,12 +63,13 @@ const (
 
 // Errors shown to the user and the model.
 var (
-	errEmptyText = errors.New("goal text is empty")
-	errTooLong   = errors.New("goal text is too long")
-	errNoGoal    = errors.New("no goal set")
-	errCompleted = errors.New("goal is already completed")
-	errUsage     = errors.New("usage: /goal [<objective> | edit <objective> | pause | resume | clear | done]")
-	errAction    = errors.New("unknown goal action; use complete, blocked or status")
+	errEmptyText   = errors.New("goal text is empty")
+	errTooLong     = errors.New("goal text is too long")
+	errNoGoal      = errors.New("no goal set")
+	errCompleted   = errors.New("goal is already completed")
+	errUsage       = errors.New("/goal takes an objective, or edit <objective>, pause, resume, clear or done")
+	errNoObjective = errors.New("/goal edit needs the new objective")
+	errAction      = errors.New("unknown goal action; use complete, blocked or status")
 )
 
 // State is the goal and its usage, as the pig-goal custom session entry stores it.

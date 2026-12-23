@@ -37,12 +37,12 @@ func TestParse_Commands(t *testing.T) {
 	}
 
 	_, _, err := parse("edit", MaxText)
-	if !errors.Is(err, errUsage) {
+	if !errors.Is(err, errNoObjective) {
 		t.Fatalf("parse(edit) = %v; want usage error", err)
 	}
 
 	_, _, err = parse("edit   ", MaxText)
-	if !errors.Is(err, errUsage) {
+	if !errors.Is(err, errNoObjective) {
 		t.Fatalf("parse(edit spaces) = %v; want usage error", err)
 	}
 

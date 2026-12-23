@@ -51,8 +51,3 @@ func cardRows(text string) []string {
 
 	return rows
 }
-
-const (
-	cardPad    = "  "   // the chat's card column, where tool card headers start
-	cardIndent = "    " // a card body's column, two cells in from its header
-)

@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-kit/cards"
-	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
@@ -72,7 +71,9 @@ func sendReport(ctx sdk.Context, id string, exit int, log string, turn bool) err
 }
 
 // messageRenderer draws the completion message as a card.
-func messageRenderer(ctx sdk.Context, message map[string]any, _ sdk.MessageRenderOptions, width int) ([]string, error) {
+func messageRenderer(
+	ctx sdk.Context, message map[string]any, opts sdk.MessageRenderOptions, width int,
+) ([]string, error) {
 	details, _ := message["details"].(map[string]any)
 	if details == nil {
 		content, _ := message["content"].(string)
@@ -80,45 +81,43 @@ func messageRenderer(ctx sdk.Context, message map[string]any, _ sdk.MessageRende
 		return strings.Split(content, "\n"), nil
 	}
 
-	return completionRows(cards.Painter(ctx), details, width), nil
+	return completionRows(cards.Painter(ctx), details, width, opts.Expanded), nil
 }
 
 const shortIDLen = 8 // of a job ID, as the tool card shows it
 
 // completionRows is the card: status, log path and up to five output rows.
-func completionRows(p rowtext.Paint, details map[string]any, width int) []string {
+func completionRows(p rowtext.Paint, details map[string]any, width int, open bool) []string {
 	id, _ := details["id"].(string)
 	logPath, _ := details["log"].(string)
 	output, _ := details["output"].(string)
 	exit := exitCode(details["exit"])
 
-	glyph, token := icon.Done.String(), rowtext.TokenSuccess
-	if exit != 0 {
-		glyph, token = icon.Failed.String(), rowtext.TokenError
+	token, outcome := rowtext.TokenSuccess, "finished"
+
+	switch {
+	case exit < 0: // a signal ended the process, as `/bg stop` does: there is no exit status
+		token, outcome = rowtext.TokenWarning, "stopped"
+	case exit > 0:
+		token, outcome = rowtext.TokenError, "exit "+strconv.Itoa(exit)
+	default:
 	}
 
-	outcome := " finished (exit " + strconv.Itoa(exit) + ")"
-	if exit < 0 { // a signal ended the process, as `/bg stop` does: there is no exit status
-		outcome = " was killed"
-	}
-
-	what := id[:min(len(id), shortIDLen)] + outcome
-	rows := []string{cardPad + p.Do(token, glyph) + " " + p.Do(rowtext.TokenAccent, "Bash job") + " " + what}
+	card := cards.Message{Token: token, Name: "bash job", Target: id[:min(len(id), shortIDLen)], Detail: outcome}
 
 	if logPath != "" {
-		// The path wraps: the card is the only place the user reads it.
-		for _, part := range rowtext.Wrap(logPath, width-len(cardIndent)-len(cardPad)) {
-			rows = append(rows, cardIndent+p.Do(rowtext.TokenDim, part))
+		for _, part := range cards.PathRows(logPath, width, open) {
+			card.Body = append(card.Body, p.Do(rowtext.TokenDim, part))
 		}
 	}
 
 	if strings.TrimSpace(output) != "" {
 		for _, line := range cardRows(output) {
-			rows = append(rows, cardIndent+p.Do(rowtext.TokenMuted, strings.TrimRight(line, " ")))
+			card.Body = append(card.Body, p.Do(rowtext.TokenMuted, strings.TrimRight(line, " ")))
 		}
 	}
 
-	return rows
+	return card.Rows(p, width)
 }
 
 // exitCode reads the exit status from details, which arrive as a float64 after the host JSON round trip.

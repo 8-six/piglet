@@ -4,15 +4,12 @@ import (
 	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-kit/cards"
-	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
 const (
-	cardPad    = "  "   // the chat's card column, where tool card headers start
-	cardIndent = "    " // a card body's column, two cells in from its header
-	shortRunes = 8      // of an ID, enough to tell runs and jobs apart
+	shortRunes = 8 // of an ID, enough to tell runs and jobs apart
 
 	detailResumed = "resumed"
 	detailAgents  = "agents"
@@ -25,21 +22,21 @@ const (
 )
 
 // messageRenderer draws the resume notice as a card. The model reads the message content instead.
-func messageRenderer(ctx sdk.Context, message map[string]any, _ sdk.MessageRenderOptions, width int) ([]string, error) {
+func messageRenderer(
+	ctx sdk.Context, message map[string]any, opts sdk.MessageRenderOptions, width int,
+) ([]string, error) {
 	details, _ := message["details"].(map[string]any)
 
-	return noticeRows(cards.Painter(ctx), details, width), nil
+	return noticeRows(cards.Painter(ctx), details, width, opts.Expanded), nil
 }
 
-func noticeRows(p rowtext.Paint, details map[string]any, width int) []string {
+func noticeRows(p rowtext.Paint, details map[string]any, width int, open bool) []string {
 	what, _ := details[detailResumed].(string)
-	head := cardPad + p.Do(rowtext.TokenSuccess, icon.Done.String()) + " " +
-		p.Do(rowtext.TokenAccent, "Resumed") + " " + what
-	rows := []string{head}
-	room := width - len(cardIndent) - len(cardPad)
+	card := cards.Message{Token: rowtext.TokenSuccess, Name: "resumed", Target: what}
+	room := cards.MessageWidth(width)
 
 	add := func(token, text string) {
-		rows = append(rows, cardIndent+p.Do(token, rowtext.Cut(text, max(room, 1))))
+		card.Body = append(card.Body, p.Do(token, rowtext.Cut(text, room)))
 	}
 
 	agentRows, _ := details[detailAgents].([]any)
@@ -59,8 +56,7 @@ func noticeRows(p rowtext.Paint, details map[string]any, width int) []string {
 		command, _, _ = strings.Cut(command, "\n")
 		add(rowtext.TokenMuted, "bash job "+head8(id)+" · not run again · $ "+command)
 
-		// The path wraps: the card is the only place the user reads it.
-		for _, part := range rowtext.Wrap(logPath, room) {
+		for _, part := range cards.PathRows(logPath, width, open) {
 			add(rowtext.TokenDim, part)
 		}
 	}
@@ -69,7 +65,7 @@ func noticeRows(p rowtext.Paint, details map[string]any, width int) []string {
 		add(rowtext.TokenMuted, "the last turn was cut off · the model checks before repeating")
 	}
 
-	return rows
+	return card.Rows(p, width)
 }
 
 // head8 is the start of a job's ID.

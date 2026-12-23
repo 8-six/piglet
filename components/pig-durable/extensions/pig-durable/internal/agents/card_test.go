@@ -17,7 +17,7 @@ func TestReportRows_ShowsOnlyTheHeadAndTheBody(t *testing.T) {
 	got := reportRows(plain, report)
 	all := strings.Join(got, "\n")
 
-	if !strings.Contains(got[0], "done after <1s") || !strings.Contains(all, "body") {
+	if !strings.Contains(got[0], "m-x-1 · done in <1s · 0 turns") || !strings.Contains(all, "body") {
 		t.Errorf("rows = %v", got)
 	}
 

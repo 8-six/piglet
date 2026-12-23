@@ -53,8 +53,12 @@ func TestBGCommand_ListsTheJobs(t *testing.T) {
 	defer job.Stop(0)
 
 	for _, args := range []string{"", "list"} {
-		if failure := h.Command("bg", args); failure != "" || !strings.Contains(h.Notice(), "\n"+job.ID+"  ") {
+		if failure := h.Command("bg", args); failure != "" || h.Notice() != "" {
 			t.Errorf("/bg %s = %q, %q", args, failure, h.Notice())
 		}
+	}
+
+	if got := jobRows(nil, m.jobs); len(got) != 1 || !strings.HasPrefix(got[0], job.ID+"  ") {
+		t.Errorf("rows = %q", got)
 	}
 }

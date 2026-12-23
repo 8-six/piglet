@@ -199,7 +199,7 @@ func TestPermissionSettingsPage_Fields(t *testing.T) {
 		t.Fatalf("groups = %+v; want three permission fields", page.Groups)
 	}
 
-	wants := []string{"/tmp/agent/pig-agents/permissions.json", "allow, ask or deny", "not a sandbox"}
+	wants := []string{"rules in pig-agents/permissions.json", "allow, ask or deny", "not a sandbox"}
 	for _, want := range wants {
 		if !strings.Contains(page.Note, want) {
 			t.Fatalf("note = %q; missing %q", page.Note, want)
