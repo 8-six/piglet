@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
+	"github.com/8-six/piglin/extensions/pig-kit/subcommand"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-prune/internal/engine"
@@ -16,8 +18,7 @@ var (
 )
 
 // pruneDescription is /prune's help line.
-const pruneDescription = "Context pruning: /prune now|on|off|reload|status|stats|set <key> <value>|" +
-	"hand <call id>|restore <call id>"
+const pruneDescription = "Remove old tool results from the context"
 
 // pruneCommand is /prune's command handler: silent flags, settings reload/set, hand prune, restore, status and stats.
 func pruneCommand(p *engine.State, timer *preExpiryTimer) sdk.CommandFunc {
@@ -33,15 +34,20 @@ func pruneCommand(p *engine.State, timer *preExpiryTimer) sdk.CommandFunc {
 	}
 }
 
-// restoreArg is the /prune subcommand the restore overlay sends.
-const restoreArg = "restore"
+// Subcommands of /prune that other files name.
+const (
+	restoreArg = "restore" // sent by the restore overlay
+	resultsArg = "results"
+)
 
 func runPrune(ctx sdk.Context, p *engine.State, args string) error {
-	trimmed := strings.TrimSpace(args)
-	sub, rest, _ := strings.Cut(trimmed, " ")
-	rest = strings.TrimSpace(rest)
+	sub, rest := subcommand.Split(args)
 
 	switch sub {
+	case "now":
+		return pruneNow(ctx, p)
+	case resultsArg:
+		return showResults(ctx, p)
 	case restoreArg:
 		return restorePrune(ctx, p, rest)
 	case "hand":
@@ -57,6 +63,26 @@ func runPrune(ctx sdk.Context, p *engine.State, args string) error {
 	default:
 		return p.Command(args)
 	}
+}
+
+// pruneNow lets the next request prune whatever it costs, and says how much waits for that.
+func pruneNow(ctx sdk.Context, p *engine.State) error {
+	err := p.Command("now")
+	if err != nil || !ctx.HasUI() {
+		return err
+	}
+
+	f := p.Figures(modelOf(ctx), 0, nil, engine.CompactionSettings{})
+	if f.PendingResults+f.QueuedCompress == 0 {
+		ctx.Notify("Nothing to prune.", "info")
+
+		return nil
+	}
+
+	ctx.Notify(fmt.Sprintf("Pruning %s (%s tokens) on the next request.",
+		rowtext.Plural(f.PendingResults+f.QueuedCompress, "result"), engine.Short(f.PendingTokens+f.QueuedTokens)), "info")
+
+	return nil
 }
 
 func restorePrune(ctx sdk.Context, p *engine.State, id string) error {

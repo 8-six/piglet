@@ -8,43 +8,6 @@ import (
 
 const pruneOff = "off"
 
-// Completion describes an argument offered for /prune.
-type Completion struct {
-	Value       string
-	Description string
-}
-
-// Completions returns the subcommands matching the unfinished argument.
-func Completions(prefix string) []Completion {
-	if strings.ContainsAny(prefix, " \t\n\r") {
-		return nil
-	}
-
-	options := []Completion{
-		{Value: "now", Description: "Prune on the next request"},
-		{Value: "on", Description: "Enable pruning"},
-		{Value: pruneOff, Description: "Pause pruning"},
-		{Value: "reload", Description: "Read the settings files again"},
-		{Value: "set", Description: "Set a setting: <key> <value>"},
-		{Value: "restore", Description: "Restore a pruned result: <call id>"},
-		{Value: "hand", Description: "Prune one result by hand: <call id>"},
-		{Value: "status", Description: "Show pruning, cache and settings status"},
-		{Value: "stats", Description: "Show cumulative pruning statistics"},
-	}
-
-	prefix = strings.ToLower(prefix)
-
-	var out []Completion
-
-	for _, option := range options {
-		if option.Value != prefix && strings.HasPrefix(option.Value, prefix) {
-			out = append(out, option)
-		}
-	}
-
-	return out
-}
-
 // ErrSubcommand reports an unsupported prune command.
 var ErrSubcommand = errors.New("unknown /prune subcommand")
 

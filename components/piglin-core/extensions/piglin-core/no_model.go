@@ -11,7 +11,7 @@ const modelUnknown = "unknown"
 // checkInput holds back what the model could not answer.
 func checkInput(ctx sdk.Context, data map[string]any) (any, error) {
 	if needsModel(ctx.Model(), data) {
-		giveBack(ctx, value.As[string](data["text"]), "Not sent: no model yet. /login connects a provider.")
+		giveBack(ctx, value.As[string](data["text"]), "Not sent: no model yet. /provider login connects a provider.")
 
 		return map[string]any{"action": "handled"}, nil
 	}

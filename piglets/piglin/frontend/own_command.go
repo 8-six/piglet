@@ -4,20 +4,21 @@ import (
 	"strings"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/editor"
 	"github.com/8-six/piglin/frontend/keys"
 )
 
 // ownCommand is what a command of PiG's opens here instead, nil for any other: /hotkeys lists keys some of which do
-// something else, and /resume lists what the session list has.
+// something else, /resume lists what the session list has, and /provider has a page here.
 func (s *session) ownCommand(name string) func() {
 	switch name {
 	case "hotkeys":
 		return s.openKeybinds
 	case "resume":
 		return s.openAllSessions
+	case "provider":
+		return func() { s.openChooser(providerPick) }
 	default:
 		return nil
 	}
@@ -35,10 +36,11 @@ func (s *session) ownCommandKey(input string, ed fe.Editor) bool {
 		return false
 	}
 
-	open := s.ownCommand(name)
-	if open == nil {
-		open = s.ownCommand(s.completion())
+	if _, listed := s.completion(); listed {
+		name = s.pickedCommand() // "" for an argument, which PiG completes
 	}
+
+	open := s.ownCommand(name)
 
 	if open == nil {
 		return false
@@ -48,19 +50,4 @@ func (s *session) ownCommandKey(input string, ed fe.Editor) bool {
 	open()
 
 	return true
-}
-
-// completion is the first word of the row picked in the completion list, "" while none shows.
-func (s *session) completion() string {
-	_, popup := s.dockView(s.columns)
-
-	for _, line := range popup {
-		if _, row, picked := strings.Cut(ansi.Strip(line), "→"); picked {
-			if words := strings.Fields(row); len(words) > 0 {
-				return words[0]
-			}
-		}
-	}
-
-	return ""
 }

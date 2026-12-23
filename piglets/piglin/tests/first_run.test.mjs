@@ -27,15 +27,15 @@ it('says how to get a model, and keeps a message it cannot send in the editor', 
   tmux('new-session', '-d', '-s', session, '-x', '100', '-y', '30', '-c', join(dir, 'work'),
     `/usr/bin/env -i ${exports} '${binary}'`);
 
-  await until('the way to a model', () => screen().includes('No model yet. /login'), 60_000);
+  await until('the way to a model', () => screen().includes('No model yet. /provider login'), 60_000);
   assert.ok(!screen().includes('Claude'), screen());
   await sleep(1000);
   type('hello');
   await sleep(200);
   enter();
-  await until('the reason', () => screen().includes('Not sent: no model yet. /login'), 20_000);
+  await until('the reason', () => screen().includes('Not sent: no model yet. /provider login'), 20_000);
   assert.match(screen(), /│ hello/);
   await sleep(4000);
-  assert.match(screen(), /No model yet\. \/login[^]*│ hello/);
+  assert.match(screen(), /No model yet\. \/provider login[^]*│ hello/);
   assert.ok(!screen().includes('claude executable'), screen());
 });

@@ -33,8 +33,8 @@ Limits:
 - Their transcripts are in `<agent dir>/pig-durable/sessions`, so `--continue` and `/resume` skip them.
 - Their model calls count in the session totals and `/cost`.
 - A subagent's `bash` has no background jobs, and it has no `goal` tool.
-- `/agent-clean` keeps worktrees with uncommitted work; `/agent-clean <id> --force` discards one.
-- Commands: `/agent [name]`, `/agent-stop <id>`, `/agent-bg`, `/agent-clean`, `/agent-reload`.
+- `/agent` lists the modes and runs. Subcommands: `mode [name]`, `stop <id>`, `bg`, `clean [id|all]`, `reload`.
+- `/agent clean` keeps worktrees with uncommitted work; `/agent clean <id> --force` discards one.
 
 | Mode      | Use                                              |
 | --------- | ------------------------------------------------ |
@@ -46,7 +46,7 @@ A mode is a prompt, a tool list and permission rules. A file of the same name in
 `disable: true` hides it. A project's `.agents/agents/` or `.pi/agents/` can add modes, not replace a built-in.
 
 - `alt+a` cycles modes. piglin also takes `shift+tab`.
-- `ctrl+b` in piglin moves a waiting subagent to the background (`/agent-bg`). In plain PiG set `backgroundKey`.
+- `ctrl+b` in piglin moves a waiting subagent to the background (`/agent bg`). In plain PiG set `backgroundKey`.
 
 ## Permissions
 
@@ -67,7 +67,7 @@ a `deny` on `read` does not cover `cat`.
 ## Bash
 
 `bash` can run in the background and returns a log path. `/bg` or `ctrl+shift+b` backgrounds a running command,
-`/bg` lists the jobs when none runs, `/bg stop <id>` stops one. In piglin, `alt+w` shows each job with the end of its
+`/bg list` lists the jobs, `/bg stop <id>` stops one. In piglin, `alt+w` shows each job with the end of its
 output and its log, and `x` stops it. It uses PiG's `shellPath` and `shellCommandPrefix`. A
 process the shell leaves running does not hold the call.
 

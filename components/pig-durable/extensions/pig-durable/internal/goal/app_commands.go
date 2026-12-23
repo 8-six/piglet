@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"strings"
 	"unicode/utf8"
+
+	"github.com/8-six/piglin/extensions/pig-kit/subcommand"
 )
 
 // current is the goal state as of now.
@@ -12,6 +14,17 @@ func (a *app) current() State {
 	defer a.mu.Unlock()
 
 	return a.state
+}
+
+// subcommands are what /goal completes.
+func subcommands() []subcommand.Command {
+	return []subcommand.Command{
+		{Name: commandEdit, Description: "Change the text of the goal", Args: subcommand.Free},
+		{Name: commandPause, Description: "Stop starting turns for the goal"},
+		{Name: commandResume, Description: "Go on with the goal"},
+		{Name: commandDone, Description: "Mark the goal as met"},
+		{Name: commandClear, Description: "Drop the goal"},
+	}
 }
 
 // parse reads the arguments of /goal into one command; maxText bounds the objective length.

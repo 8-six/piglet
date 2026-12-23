@@ -2,6 +2,7 @@
 package agents
 
 import (
+	"github.com/8-six/piglin/extensions/pig-kit/subcommand"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-durable/internal/journal"
@@ -24,24 +25,9 @@ func Register(e *sdk.Extension, gate *journal.Gate) *Module {
 	e.RegisterTool(agentTool(a))
 	e.ToolRenderer(cardResolver)
 	e.MessageRenderer(subagent.MessageType, reportRenderer)
-	e.RegisterCommand(SwitchCommand, sdk.CommandOptions{
-		Description: switchDescription, Handler: switchCommand(a),
-		GetArgumentCompletions: commandCompletion(a, SwitchCommand),
-	})
-	e.RegisterCommand(StopCommand, sdk.CommandOptions{
-		Description: stopDescription, Handler: stopCommand(a),
-		GetArgumentCompletions: commandCompletion(a, StopCommand),
-	})
-	e.RegisterCommand(CleanCommand, sdk.CommandOptions{
-		Description: cleanDescription, Handler: cleanCommand(a),
-		GetArgumentCompletions: commandCompletion(a, CleanCommand),
-	})
-	e.RegisterCommand(BackgroundCommand, sdk.CommandOptions{
-		Description: backgroundDescription, Handler: backgroundCommand(a),
-	})
-	e.RegisterCommand(ReloadCommand, sdk.CommandOptions{
-		Description: reloadDescription, Handler: reloadCommand(a),
-		GetArgumentCompletions: commandCompletion(a, ReloadCommand),
+	e.RegisterCommand(Command, sdk.CommandOptions{
+		Description: commandDescription, Handler: agentCommand(a),
+		GetArgumentCompletions: subcommand.Completions(a.subcommands()),
 	})
 
 	if key := a.settingsNow().CycleKey; key != "" {

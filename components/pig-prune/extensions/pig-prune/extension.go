@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"os"
 
+	"github.com/8-six/piglin/extensions/pig-kit/subcommand"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-prune/internal/engine"
@@ -70,7 +71,8 @@ func newExtension(clock timerScheduler) *sdk.Extension {
 	}
 
 	e.RegisterCommand("prune", sdk.CommandOptions{
-		Description: pruneDescription, Handler: pruneCommand(state, timer), GetArgumentCompletions: pruneCompletions,
+		Description: pruneDescription, Handler: pruneCommand(state, timer),
+		GetArgumentCompletions: subcommand.Completions(subcommands(state)),
 	})
 	e.RegisterTool(compressTool(state))
 	e.RegisterTool(recallTool(state))

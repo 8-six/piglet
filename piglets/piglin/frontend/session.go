@@ -114,7 +114,7 @@ func (s *session) Columns() (main, dock int) {
 
 	s.refreshSize()
 
-	geo, _, _ := s.frame()
+	geo, _ := s.frame()
 
 	return geo.Chat.W, s.vgeo.composer.W
 }
@@ -147,7 +147,7 @@ func (s *session) Apply(frame fe.Frame) error {
 			s.surfaceNotice(op)
 			s.chat.Apply(op)
 		case fe.RegionDock:
-			s.dock.apply(op)
+			s.dock.apply(asCompletion(op))
 		case fe.RegionOverlay:
 			s.overlay.apply(op)
 		default:

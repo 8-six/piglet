@@ -69,11 +69,11 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	},
 	{
 		Category: CategoryOverlays, Keys: "ctrl+shift+a", Desc: "agents", ID: BindAgents,
-		Kitty: true, Slash: "/agents",
+		Kitty: true, Slash: "/agent",
 	},
 	{
 		Category: CategoryOverlays, Keys: "ctrl+shift+r", Desc: "pruned results", ID: BindPruned,
-		Kitty: true, Slash: "/pruned",
+		Kitty: true, Slash: "/prune results",
 	},
 	{
 		Category: CategoryOverlays, Keys: "ctrl+shift+t", Desc: "to-do list", ID: BindTodo,

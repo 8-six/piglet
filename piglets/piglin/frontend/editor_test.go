@@ -80,7 +80,7 @@ func TestDockView_KeepsTheQueueBesideTheTodoWidget(t *testing.T) {
 		" Steering: then run the tests", "To-Do 1/3 → writing", " alt+up to edit",
 	}}})
 
-	rows, _ := s.dockView(60)
+	rows := s.dockView(60)
 	text := strings.Join(rows, "\n")
 
 	if !strings.Contains(text, "Steering: then run the tests") || strings.Contains(text, "To-Do") {

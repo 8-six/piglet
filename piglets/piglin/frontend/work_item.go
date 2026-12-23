@@ -69,7 +69,7 @@ func (s *session) shownAt(n int, is func(i int) bool) int {
 // stopCommand is the command that stops the item the work card is on, "" when it does not run.
 func (s *session) stopCommand() string {
 	if r, ok := s.shownRun(); ok && r.Live() {
-		return "/agent-stop " + r.ID
+		return "/agent stop " + r.ID
 	}
 
 	if j, ok := s.shownJob(); ok && j.Live() {

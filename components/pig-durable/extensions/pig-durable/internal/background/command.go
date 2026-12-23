@@ -5,22 +5,30 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/subcommand"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-durable/internal/jobs"
 )
 
+// Subcommands of /bg.
+const (
+	bgList = "list"
+	bgStop = "stop"
+)
+
 var (
-	errBGUsage      = errors.New("usage: /bg stop <id>")
+	errBGUsage      = errors.New("usage: /bg [list | stop <id>]")
 	errNoRunningJob = errors.New("no running background job")
 )
 
-// bgCommand is /bg: without arguments it promotes the running foreground command, or lists the jobs when none runs, and
-// "stop <id>" ends a running job.
+// bgCommand is /bg: without arguments it promotes the running foreground command, or lists the jobs when none runs.
 func bgCommand(r *jobs.Registry) sdk.CommandFunc {
 	return func(ctx sdk.Context, args string) error {
-		fields := strings.Fields(args)
-		if len(fields) == 0 {
+		name, id := subcommand.Split(args)
+
+		switch {
+		case name == "":
 			text, level := promote(r)
 			if level != promoted {
 				text = jobList(r)
@@ -30,43 +38,44 @@ func bgCommand(r *jobs.Registry) sdk.CommandFunc {
 			publishJobs(ctx, r)
 
 			return nil
-		}
+		case name == bgList && id == "":
+			ctx.Notify(jobList(r), "info")
 
-		if len(fields) != 2 || fields[0] != "stop" {
+			return nil
+		case name == bgStop && id != "":
+			return stopJob(r, id)
+		default:
 			return errBGUsage
 		}
-
-		job, ok := r.Get(fields[1])
-		if !ok || !job.Snapshot().Running {
-			return fmt.Errorf("%w %q", errNoRunningJob, fields[1])
-		}
-
-		job.Stop(stopGrace)
-
-		return nil
 	}
 }
 
-// bgCompletions offers "stop" and the IDs of the running jobs after it.
-func bgCompletions(r *jobs.Registry) sdk.ArgumentCompletionsFunc {
-	return func(prefix string) ([]sdk.AutocompleteItem, error) {
-		if !strings.HasPrefix(prefix, "stop ") {
-			if strings.HasPrefix("stop", prefix) { //nolint:gocritic // The typed prefix is matched against the full action.
-				return []sdk.AutocompleteItem{{Value: "stop", Description: "Stop a running job"}}, nil
+func stopJob(r *jobs.Registry, id string) error {
+	job, ok := r.Get(id)
+	if !ok || !job.Snapshot().Running {
+		return fmt.Errorf("%w %q", errNoRunningJob, id)
+	}
+
+	job.Stop(stopGrace)
+
+	return nil
+}
+
+// bgSubcommands are what /bg completes.
+func bgSubcommands(r *jobs.Registry) []subcommand.Command {
+	return []subcommand.Command{
+		{Name: bgList, Description: "List the background jobs"},
+		{Name: bgStop, Description: "Stop a background job", Args: func() ([]subcommand.Item, error) {
+			var items []subcommand.Item
+
+			for _, job := range r.List() {
+				if job.Snapshot().Running {
+					items = append(items, subcommand.Item{Value: job.ID, Description: firstLine(commandOf(job))})
+				}
 			}
 
-			return nil, nil
-		}
-
-		var items []sdk.AutocompleteItem
-
-		for _, job := range r.List() {
-			if job.Snapshot().Running && strings.HasPrefix(job.ID, strings.TrimPrefix(prefix, "stop ")) {
-				items = append(items, sdk.AutocompleteItem{Value: "stop " + job.ID, Description: "Stop a running job"})
-			}
-		}
-
-		return items, nil
+			return items, nil
+		}},
 	}
 }
 

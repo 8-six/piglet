@@ -15,7 +15,7 @@ func TestTurnErrorLines(t *testing.T) {
 		{"cancelled", "Operation aborted", "  Cancelled"},
 		{"cancelled retry", "Aborted after 2 retry attempts", "  Cancelled"},
 		{"json", `Error: 400: {"message":"went \"wrong\"","type":"x"}`, ` │ Error` + "\n" + ` │ went "wrong" (400)` + again},
-		{"login", `Error: 401: no key`, " │ Error\n │ 401: no key\n │ /login connects the provider again"},
+		{"login", `Error: 401: no key`, " │ Error\n │ 401: no key\n │ /provider login connects the provider again"},
 		{"plain", "Response was truncated.", " │ Error\n │ Response was truncated." + again},
 		{"none", "", ""},
 	}

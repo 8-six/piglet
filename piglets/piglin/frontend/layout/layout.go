@@ -54,12 +54,3 @@ func Popup(geo Geometry, rows int) Rect {
 
 	return Rect{X: geo.Editor.X, Y: top - height, W: geo.Editor.W, H: height}
 }
-
-// ClipPopup cuts the list, keeping the counter line.
-func ClipPopup(lines []string) []string {
-	if len(lines) <= PopupRows {
-		return lines
-	}
-
-	return append(append([]string{}, lines[:PopupRows-1]...), lines[len(lines)-1])
-}

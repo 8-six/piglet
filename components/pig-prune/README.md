@@ -31,6 +31,7 @@ Needs [`pig-kit`](../pig-kit/README.md) beside it, as in a checkout.
 | `/prune now`, `on`, `off`            | prune now, enable, disable                     |
 | `/prune restore <id>`, `hand <id>`   | restore or prune one call (rebuilds the cache) |
 | `/prune set <key> <value>`, `reload` | change or reread the settings                  |
+| `/prune results`                     | list the pruned results                        |
 | `/prune status`, `stats`             | report                                         |
 
 ## Settings

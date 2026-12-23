@@ -11,7 +11,7 @@ in any Piglet.
 
 ```sh
 pig install ./components/pig-openkodo
-export OPENKODO_API_KEY=ok_live_...   # or /login, "Use an API key", OpenKodo
+export OPENKODO_API_KEY=ok_live_...   # or /provider login (/login in plain PiG), "Use an API key", OpenKodo
 pig --model openkodo/glm-5.3
 ```
 
@@ -31,5 +31,5 @@ Set `openkodo` in [`pig-quota`](../pig-quota/README.md)'s settings.
 
 | Variable            | Meaning                                 |
 | ------------------- | --------------------------------------- |
-| `OPENKODO_API_KEY`  | key, when `/login` stored none          |
+| `OPENKODO_API_KEY`  | key, when PiG stored none              |
 | `OPENKODO_BASE_URL` | host, default `https://api.openkodo.ai` |

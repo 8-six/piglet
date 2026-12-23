@@ -104,7 +104,7 @@ func TestSetNoModel_SaysHowToGetOne(t *testing.T) {
 	c := &Chat{}
 	c.SetNoModel(true)
 
-	if text := strings.Join(c.mixWelcome(60), "\n"); !strings.Contains(text, "/login") {
+	if text := strings.Join(c.mixWelcome(60), "\n"); !strings.Contains(text, "/provider login") {
 		t.Errorf("welcome = %q", text)
 	}
 }

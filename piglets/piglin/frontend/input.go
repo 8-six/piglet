@@ -12,11 +12,11 @@ import (
 	"github.com/8-six/piglin/frontend/modelpicker"
 )
 
-// nextModeCommand is pig-durable' command that, without a mode name, switches to the next primary mode.
-const nextModeCommand = "/agent"
+// nextModeCommand is pig-durable's command that, without a mode name, switches to the next primary mode.
+const nextModeCommand = "/agent mode"
 
-// backgroundCommand is pig-durable' command that moves the subagents the main session waits on to the background.
-const backgroundCommand = "/agent-bg"
+// backgroundCommand is pig-durable's command that moves the subagents the main session waits on to the background.
+const backgroundCommand = "/agent bg"
 
 // HandleInput takes mouse, scroll keys and card focus. Other keys stay with PiG.
 func (s *session) HandleInput(input string) bool {

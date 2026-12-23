@@ -1,4 +1,4 @@
-// Agent tool e2e: the status action, an invalid action, /agent completion and the silent mode switch.
+// Agent tool e2e: the status action, an invalid action, /agent mode completion and the silent mode switch.
 import { afterEach, describe, it } from 'node:test';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
@@ -60,9 +60,9 @@ describe('agent tool and /agent', () => {
     assert.ok(rows().some((row) => /│ agent .*failed/.test(row)), screen());
   });
 
-  it('lists the modes when completing /agent', async () => {
+  it('lists the modes when completing /agent mode', async () => {
     await open();
-    type('/agent ');
+    type('/agent mode ');
     await until('the modes', hasRow(/default\s+Leave the current mode/), 30_000);
     assert.ok(rows().some((row) => /\bplan\s+Plans without changing files/.test(row)), screen());
   });
@@ -87,9 +87,9 @@ describe('agent tool and /agent', () => {
     assert.ok(!screen().includes('No subagent is running'), screen());
   });
 
-  it('switches the mode with /agent plan on the first Enter', async () => {
+  it('switches the mode with /agent mode plan on the first Enter', async () => {
     await open();
-    type('/agent plan');
+    type('/agent mode plan');
     await sleep(300);
     enter();
     await until('the mode on the box', hasRow(/╰─ mode plan /), 30_000);

@@ -109,7 +109,7 @@ func paletteList() []paletteCommand {
 		{ID: "prune-off", Title: "Prune Off", Group: groupContext, Send: "/prune off"},
 		{ID: palettePruned, Title: "Pruned Results", Group: groupContext, Bind: keybinds.BindPruned},
 		{ID: paletteAgents, Title: "Agents", Group: groupAgents, Bind: keybinds.BindAgents},
-		{ID: "switch-mode", Title: "Switch Mode", Group: groupAgents, Send: "/agent"},
+		{ID: "switch-mode", Title: "Switch Mode", Group: groupAgents, Send: nextModeCommand},
 		{ID: paletteSessions, Title: "Sessions", Group: groupSession, Bind: keybinds.BindSessions},
 		{ID: paletteTodo, Title: "To-Do List", Group: groupSession, Bind: keybinds.BindTodo},
 		{ID: "cost", Title: "Cost", Group: groupSession, Send: "/cost"},

@@ -59,7 +59,7 @@ const submit = async (text) => {
 };
 
 const switchMode = async (name) => {
-  type(`/agent ${name}`);
+  type(`/agent mode ${name}`);
   await sleep(300);
   enter();
   await until(`mode ${name}`, () => rows().some((row) => row.trimStart().startsWith(`╰─ mode ${name} `)), 30_000);

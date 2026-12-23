@@ -46,7 +46,7 @@ func (m *hotMap) Add(t hotTarget) {
 
 // At is the id of the target covering a cell, "" for none.
 func (m *hotMap) At(row, col int) string {
-	for _, t := range m.targets[m.masked:] {
+	for _, t := range slices.Backward(m.targets[m.masked:]) { // the last drawn is on top
 		if t.Row == row && col >= t.From && col < t.To {
 			return t.ID
 		}

@@ -3,18 +3,15 @@ package frontend
 import (
 	"fmt"
 	"io"
-	"regexp"
 	"slices"
 	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-kit/termtext"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/editor"
 	"github.com/8-six/piglin/frontend/layout"
 	"github.com/8-six/piglin/frontend/style"
-	"github.com/8-six/piglin/frontend/truncate"
 )
 
 type entry struct {
@@ -52,7 +49,7 @@ func (n *nodes) apply(op fe.Op) {
 }
 
 // frame is the geometry for the dock's current height, with the dock's lines.
-func (s *session) frame() (geo layout.Geometry, lines, popup []string) {
+func (s *session) frame() (geo layout.Geometry, lines []string) {
 	width := layout.Compute(s.columns, s.rows, 0).Chat.W
 	o, docked := s.dockedOverlay()
 
@@ -61,7 +58,7 @@ func (s *session) frame() (geo layout.Geometry, lines, popup []string) {
 		dockW = boxWidth(width)
 	}
 
-	lines, popup = s.dockView(dockW)
+	lines = s.dockView(dockW)
 
 	s.dockHints, s.waitHints = nil, nil
 
@@ -81,7 +78,7 @@ func (s *session) frame() (geo layout.Geometry, lines, popup []string) {
 	geo = layout.Compute(s.columns, s.rows, rows+s.boxExtra(width, rows, docked))
 	geo, s.vgeo = s.boxGeometry(geo, docked)
 
-	return geo, lines, popup
+	return geo, lines
 }
 
 // segment is text placed at a column of a row.
@@ -138,7 +135,7 @@ func scrollableArea(geo layout.Geometry) layout.Rect {
 }
 
 func (s *session) compose() []string {
-	geo, dockRows, popup := s.frame()
+	geo, dockRows := s.frame()
 	grid := make([][]segment, s.rows)
 	s.dockArea = dockRect(geo)
 
@@ -184,7 +181,7 @@ func (s *session) compose() []string {
 	s.putBox(s.vgeo, foot, put)
 	s.registerHot(scrollable)
 
-	s.putPopup(grid, layout.Popup(geo, len(popup)), popup)
+	s.putCompletion(grid, geo)
 
 	s.putModals(grid)
 	s.hot.Prune()
@@ -220,55 +217,6 @@ func (s *session) registerHot(column layout.Rect) {
 			s.hot.Add(hotTarget{ID: hotID(kindCard, id), Row: column.Y + row, From: column.X, To: column.X + column.W})
 		}
 	}
-}
-
-// putPopup draws the autocomplete list.
-func (s *session) putPopup(grid [][]segment, area layout.Rect, popup []string) {
-	if area.H <= 0 {
-		return
-	}
-
-	lines := s.stylePopup(popup[:area.H], area.W)
-	for i, line := range lines {
-		rendered := ansi.Truncate(line, area.W, style.Ellipsis)
-		padding := strings.Repeat(" ", max(0, area.W-ansi.StringWidth(rendered)))
-		grid[area.Y+i] = cover(grid[area.Y+i], area.X, rendered+style.Reset+padding, s.columns)
-	}
-}
-
-var popupCounter = regexp.MustCompile(`\(?(\d+)/(\d+)\)?`)
-
-// stylePopup turns PiG's autocomplete rows into the shared list look.
-func (s *session) stylePopup(lines []string, width int) []string {
-	out := make([]string, len(lines))
-
-	for i, raw := range lines {
-		plain := ansi.Strip(raw)
-		selected := strings.Contains(plain, "→")
-		plain = strings.Replace(plain, "→", "", 1)
-
-		if m := popupCounter.FindStringSubmatch(plain); m != nil && len(strings.Fields(plain)) == 1 {
-			counter := m[1] + "/" + m[2]
-			counter = s.palette.Fg(style.TextMuted, counter)
-			out[i] = strings.Repeat(" ", max(0, width-ansi.StringWidth(counter)-1)) + counter + " "
-
-			continue
-		}
-
-		text := strings.TrimLeft(plain, " ")
-		if selected {
-			text = style.ListCursor + " " + text
-			text = truncate.End(text, max(1, width-1))
-			out[i] = s.palette.Fill(style.SelBg, style.SelFg, truncate.End(text, width-1)+" ")
-
-			continue
-		}
-
-		text = "  " + truncate.End(text, max(1, width-1))
-		out[i] = s.palette.Fg(style.TextMuted, text)
-	}
-
-	return out
 }
 
 // joinRows turns the grid into the escape sequence that draws each row. Text from outside may hold control sequences,

@@ -2,6 +2,7 @@
 package pigclaudeagent
 
 import (
+	"github.com/8-six/piglin/extensions/pig-kit/subcommand"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
@@ -21,7 +22,10 @@ func register(e *sdk.Extension, a *app) {
 		e.RegisterProvider(ProviderID, a.provider())
 	}
 
-	e.Command(ClaudeCommand, claudeDescription, claudeCommand(a))
+	e.RegisterCommand(ClaudeCommand, sdk.CommandOptions{
+		Description: claudeDescription, Handler: claudeCommand(a),
+		GetArgumentCompletions: subcommand.Completions(subcommands(a)),
+	})
 
 	b := a.bridge
 

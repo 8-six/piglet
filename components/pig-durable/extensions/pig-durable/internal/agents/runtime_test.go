@@ -40,12 +40,7 @@ func serve(t *testing.T) served {
 		e.OnEvent("tool_execution_start", toolExecutionStart(a))
 		e.OnEvent("session_shutdown", sessionShutdown(a))
 
-		for name, handler := range map[string]sdk.CommandFunc{
-			SwitchCommand: switchCommand(a), StopCommand: stopCommand(a), CleanCommand: cleanCommand(a),
-			ReloadCommand: reloadCommand(a), BackgroundCommand: backgroundCommand(a),
-		} {
-			e.Command(name, "", handler)
-		}
+		e.Command(Command, "", agentCommand(a))
 	})
 	h.Answer("getSessionID", map[string]any{"sessionId": "main"})
 	h.Answer("getThinkingLevel", map[string]any{"level": "low"})
@@ -98,7 +93,7 @@ func TestAgents_ChildOfReadsTheHandoffOnce(t *testing.T) {
 	s.Answer("getSessionID", map[string]any{"sessionId": "child"})
 
 	for range 2 {
-		s.Command(BackgroundCommand, "")
+		s.Command(Command, "bg")
 	}
 
 	h := s.a.handoffs["child"]

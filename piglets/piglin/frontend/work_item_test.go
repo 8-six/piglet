@@ -23,7 +23,7 @@ func TestWorkKey_StopsWhatRuns(t *testing.T) {
 	// A newer job moves the list, not the page.
 	s.live.state.Jobs = slices.Insert(s.live.state.Jobs, 0, jobs.Job{ID: "new", Ended: 1})
 
-	if !s.workKey("x") || !slices.Equal(h.sent, []string{"/agent-stop a", "/bg stop j1"}) {
+	if !s.workKey("x") || !slices.Equal(h.sent, []string{"/agent stop a", "/bg stop j1"}) {
 		t.Errorf("sent = %q", h.sent)
 	}
 

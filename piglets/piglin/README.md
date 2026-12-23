@@ -63,10 +63,22 @@ Lists use `up`/`down` (wraps), `pgup`/`pgdn`, `home`/`end`, `enter`, `esc` and `
 
 ## Commands
 
-`/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, `/quota`, `/agents`, `/todo`, `/pruned`, `/prune`, `/agent`,
-`/agent-stop`, `/agent-bg`, `/agent-clean`, `/agent-reload`, `/bg`, `/goal` and `/claude`, plus PiG's own. `/hotkeys`
-opens the keybinds overlay, and `/resume` the session list with the sessions of every folder. An unknown
-command stays in the editor instead of going to the model.
+| Command                                                             | What it does                               |
+| ------------------------------------------------------------------- | ------------------------------------------ |
+| `/agent`                                                            | modes and subagents                        |
+| `/agent mode [name]`, `stop <id>`, `bg`, `clean [id\|all]`, `reload` | switch the mode, act on subagents          |
+| `/bg`, `/bg list`, `/bg stop <id>`                                  | background jobs                            |
+| `/goal <text>`, `edit`, `pause`, `resume`, `done`, `clear`          | work until a goal is met                   |
+| `/prune results`, `now`, `on`, `off`, `status`, …                   | pruned tool results                        |
+| `/provider`, `/provider login`, `/provider logout`                  | connect and disconnect providers           |
+| `/model`, `/model scope`                                            | choose the model, and which ones to offer  |
+| `/claude fast`, `account`, `add`, `remove`                          | Claude Code's fast mode and accounts       |
+| `/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, `/quota`    | overlays                                   |
+| `/todo`                                                             | the to-do list                             |
+
+The rest are PiG's own. `/hotkeys` opens the keybinds overlay, and `/resume` the session list with the sessions of every
+folder. The list offers subcommands and their values; it scrolls with the wheel and runs on a click. Type `@` for files
+and skills. An unknown command stays in the editor instead of going to the model.
 
 ## Context overlay
 

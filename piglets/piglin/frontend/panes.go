@@ -18,6 +18,7 @@ const (
 	paneEditor
 	paneModal
 	paneWork // the work page in the composer's place
+	paneCompletion
 )
 
 // paneID names a pane across frames; index tells modals apart.

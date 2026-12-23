@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
+	"github.com/8-six/piglin/extensions/pig-kit/subcommand"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-durable/internal/background/settings"
@@ -21,8 +22,8 @@ func Register(e *sdk.Extension, gate *journal.Gate, isChild func(sdk.Context) bo
 	e.ToolRenderer(cardResolver(r))
 	e.MessageRenderer(MessageType, messageRenderer)
 	e.RegisterCommand("bg", sdk.CommandOptions{
-		Description: "Promote a command or stop a background job", Handler: bgCommand(r),
-		GetArgumentCompletions: bgCompletions(r),
+		Description: "Move the running command to the background, or list the jobs", Handler: bgCommand(r),
+		GetArgumentCompletions: subcommand.Completions(bgSubcommands(r)),
 	})
 	e.Shortcut("ctrl+shift+b", "Move bash to the background", promoteShortcut(r))
 

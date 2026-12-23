@@ -46,7 +46,7 @@ func (s *session) agentsInput(input string) bool {
 	case agents.Close:
 		s.closeViewerAndOverlay()
 	case agents.SwitchMode:
-		command = "/agent " + s.agents.Target()
+		command = modeCommand + s.agents.Target()
 	default: // None, and a key that acts on nothing
 	}
 

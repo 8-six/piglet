@@ -48,10 +48,10 @@ func TestCover_CutsWhatLiesUnder(t *testing.T) {
 func TestCompose_DrawsChatEditorAndPopup(t *testing.T) {
 	s, _ := testSession(t)
 	withEditor(s, "/mo")
-	s.dock.apply(fe.Op{Kind: fe.Insert, ID: "p", Index: 1, Node: fe.Lines{Lines: []string{"→ model", "  (1/2)"}}})
+	withCompletion(s, "/mo", 0, fe.SelectorItem{ID: "0", Label: "model"})
 
 	screen := ansi.Strip(strings.Join(s.compose(), "\n"))
-	for _, want := range []string{"/mo", "model", "1/2", "Piglin"} {
+	for _, want := range []string{"/mo", "model", "Piglin"} {
 		if !strings.Contains(screen, want) {
 			t.Errorf("screen lacks %q", want)
 		}

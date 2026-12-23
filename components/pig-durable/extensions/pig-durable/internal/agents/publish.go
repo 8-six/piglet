@@ -145,16 +145,8 @@ const (
 
 // Names of what pig-agents puts into PiG: the commands, the tools, the flag and the custom messages.
 const (
-	// SwitchCommand selects a primary mode.
-	SwitchCommand = "agent"
-	// StopCommand stops a subagent run.
-	StopCommand = "agent-stop"
-	// CleanCommand removes finished runs’ worktrees.
-	CleanCommand = "agent-clean"
-	// ReloadCommand reloads settings and modes.
-	ReloadCommand = "agent-reload"
-	// BackgroundCommand moves the subagents the main session waits on to the background.
-	BackgroundCommand = "agent-bg"
+	// Command lists the modes and runs, and has the subcommands that act on them.
+	Command = "agent"
 	// AgentFlag selects the initial primary mode.
 	AgentFlag = "agent"
 	// MentionType identifies hidden mention messages.

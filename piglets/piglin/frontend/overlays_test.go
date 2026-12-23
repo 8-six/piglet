@@ -25,7 +25,7 @@ func TestPutBlocks_MasksWhatLiesUnder(t *testing.T) {
 		t.Errorf("block at %d", s.mouse.blocks[0].Y)
 	}
 
-	if s.hot.At(9, 0) != hotID(kindRow, "0") || s.hot.At(9, 1) != hotID(kindRow, "0") || len(grid[9]) != 1 {
+	if s.hot.At(9, 0) != hotID(kindRow, "0") || s.hot.At(9, 1) != hotID(kindTab, "1") || len(grid[9]) != 1 {
 		t.Errorf("targets = %+v", s.hot.targets)
 	}
 }

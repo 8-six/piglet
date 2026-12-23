@@ -84,7 +84,7 @@ func modesGroup(d settings.Settings) TabGroup {
 		},
 		{
 			Key: "backgroundKey", Label: "Background key", Type: typeString, Default: d.BackgroundKey,
-			Help: "A shortcut that moves the subagent you wait on to the background, as /agent-bg does; empty by default. " +
+			Help: "A shortcut that moves the subagent you wait on to the background, as /agent bg does; empty by default. " +
 				"Piglin uses ctrl+b without it.",
 		},
 	}}
@@ -95,7 +95,7 @@ func settingsPage(file string) Tab {
 
 	return Tab{
 		ID: "pig-agents", Title: pageTitle, Order: tabOrder, File: file,
-		Note: "Saved to " + file + ". Applies from the next session or /agent-reload. A workspace " +
+		Note: "Saved to " + file + ". Applies from the next session or /agent reload. A workspace " +
 			".pi/pig-agents.json wins for the keys it sets, marked project.",
 		Groups: []TabGroup{
 			modesGroup(d),

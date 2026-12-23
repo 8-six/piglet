@@ -17,36 +17,7 @@ func handState(cfg Settings, messages []any) (*State, Model) {
 	return s, model
 }
 
-//nolint:gocognit,cyclop // checks completions and every command
-func TestPruneCommand_CompletionsAndRuns(t *testing.T) {
-	all := Completions("")
-
-	for _, want := range []string{"now", "on", "off", "reload", "set", "restore", "hand", "status", "stats"} {
-		found := false
-
-		for _, item := range all {
-			if item.Value == want {
-				found = true
-			}
-		}
-
-		if !found {
-			t.Errorf("missing completion %q in %+v", want, all)
-		}
-	}
-
-	if items := Completions("on"); len(items) != 0 {
-		t.Errorf("exact prefix should not complete: %+v", items)
-	}
-
-	if items := Completions("re"); len(items) != 2 {
-		t.Errorf("re completions = %+v", items)
-	}
-
-	if Completions("now extra") != nil {
-		t.Error("spaces should not complete")
-	}
-
+func TestCommand_SetsItsFlags(t *testing.T) {
 	s := testState(testSettings())
 
 	err := s.Command("now")

@@ -7,7 +7,7 @@ func TestAgents_CycleWalksThePrimaryModes(t *testing.T) {
 	seen := map[string]bool{}
 
 	for range len(s.a.catalogNow().Primaries()) + 1 {
-		if failure := s.Command(SwitchCommand, ""); failure != "" {
+		if failure := s.Command(Command, "mode"); failure != "" {
 			t.Fatal(failure)
 		}
 

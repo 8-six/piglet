@@ -34,7 +34,7 @@ func TestProvidersKey_OpensConnectsAndGoesBack(t *testing.T) {
 		t.Error("the overlay stays open")
 	}
 
-	waitLocked(t, s, func() bool { return slices.Equal(h.sent, []string{"/login"}) })
+	waitLocked(t, s, func() bool { return slices.Equal(h.sent, []string{"/provider login"}) })
 }
 
 // waitLocked waits until what another goroutine changes holds.
@@ -63,7 +63,7 @@ func TestSendProvider_HoldsTheCommandWhilePiGIsBusy(t *testing.T) {
 	s.chooserInput("disc")
 	s.applyChoice(s.entries())
 
-	waitLocked(t, s, func() bool { return s.held.text == "/logout" })
+	waitLocked(t, s, func() bool { return s.held.text == "/provider logout" })
 }
 
 func TestProvidersRow_OpensWithoutModels(t *testing.T) {

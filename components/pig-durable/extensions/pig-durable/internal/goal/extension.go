@@ -14,6 +14,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-kit/cards"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/8-six/piglin/extensions/pig-kit/settingspage"
+	"github.com/8-six/piglin/extensions/pig-kit/subcommand"
 	"github.com/8-six/piglin/extensions/pig-kit/value"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
@@ -80,7 +81,8 @@ func Register(e *sdk.Extension) *Module {
 	e.RegisterTool(goalTool(a))
 	e.ToolRenderer(cards.Renderer(map[string]cards.Body{ToolName: goalBody}))
 	e.RegisterCommand(CommandName, sdk.CommandOptions{
-		Description: "Start, view, edit, pause, resume or clear the session goal", Handler: a.command,
+		Description: "Work until a goal is met: /goal <text>", Handler: a.command,
+		GetArgumentCompletions: subcommand.Completions(subcommands()),
 	})
 	onEvents(e, a, announcer())
 

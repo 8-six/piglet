@@ -21,11 +21,11 @@ func providersRow() modelpicker.Entry {
 	return modelpicker.Entry{Value: providerPick, Title: "Connect or manage providers"}
 }
 
-// providerEntries are PiG's own commands for the credentials.
+// providerEntries are the commands for the credentials.
 func providerEntries(query string) []modelpicker.Entry {
 	entries := []modelpicker.Entry{
-		{Value: "/login", Title: "Connect a provider", Info: "/login"},
-		{Value: "/logout", Title: "Disconnect a provider", Info: "/logout"},
+		{Value: "/provider login", Title: "Connect a provider", Info: "/provider login"},
+		{Value: "/provider logout", Title: "Disconnect a provider", Info: "/provider logout"},
 	}
 
 	return slices.DeleteFunc(entries, func(e modelpicker.Entry) bool {

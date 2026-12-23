@@ -1,4 +1,4 @@
-// Package pigopenkodo is the OpenKodo model provider. The key comes from /login or OPENKODO_API_KEY.
+// Package pigopenkodo is the OpenKodo model provider. The key comes from PiG's login or OPENKODO_API_KEY.
 package pigopenkodo
 
 import (

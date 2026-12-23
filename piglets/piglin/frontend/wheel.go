@@ -45,6 +45,8 @@ func (s *session) flushWheel() {
 		s.modalWheel(p, delta)
 	case paneWork:
 		s.stepWork(delta)
+	case paneCompletion:
+		s.completionWheel(delta)
 	case paneEditor:
 		return
 	default:

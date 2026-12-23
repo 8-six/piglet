@@ -92,10 +92,11 @@ func (s *session) mouseEvent(event mouseEvent) bool {
 
 // The kinds of hot target the frontend registers; see hotID.
 const (
-	kindCard    = "card"    // a chat entry
-	kindRow     = "row"     // a dialog row
-	kindTab     = "tab"     // a dialog tab label
-	kindContext = "context" // the box's context chip
+	kindCard       = "card"       // a chat entry
+	kindRow        = "row"        // a dialog row
+	kindTab        = "tab"        // a dialog tab label
+	kindCompletion = "completion" // an item of the completion list
+	kindContext    = "context"    // the box's context chip
 )
 
 // hotName is the name of the target under a cell when it is of the kind, "" otherwise.
@@ -137,6 +138,10 @@ func (s *session) opener(id string) func() {
 // hotClick opens a picker or overlay for a clickable run of the box's border or the chat.
 func (s *session) hotClick(at mousePoint) bool {
 	id := s.hot.At(at.Row, at.Col)
+
+	if s.completionClick(at) {
+		return true
+	}
 
 	if open := s.opener(id); open != nil && !s.viewerOpen() && !s.choose.open {
 		open()

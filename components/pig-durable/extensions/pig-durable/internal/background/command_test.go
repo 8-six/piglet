@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-kit/subcommand"
+
 	"github.com/8-six/piglin/extensions/pig-durable/internal/jobs"
 )
 
@@ -23,7 +25,7 @@ func TestBGCommand_PromotesAndStops(t *testing.T) {
 		t.Errorf("promote = %q, %q", failure, h.Notice())
 	}
 
-	items, err := bgCompletions(m.jobs)("stop ")
+	items, err := subcommand.Completions(bgSubcommands(m.jobs))("stop ")
 	if err != nil || len(items) != 1 || items[0].Value != "stop "+job.ID {
 		t.Errorf("items = %v, %v", items, err)
 	}
@@ -41,20 +43,6 @@ func TestBGCommand_PromotesAndStops(t *testing.T) {
 	}
 }
 
-func TestBGCompletions_OffersStop(t *testing.T) {
-	_, m := served(t, false)
-
-	items, err := bgCompletions(m.jobs)("st")
-	if err != nil || len(items) != 1 {
-		t.Errorf("items = %v, %v", items, err)
-	}
-
-	items, err = bgCompletions(m.jobs)("x")
-	if err != nil || items != nil {
-		t.Errorf("unknown = %v, %v", items, err)
-	}
-}
-
 func TestBGCommand_ListsTheJobs(t *testing.T) {
 	h, m := served(t, false)
 
@@ -64,7 +52,9 @@ func TestBGCommand_ListsTheJobs(t *testing.T) {
 	}
 	defer job.Stop(0)
 
-	if failure := h.Command("bg", ""); failure != "" || !strings.Contains(h.Notice(), "\n"+job.ID+"  ") {
-		t.Errorf("list = %q, %q", failure, h.Notice())
+	for _, args := range []string{"", "list"} {
+		if failure := h.Command("bg", args); failure != "" || !strings.Contains(h.Notice(), "\n"+job.ID+"  ") {
+			t.Errorf("/bg %s = %q, %q", args, failure, h.Notice())
+		}
 	}
 }

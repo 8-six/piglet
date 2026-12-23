@@ -1,21 +1,25 @@
 package pigprune
 
 import (
-	"strings"
 	"testing"
+
+	"github.com/8-six/piglin/extensions/pig-kit/subcommand"
+
+	"github.com/8-six/piglin/extensions/pig-prune/internal/engine"
 )
 
-func TestPruneCompletions_FilterByPrefix(t *testing.T) {
+func TestSubcommands_AreAllKnown(t *testing.T) {
 	t.Parallel()
 
-	items, err := pruneCompletions("re")
-	if err != nil || len(items) != 2 {
-		t.Fatalf("completions = %+v, %v", items, err)
+	complete := subcommand.Completions(subcommands(engine.NewState()))
+
+	items, err := complete("re")
+	if err != nil || len(items) != 3 {
+		t.Errorf("completions = %+v, %v", items, err)
 	}
 
-	for _, want := range []string{"now", "reload", "set", "restore", "hand", "status", "stats"} {
-		if !strings.Contains(pruneDescription, want) {
-			t.Errorf("description missing %q", want)
-		}
+	items, err = complete("restore ")
+	if err != nil || len(items) != 0 {
+		t.Errorf("nothing pruned = %+v, %v", items, err)
 	}
 }

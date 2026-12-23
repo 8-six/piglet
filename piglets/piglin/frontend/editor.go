@@ -9,7 +9,6 @@ import (
 	"github.com/8-six/piglin/frontend/chat"
 	"github.com/8-six/piglin/frontend/editor"
 	"github.com/8-six/piglin/frontend/keys"
-	"github.com/8-six/piglin/frontend/layout"
 	"github.com/8-six/piglin/frontend/modelpicker"
 )
 
@@ -86,10 +85,9 @@ func isDocked(o fe.Overlay) bool {
 }
 
 // dockView lays the dock's nodes out top to bottom in width cells.
-func (s *session) dockView(width int) (rows, popup []string) {
+func (s *session) dockView(width int) (rows []string) {
 	state := s.editorState()
 	capturing := s.capturingOverlay()
-	seenEditor := false
 
 	for _, e := range s.dock {
 		switch n := e.node.(type) {
@@ -101,24 +99,17 @@ func (s *session) dockView(width int) (rows, popup []string) {
 				Starting: !n.Sendable && n.Text == "",
 			}
 			rows = append(rows, editor.ViewWith(s.palette, n, width, s.pick, state, opt)...)
-			seenEditor = true
 		case fe.Lines:
 			if capturing {
 				continue
 			}
 
-			if seenEditor {
-				popup = append(popup, n.Lines...)
-			} else {
-				rows = append(rows, quietRows(withoutTodoWidget(n.Lines))...)
-			}
+			rows = append(rows, quietRows(withoutTodoWidget(n.Lines))...)
 		default:
 		}
 	}
 
-	rows = s.trimBlankRows(rows)
-
-	return rows, layout.ClipPopup(popup)
+	return s.trimBlankRows(rows)
 }
 
 // redoState adds redo, which PiG's editor lacks.

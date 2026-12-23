@@ -63,7 +63,7 @@ func (s *session) entries() []modelpicker.Entry {
 
 const (
 	modePick    = "mode"
-	modeCommand = "/agent "
+	modeCommand = "/agent mode "
 )
 
 // chooseList is the live file's models with the pins of the settings file.

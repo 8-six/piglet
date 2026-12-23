@@ -77,7 +77,7 @@ func readError(text string) (message, next string) {
 
 	switch status {
 	case "401", "403":
-		return message, "/login connects the provider again"
+		return message, "/provider login connects the provider again"
 	case "413":
 		return message, "/compact makes the conversation shorter"
 	default:

@@ -129,7 +129,7 @@ func (c *Chat) mixWelcome(width int) []string {
 
 	hint := key("/", "commands") + dot + key("ctrl+p", "palette") + dot + key("?", "keys")
 	if c.noModel {
-		hint = p.Fg(style.TextMuted, "No model yet.") + " " + key("/login", "connects a provider")
+		hint = p.Fg(style.TextMuted, "No model yet.") + " " + key("/provider login", "connects a provider")
 	}
 
 	return []string{
