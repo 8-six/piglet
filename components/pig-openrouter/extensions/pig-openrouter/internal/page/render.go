@@ -74,7 +74,7 @@ func (p *Page) Render(width int) []string {
 func (p *Page) tabLine() string {
 	const gap = 3
 
-	var line strings.Builder
+	var line strings.Builder // whose writes cannot fail
 
 	at := sideCells
 
@@ -83,13 +83,13 @@ func (p *Page) tabLine() string {
 		at += len(name) + gap
 
 		if i > 0 {
-			line.WriteString(strings.Repeat(" ", gap))
+			_, _ = line.WriteString(strings.Repeat(" ", gap))
 		}
 
 		if i == p.tab {
-			line.WriteString("\x1b[4m" + p.Paint.Strong(rowtext.TokenAccent, name) + "\x1b[24m")
+			_, _ = line.WriteString("\x1b[4m" + p.Paint.Strong(rowtext.TokenAccent, name) + "\x1b[24m")
 		} else {
-			line.WriteString(p.Paint.Do(rowtext.TokenMuted, name))
+			_, _ = line.WriteString(p.Paint.Do(rowtext.TokenMuted, name))
 		}
 	}
 
@@ -336,7 +336,7 @@ func (p *Page) help(width int) string {
 	used := len(esc.key + " " + esc.does)
 	sep := " " + rowtext.GlyphBullet + " "
 
-	var out strings.Builder
+	var out strings.Builder // whose writes cannot fail
 
 	for _, h := range hints {
 		cells := rowtext.Visible(h.key + " " + h.does + sep)
@@ -346,7 +346,7 @@ func (p *Page) help(width int) string {
 
 		used += cells
 
-		out.WriteString(p.hint(h) + p.Paint.Do(rowtext.TokenDim, sep))
+		_, _ = out.WriteString(p.hint(h) + p.Paint.Do(rowtext.TokenDim, sep))
 	}
 
 	return out.String() + p.hint(esc)
