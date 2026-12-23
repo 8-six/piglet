@@ -19,7 +19,7 @@ func Register(e *sdk.Extension, gate *journal.Gate, isChild func(sdk.Context) bo
 	r := jobs.New(settings.Defaults().KeepFinished)
 	m := &Module{jobs: r, gate: gate, isChild: isChild}
 	e.RegisterTool(bashTool(m))
-	e.ToolRenderer(cardResolver(r))
+	e.ToolRenderer(cardResolver())
 	e.MessageRenderer(MessageType, messageRenderer)
 	e.RegisterCommand("bg", sdk.CommandOptions{
 		Description: "Move the running command to the background, or list the jobs", Handler: bgCommand(r),

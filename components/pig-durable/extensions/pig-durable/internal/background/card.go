@@ -3,14 +3,13 @@ package background
 import (
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/cards"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
-
-	"github.com/8-six/piglin/extensions/pig-durable/internal/jobs"
 )
 
 // cardResolver draws background bash results. Other calls keep the bash card.
-func cardResolver(_ *jobs.Registry) sdk.ToolRendererResolver {
+func cardResolver() sdk.ToolRendererResolver {
 	return func(name string, next func() *sdk.ToolRenderers) *sdk.ToolRenderers {
 		if name != bashName {
 			return next()
@@ -22,7 +21,7 @@ func cardResolver(_ *jobs.Registry) sdk.ToolRendererResolver {
 			ctx sdk.Context, result sdk.ToolRenderResult, opts sdk.ToolRenderResultOptions,
 			render sdk.ToolRenderContext, width int,
 		) ([]string, error) {
-			joined := cardText(result)
+			joined := cards.Text(result)
 
 			background, ok := render.Args["background"].(bool)
 
@@ -51,21 +50,6 @@ func cardRows(text string) []string {
 	}
 
 	return rows
-}
-
-// cardText is the text blocks of a result joined by newlines.
-func cardText(result sdk.ToolRenderResult) string {
-	var text []string
-
-	for _, block := range result.Content {
-		if block["type"] == "text" {
-			if value, ok := block["text"].(string); ok {
-				text = append(text, value)
-			}
-		}
-	}
-
-	return strings.Join(text, "\n")
 }
 
 const (

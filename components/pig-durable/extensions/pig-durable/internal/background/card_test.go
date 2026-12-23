@@ -17,7 +17,7 @@ func TestCardRows_KeepsTheHeadAndTail(t *testing.T) {
 
 func TestCardResolver_LeavesOtherToolsAlone(t *testing.T) {
 	other := &sdk.ToolRenderers{}
-	resolve := cardResolver(nil)
+	resolve := cardResolver()
 
 	if resolve("read", func() *sdk.ToolRenderers { return other }) != other {
 		t.Error("another tool was taken over")

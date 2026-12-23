@@ -3,12 +3,12 @@ package pigprune
 import (
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/cards"
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-prune/internal/engine"
 )
-
-const tokenDim = "dim"
 
 // cardResolver gives compress a result renderer; every other tool keeps what the remaining resolvers choose.
 func cardResolver(name string, next func() *sdk.ToolRenderers) *sdk.ToolRenderers {
@@ -26,24 +26,24 @@ func cardResolver(name string, next func() *sdk.ToolRenderers) *sdk.ToolRenderer
 				return nil, nil
 			}
 
-			text := resultText(result)
+			text := cards.Text(result)
 			if render.IsError {
 				return errorRows(text), nil
 			}
 
 			summary, _ := render.Args["summary"].(string)
 
-			return cardBody(painter(ctx), summary, text), nil
+			return cardBody(cards.Painter(ctx), summary, text), nil
 		},
 	}
 }
 
 // cardBody shows the summary kept and the result, dim.
-func cardBody(paint func(token, text string) string, summary, result string) []string {
+func cardBody(p rowtext.Paint, summary, result string) []string {
 	summary, result = strings.TrimSpace(summary), strings.TrimSpace(result)
 	if summary == "" {
 		if result == "" {
-			return []string{paint(tokenDim, "No output")}
+			return []string{p.Do(rowtext.TokenDim, "No output")}
 		}
 
 		return strings.Split(result, "\n")
@@ -51,7 +51,7 @@ func cardBody(paint func(token, text string) string, summary, result string) []s
 
 	rows := strings.Split(summary, "\n")
 	if result != "" {
-		rows = append(rows, paint(tokenDim, result))
+		rows = append(rows, p.Do(rowtext.TokenDim, result))
 	}
 
 	return rows
@@ -60,37 +60,4 @@ func cardBody(paint func(token, text string) string, summary, result string) []s
 // errorRows is an error text, one row per line.
 func errorRows(text string) []string {
 	return strings.Split(strings.TrimRight(text, "\n"), "\n")
-}
-
-func resultText(result sdk.ToolRenderResult) string {
-	var texts []string
-
-	for _, block := range result.Content {
-		if block["type"] == "text" {
-			if text, ok := block["text"].(string); ok {
-				texts = append(texts, text)
-			}
-		}
-	}
-
-	return strings.Join(texts, "\n")
-}
-
-// painter colours with the active theme; without a UI text stays plain.
-func painter(ctx sdk.Context) func(token, text string) string {
-	if !ctx.HasUI() {
-		return func(_, text string) string { return text }
-	}
-
-	theme := ctx.UITheme()
-
-	return func(token, text string) (out string) {
-		defer func() {
-			if recover() != nil { // an unknown token panics
-				out = text
-			}
-		}()
-
-		return theme.Fg(token, text)
-	}
 }

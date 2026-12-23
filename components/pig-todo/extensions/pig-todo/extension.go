@@ -56,7 +56,7 @@ func (a *app) show(ctx sdk.Context) {
 	}
 
 	// Lines, not a widget renderer, which paints at the terminal width, wider than the dock.
-	lines := []string{" " + pill(painter(ctx), l, pillWidth(ctx))}
+	lines := []string{" " + pill(cards.Painter(ctx), l, pillWidth(ctx))}
 	_ = ctx.SetWidget(widgetKey, lines, sdk.WidgetOptions{"placement": "aboveEditor"}) // the widget is cosmetic
 }
 
@@ -111,14 +111,4 @@ const (
 	pending    = "pending"
 	inProgress = "in_progress"
 	completed  = "completed"
-)
-
-// Theme tokens the pill and the screen paint with.
-const (
-	tokenText    = "text"
-	tokenMuted   = "muted"
-	tokenDim     = "dim"
-	tokenAccent  = "accent"
-	tokenSuccess = "success"
-	tokenBorder  = "border"
 )

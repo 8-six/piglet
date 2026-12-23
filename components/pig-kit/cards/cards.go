@@ -110,23 +110,28 @@ func SplitRows(text string) []string {
 
 // flatten joins the text blocks of a result and counts its images.
 func flatten(result sdk.ToolRenderResult, isError bool) Result {
-	out := Result{Details: result.Details, IsError: isError}
-
-	var texts []string
+	out := Result{Text: termtext.Plain(Text(result)), Details: result.Details, IsError: isError}
 
 	for _, block := range result.Content {
-		switch block["type"] {
-		case "text":
-			if text, ok := block["text"].(string); ok {
-				texts = append(texts, text)
-			}
-		case "image":
+		if block["type"] == "image" {
 			out.Images++
-		default:
 		}
 	}
 
-	out.Text = termtext.Plain(strings.Join(texts, "\n"))
-
 	return out
+}
+
+// Text is the text blocks of a result as they came, joined by newlines.
+func Text(result sdk.ToolRenderResult) string {
+	var texts []string
+
+	for _, block := range result.Content {
+		if block["type"] == "text" {
+			if text, ok := block["text"].(string); ok {
+				texts = append(texts, text)
+			}
+		}
+	}
+
+	return strings.Join(texts, "\n")
 }
