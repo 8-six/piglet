@@ -37,9 +37,6 @@ const (
 	rounding  = 0.5
 )
 
-// Compact writes a token count with format.Tokens: 950, 12.3k, 1.2M.
-func Compact(n int) string { return format.Tokens(n) }
-
 // Short writes a token count with format.Tokens: 842, 1.1k, 127.1k, 272k, 1.2M.
 func Short(n int) string { return format.Tokens(n) }
 

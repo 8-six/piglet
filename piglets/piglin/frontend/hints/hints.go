@@ -23,12 +23,7 @@ type Item struct {
 // Width is the cells `key desc` takes.
 func (i Item) Width() int { return ansi.StringWidth(i.Key + " " + i.Desc) }
 
-// Render draws items in Crush's colors.
-func Render(palette style.Palette, items []Item) string {
-	return RenderTokens(palette, items, nil)
-}
-
-// RenderTokens is Render with a key color per item.
+// RenderTokens draws items in Crush's colors, with a key color per item; an item without one takes the muted color.
 func RenderTokens(palette style.Palette, items []Item, tokens []style.Token) string {
 	if len(items) == 0 {
 		return ""

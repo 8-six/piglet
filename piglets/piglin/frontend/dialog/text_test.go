@@ -35,8 +35,4 @@ func TestTextHelpers_PadAndWrap(t *testing.T) {
 	if !slices.Equal(Wrap(style.Palette{}, style.FgBase, " abcd ", 2), []string{"ab", "cd"}) {
 		t.Error("wrap is wrong")
 	}
-
-	if head, rest := splitFirstWord("aa bb cc", 5); head != "aa bb" || rest != "cc" {
-		t.Errorf("split = %q, %q", head, rest)
-	}
 }

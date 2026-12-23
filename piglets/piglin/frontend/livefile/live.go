@@ -33,7 +33,7 @@ func contextFigures(u fe.ContextUsage, guess bool) (percent, figures string, fil
 	}
 
 	return estimate(fmt.Sprintf("%d%%", int(u.Percent)), guess),
-		estimate(style.Compact(u.Tokens), guess) + "/" + style.Compact(u.ContextWindow), u.Percent
+		estimate(style.Short(u.Tokens), guess) + "/" + style.Short(u.ContextWindow), u.Percent
 }
 
 // bar is a full-width bar filled to percent with the shared threshold colours over a dim track.

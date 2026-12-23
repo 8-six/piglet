@@ -110,31 +110,6 @@ func TestTabs_Component(t *testing.T) {
 	}
 }
 
-func TestValueLines_WrapUnderLabel(t *testing.T) {
-	palette := style.Palette{style.TextSubtle: testSubtle, style.Separator: "#8b87a1", style.Text: testText}
-	value := "horizon 14 · removed 900 · tail 4k · margin 2 · saving 40 · rebuild 15"
-
-	lines := ValueLines(palette, "Gate cost", value, 40, style.Text)
-	if len(lines) < 2 {
-		t.Fatalf("expected wrapping, got %#v", lines)
-	}
-
-	for _, line := range lines {
-		if w := ansi.StringWidth(line); w > 40 {
-			t.Fatalf("line overflows 40 cells (%d): %q", w, ansi.Strip(line))
-		}
-	}
-
-	first := ansi.Strip(lines[0])
-	if !strings.HasPrefix(first, "Gate cost ") || !strings.Contains(first, "horizon 14") {
-		t.Fatalf("first line = %q", first)
-	}
-
-	if joined := ansi.Strip(strings.Join(lines, " ")); !strings.Contains(joined, "rebuild 15") {
-		t.Fatalf("value lost: %q", joined)
-	}
-}
-
 func TestPermissionDialog_UsesListSelection(t *testing.T) {
 	palette := style.Palette{
 		style.Primary: testAccent, style.Border: testBorder, style.Text: testText, style.TextMuted: testMuted,
@@ -240,20 +215,6 @@ func TestRow_KeepsTitlesInLine(t *testing.T) {
 		if w := ansi.StringWidth(line); w != 40 {
 			t.Fatalf("row %d is %d cells, want 40", i, w)
 		}
-	}
-}
-
-// TestValueLines_SpaceTheLeader checks that the dots keep a blank cell on both sides and the line fills the width.
-func TestValueLines_SpaceTheLeader(t *testing.T) {
-	lines := ValueLines(style.Palette{}, "Status", "on", 20, style.FgBase)
-	got := ansi.Strip(lines[0])
-
-	if !strings.HasPrefix(got, "Status "+style.DetailSeparator) || !strings.HasSuffix(got, style.DetailSeparator+" on") {
-		t.Fatalf("value line = %q", got)
-	}
-
-	if w := ansi.StringWidth(got); w != 20 {
-		t.Fatalf("value line is %d cells, want 20", w)
 	}
 }
 

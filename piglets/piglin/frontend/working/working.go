@@ -224,15 +224,3 @@ func pulse(p style.Palette, label string, tick int) string {
 
 	return p.Mix(style.FgMoreSubtle, style.Primary, at*100/pulseHalf, text)
 }
-
-// Spinner is a rising block bar; braille is missing from many fonts.
-func Spinner(p style.Palette, preset string, tick int) string {
-	if !Animated(preset) {
-		return p.Fg(style.Primary, icon.Current.String())
-	}
-
-	span := len(barLevels) - 1
-	at := bounce(tick, span)
-
-	return p.Mix(style.Primary, style.Secondary, at*100/span, string(barLevels[at]))
-}

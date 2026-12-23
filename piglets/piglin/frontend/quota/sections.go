@@ -281,7 +281,7 @@ func (v *View) analyticRows(palette style.Palette, _ int) []pageRow {
 			n     int
 		}{{"read", c.Read}, {"write", c.Write}, {"input", c.Input}} {
 			if f.n > 0 {
-				parts = append(parts, f.label+" "+style.Compact(f.n))
+				parts = append(parts, f.label+" "+style.Short(f.n))
 			}
 		}
 
@@ -350,7 +350,7 @@ func spendText(s *Spend) string {
 func formatValue(v float64, unit string) string {
 	text := strconv.FormatFloat(v, 'f', -1, 64)
 	if v >= 1000 { //nolint:mnd // the compact form starts at a thousand
-		text = style.Compact(int(v))
+		text = style.Short(int(v))
 	}
 
 	return strings.TrimSpace(text + " " + unit)

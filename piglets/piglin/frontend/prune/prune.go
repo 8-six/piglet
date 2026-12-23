@@ -54,7 +54,7 @@ func (r *Restore) Render(palette style.Palette, area dialog.Area, hover int) dia
 	} else {
 		list := make([]dialog.Row, len(calls))
 		for i, c := range calls {
-			list[i] = dialog.Row{Title: callTitle(c), Note: c.Kind, Info: style.Compact(c.Tokens), Hover: i == hover}
+			list[i] = dialog.Row{Title: callTitle(c), Note: c.Kind, Info: style.Short(c.Tokens), Hover: i == hover}
 		}
 
 		r.view = dialog.FitView(len(list), height)

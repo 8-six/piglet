@@ -42,16 +42,6 @@ func TestNormalize_FallsBackToTheDefault(t *testing.T) {
 	}
 }
 
-func TestSpinner_IsOneCell(t *testing.T) {
-	for _, preset := range []string{Shimmer, None} {
-		for tick := range 20 {
-			if got := ansi.StringWidth(Spinner(style.Palette{}, preset, tick)); got != 1 {
-				t.Fatalf("%s at %d is %d cells", preset, tick, got)
-			}
-		}
-	}
-}
-
 func TestBounce_TurnsAtBothEnds(t *testing.T) {
 	got := make([]int, 0, len("01210"))
 	for tick := range cap(got) {

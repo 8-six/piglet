@@ -160,11 +160,11 @@ func turnFigures(u *fe.TurnUsage) []string {
 	}
 
 	if u.Input > 0 {
-		parts = append(parts, style.Compact(u.Input)+" in")
+		parts = append(parts, style.Short(u.Input)+" in")
 	}
 
 	if u.Output > 0 {
-		parts = append(parts, style.Compact(u.Output)+" out")
+		parts = append(parts, style.Short(u.Output)+" out")
 	}
 
 	if prompt := u.CacheRead + u.Input; prompt > 0 {

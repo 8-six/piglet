@@ -15,7 +15,7 @@ func TestBar_ClampsAndRounds(t *testing.T) {
 }
 
 func TestNumbers_AreShort(t *testing.T) {
-	if Compact(1500) != Short(1500) || Compact(12) != "12" || Percent(50) != "50%" {
-		t.Errorf("numbers = %q %q %q", Compact(1500), Compact(12), Percent(50))
+	if Short(1500) != "1.5k" || Short(12) != "12" || Percent(50) != "50%" {
+		t.Errorf("numbers = %q %q %q", Short(1500), Short(12), Percent(50))
 	}
 }
