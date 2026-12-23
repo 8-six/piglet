@@ -4,6 +4,7 @@ import (
 	"os"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/frontend/chat"
@@ -80,7 +81,10 @@ func (s *session) refreshLive() {
 func (s *session) applySettings() bool {
 	changed := s.live.refreshSettings(s.env.Getenv)
 	s.chat.SetLimits(s.live.cfg.ToolRows(), s.live.cfg.ThinkingRows())
-	s.chat.SetLook(chat.Look{ImageBlocks: s.live.cfg.ImageChips(), Full: s.live.cfg.Blocks() == settings.BlocksFull})
+	icon.Use(s.live.cfg.IconSet())
+	s.chat.SetLook(chat.Look{
+		ImageBlocks: s.live.cfg.ImageChips(), Full: s.live.cfg.Blocks() == settings.BlocksFull, Icons: icon.Set(),
+	})
 
 	return changed
 }

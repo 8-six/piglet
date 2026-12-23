@@ -10,6 +10,7 @@ import (
 	"unicode"
 
 	"github.com/8-six/piglin/extensions/pig-kit/cards"
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/reportscreen"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
@@ -209,7 +210,7 @@ func sessionChoices(infos []sdk.SessionInfo, current string, now time.Time) []st
 
 		mark := "  "
 		if info.Path == current {
-			mark = rowtext.GlyphOn + " "
+			mark = icon.Current.Lead()
 		}
 
 		labels = append(labels, mark+sessionTitle(name, info.FirstMessage)+"  "+rowtext.Age(now, info.Modified)+"  "+info.ID)

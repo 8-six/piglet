@@ -5,16 +5,12 @@ import (
 	"strconv"
 	"unicode/utf8"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
-
-	"github.com/8-six/piglin/frontend/style"
 )
 
 // pasteMarker is what PiG writes in the text for a long paste.
 var pasteMarker = regexp.MustCompile(`\[paste #(\d+)(?: (\+\d+ lines|\d+ chars))?\]`)
-
-// imageIcon is the glyph of an image block.
-const imageIcon = style.ImageIcon
 
 // imagePath is the file PiG writes for an image pasted from the clipboard and inserts into the text as its path.
 var imagePath = regexp.MustCompile(`(?:/(?:[^\s/]+/)*)?pi-clipboard-[0-9a-fA-F-]{36}\.(?:png|jpe?g|gif|webp)`)
@@ -32,13 +28,13 @@ type Block struct {
 }
 
 // Label is the text shown for the block, padded as an attachment chip is.
-func (b Block) Label() string { return " " + imageIcon + " image #" + strconv.Itoa(b.N) + " " }
+func (b Block) Label() string { return " " + icon.Image.Lead() + "image #" + strconv.Itoa(b.N) + " " }
 
 // Width is the cells of Label.
 func (b Block) Width() int { return ansi.StringWidth(b.Label()) }
 
 // Token is the label as one word, with no breaking space, for text that passes through a wrapping renderer.
-func (b Block) Token() string { return imageIcon + " image #" + strconv.Itoa(b.N) }
+func (b Block) Token() string { return icon.Image.Lead() + "image #" + strconv.Itoa(b.N) }
 
 // Blocks finds the image paths in text, in order.
 func Blocks(text string) []Block {

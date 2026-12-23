@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
-import { binary, use, tmux, type, enter, screen, rows, sleep, until, goCaches, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, screen, rows, sleep, until, goCaches, stop, plainIcons } from './tmux.mjs';
 
 function start(width, height) {
   const session = `piglin-${process.pid}-${Date.now() % 100000}`;
@@ -21,6 +21,7 @@ function start(width, height) {
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
+  plainIcons(join(dir, 'agent'));
   tmux('new-session', '-d', '-s', session, '-x', String(width), '-y', String(height), '-c', join(dir, 'work'),
     `env ${exports} '${binary}' --model test-faux/faux-1`);
 }

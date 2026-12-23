@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -73,7 +74,7 @@ func providerLast(detail string) string {
 
 func mark(item fe.SelectorItem) string {
 	if item.Checked {
-		return style.Check
+		return icon.Done.String()
 	}
 
 	return ""
@@ -111,9 +112,9 @@ func radios(palette style.Palette, tabs []fe.SelectorTab, current string) string
 	parts := make([]string, 0, len(tabs))
 
 	for _, tab := range tabs {
-		glyph := style.RadioOff
+		glyph := icon.Pending.String()
 		if tab.ID == current {
-			glyph = style.RadioOn
+			glyph = icon.Current.String()
 		}
 
 		parts = append(parts, palette.Fg(style.FgSubtle, " "+glyph+" "+tab.Label))
@@ -194,7 +195,7 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 
 	switch {
 	case p.loading && len(p.rows) == 0:
-		parts = append(parts, " "+states.Loading(palette, style.Spinner, "Loading"))
+		parts = append(parts, " "+states.Loading(palette, icon.Running.String(), "Loading"))
 		parts = append(parts, blankRows(height-1)...)
 	case len(p.rows) == 0:
 		parts = append(parts, palette.Fg(style.FgMostSubtle, " No matches."))

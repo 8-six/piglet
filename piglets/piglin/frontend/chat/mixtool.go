@@ -57,7 +57,8 @@ func (c *Chat) mixHeader(card fe.ToolCard, width int, fg painter, state cardStat
 	target, detail := mixTarget(card)
 	word, wordToken := c.stateWord(card, state)
 
-	head := p.Bold(style.ToolTitle, strings.ToLower(toolTitle(card.Name))) + "  "
+	head := p.Fg(style.ToolTitle, toolIcon(card.Name).Lead()) +
+		p.Bold(style.ToolTitle, strings.ToLower(toolTitle(card.Name))) + "  "
 
 	tail := c.diffTail(summarize(card), fg)
 

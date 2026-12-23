@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-kit/cards"
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
@@ -32,7 +33,7 @@ func messageRenderer(ctx sdk.Context, message map[string]any, _ sdk.MessageRende
 
 func noticeRows(p rowtext.Paint, details map[string]any, width int) []string {
 	what, _ := details[detailResumed].(string)
-	head := cardPad + p.Do(rowtext.TokenSuccess, rowtext.GlyphDone) + " " +
+	head := cardPad + p.Do(rowtext.TokenSuccess, icon.Done.String()) + " " +
 		p.Do(rowtext.TokenAccent, "Resumed") + " " + what
 	rows := []string{head}
 	room := width - len(cardIndent) - len(cardPad)

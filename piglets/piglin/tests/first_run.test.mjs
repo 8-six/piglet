@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, symlinkSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, it } from 'node:test';
-import { binary, use, tmux, type, enter, screen, sleep, until, goCaches, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, screen, sleep, until, goCaches, stop, plainIcons } from './tmux.mjs';
 
 after(stop);
 
@@ -24,6 +24,7 @@ it('says how to get a model, and keeps a message it cannot send in the editor', 
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
   // env -i: a key in the environment of the machine is a provider.
+  plainIcons(join(dir, 'agent'));
   tmux('new-session', '-d', '-s', session, '-x', '100', '-y', '30', '-c', join(dir, 'work'),
     `/usr/bin/env -i ${exports} '${binary}'`);
 

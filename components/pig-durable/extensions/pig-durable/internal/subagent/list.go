@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 )
 
@@ -97,7 +98,7 @@ func Progress(s Snapshot, now time.Time) string {
 	}, " "+rowtext.GlyphSeparator+" ")
 
 	if s.CurrentTool != "" {
-		text += "\n" + rowtext.GlyphCurrent + " " + s.CurrentTool
+		text += "\n" + icon.Cursor.Lead() + s.CurrentTool
 	}
 
 	return text

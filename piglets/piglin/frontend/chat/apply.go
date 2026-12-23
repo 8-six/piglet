@@ -139,8 +139,9 @@ func (c *Chat) SetLook(look Look) {
 
 // Look is the part of the transcript's look the settings choose.
 type Look struct {
-	ImageBlocks bool // a pasted image's path shows as a chip
-	Full        bool // tool cards keep their full look instead of the compact header
+	ImageBlocks bool   // a pasted image's path shows as a chip
+	Full        bool   // tool cards keep their full look instead of the compact header
+	Icons       string // the icon set, so that a new one redraws the transcript
 }
 
 func limit(set int) int {

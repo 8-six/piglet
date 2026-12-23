@@ -3,6 +3,7 @@ package pigquestion
 import (
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk/tui"
 )
@@ -53,7 +54,7 @@ func (m *model) tabLine(p paint, width int) (string, [][2]int) { //nolint:funlen
 
 		name := names[i]
 		if i < len(m.questions) && m.answered(i) {
-			name = rowtext.GlyphDone + " " + name
+			name = icon.Done.Lead() + name
 		}
 
 		// The label carries no padding of its own, so the first tab's text lines up with the title and the question.

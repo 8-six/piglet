@@ -1,17 +1,21 @@
 package style
 
-import "testing"
+import (
+	"testing"
+
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
+)
 
 func TestTokens_StatusIcons(t *testing.T) {
 	cases := map[string]StatusSpec{
-		"done":      {StatusSuccessGlyph, Success},
-		"failed":    {StatusFailedGlyph, Error},
-		"denied":    {StatusFailedGlyph, Error},
-		"paused":    {StatusWarningGlyph, Warning},
-		"running":   {StatusRunningGlyph, Info},
-		"active":    {StatusCurrentGlyph, Info},
-		"pending":   {StatusPendingGlyph, TextMuted},
-		"not known": {StatusPendingGlyph, TextMuted},
+		"done":      {icon.Done.String(), Success},
+		"failed":    {icon.Failed.String(), Error},
+		"denied":    {icon.Failed.String(), Error},
+		"paused":    {icon.Warning.String(), Warning},
+		"running":   {icon.Running.String(), Info},
+		"active":    {icon.Current.String(), Info},
+		"pending":   {icon.Pending.String(), TextMuted},
+		"not known": {icon.Pending.String(), TextMuted},
 	}
 	for status, want := range cases {
 		if got := Status(status); got != want {

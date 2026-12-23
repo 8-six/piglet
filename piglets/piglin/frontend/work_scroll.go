@@ -78,13 +78,13 @@ func (s *session) scrollRows(rows []string, room int) []string {
 	var out []string
 
 	if s.workTop > 0 {
-		out = append(out, s.moreRow("↑", s.workTop))
+		out = append(out, s.moreRow(style.ArrowUp, s.workTop))
 	}
 
 	out = append(out, rows[s.workTop:to]...)
 
 	if to < len(rows) {
-		out = append(out, s.moreRow("↓", len(rows)-to))
+		out = append(out, s.moreRow(style.ArrowDown, len(rows)-to))
 	}
 
 	return out

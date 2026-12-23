@@ -7,6 +7,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -33,7 +34,7 @@ func boxChat(geo layout.Geometry) layout.Geometry {
 
 // sides draws the left and right borders of r from row top to row bottom, bottom excluded.
 func (s *session) sides(top, bottom int, r layout.Rect, put func(layout.Rect, []string, bool)) {
-	edge := s.palette.Fg(s.edgeToken(), "│")
+	edge := s.palette.Fg(s.edgeToken(), style.BorderThin)
 
 	for y := top; y < bottom; y++ {
 		put(layout.Rect{X: r.X, Y: y, W: 1, H: 1}, []string{edge}, false)
@@ -72,7 +73,7 @@ func (s *session) modelChips(foot fe.Footer, effort, named, counts bool) []boxCh
 
 		parts = append(parts, boxChip{
 			id:   modelpicker.PickModel,
-			text: s.hot.Paint(p, modelpicker.PickModel, style.TextMuted, label),
+			text: s.hot.Paint(p, modelpicker.PickModel, style.TextMuted, icon.Model.Lead()+label),
 		})
 
 		if thinking := helpThinkingLabel(foot.ThinkingLevel); thinking != "" && effort {
@@ -302,7 +303,7 @@ func (s *session) boxDockLines(o fe.Overlay, width int) dialog.Block {
 		body = body[:len(body)-1]
 	}
 
-	edge := p.Fg(style.Separator, "│")
+	edge := p.Fg(style.Separator, style.BorderThin)
 	lines := make([]string, 0, len(body)+3) //nolint:mnd // the borders and the blank row
 	lines = append(lines, s.boxHeading(foot, width, left))
 	lines = append(lines, body...)

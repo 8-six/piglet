@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/piglin/frontend/livefile"
@@ -46,6 +47,8 @@ func testSession(tb testing.TB) (*session, *host) {
 	}
 
 	tb.Cleanup(func() {
+		icon.Use(icon.None) // the settings of the session picked a set
+
 		s.mu.Lock()
 		defer s.mu.Unlock()
 

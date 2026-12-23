@@ -5,6 +5,7 @@ package chat
 import (
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/piglin/frontend/style"
@@ -19,7 +20,7 @@ func skillSource(lines fe.Lines) (name, content string, ok bool) {
 	return lines.View.Root.Name, lines.View.Root.Text, true
 }
 
-// skillLines draws a skill as a "▲ name" header over its contents rendered as Markdown at width cells, indented by two.
+// skillLines draws a skill as its name over its contents rendered as Markdown at width cells, indented by two.
 func (c *Chat) skillLines(width int, name, content string) []string {
 	const pad = "  "
 
@@ -30,7 +31,7 @@ func (c *Chat) skillLines(width int, name, content string) []string {
 
 	lines := strings.Split(body, "\n")
 	out := make([]string, 0, len(lines)+1)
-	out = append(out, c.palette.Fg(style.Secondary, style.SkillIcon)+" "+c.palette.Bold(style.FgBase, name))
+	out = append(out, c.palette.Fg(style.Secondary, icon.Skill.Lead())+c.palette.Bold(style.FgBase, name))
 
 	for _, line := range lines {
 		out = append(out, pad+line)

@@ -102,6 +102,15 @@ export function stop() {
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
 
+// plainIcons picks the icon set without pictures, unless the settings file names a set. The tests then match the
+// layout and the words; icons.test.mjs is about the sets.
+export function plainIcons(agent) {
+  const file = join(agent, 'piglin', 'settings.json');
+  mkdirSync(dirname(file), { recursive: true });
+  const settings = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
+  writeFileSync(file, JSON.stringify({ icons: 'none', ...settings }));
+}
+
 // startMock launches piglin in a fresh temp HOME against an OpenAI-compatible mock provider (see
 // ./mock_provider.mjs) configured in the agent's models.json. It returns the mock handle, whose close() the test
 // calls after stop(). Settings, when given, are written to piglin's settings file; theme defaults to dark. claude is
@@ -133,6 +142,7 @@ export async function startMock({
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
+  plainIcons(join(dir, 'agent'));
   tmux('new-session', '-d', '-s', session, '-x', String(width), '-y', String(height), '-c', join(dir, 'work'),
     `env ${exports} '${binary}' --model ${provider}/${model}`);
   return { mock: server, provider, model };

@@ -2,8 +2,11 @@ package settings
 
 import (
 	"cmp"
+	"slices"
 	"strings"
 	"time"
+
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 
 	"github.com/8-six/piglin/frontend/working"
 )
@@ -28,6 +31,8 @@ type Settings struct {
 	WorkingLabel string `json:"workingLabel,omitempty"`
 	// ImageBlocks collapses a pasted image's path into one block; on unless the file turns it off.
 	ImageBlocks *bool `json:"imageBlocks,omitempty"`
+	// Icons is the icon set of pig-kit/icon: "nerd" (also ""), "ascii" or "none".
+	Icons string `json:"icons,omitempty"`
 	// ToolBlocks is "compact" (also "") or "full".
 	ToolBlocks string `json:"toolBlocks,omitempty"`
 	// ContextGrid is "blocks" (also ""), "compact" or "off".
@@ -93,6 +98,15 @@ func (s Settings) Grid() string {
 
 // ImageChips reports whether a pasted image's path shows as one block.
 func (s Settings) ImageChips() bool { return s.ImageBlocks == nil || *s.ImageBlocks }
+
+// IconSet is Icons, never empty: the Nerd Fonts set unless the file names another one.
+func (s Settings) IconSet() string {
+	if slices.Contains(icon.Sets(), s.Icons) {
+		return s.Icons
+	}
+
+	return icon.Nerd
+}
 
 // Blocks is ToolBlocks, never empty.
 func (s Settings) Blocks() string {

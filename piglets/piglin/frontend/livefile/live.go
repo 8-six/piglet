@@ -12,6 +12,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/piglin/frontend/agents"
@@ -160,8 +161,8 @@ func gitMarks(p style.Palette, g *Git) string {
 		n     int
 		token style.Token
 	}{
-		{style.GitBehind, g.Behind, style.Info},
-		{style.GitAhead, g.Ahead, style.Info},
+		{icon.Behind.String(), g.Behind, style.Info},
+		{icon.Ahead.String(), g.Ahead, style.Info},
 		{"*", g.Stashes, style.TextMuted},
 		{"~", g.Conflicts, style.Error},
 		{"+", g.Staged, style.Success},

@@ -5,6 +5,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
@@ -220,7 +221,7 @@ func (m *model) optionRows(p paint, i, width int) []string {
 	line := "  " + p.fg(glyphToken, glyph) + " " + p.fg(tokenText, number+labels[0])
 
 	if focused {
-		line = p.band(rowtext.GlyphCurrent+" "+glyph+" "+number+labels[0], width)
+		line = p.band(icon.Cursor.Lead()+glyph+" "+number+labels[0], width)
 	}
 
 	described := wrap(desc, width-len(indent))
@@ -250,13 +251,13 @@ func labelLines(label string, width int) []string {
 func radio(multi, chosen bool) string {
 	switch {
 	case multi && chosen:
-		return rowtext.GlyphBoxOn
+		return icon.Checked.String()
 	case multi:
-		return rowtext.GlyphBoxOff
+		return icon.Empty.String()
 	case chosen:
-		return rowtext.GlyphOn
+		return icon.Current.String()
 	default:
-		return rowtext.GlyphOff
+		return icon.Pending.String()
 	}
 }
 
@@ -268,7 +269,7 @@ func (m *model) reviewRows(p paint, width int) []string {
 		rows = append(rows, p.bold(tokenText, rowtext.Cut(a.Question, width)))
 
 		if choice := a.choice(); choice != "" {
-			mark := p.fg(tokenSuccess, rowtext.GlyphCurrent+" ")
+			mark := p.fg(tokenSuccess, icon.Cursor.Lead())
 			rows = append(rows, "  "+mark+p.fg(tokenText, rowtext.Cut(choice, width-indentCells)))
 		} else {
 			rows = append(rows, "  "+p.fg(tokenDim, "not answered"))

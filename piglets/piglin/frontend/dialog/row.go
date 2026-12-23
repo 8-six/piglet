@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
@@ -68,13 +69,13 @@ func (r Row) star(palette style.Palette, state rowState) string {
 	case r.Pin == PinNone:
 		return ""
 	case r.Pin == PinOn && state == focused:
-		return style.StarOn + " "
+		return icon.Pinned.Lead()
 	case r.Pin == PinOn:
-		return palette.Fg(style.Warning, style.StarOn) + " "
+		return palette.Fg(style.Warning, icon.Pinned.String()) + " "
 	case lit && state == focused:
-		return style.StarOff + " "
+		return icon.Unpinned.Lead()
 	case lit:
-		return palette.Fg(style.FgMostSubtle, style.StarOff) + " "
+		return palette.Fg(style.FgMostSubtle, icon.Unpinned.String()) + " "
 	default:
 		return strings.Repeat(" ", PinCells)
 	}
@@ -189,16 +190,16 @@ const RowGutter = 3
 func (r Row) lead(palette style.Palette, state rowState) string {
 	cursor := " "
 	if state == focused {
-		cursor = style.ListCursor
+		cursor = icon.Cursor.String()
 	}
 
 	lead := " " + cursor + " "
 
 	switch {
 	case r.Current && state == focused:
-		lead += style.StatusDot + " "
+		lead += icon.Current.Lead()
 	case r.Current:
-		lead += palette.Fg(style.Primary, style.StatusDot) + " "
+		lead += palette.Fg(style.Primary, icon.Current.String()) + " "
 	case r.dotColumn:
 		lead += "  "
 	default:
@@ -235,7 +236,7 @@ func joinNote(note, info string) string {
 	switch {
 	case note == "" || info == "":
 		return note + info
-	case ansi.Strip(note) == style.Check:
+	case ansi.Strip(note) == icon.Done.String():
 		return note + " " + info
 	default:
 		return note + " " + style.DetailSeparator + " " + info
@@ -258,9 +259,9 @@ func (r Row) paintHeader(palette style.Palette, width int, state rowState) strin
 
 	switch r.Fold { //nolint:exhaustive // a section that cannot close has no marker
 	case FoldOpen:
-		title = style.DisclosureOpen + " " + title
+		title = icon.Open.Lead() + title
 	case FoldClosed:
-		title = style.DisclosureClosed + " " + title
+		title = icon.Closed.Lead() + title
 	default:
 	}
 

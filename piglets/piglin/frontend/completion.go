@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -122,7 +123,7 @@ func (s *session) putCompletion(grid [][]segment, geo layout.Geometry) {
 func (s *session) completionRow(n completion, item fe.SelectorItem, names, width int) string {
 	marker := "  "
 	if item.ID == n.Selected {
-		marker = style.ListCursor + " "
+		marker = icon.Cursor.Lead()
 	}
 
 	name := marker + pad(truncate.End(item.Label, names), names)

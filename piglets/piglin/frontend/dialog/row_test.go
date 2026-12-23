@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
@@ -38,14 +39,14 @@ func TestRow_StarAndNotes(t *testing.T) {
 		t.Error("star is wrong")
 	}
 
-	if (Row{Pin: PinOff}).star(p, focused) != style.StarOff+" " {
+	if (Row{Pin: PinOff}).star(p, focused) != icon.Unpinned.Lead() {
 		t.Error("the focused row has no hollow star")
 	}
 
 	for want, got := range map[string]string{
 		"a":        joinNote("", "a"),
 		"n · i":    joinNote("n", "i"),
-		"✓ i":      joinNote(style.Check, "i"),
+		"✓ i":      joinNote(icon.Done.String(), "i"),
 		"\x1b[4ma": underline("a", []int{0})[:5],
 	} {
 		if got != want {

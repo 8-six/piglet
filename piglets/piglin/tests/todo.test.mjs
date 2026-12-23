@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, primary, liveDir, liveFiles, liveState, until, goCaches, stopSession, stop, overlayOpen, composerBottom } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, primary, liveDir, liveFiles, liveState, until, goCaches, stopSession, stop, overlayOpen, composerBottom, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -26,6 +26,7 @@ function start(width, height, flags = '') {
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
+  plainIcons(join(dir, 'agent'));
   tmux('new-session', '-d', '-s', session, '-x', String(width), '-y', String(height), '-c', join(dir, 'work'),
     `env ${exports} '${binary}' ${flags} --model test-faux/faux-1`);
 }

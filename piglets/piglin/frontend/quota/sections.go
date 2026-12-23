@@ -6,6 +6,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/dialog"
@@ -183,7 +184,7 @@ func (v *View) creditRows(palette style.Palette, _ int) []pageRow {
 		rows = append(rows, pageRow{text: kv(palette, "Spend", spendText(s), kvWidth)})
 
 		if s.Reached {
-			rows = append(rows, pageRow{text: palette.Fg(style.Warning, style.WarningIcon+" spending limit reached")})
+			rows = append(rows, pageRow{text: palette.Fg(style.Warning, icon.Warning.String()+" spending limit reached")})
 		}
 	}
 
@@ -208,7 +209,7 @@ func (v *View) modelRows(palette style.Palette, text int) []pageRow {
 			token = style.Warning
 		}
 
-		line := palette.Fg(token, style.StatusDot) + " " + palette.Fg(style.FgBase, pad(m.Model, nameWidth))
+		line := palette.Fg(token, icon.Current.String()) + " " + palette.Fg(style.FgBase, pad(m.Model, nameWidth))
 		if m.Status != "" {
 			line += " " + palette.Fg(style.FgMoreSubtle, m.Status)
 		}

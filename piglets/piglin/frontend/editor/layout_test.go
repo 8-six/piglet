@@ -54,7 +54,7 @@ func TestWrapBlocks_KeepsAnImageInOneAtom(t *testing.T) {
 		}
 	}
 
-	if got := ReplaceBlocks(imageFile+" "+imageFile, Block.Token); got != "▣ image #1 ▣ image #2" {
+	if got := ReplaceBlocks(imageFile+" "+imageFile, Block.Token); got != "image #1 image #2" {
 		t.Errorf("replaced = %q", got)
 	}
 }

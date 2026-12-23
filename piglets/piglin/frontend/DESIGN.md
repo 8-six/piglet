@@ -16,7 +16,11 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
 
 ## Glyphs
 
-- Glyphs are tokens in `style/style.go`; no literal glyph lives in a screen package.
+- Icons are in `components/pig-kit/icon` and follow the `icons` setting; other glyphs are tokens in `style/style.go`. No
+  literal glyph lives in a screen package.
+- Marks (done, failed, cursor, open) exist in every icon set. Pictures (folder, branch, model, kind of tool) exist only
+  in `nerd`: draw them with `Lead()`, so that they leave no hole in the other sets, and only beside a word that says the
+  same.
 - Use glyphs every common monospace font draws at one cell: box drawing (`─│╭╮╰╯`), block elements (`▁▂▃▄▅▆▇█`),
   `→ ▸ ▾ ● • …`. Braille (`⠋⠙…`) draws as an empty box in many fonts, so nothing on by default uses it; the `dots`
   working preset is opt-in.

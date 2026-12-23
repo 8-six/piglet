@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -27,6 +27,7 @@ function start(width, height, live, prepare) {
   }
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
+  plainIcons(join(dir, 'agent'));
   tmux('new-session', '-d', '-s', session, '-x', String(width), '-y', String(height), '-c', join(dir, 'work'),
     `env ${exports} '${binary}' --model test-faux/faux-1`);
 }
@@ -126,7 +127,7 @@ describe('pinned models', () => {
     start(140, 40, models);
     await until('the model on the box', has('faux-1'), 60_000);
     mkdirSync(dirname(settingsFile()), { recursive: true });
-    writeFileSync(settingsFile(), JSON.stringify({ pinnedModels: ['zeta/big'] }));
+    writeFileSync(settingsFile(), JSON.stringify({ icons: 'none', pinnedModels: ['zeta/big'] }));
     await sleep(1200);
     click('faux-1');
     await until('the overlay', has('Select model'));

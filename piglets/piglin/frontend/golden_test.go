@@ -8,6 +8,7 @@ import (
 	"testing"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -26,6 +27,7 @@ type goldenVariant struct {
 	width int
 	rows  int
 	plain bool
+	icons string
 }
 
 const (
@@ -38,11 +40,13 @@ const (
 
 func goldenVariants() []goldenVariant {
 	return []goldenVariant{
-		{"dark-120x40", &fe.Theme{Name: darkTheme, Dark: true}, 120, 40, false},
-		{"light-120x40", &fe.Theme{Name: lightTheme, Dark: false}, 120, 40, false},
-		{"dark-80x24", &fe.Theme{Name: darkTheme, Dark: true}, 80, 24, false},
-		{"dark-40x24", &fe.Theme{Name: darkTheme, Dark: true}, 40, 24, false},
-		{"nocolor-120x40", nil, 120, 40, true},
+		{"dark-120x40", &fe.Theme{Name: darkTheme, Dark: true}, 120, 40, false, icon.None},
+		{"light-120x40", &fe.Theme{Name: lightTheme, Dark: false}, 120, 40, false, icon.None},
+		{"dark-80x24", &fe.Theme{Name: darkTheme, Dark: true}, 80, 24, false, icon.None},
+		{"dark-40x24", &fe.Theme{Name: darkTheme, Dark: true}, 40, 24, false, icon.None},
+		{"nocolor-120x40", nil, 120, 40, true, icon.None},
+		{"nerd-120x40", &fe.Theme{Name: darkTheme, Dark: true}, 120, 40, false, icon.Nerd},
+		{"ascii-80x24", &fe.Theme{Name: darkTheme, Dark: true}, 80, 24, false, icon.ASCII},
 	}
 }
 
@@ -51,6 +55,8 @@ func goldenVariants() []goldenVariant {
 //
 //nolint:gocognit,cyclop // test table of screen builders
 func TestScreens_MatchTheGoldens(t *testing.T) {
+	t.Cleanup(func() { icon.Use(icon.None) })
+
 	screens := map[string]func(goldenVariant) []string{
 		"chat": func(v goldenVariant) []string {
 			var c chat.Chat
@@ -147,6 +153,8 @@ func TestScreens_MatchTheGoldens(t *testing.T) {
 
 	for name, render := range screens {
 		for _, v := range goldenVariants() {
+			icon.Use(v.icons)
+
 			lines := render(v)
 			for _, line := range lines {
 				if w := ansi.StringWidth(line); w > v.width {

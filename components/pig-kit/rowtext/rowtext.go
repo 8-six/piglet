@@ -75,25 +75,14 @@ func Plural(n int, word string) string {
 	return fmt.Sprintf("%d %ss", n, word)
 }
 
-// Copies of the frontend glyphs: an extension cannot import the frontend.
+// Typography that is the same in every icon set. What a set changes is in the icon package.
 const (
-	GlyphDone      = "✓" // a finished to-do item or check
-	GlyphCurrent   = "→" // the current item: a chosen answer, the task a to-do header names
-	GlyphRunning   = "⋯" // the to-do item in progress
-	GlyphPending   = "◦" // a to-do item not started
-	GlyphOn        = "●" // a status dot that is on: an active tool, the current session, a context bucket
-	GlyphOff       = "◦" // a status dot that is off
-	GlyphModel     = "◇" // the model in a report header
-	GlyphError     = "×" // an error count
 	GlyphSeparator = "·" // between parts of one line
 	GlyphBullet    = "•" // between footer hints
 	GlyphRule      = "─" // a section rule
 	GlyphEllipsis  = "…" // text cut short
 	GlyphTimes     = "×" // a multiplication in the cost report
 	GlyphDiagonal  = "╱" // a dialog title's fill
-	GlyphFocus     = "▸" // the focused option of a dialog
-	GlyphBoxOn     = "☑" // a chosen option of a multiple-choice question
-	GlyphBoxOff    = "☐" // an unchosen option of a multiple-choice question
 )
 
 // Paint colours text with a theme token; the nil Paint leaves text plain, as when there is no UI to draw on.

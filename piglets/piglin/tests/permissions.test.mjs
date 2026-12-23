@@ -7,7 +7,7 @@ import { after, before, describe, it } from 'node:test';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, sleep, until, goCaches, stop } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, sleep, until, goCaches, stop, plainIcons } from './tmux.mjs';
 
 let dir = '';
 
@@ -48,6 +48,7 @@ function start() {
   };
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
+  plainIcons(join(dir, 'agent'));
   tmux('new-session', '-d', '-s', session, '-x', '140', '-y', '50', '-c', join(dir, 'work'),
     `env ${exports} '${binary}' --model test-faux/faux-1`);
 }

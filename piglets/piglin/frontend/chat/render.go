@@ -58,7 +58,7 @@ func (c *Chat) Render(width, height int) []string {
 	return c.withScrollbar(visible, width, top)
 }
 
-var imageToken = regexp.MustCompile(regexp.QuoteMeta(style.ImageIcon) + `\x{a0}image\x{a0}#\d+`)
+var imageToken = regexp.MustCompile(`(?:\S\x{a0})?image\x{a0}#\d+`)
 
 // rows is every row and the entry each one toggles.
 //

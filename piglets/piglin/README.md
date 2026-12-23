@@ -107,7 +107,8 @@ The Piglin tab is `<agent dir>/piglin/settings.json`, reread every half second. 
 | `toastSeconds`     | 3         | how long a notice stays                                              |
 | `workingAnimation` | `shimmer` | `shimmer`, `waves`, `dna`, `cylon`, `snake`, `dots`, `pulse`, `none` |
 | `workingLabel`     | `Working` | text of the busy indicator                                           |
-| `imageBlocks`      | `true`    | pasted images show as `▣ image #1`                                   |
+| `icons`            | `nerd`    | `nerd`: needs a Nerd Font in the terminal; `ascii`; `none`           |
+| `imageBlocks`      | `true`    | pasted images show as `image #1`                                     |
 | `toolBlocks`       | `compact` | `compact`: one row per call; `full`: card with body                  |
 | `contextGrid`      | `blocks`  | `blocks`, `compact` or `off`                                         |
 

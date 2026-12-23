@@ -3,6 +3,7 @@ package chat
 import (
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
@@ -31,6 +32,16 @@ func TestToolTitle_MapsOrTitleCases(t *testing.T) {
 	for name, want := range map[string]string{"ls": "List", "crush_agent": agentTitle, "web_fetch": "Web Fetch"} {
 		if got := toolTitle(name); got != want {
 			t.Errorf("toolTitle(%q) = %q", name, got)
+		}
+	}
+}
+
+func TestToolIcon_FallsBackToTheGeneralPicture(t *testing.T) {
+	t.Parallel()
+
+	for name, want := range map[string]icon.Icon{toolBash: icon.Shell, "ls": icon.Folder, "my_tool": icon.Tool} {
+		if got := toolIcon(name); got != want {
+			t.Errorf("toolIcon(%q) = %d, want %d", name, got, want)
 		}
 	}
 }

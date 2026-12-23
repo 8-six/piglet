@@ -5,6 +5,7 @@ import (
 	"regexp"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
@@ -85,12 +86,12 @@ func Toast(palette style.Palette, message, level string, width int) string {
 func StatusForToast(level string) (string, style.Token) {
 	switch level {
 	case "warning":
-		return style.StatusWarningGlyph, style.Warning
+		return icon.Warning.String(), style.Warning
 	case "error":
-		return style.StatusFailedGlyph, style.Error
+		return icon.Failed.String(), style.Error
 	case "note":
 		return style.Bullet, style.TextMuted
 	default:
-		return style.StatusSuccessGlyph, style.Success
+		return icon.Done.String(), style.Success
 	}
 }

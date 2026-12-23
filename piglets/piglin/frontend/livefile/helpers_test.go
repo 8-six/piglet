@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -40,7 +41,7 @@ func TestWhere_ShowsBranchAndGitCountsWithinWidth(t *testing.T) {
 	live := Live{Git: &Git{State: "merge", Ahead: 2, Untracked: 1}}
 
 	got := ansi.Strip(Where(style.Palette{}, footer, live, 60))
-	for _, want := range []string{"/src/app", "main", "merge", style.GitAhead + "2", "?1"} {
+	for _, want := range []string{"/src/app", "main", "merge", icon.Ahead.String() + "2", "?1"} {
 		if !strings.Contains(got, want) {
 			t.Errorf("%q lacks %q", got, want)
 		}

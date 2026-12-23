@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
@@ -25,7 +26,7 @@ func TestView_ModeColumnsFitTheLongestName(t *testing.T) {
 	for _, line := range page.lines {
 		plain := ansi.Strip(line)
 
-		fields := strings.Fields(strings.TrimLeft(plain, " "+style.ListCursor))
+		fields := strings.Fields(strings.TrimLeft(plain, " "+icon.Cursor.String()))
 		if len(fields) == 0 || !slices.Contains([]string{"explore", "investigate", modePlan}, fields[0]) {
 			continue // the headers and the note about subagents
 		}

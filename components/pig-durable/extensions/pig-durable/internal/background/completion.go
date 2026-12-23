@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-kit/cards"
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
@@ -91,9 +92,9 @@ func completionRows(p rowtext.Paint, details map[string]any, width int) []string
 	output, _ := details["output"].(string)
 	exit := exitCode(details["exit"])
 
-	icon, token := rowtext.GlyphDone, rowtext.TokenSuccess
+	glyph, token := icon.Done.String(), rowtext.TokenSuccess
 	if exit != 0 {
-		icon, token = rowtext.GlyphError, rowtext.TokenError
+		glyph, token = icon.Failed.String(), rowtext.TokenError
 	}
 
 	outcome := " finished (exit " + strconv.Itoa(exit) + ")"
@@ -102,7 +103,7 @@ func completionRows(p rowtext.Paint, details map[string]any, width int) []string
 	}
 
 	what := id[:min(len(id), shortIDLen)] + outcome
-	rows := []string{cardPad + p.Do(token, icon) + " " + p.Do(rowtext.TokenAccent, "Bash job") + " " + what}
+	rows := []string{cardPad + p.Do(token, glyph) + " " + p.Do(rowtext.TokenAccent, "Bash job") + " " + what}
 
 	if logPath != "" {
 		// The path wraps: the card is the only place the user reads it.

@@ -4,6 +4,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
@@ -115,7 +116,7 @@ func TabStrip( //nolint:cyclop,funlen,gocognit // window selection and painting 
 		text := " " + names[i] + " "
 
 		if done[i] {
-			text = " " + style.Check + " " + names[i] + " "
+			text = " " + icon.Done.Lead() + names[i] + " "
 		}
 
 		label := ansi.Truncate(text, available, style.Ellipsis)

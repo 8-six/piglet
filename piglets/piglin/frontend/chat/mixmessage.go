@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -17,7 +18,7 @@ func (c *Chat) mixUser(text string, width int) []string {
 	panel := max(1, width-mixPad-1-mixPad)
 	body, code := c.typedRows(min(panel, maxText), panel, strings.TrimRight(c.chipText(text), " \n"))
 	body = c.chipLines(body)
-	prompt := strings.Repeat(" ", mixPad-1) + c.palette.Bold(style.Accent, "›") + " "
+	prompt := strings.Repeat(" ", mixPad-1) + c.palette.Bold(style.Accent, icon.Prompt.String()) + " "
 	pad := strings.Repeat(" ", mixPad+1)
 
 	out := make([]string, 0, len(body))

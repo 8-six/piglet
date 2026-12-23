@@ -3,6 +3,7 @@ package dialog
 import (
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
@@ -15,10 +16,10 @@ func HighlightRow(palette style.Palette, row string, width int, focused, hovered
 	if focused {
 		plain := ansi.Strip(row)
 		if plain == "" {
-			return palette.Fill(style.SelBg, style.SelFg, style.ListCursor)
+			return palette.Fill(style.SelBg, style.SelFg, icon.Cursor.String())
 		}
 
-		return palette.Fill(style.SelBg, style.SelFg, style.ListCursor+plain[1:])
+		return palette.Fill(style.SelBg, style.SelFg, icon.Cursor.String()+plain[1:])
 	}
 
 	if hovered {

@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/dialog"
@@ -58,7 +59,7 @@ func (s *session) dockWindow(block dialog.Block, height int) dialog.Block {
 func hasCursor(row string) bool {
 	text := strings.TrimPrefix(ansi.Strip(row), style.FrameVertical)
 
-	return strings.HasPrefix(text, " "+style.ListCursor)
+	return strings.HasPrefix(text, " "+icon.Cursor.String()) || strings.HasPrefix(text, " "+style.PiCursor)
 }
 
 // hiddenRow is a framed row that counts the rows over and under a window.

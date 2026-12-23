@@ -5,6 +5,7 @@ import (
 	"slices"
 
 	"github.com/8-six/piglin/extensions/pig-kit/cards"
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/8-six/piglin/extensions/pig-kit/value"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
@@ -41,15 +42,15 @@ func todoBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
 
 		switch value.As[string](fields["status"]) {
 		case "completed":
-			entries = append(entries, entry{0, mark(p, rowtext.TokenSuccess, rowtext.GlyphDone, label)})
+			entries = append(entries, entry{0, mark(p, rowtext.TokenSuccess, icon.Done.String(), label)})
 		case "in_progress":
 			if form := value.As[string](fields["activeForm"]); form != "" {
 				label = form
 			}
 
-			entries = append(entries, entry{1, mark(p, rowtext.TokenAccent, rowtext.GlyphRunning, label)})
+			entries = append(entries, entry{1, mark(p, rowtext.TokenAccent, icon.Running.String(), label)})
 		default:
-			entries = append(entries, entry{2, mark(p, rowtext.TokenMuted, rowtext.GlyphPending, label)})
+			entries = append(entries, entry{2, mark(p, rowtext.TokenMuted, icon.Pending.String(), label)})
 		}
 	}
 
@@ -75,11 +76,11 @@ func mark(p rowtext.Paint, token, glyph, text string) string {
 func glyph(status string) string {
 	switch status {
 	case completed:
-		return rowtext.GlyphDone
+		return icon.Done.String()
 	case inProgress:
-		return rowtext.GlyphRunning
+		return icon.Running.String()
 	default:
-		return rowtext.GlyphPending
+		return icon.Pending.String()
 	}
 }
 
@@ -105,6 +106,6 @@ func pill(p rowtext.Paint, l list, width int) string {
 		return line
 	}
 
-	return line + "  " + p.Do(rowtext.TokenAccent, rowtext.GlyphCurrent) + " " +
+	return line + "  " + p.Do(rowtext.TokenAccent, icon.Cursor.String()) + " " +
 		p.Do(rowtext.TokenText, rowtext.Cut(it.label(), room))
 }

@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
+
 	"github.com/8-six/piglin/frontend/agents"
 	"github.com/8-six/piglin/frontend/jobs"
 	"github.com/8-six/piglin/frontend/livefile"
@@ -119,11 +121,11 @@ func (s *session) boxWork(chips []workChip) []boxChip {
 	}
 
 	p := s.palette
-	glyph := style.DisclosureClosed
+	glyph := icon.Closed.String()
 	open := ""
 
 	if s.workOpen {
-		glyph, open = style.DisclosureOpen, s.page()
+		glyph, open = icon.Open.String(), s.page()
 	}
 
 	toggle := hotID(kindWork, workTarget)

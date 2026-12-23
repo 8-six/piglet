@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/charmbracelet/x/ansi"
 
@@ -324,8 +325,8 @@ func toolsLines(palette style.Palette, tools []Tool, width int) []string {
 		return []string{palette.Fg(style.FgSubtle, "No tools.")}
 	}
 
-	legend := palette.Fg(style.Success, style.StatusDot) + " " + palette.Fg(style.FgMoreSubtle, "active") +
-		"  " + palette.Fg(style.FgMoreSubtle, style.RadioOff) + " " + palette.Fg(style.FgMoreSubtle, "inactive")
+	legend := palette.Fg(style.Success, icon.Current.String()) + " " + palette.Fg(style.FgMoreSubtle, "active") +
+		"  " + palette.Fg(style.FgMoreSubtle, icon.Pending.String()) + " " + palette.Fg(style.FgMoreSubtle, "inactive")
 	rows := []string{legend, ""}
 
 	for i, source := range slices.Sorted(maps.Keys(bySource)) {
@@ -339,9 +340,9 @@ func toolsLines(palette style.Palette, tools []Tool, width int) []string {
 		slices.SortFunc(group, func(a, b Tool) int { return cmp.Compare(a.Name, b.Name) })
 
 		for _, t := range group {
-			mark, name := palette.Fg(style.Success, style.StatusDot), palette.Fg(style.FgBase, t.Name)
+			mark, name := palette.Fg(style.Success, icon.Current.String()), palette.Fg(style.FgBase, t.Name)
 			if !t.Active {
-				mark, name = palette.Fg(style.FgMoreSubtle, style.RadioOff), palette.Fg(style.FgMoreSubtle, t.Name)
+				mark, name = palette.Fg(style.FgMoreSubtle, icon.Pending.String()), palette.Fg(style.FgMoreSubtle, t.Name)
 			}
 
 			right := style.Short(t.Tokens)

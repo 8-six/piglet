@@ -7,6 +7,7 @@ import (
 	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-kit/cards"
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/8-six/piglin/extensions/pig-kit/value"
 
@@ -86,7 +87,7 @@ func symbolBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
 // diagnosticLine matches a line of pig-lsp's listing: "  12:4 error message" or "  12:4 message".
 var diagnosticLine = regexp.MustCompile(`^\s*(\d+):(\d+)\s+(?:(error|warning)\s+)?(.*)$`)
 
-// diagnosticsBody marks each diagnostic with Crush's error or warning icon; other lines (file names) stay as they are.
+// diagnosticsBody marks each diagnostic with Crush's error or warning glyph; other lines (file names) stay as they are.
 func diagnosticsBody(p rowtext.Paint, args map[string]any, r cards.Result) []string {
 	if mode := value.As[string](args["mode"]); mode != "" && mode != "full" && mode != "delta" {
 		return cards.Output(p, args, r)
@@ -106,12 +107,12 @@ func diagnosticsBody(p rowtext.Paint, args map[string]any, r cards.Result) []str
 			continue
 		}
 
-		icon, token := rowtext.GlyphError, rowtext.TokenError
+		glyph, token := icon.Failed.String(), rowtext.TokenError
 		if m[3] == "warning" {
-			icon, token = "▲", rowtext.TokenWarning
+			glyph, token = icon.Warning.String(), rowtext.TokenWarning
 		}
 
-		rows = append(rows, p.Do(token, icon)+" "+p.Do(rowtext.TokenText, m[1]+":"+m[2]+" "+m[4]))
+		rows = append(rows, p.Do(token, glyph)+" "+p.Do(rowtext.TokenText, m[1]+":"+m[2]+" "+m[4]))
 	}
 
 	return rows

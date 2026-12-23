@@ -5,6 +5,8 @@ import (
 	"slices"
 	"strconv"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
+
 	"github.com/8-six/piglin/frontend/working"
 )
 
@@ -43,6 +45,7 @@ func Specs() []Spec {
 
 //nolint:gochecknoglobals // descriptions for the settings table
 var specHelp = map[string]string{
+	"icons":     "Nerd needs a Nerd Font in the terminal. ASCII and none work with any font.",
 	"toolLines": "Maximum visible lines in a tool card.", "thinkingLines": "Maximum visible lines in the thinking box.",
 	"gitMarks": "Show Git status marks after the branch.", "helpStatus": "Show extension statuses on the top border.",
 	"toastSeconds":     "Time notices stay visible, in seconds.",
@@ -103,6 +106,16 @@ func baseSpecs() []Spec {
 // appearanceSpecs are the settings of the chat's look.
 func appearanceSpecs() []Spec {
 	return []Spec{
+		{
+			ID: "icons", Label: "Icons", Kind: Enum, Choices: icon.Sets(), Default: icon.Nerd,
+			get: Settings.IconSet,
+			set: func(s *Settings, v string) {
+				s.Icons = v
+				if v == icon.Nerd {
+					s.Icons = ""
+				}
+			},
+		},
 		boolSpec("imageBlocks", "Image blocks", Settings.ImageChips, func(s *Settings, v *bool) { s.ImageBlocks = v }),
 		{
 			ID: "toolBlocks", Label: "Tool blocks", Kind: Enum, Choices: []string{BlocksCompact, BlocksFull},

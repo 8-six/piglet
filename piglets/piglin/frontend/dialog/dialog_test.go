@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -67,7 +68,7 @@ func TestList_SelectionAndHeaders(t *testing.T) {
 	lines := List(palette, rows, 0, 0, 4, 40)
 
 	got := ansi.Strip(lines[0])
-	if !strings.HasPrefix(strings.TrimLeft(got, " "), style.ListCursor) || !strings.Contains(got, rowOne) {
+	if !strings.HasPrefix(strings.TrimLeft(got, " "), icon.Cursor.String()) || !strings.Contains(got, rowOne) {
 		t.Fatalf("selected row = %q", got)
 	}
 
@@ -152,7 +153,7 @@ func TestPermissionDialog_UsesListSelection(t *testing.T) {
 	w := PermissionPrompt(palette, "permission", sel, View{Width: 80, Rows: 30})
 	plain := ansi.Strip(strings.Join(w.Rows, "\n"))
 
-	chosen := style.ListCursor + " 1. Yes" // Claude Code's prompt: the question, then numbered choices
+	chosen := icon.Cursor.String() + " 1. Yes" // Claude Code's prompt: the question, then numbered choices
 	wants := []string{"Do you want to proceed?", chosen, "4. No, and tell the agent"}
 
 	for _, want := range wants {

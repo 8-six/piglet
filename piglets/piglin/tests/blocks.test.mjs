@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, overlayOpen } from './tmux.mjs';
+import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, overlayOpen, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -47,6 +47,7 @@ function start(width, height, { settings, live, thinking, history } = {}) {
   }
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   use(session, dir);
+  plainIcons(join(dir, 'agent'));
   tmux('new-session', '-d', '-s', session, '-x', String(width), '-y', String(height), '-c', join(dir, 'work'),
     `env ${exports} '${binary}' --model ${thinking ? 'test-reasoner' : 'test-faux'}/faux-1${thinking ? ` --thinking ${thinking}` : ''}${resume}`);
 }
@@ -72,26 +73,26 @@ describe('image blocks in the composer', () => {
   it('draws a pasted image path as one block that moves and deletes as a unit', async () => {
     await open();
     type(`see ${imagePath}`);
-    await until('the block', has('▣ image #1'));
+    await until('the block', has('image #1'));
     assert.ok(!screen().includes('pi-clipboard'), `the path stays out of view\n${screen()}`);
     csi('\x1b[1;1:1D'); // left: skips the whole block
     await sleep(400);
     type('X');
-    await until('typed before the block', () => /see X.*▣ image #1/.test(screen()));
+    await until('typed before the block', () => /see X.*image #1/.test(screen()));
     key('BSpace');
     key('End');
     key('BSpace');
-    await until('the block is gone with its path', () => !screen().includes('▣ image'));
+    await until('the block is gone with its path', () => !screen().includes('image #'));
     assert.match(screen(), /see/);
   });
 
   it('numbers the blocks in order and selects one with a click', async () => {
     await open();
     type(`${imagePath} and ${imagePath}`);
-    await until('both blocks', () => screen().includes('▣ image #2'));
-    click('▣ image #1');
+    await until('both blocks', () => screen().includes('image #2'));
+    click('image #1');
     key('BSpace');
-    await until('one block left', () => screen().includes('▣ image #1') && !screen().includes('▣ image #2'));
+    await until('one block left', () => screen().includes('image #1') && !screen().includes('image #2'));
   });
 
   it('shows the chip in the sent message, and the path when the setting is off', async () => {
@@ -99,13 +100,13 @@ describe('image blocks in the composer', () => {
     type(`look ${imagePath}`);
     await sleep(200);
     enter();
-    await until('the sent chip', () => rows().some((row) => row.includes('› look') && row.includes('▣ image #1')), 30_000);
+    await until('the sent chip', () => rows().some((row) => row.includes('› look') && row.includes('image #1')), 30_000);
     assert.ok(!rows().some((row) => row.includes('› look') && row.includes('pi-clipboard')), screen());
     stop();
     await open({ settings: { imageBlocks: false } });
     type(`see ${imagePath}`);
     await until('the plain path', () => screen().includes('pi-clipboard-123e4567'));
-    assert.ok(!screen().includes('▣ image'), screen());
+    assert.ok(!screen().includes('image #'), screen());
   });
 });
 

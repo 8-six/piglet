@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
@@ -15,7 +16,7 @@ func TestTabStrip_WindowsAroundTheCurrentTab(t *testing.T) {
 	got, spans := TabStrip(style.Palette{}, names, 2, map[int]bool{2: true}, false, 24, "")
 	text := ansi.Strip(got)
 
-	if ansi.StringWidth(got) > 24 || !strings.Contains(text, style.Check+" gamma") {
+	if ansi.StringWidth(got) > 24 || !strings.Contains(text, icon.Done.String()+" gamma") {
 		t.Errorf("strip = %q", text)
 	}
 

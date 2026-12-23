@@ -4,6 +4,7 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/modellist"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
@@ -121,7 +122,7 @@ func chooserRow(kind string, e modelpicker.Entry, query string) dialog.Row {
 
 	if kind != modelpicker.PickModel || e.Header || e.Value == providerPick {
 		if e.Current {
-			row.Note = style.Check
+			row.Note = icon.Done.String()
 		}
 
 		return row
@@ -134,7 +135,7 @@ func chooserRow(kind string, e modelpicker.Entry, query string) dialog.Row {
 
 	if e.Current {
 		id, rest, _ := strings.Cut(e.Info, " ")
-		row.Info = strings.TrimSpace(id + " " + style.Check + " " + rest)
+		row.Info = strings.TrimSpace(id + " " + icon.Done.Lead() + rest)
 	}
 
 	return row

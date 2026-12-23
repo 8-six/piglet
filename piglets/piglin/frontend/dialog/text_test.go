@@ -4,6 +4,7 @@ import (
 	"slices"
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
@@ -12,7 +13,7 @@ import (
 func TestHighlightRow_MarksTheFocusedOne(t *testing.T) {
 	p := style.Palette{}
 
-	if got := ansi.Strip(HighlightRow(p, "  ab", 6, true, false)); got != style.ListCursor+" ab  " {
+	if got := ansi.Strip(HighlightRow(p, "  ab", 6, true, false)); got != icon.Cursor.String()+" ab  " {
 		t.Errorf("focused = %q", got)
 	}
 

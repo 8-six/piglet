@@ -6,6 +6,7 @@ import (
 	"strings"
 	"unicode"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/piglin/frontend/style"
@@ -122,6 +123,23 @@ func toolTitle(name string) string {
 	}
 
 	return strings.Join(words, " ")
+}
+
+// toolIcons are the tools with a picture of their own; every other one has the general picture.
+var toolIcons = map[string]icon.Icon{ //nolint:gochecknoglobals // a constant table
+	toolBash: icon.Shell, toolRead: icon.Read, "ls": icon.Folder, toolFind: icon.Search, toolGrep: icon.Search,
+	toolEdit: icon.Edit, toolWrite: icon.Edit, toolTodo: icon.Todo, toolAsk: icon.Question, toolAgent: icon.Agent,
+	toolLegacyAgent: icon.Agent, "crush_agent_status": icon.Agent, "crush_agent_steer": icon.Agent,
+	"crush_agent_stop": icon.Agent, "web_search": icon.Web, "web_fetch": icon.Web, "fetch": icon.Web,
+}
+
+// toolIcon is the picture before a tool's name.
+func toolIcon(name string) icon.Icon {
+	if picture, ok := toolIcons[name]; ok {
+		return picture
+	}
+
+	return icon.Tool
 }
 
 func titleCase(name string) string {

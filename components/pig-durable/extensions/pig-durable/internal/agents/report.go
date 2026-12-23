@@ -4,6 +4,7 @@ import (
 	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-kit/cards"
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
@@ -39,14 +40,14 @@ func reportCard(p rowtext.Paint, details map[string]any, opts sdk.MessageRenderO
 	result, _ := details[subagent.DetailResult].(string)
 	failure, _ := details[subagent.DetailError].(string)
 
-	icon, token := rowtext.GlyphDone, rowtext.TokenSuccess
+	glyph, token := icon.Done.String(), rowtext.TokenSuccess
 	if status != string(subagent.Done) {
-		icon, token = rowtext.GlyphError, rowtext.TokenError
+		glyph, token = icon.Failed.String(), rowtext.TokenError
 	}
 
 	turns := number(details[subagent.DetailTurns])
 	figures := status + " in " + took(number(details[subagent.DetailSeconds])) + " · " + rowtext.Plural(turns, "turn")
-	head := cardPad + p.Do(token, icon) + " " + p.Do(rowtext.TokenAccent, "Subagent") + " " + mode + "  " +
+	head := cardPad + p.Do(token, glyph) + " " + p.Do(rowtext.TokenAccent, "Subagent") + " " + mode + "  " +
 		p.Do(rowtext.TokenDim, shortID(id)+" · "+figures)
 	rows := []string{head}
 	room := width - len(cardIndent) - len(cardPad)

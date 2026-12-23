@@ -10,7 +10,7 @@ import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
 import {
   binary, use, tmux, type, enter, key, screen, rows, resize, sleep, until, stop, stopSession,
-  liveState, workDir, goCaches,
+  liveState, workDir, goCaches, plainIcons
 } from './tmux.mjs';
 
 const POST = 'POST';
@@ -250,6 +250,7 @@ function launch(flags = '') {
   const exports = Object.entries(env).map(([name, value]) => `${name}='${value}'`).join(' ');
   const session = `piglin-${process.pid}-${Date.now() % 100000}`;
   use(session, dir);
+  plainIcons(join(dir, 'agent'));
   tmux('new-session', '-d', '-s', session, '-x', '140', '-y', '40', '-c', join(dir, 'work'),
     `env ${exports} '${binary}' ${flags} --model mock/mock-1`);
 }

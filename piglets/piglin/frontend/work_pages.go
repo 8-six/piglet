@@ -5,6 +5,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/agents"
@@ -35,12 +36,12 @@ func (s *session) pickRows(rows []string, plain []string, sel, width int) []stri
 	out := make([]string, 0, to-from+2) //nolint:mnd // the two "more" rows
 
 	if from > 0 {
-		out = append(out, s.moreRow("↑", from))
+		out = append(out, s.moreRow(style.ArrowUp, from))
 	}
 
 	for i := from; i < to; i++ {
 		if i == sel {
-			line := style.ListCursor + " " + plain[i]
+			line := icon.Cursor.Lead() + plain[i]
 			line = ansi.Truncate(line, width, style.Ellipsis)
 			line += strings.Repeat(" ", max(0, width-ansi.StringWidth(line)))
 			out = append(out, p.Fill(style.SelBg, style.SelFg, line))
@@ -52,7 +53,7 @@ func (s *session) pickRows(rows []string, plain []string, sel, width int) []stri
 	}
 
 	if to < len(rows) {
-		out = append(out, s.moreRow("↓", len(rows)-to))
+		out = append(out, s.moreRow(style.ArrowDown, len(rows)-to))
 	}
 
 	return out

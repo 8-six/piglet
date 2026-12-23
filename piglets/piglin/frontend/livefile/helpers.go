@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -20,7 +21,7 @@ func Where(p style.Palette, f fe.Footer, live Live, width int) string {
 
 	branch := ""
 	if f.GitBranch != "" {
-		branch = p.Fg(style.TextMuted, f.GitBranch)
+		branch = p.Fg(style.TextMuted, icon.Branch.Lead()+f.GitBranch)
 		if marks := gitMarks(p, live.Git); marks != "" {
 			branch += " " + marks
 		}
@@ -35,7 +36,13 @@ func Where(p style.Palette, f fe.Footer, live Live, width int) string {
 		room = max(0, room-ansi.StringWidth(gap))
 	}
 
-	path := p.Fg(style.TextMuted, shortCwd(f.Cwd, homeDir(), room))
+	folder := icon.Folder.Lead()
+
+	path := shortCwd(f.Cwd, homeDir(), max(0, room-ansi.StringWidth(folder)))
+	if path != "" {
+		path = p.Fg(style.TextMuted, folder+path)
+	}
+
 	if path != "" && branch != "" {
 		path += gap
 	}

@@ -53,24 +53,16 @@ const (
 	codePad   = " " // the cell inline code keeps inside its background on each side
 )
 
-// ListCursor marks the selected row of a list, Pi's "→".
-const ListCursor = "→"
+// PiCursor marks the selected row in the lists that PiG draws itself.
+const PiCursor = "→"
 
-// Glyphs Crush draws with: the single-purpose marker runes of the frontend, each named for the kind of thing it marks.
+// Glyphs of the frontend's typography, the same in every icon set. What a set changes is in pig-kit/icon.
 const (
 	FocusMarker    = "›"
 	PreviousMarker = "‹"
-	GitBehind      = "⇣"
-	GitAhead       = "⇡"
-	StatusDot      = "●" // a status, coloured by it, and the separator of the quota windows
-	ToolError      = StatusFailedGlyph
 
-	Times   = "×" // the multiplication sign in the cost report
-	Check   = StatusSuccessGlyph
-	StarOn  = "✦"
-	StarOff = "✧"
-	Spinner = "⋯"
-	Arrow   = "→"
+	Times = "×" // the multiplication sign in the cost report
+	Arrow = "→"
 
 	SectionSeparator = "─"
 	Bullet           = "•"
@@ -81,22 +73,13 @@ const (
 	RoundTopRight    = "╮"
 	RoundBottomLeft  = "╰"
 	RoundBottomRight = "╯"
-	DisclosureClosed = "▸"
-	DisclosureOpen   = "▾"
 
 	ScrollbarThumb = "┃"
 	ScrollbarTrack = "│"
 
-	RadioOn  = StatusCurrentGlyph
-	RadioOff = StatusPendingGlyph
-
-	SkillIcon   = "▲"
-	Ellipsis    = "…"
-	WarningIcon = StatusWarningGlyph
-	ErrorIcon   = StatusFailedGlyph // before an LSP's error count, as WarningIcon before its warning count
-	ImageIcon   = "▣"
-	Minus       = "−"
-	EmDash      = "—"
+	Ellipsis = "…"
+	Minus    = "−"
+	EmDash   = "—"
 
 	ArrowUp   = "↑"
 	ArrowDown = "↓"

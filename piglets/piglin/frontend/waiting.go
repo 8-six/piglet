@@ -138,7 +138,7 @@ func (s *session) waitingNow() bool {
 func (s *session) waitingBlock(w dialog.Waiting, width int) dialog.Block {
 	p := s.palette
 	foot := s.currentFooter()
-	edge := p.Fg(style.Separator, "│")
+	edge := p.Fg(style.Separator, style.BorderThin)
 	inner := max(0, width-waitingFrame) // the text column, inside "│ " and " │" as on the work pages
 	row := func(text string) string {
 		return edge + " " + dialog.PadTo(ansi.Truncate(text, inner, ""), inner) + " " + edge

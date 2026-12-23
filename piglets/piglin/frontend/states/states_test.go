@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
@@ -31,7 +32,7 @@ func TestDraw_States(t *testing.T) {
 		t.Fatalf("error block lacks bar: %q", plain)
 	}
 
-	if got := ansi.Strip(Loading(palette, style.Spinner, "Loading")); !strings.Contains(got, "Loading") {
+	if got := ansi.Strip(Loading(palette, icon.Running.String(), "Loading")); !strings.Contains(got, "Loading") {
 		t.Fatalf("loading = %q", got)
 	}
 }

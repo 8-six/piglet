@@ -5,6 +5,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/dialog"
@@ -145,9 +146,9 @@ func (v *View) addPruning(palette style.Palette, text, hover int, layout *pageLa
 		layout.tableFrom = len(layout.lines)
 	}
 
-	glyph := style.DisclosureClosed
+	glyph := icon.Closed.String()
 	if v.pruningOpen {
-		glyph = style.DisclosureOpen
+		glyph = icon.Open.String()
 	}
 
 	layout.pruneAt = len(layout.lines)

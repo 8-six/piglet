@@ -6,6 +6,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
+
 	"github.com/8-six/piglin/frontend/style"
 )
 
@@ -210,7 +212,7 @@ const pulseHalf = 10 // frames from the muted to the accent colour
 // pulse fades the label between muted and accent.
 func pulse(p style.Palette, label string, tick int) string {
 	at := bounce(tick, pulseHalf)
-	text := style.StatusDot + " " + label
+	text := icon.Current.Lead() + label
 
 	if _, ok := p[style.Primary]; !ok {
 		if at > pulseHalf/2 {
@@ -226,7 +228,7 @@ func pulse(p style.Palette, label string, tick int) string {
 // Spinner is a rising block bar; braille is missing from many fonts.
 func Spinner(p style.Palette, preset string, tick int) string {
 	if !Animated(preset) {
-		return p.Fg(style.Primary, style.StatusDot)
+		return p.Fg(style.Primary, icon.Current.String())
 	}
 
 	span := len(barLevels) - 1
