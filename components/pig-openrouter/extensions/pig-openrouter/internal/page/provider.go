@@ -179,8 +179,11 @@ func (p *Page) drawProvider(out []string, width int) (rows []string, note string
 	return append(out, p.scrollbar(lines[from:to], from, len(lines), width)...), actions[p.action].help
 }
 
-// factCells is the column of the values on a provider's page.
-const factCells = 14
+// The column of the values on a provider's page.
+const (
+	factCells       = 14
+	narrowFactCells = 8
+)
 
 // providerFacts are the rows above the actions.
 func (p *Page) providerFacts(width int) []string {
@@ -190,10 +193,10 @@ func (p *Page) providerFacts(width int) []string {
 	}
 
 	view := p.View()
-	label := factCells
+	label, rules := factCells, "Your rules"
 
-	if p.stacked() { // each value says what it is, so the labels are the first to go
-		label = 0
+	if p.stacked() {
+		label, rules = narrowFactCells, "Rules"
 	}
 
 	var rows []string
@@ -203,16 +206,19 @@ func (p *Page) providerFacts(width int) []string {
 		{"Limits", facts(count(r.Context, "context"), count(r.MaxOutput, "output"), r.Quantization)},
 		{"Health", healthFacts(r)},
 		{"Privacy", facts(p.privacy(r), places(&view, r.Slug()))},
-		{"Your rules", verdict(r)},
+		{rules, verdict(r)},
 	} {
 		if fact[1] == "" {
 			continue
 		}
 
-		name := fact[0]
+		name, value := fact[0], fact[1]
+		if p.stacked() {
+			value = leading(value, width-label)
+		}
 
-		for _, line := range rowtext.Wrap(fact[1], width-label) {
-			rows = append(rows, p.Paint.Do(rowtext.TokenMuted, fmt.Sprintf("%-*.*s", label, label, name))+
+		for _, line := range rowtext.Wrap(value, width-label) {
+			rows = append(rows, p.Paint.Do(rowtext.TokenMuted, fmt.Sprintf("%-*s", label, name))+
 				p.Paint.Do(rowtext.TokenText, line))
 			name = ""
 		}
@@ -295,7 +301,7 @@ func healthFacts(r *routing.Route) string {
 	}
 
 	if r.Latency != nil {
-		latency = fmt.Sprintf("%.1fs to the first token", r.Latency.P50/millis)
+		latency = fmt.Sprintf("starts in %.1fs", r.Latency.P50/millis)
 	}
 
 	return facts(healthWord(r), uptime, speed, latency)
@@ -308,6 +314,20 @@ func facts(list ...string) string {
 	list = slices.DeleteFunc(list, func(s string) bool { return s == "" || s == "unknown" })
 
 	return strings.Join(list, " "+rowtext.GlyphSeparator+" ")
+}
+
+// leading drops the last facts until the others fit in width. The first one stays.
+func leading(joined string, width int) string {
+	for rowtext.Visible(joined) > width {
+		at := strings.LastIndex(joined, " "+rowtext.GlyphSeparator+" ")
+		if at < 0 {
+			break
+		}
+
+		joined = joined[:at]
+	}
+
+	return joined
 }
 
 func amount(price, what string) string {

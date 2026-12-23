@@ -12,11 +12,13 @@ type hint struct {
 	press     Key
 }
 
-// help is the last row. Hints that do not fit go, the last ones first, and esc stays.
+// help is the last row. Hints that do not fit go, the last ones first, and enter and esc stay.
 func (p *Page) help(width int) string {
 	hints, esc := p.hints()
 	sep := " " + rowtext.GlyphBullet + " "
 	left := width - esc.cells()
+	hints = withEnter(hints, left, rowtext.Visible(sep))
+
 	at := sideCells
 	p.keys = p.keys[:0]
 
@@ -39,6 +41,19 @@ func (p *Page) help(width int) string {
 	p.keys = append(p.keys, keySpan{at, at + esc.cells(), esc.press})
 
 	return out.String() + p.hint(esc)
+}
+
+// withEnter is hints, without the ones before enter when enter would not fit after them.
+func withEnter(hints []hint, left, sep int) []hint {
+	for i, h := range hints {
+		left -= h.cells() + sep
+
+		if h.press == Enter && left < 0 {
+			return hints[i:]
+		}
+	}
+
+	return hints
 }
 
 // keySpan is where the help line shows a key.

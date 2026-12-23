@@ -213,7 +213,7 @@ func lastFacts(last *api.Generation) [][2]string {
 
 	latency := ""
 	if last.Latency > 0 {
-		latency = fmt.Sprintf("%.1fs to the first token", last.Latency/millis)
+		latency = fmt.Sprintf("started in %.1fs", last.Latency/millis)
 	}
 
 	var failed []string

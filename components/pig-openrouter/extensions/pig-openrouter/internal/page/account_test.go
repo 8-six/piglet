@@ -41,5 +41,5 @@ func TestAccount_ShowsMoneyLimitsAndTheLastReply(t *testing.T) {
 
 	p.at[tabAccount] = 8
 
-	contains(t, screen(p), "Beta", "$0.0020", "0.6s to the first token", "Failed before it     Alpha")
+	contains(t, screen(p), "Beta", "$0.0020", "started in 0.6s", "Failed before it     Alpha")
 }
