@@ -63,6 +63,19 @@ describe('openrouter', () => {
     assert.deepEqual(chats().map((r) => r.body.provider), chats().map(() => ({ zdr: true })));
   });
 
+  it('sends the rule with the requests of a subagent, which reads nothing itself', async () => {
+    await start();
+    mkdirSync(dirname(file()), { recursive: true });
+    writeFileSync(file(), JSON.stringify({ routing: { zdr: true } }));
+    await send('delegate it');
+    await until('the end of the turn', has('Done with tool.'), 30_000);
+
+    const isChild = (r) => JSON.stringify(r.body.messages.at(-1)).includes('CHILD look');
+    assert.ok(chats().some(isChild), 'no subagent ran');
+    assert.deepEqual(chats().map((r) => r.body.provider), chats().map(() => ({ zdr: true })));
+    assert.equal(mock.requests.filter((r) => r.url.endsWith('/credits')).length, 1);
+  });
+
   it('turns rules in the Routing tab and warns when no provider is left', async () => {
     await start();
     await send('/openrouter routing');

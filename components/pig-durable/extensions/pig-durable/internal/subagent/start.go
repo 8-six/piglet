@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/childsession"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-durable/internal/mode"
@@ -191,27 +192,17 @@ func (m *Manager) subagentMode(name string) (mode.Mode, error) {
 	return md, nil
 }
 
-// extensionPath names pig-agents for a child session: the source path, or the member name in a Binary.
-func extensionPath(ctx sdk.Context) string {
-	if info, ok := ctx.ExtensionSourceInfo(); ok {
-		p := info.Path
-		if strings.HasPrefix(p, "builtin:") || strings.ContainsAny(p, `/\`) {
-			return p
-		}
-	}
-
-	return "builtin:pig-durable"
-}
-
-// sessionOptions are the mode's options for a child session. It loads pig-durable for the permission gate.
+// sessionOptions are the mode's options for a child session. It loads pig-durable for the permission gate, and the
+// extensions that asked to be there.
 func (m *Manager) sessionOptions(
 	ctx sdk.Context, md mode.Mode, run *Run, cwd string, model any, thinking string,
 ) sdk.CreateAgentSessionOptions {
+	paths := append([]string{childsession.Path(ctx, "pig-durable")}, m.Extensions.Paths()...)
 	options := sdk.CreateAgentSessionOptions{
 		Cwd: cwd, Model: model, ThinkingLevel: thinking, Tools: md.Tools,
 		// The session's goal is the main agent's: a subagent gets no goal tool.
 		ExcludeTools: slices.Concat(md.DisallowedTools, []string{goalTool}),
-		Resources:    sdk.ResourceOptions{AdditionalExtensionPaths: []string{extensionPath(ctx)}},
+		Resources:    sdk.ResourceOptions{AdditionalExtensionPaths: paths},
 	}
 
 	if run.Depth > m.Settings().Subagents.MaxDepth {

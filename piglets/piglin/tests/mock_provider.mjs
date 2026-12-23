@@ -4,8 +4,9 @@
 import { createServer } from 'node:http';
 
 // startMockProvider listens on a free loopback port and returns its URL, the requests seen and a close function.
-// Scenarios: a message holding "read", "write", "edit", "todo", "ask", "slowbash", "background", "bash", "grep", "long" or "error"
-// streams that tool call or reply; "429" answers HTTP 429. failNext makes the next request answer that HTTP status once.
+// Scenarios: a message holding "read", "write", "edit", "todo", "ask", "delegate", "slowbash", "background", "bash",
+// "grep", "long" or "error" streams that tool call or reply; "429" answers HTTP 429. failNext makes the next request
+// answer that HTTP status once.
 // get, when given, answers a GET: it takes the path after /v1 and returns the data member, or undefined for a 404.
 export async function startMockProvider({ get } = {}) {
   const requests = [];
@@ -113,6 +114,10 @@ async function handleChat(res, req, state) {
         { label: 'Beta', description: 'second option' },
       ],
     }] });
+  } else if (low.includes('delegate')) {
+    await stream.toolCall('agent', {
+      action: 'run', run_in_background: false, prompt: 'CHILD look', subagent_type: 'explore',
+    });
   } else if (low.includes('background')) {
     await stream.toolCall('bash', { command: 'sleep 3; echo bg-done', background: true });
   } else if (low.includes('slowbash')) {

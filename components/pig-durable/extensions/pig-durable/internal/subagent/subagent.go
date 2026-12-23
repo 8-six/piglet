@@ -2,6 +2,7 @@
 package subagent
 
 import (
+	"github.com/8-six/piglin/extensions/pig-kit/childsession"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-durable/internal/journal"
@@ -24,6 +25,9 @@ type Manager struct {
 
 	// Record saves a run's state in the parent session, so it outlives the process; nil saves nothing.
 	Record func(journal.Record)
+
+	// Extensions are the ones that every run loads besides pig-durable.
+	Extensions childsession.Members
 
 	// slots limits how many runs execute at once.
 	slots chan struct{}

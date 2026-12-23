@@ -41,6 +41,7 @@ func sessionStart(a *agents) sdk.EventFunc {
 
 		a.startMode(ctx)
 		announce(ctx)
+		a.manager.Extensions.Listen(ctx)
 
 		once.Do(func() {
 			// Events are best effort; without the bus the panel stays empty.

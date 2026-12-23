@@ -103,13 +103,13 @@ func (a *app) replied(ctx sdk.Context, data map[string]any) (any, error) {
 }
 
 // ended asks who answered, once per turn.
-func (a *app) ended(sdk.Context, map[string]any) (any, error) {
+func (a *app) ended(ctx sdk.Context, _ map[string]any) (any, error) {
 	a.mu.Lock()
 	id := a.reply
 	a.reply = ""
 	a.mu.Unlock()
 
-	if cfg := a.config(); cfg.Reads() {
+	if cfg := a.config(); ctx.HasUI() && cfg.Reads() {
 		a.store.ReadReply(id)
 	}
 

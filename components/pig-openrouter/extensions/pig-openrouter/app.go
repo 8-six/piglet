@@ -5,6 +5,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/childsession"
 	"github.com/8-six/piglin/extensions/pig-kit/settingspage"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
@@ -20,6 +21,7 @@ type app struct {
 	path  string // the settings file, "" when unknown
 	store *api.Store
 	pages settingspage.Announcer
+	runs  childsession.Joiner
 
 	mu       sync.Mutex // guards the fields below
 	settings routing.Settings
@@ -58,6 +60,8 @@ func (a *app) started(ctx sdk.Context, _ map[string]any) (any, error) {
 		a.pages.Announce(ctx, settingsPage(a.path))
 	}
 
+	a.runs.Join(ctx, "pig-openrouter") // a subagent's prompts are under the rules too
+
 	a.mu.Lock()
 	a.models = ctx.ModelRegistry()
 	a.mu.Unlock()
@@ -73,7 +77,7 @@ func (a *app) stopped(sdk.Context, map[string]any) (any, error) {
 	return nil, nil //nolint:nilnil // PiG's handler signature
 }
 
-// used runs when a model is chosen and when a turn starts.
+// used runs when a model is chosen and when a turn starts. A subagent, which nobody watches, reads nothing.
 func (a *app) used(ctx sdk.Context, _ map[string]any) (any, error) {
 	a.load(ctx)
 
@@ -81,7 +85,7 @@ func (a *app) used(ctx sdk.Context, _ map[string]any) (any, error) {
 		return nil, nil //nolint:nilnil // PiG's handler signature
 	}
 
-	if cfg := a.config(); cfg.Reads() {
+	if cfg := a.config(); ctx.HasUI() && cfg.Reads() {
 		a.store.Watch(func() { a.changed(ctx) })
 		a.store.ReadModel(ctx.Model())
 		a.store.ReadAccount()
