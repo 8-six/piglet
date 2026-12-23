@@ -193,12 +193,12 @@ type contextChild struct {
 	Preview []contextItem `json:"preview,omitempty"`
 }
 
-// contextItem is one of a category's biggest items. text goes to a file that Path names.
+// contextItem is one of a category's biggest items. TextID names text, which is published beside the state.
 type contextItem struct {
 	Title   string `json:"title"`
 	Tokens  int    `json:"tokens"`
 	Excerpt string `json:"excerpt,omitempty"`
-	Path    string `json:"path,omitempty"`
+	TextID  string `json:"textId,omitempty"`
 
 	text string
 }

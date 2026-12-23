@@ -1,10 +1,6 @@
 package frontend
 
 import (
-	"fmt"
-	"io"
-	"os"
-	"path/filepath"
 	"strconv"
 	"time"
 
@@ -89,7 +85,7 @@ func (s *session) contextInput(input string) bool {
 	return true
 }
 
-// itemReadLimit is the most of an item's file the reading page shows, in bytes; a longer file is cut with a note.
+// itemReadLimit is the most of an item's text the reading page shows, in bytes; a longer one is cut with a note.
 const itemReadLimit = 1 << 20
 
 // contextClick opens the preview of the clicked category, or on the preview the reading page of the clicked item.
@@ -112,41 +108,23 @@ func (s *session) contextClick(at mousePoint) bool {
 	return true
 }
 
-// readItem is the text of an item's file, cut at itemReadLimit.
-func readItem(path string) (string, error) {
-	f, err := os.Open(path) //nolint:gosec // the path comes from our own extension's report
-	if err != nil {
-		return "", fmt.Errorf("open %s: %w", filepath.Base(path), err)
-	}
-	defer func() { _ = f.Close() }()
-
-	data, err := io.ReadAll(io.LimitReader(f, itemReadLimit+1))
-	if err != nil {
-		return "", fmt.Errorf("read %s: %w", filepath.Base(path), err)
-	}
-
-	if len(data) > itemReadLimit {
-		return string(data[:itemReadLimit]) + "\n" + style.Ellipsis + " (cut at 1 MiB)", nil
-	}
-
-	return string(data), nil
-}
-
-// openContextItem reads the focused preview item's file and opens its reading page, or says why it cannot.
+// openContextItem opens the reading page of the focused preview item, or says that it has no text.
 func (s *session) openContextItem() {
-	path, ok := s.ctx.ItemPath()
+	text, ok := corestate.Text(s.live.sessionFile, s.ctx.TextID())
 	if !ok {
 		s.showLevelToast("No saved text for this item", fe.ToastWarning)
 
 		return
 	}
 
-	text, err := readItem(path)
-	if err != nil {
-		s.showLevelToast("Cannot read the item: "+err.Error(), fe.ToastError)
+	s.ctx.ShowItem(cutItem(text))
+}
 
-		return
+// cutItem cuts a text at itemReadLimit.
+func cutItem(text string) string {
+	if len(text) <= itemReadLimit {
+		return text
 	}
 
-	s.ctx.ShowItem(text)
+	return text[:itemReadLimit] + "\n" + style.Ellipsis + " (cut at 1 MiB)"
 }

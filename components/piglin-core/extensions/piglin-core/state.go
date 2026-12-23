@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"encoding/json"
 	"fmt"
-	"os"
 	"sync"
 	"time"
 
@@ -38,11 +37,12 @@ type state struct {
 	tabs        map[string]settingsTab // by id
 	git         *git.Status
 	stream      stats.StreamLog
-	liveChecked time.Time     // when the liveUsage setting was last read
-	liveOff     bool          // the liveUsage setting was off at liveChecked
-	last        liveState     // the parts read from PiG by the last write, which republish completes
-	provider    string        // the model's provider at the last write
-	kick        chan struct{} // asks the git watcher for a run now
+	liveChecked time.Time         // when the liveUsage setting was last read
+	liveOff     bool              // the liveUsage setting was off at liveChecked
+	last        liveState         // the parts read from PiG by the last write, which republish completes
+	texts       map[string]string // the texts last names by id
+	provider    string            // the model's provider at the last write
+	kick        chan struct{}     // asks the git watcher for a run now
 	stopGit     func()
 	gitDone     chan struct{} // closed when the git watcher goroutine has returned
 	lastBytes   []byte        // the last body published
@@ -64,8 +64,6 @@ func (s *state) write(ctx sdk.Context) {
 	if err != nil || file == nil {
 		return
 	}
-	// without an agent directory the settings keep their defaults
-	agentDir, _ := sdk.AgentDir()
 
 	prompt := readPrompt(ctx)
 	models := s.modelFile(ctx)
@@ -82,10 +80,7 @@ func (s *state) write(ctx sdk.Context) {
 
 	contextReport := buildContext(r, branch)
 
-	err = storeItemTexts(itemsDir(livePath(agentDir, *file)), contextReport)
-	if err != nil {
-		ctx.Notify(fmt.Sprintf("piglin: context item texts: %v", err), "warning")
-	}
+	texts := itemTexts(contextReport)
 
 	live := liveState{
 		Models: models, Context: contextReport, Tools: toolEntries(prompt, r.Calls),
@@ -94,7 +89,7 @@ func (s *state) write(ctx sdk.Context) {
 	provider := ctx.ModelProvider()
 
 	s.mu.Lock()
-	s.last, s.provider = live, provider
+	s.last, s.texts, s.provider = live, texts, provider
 	err = s.republish(*file)
 	s.mu.Unlock()
 
@@ -173,7 +168,7 @@ func (s *state) publish(session string, live liveState) error {
 		return nil
 	}
 
-	livestate.Publish(session, body)
+	livestate.Publish(session, body, s.texts)
 
 	s.lastBytes, s.session = body, session
 
@@ -228,8 +223,5 @@ func (s *state) remove() {
 
 	if session != "" {
 		livestate.Drop(session)
-
-		agentDir, _ := sdk.AgentDir()
-		_ = os.RemoveAll(itemsDir(livePath(agentDir, session))) // best effort: the directory may already be gone
 	}
 }

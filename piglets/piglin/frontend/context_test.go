@@ -1,8 +1,6 @@
 package frontend
 
 import (
-	"os"
-	"path/filepath"
 	"strings"
 	"testing"
 
@@ -28,21 +26,12 @@ func TestContextViewer_OpensAndCloses(t *testing.T) {
 	}
 }
 
-func TestReadItem_CutsAtTheLimit(t *testing.T) {
-	path := filepath.Join(t.TempDir(), "item")
-
-	err := os.WriteFile(path, []byte(strings.Repeat("x", itemReadLimit+5)), 0o600)
-	if err != nil {
-		t.Fatal(err)
+func TestCutItem_CutsAtTheLimit(t *testing.T) {
+	if got := cutItem(strings.Repeat("x", itemReadLimit+5)); !strings.HasSuffix(got, "(cut at 1 MiB)") {
+		t.Errorf("a long text has %d bytes", len(got))
 	}
 
-	got, err := readItem(path)
-	if err != nil || !strings.HasSuffix(got, "(cut at 1 MiB)") {
-		t.Errorf("read %d bytes, %v", len(got), err)
-	}
-
-	_, err = readItem(path + "-missing")
-	if err == nil {
-		t.Error("a missing file was read")
+	if got := cutItem("short"); got != "short" {
+		t.Errorf("a short text = %q", got)
 	}
 }

@@ -1,7 +1,6 @@
 package piglincore
 
 import (
-	"os"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -16,28 +15,20 @@ func TestExcerpt_CutsOnACharacter(t *testing.T) {
 	}
 }
 
-func TestStoreItemTexts_WritesOnceAndPrunes(t *testing.T) {
+func TestItemTexts_NamesEachTextOnce(t *testing.T) {
 	t.Parallel()
 
-	dir := t.TempDir()
-	file := &contextFile{Categories: []contextCategory{{Preview: []contextItem{{text: "kept"}}}}}
+	same := []contextItem{{text: "same"}, {Title: "empty"}}
+	c := &contextFile{Categories: []contextCategory{{Preview: []contextItem{{text: "one"}}, Children: []contextChild{
+		{Preview: same}, {Preview: []contextItem{{text: "same"}}},
+	}}}}
 
-	err := os.WriteFile(dir+"/stale.txt", nil, itemsFileMode)
-	if err != nil {
-		t.Fatal(err)
+	texts := itemTexts(c)
+	if len(texts) != 2 || texts[c.Categories[0].Preview[0].TextID] != "one" || texts[same[0].TextID] != "same" {
+		t.Errorf("texts = %v of %+v", texts, c)
 	}
 
-	err = storeItemTexts(dir, file)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	entries, err := os.ReadDir(dir)
-	if err != nil || len(entries) != 1 || entries[0].Name() != itemFileName("kept") {
-		t.Fatalf("entries = %v, %v", entries, err)
-	}
-
-	if file.Categories[0].Preview[0].Path == "" {
-		t.Error("the preview does not point at its file")
+	if same[1].TextID != "" {
+		t.Error("an item without a text has an id")
 	}
 }

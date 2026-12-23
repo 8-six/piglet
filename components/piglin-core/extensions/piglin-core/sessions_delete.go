@@ -1,7 +1,6 @@
 package piglincore
 
 import (
-	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,7 +9,7 @@ import (
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
-// sessionsDelete removes one non-current session file and its piglin sidecars.
+// sessionsDelete removes one non-current session file.
 func sessionsDelete(ctx sdk.Context, id string) error {
 	if id == "" {
 		return errMissingSessionID
@@ -28,19 +27,9 @@ func sessionsDelete(ctx sdk.Context, id string) error {
 		return err
 	}
 
-	agentDir, err := sdk.AgentDir()
-	if err != nil {
-		return fmt.Errorf("delete session %q: find agent directory for sidecars: %w", id, err)
-	}
-
 	err = os.Remove(path)
 	if err != nil {
 		return fmt.Errorf("delete session %q: %w (%s)", id, err, deleteNote)
-	}
-
-	err = removeSessionSidecars(agentDir, path)
-	if err != nil {
-		return fmt.Errorf("session %q removed; clean its sidecars: %w (%s)", id, err, deleteNote)
 	}
 
 	return nil
@@ -75,27 +64,4 @@ func sessionDeletable(id, path, current string) error {
 	}
 
 	return nil
-}
-
-// removeSessionSidecars removes the live file and the .items directory.
-func removeSessionSidecars(agentDir, sessionPath string) error {
-	live := livePath(agentDir, sessionPath)
-
-	var errs []error
-
-	if live != "" {
-		err := os.Remove(live)
-		if err != nil && !errors.Is(err, os.ErrNotExist) {
-			errs = append(errs, fmt.Errorf("remove live file %s: %w", live, err))
-		}
-
-		dir := itemsDir(live)
-
-		err = os.RemoveAll(dir)
-		if err != nil {
-			errs = append(errs, fmt.Errorf("remove live items %s: %w", dir, err))
-		}
-	}
-
-	return errors.Join(errs...)
 }

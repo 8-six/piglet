@@ -33,32 +33,3 @@ func TestSessionDeletable_RefusesAnythingButASiblingFile(t *testing.T) {
 		}
 	}
 }
-
-func TestRemoveSessionSidecars_RemovesTheLiveFileAndItems(t *testing.T) {
-	t.Parallel()
-
-	agent := t.TempDir()
-	live := livePath(agent, "/s.jsonl")
-
-	err := os.MkdirAll(itemsDir(live), itemsDirMode)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	err = os.WriteFile(live, nil, 0o600)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	err = removeSessionSidecars(agent, "/s.jsonl")
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	for _, path := range []string{live, itemsDir(live)} {
-		_, err = os.Stat(path)
-		if !errors.Is(err, os.ErrNotExist) {
-			t.Errorf("%s is still there: %v", path, err)
-		}
-	}
-}

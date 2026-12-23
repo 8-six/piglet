@@ -37,7 +37,7 @@ func TestServeLive_ReadsAfterAPublish(t *testing.T) {
 	stop := s.watchLive()
 	defer stop()
 
-	livestate.Publish(t.Name(), []byte(`{"systemPrompt":"now"}`))
+	livestate.Publish(t.Name(), []byte(`{"systemPrompt":"now"}`), nil)
 
 	deadline := time.Now().Add(livePoll / 2) // the poll must not be what found it
 

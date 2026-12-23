@@ -176,8 +176,8 @@ type Item struct {
 	Title   string `json:"title"`
 	Tokens  int    `json:"tokens"`
 	Excerpt string `json:"excerpt,omitempty"`
-	// Path is the file holding the item's full text, which the reading page shows; "" when the extension saved none.
-	Path string `json:"path,omitempty"`
+	// TextID names the item's full text, which the reading page shows; "" when it has none.
+	TextID string `json:"textId,omitempty"`
 }
 
 // The ids of the rows that are not categories of the file.

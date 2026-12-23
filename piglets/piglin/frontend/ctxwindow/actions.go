@@ -12,14 +12,11 @@ import (
 // Reading reports whether an item's reading page shows.
 func (v *View) Reading() bool { return v.reading != nil }
 
-// ItemPath is the file of the item the preview's keys are on, and whether it has one.
-func (v *View) ItemPath() (string, bool) {
-	it, ok := v.focusedItem()
-	if !ok || it.Path == "" {
-		return "", false
-	}
+// TextID names the text of the item the preview's keys are on; "" without one.
+func (v *View) TextID() string {
+	it, _ := v.focusedItem()
 
-	return it.Path, true
+	return it.TextID
 }
 
 // ShowItem opens the reading page of the focused item with its full text.

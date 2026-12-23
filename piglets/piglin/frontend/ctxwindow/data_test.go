@@ -18,7 +18,7 @@ func sample() Data {
 			{
 				ID: catCalls, Label: "Tool calls", Tokens: 300,
 				Children: []Child{{Label: "bash", Tokens: 200}},
-				Preview:  []Item{{Title: "bash", Tokens: 200, Excerpt: "a\nb", Path: "/p"}, {Title: "read", Tokens: 100}},
+				Preview:  []Item{{Title: "bash", Tokens: 200, Excerpt: "a\nb", TextID: "p"}, {Title: "read", Tokens: 100}},
 			},
 			{ID: catSystem, Label: "System prompt", Tokens: 100},
 		},

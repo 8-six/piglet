@@ -1,10 +1,7 @@
 package piglincore
 
 import (
-	"crypto/sha256"
-	"encoding/hex"
 	"encoding/json"
-	"path/filepath"
 
 	"github.com/8-six/piglin/extensions/piglin-core/internal/git"
 	"github.com/8-six/piglin/extensions/piglin-core/internal/stats"
@@ -66,15 +63,4 @@ type costFile struct {
 	CacheReadRate  float64       `json:"cacheReadRate,omitempty"`
 	CacheWriteRate float64       `json:"cacheWriteRate,omitempty"`
 	Extra          []stats.Extra `json:"extra,omitempty"`
-}
-
-// livePath is <agentDir>/piglin/live/<hash of session file>.json; the item texts are in a folder beside it.
-func livePath(agentDir, sessionFile string) string {
-	if agentDir == "" || sessionFile == "" {
-		return ""
-	}
-
-	sum := sha256.Sum256([]byte(sessionFile))
-
-	return filepath.Join(agentDir, "piglin", "live", hex.EncodeToString(sum[:8])+".json")
 }

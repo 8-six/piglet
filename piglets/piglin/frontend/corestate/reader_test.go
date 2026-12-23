@@ -17,7 +17,7 @@ func TestReader_ReadReportsOnlyChanges(t *testing.T) {
 		t.Error("a session without a state changed")
 	}
 
-	livestate.Publish("s", []byte(`{"systemPrompt":"p"}`))
+	livestate.Publish("s", []byte(`{"systemPrompt":"p"}`), nil)
 
 	for _, want := range []bool{true, false} {
 		live, changed := r.Read("s")
@@ -36,8 +36,8 @@ func TestReader_ReadReportsOnlyChanges(t *testing.T) {
 func TestReader_ReadFollowsTheSession(t *testing.T) {
 	t.Setenv(FixtureEnv, "")
 
-	livestate.Publish("a", []byte(`{"systemPrompt":"a"}`))
-	livestate.Publish("b", []byte(`{"systemPrompt":"b"}`))
+	livestate.Publish("a", []byte(`{"systemPrompt":"a"}`), nil)
+	livestate.Publish("b", []byte(`{"systemPrompt":"b"}`), nil)
 
 	var r Reader
 
@@ -63,5 +63,30 @@ func TestReader_AFixtureReplacesTheState(t *testing.T) {
 
 	if live, changed := r.Read("s"); live.UpdatedAt != 7 || !changed || livestate.Followed() {
 		t.Errorf("fixture = %d, %v, followed %v", live.UpdatedAt, changed, livestate.Followed())
+	}
+}
+
+func TestText_ComesFromTheStateOrTheFixture(t *testing.T) {
+	t.Setenv(FixtureEnv, "")
+	livestate.Publish(t.Name(), nil, map[string]string{"id": "in memory"})
+
+	if text, ok := Text(t.Name(), "id"); text != "in memory" || !ok {
+		t.Errorf("text = %q, %v", text, ok)
+	}
+
+	path := filepath.Join(t.TempDir(), "item")
+	t.Setenv(FixtureEnv, path)
+
+	if _, ok := Text(t.Name(), path); ok {
+		t.Error("a missing file has a text")
+	}
+
+	err := os.WriteFile(path, []byte("in a file"), 0o600)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if text, ok := Text(t.Name(), path); text != "in a file" || !ok {
+		t.Errorf("fixture text = %q, %v", text, ok)
 	}
 }

@@ -36,6 +36,17 @@ func (r *Reader) Read(session string) (Live, bool) {
 	return r.live, true
 }
 
+// Text is a text the session's state names by id, and whether there is one. In a fixture the id is a file.
+func Text(session, id string) (string, bool) {
+	if os.Getenv(FixtureEnv) == "" {
+		return livestate.Text(session, id)
+	}
+
+	text, err := os.ReadFile(id) //nolint:gosec // a test's own file
+
+	return string(text), err == nil
+}
+
 // Follow has wake called after each new state; see [livestate.Follow]. A fixture has no publisher to follow.
 func Follow(wake func()) {
 	if os.Getenv(FixtureEnv) == "" {

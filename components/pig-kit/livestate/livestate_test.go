@@ -10,7 +10,7 @@ import (
 // The package holds one state per process, so its tests do not run in parallel.
 
 func TestPublish_ReachesAFrontendThatFollowsLate(t *testing.T) {
-	Publish("early", []byte("a"))
+	Publish("early", []byte("a"), nil)
 
 	if Followed() {
 		t.Error("followed without a frontend")
@@ -27,7 +27,7 @@ func TestPublish_ReachesAFrontendThatFollowsLate(t *testing.T) {
 
 	_, before := Read("early")
 
-	Publish("early", []byte("b"))
+	Publish("early", []byte("b"), nil)
 
 	if body, version := Read("early"); string(body) != "b" || version <= before || wakes != 1 {
 		t.Errorf("state = %q, version %d after %d, %d wakes", body, version, before, wakes)
@@ -35,8 +35,8 @@ func TestPublish_ReachesAFrontendThatFollowsLate(t *testing.T) {
 }
 
 func TestRead_KeepsSessionsApart(t *testing.T) {
-	Publish("one", []byte("1"))
-	Publish("two", []byte("2"))
+	Publish("one", []byte("1"), nil)
+	Publish("two", []byte("2"), nil)
 	Drop("one")
 
 	if body, version := Read("one"); body != nil || version != 0 {
@@ -48,13 +48,32 @@ func TestRead_KeepsSessionsApart(t *testing.T) {
 	}
 }
 
+func TestText_BelongsToTheLastState(t *testing.T) {
+	Publish("s", []byte("1"), map[string]string{"a": "old"})
+	Publish("s", []byte("2"), map[string]string{"b": "new"})
+
+	defer Drop("s")
+
+	if text, ok := Text("s", "b"); text != "new" || !ok {
+		t.Errorf("text = %q, %v", text, ok)
+	}
+
+	if _, ok := Text("s", "a"); ok {
+		t.Error("a text of an earlier state is still there")
+	}
+
+	if _, ok := Text("other", "b"); ok {
+		t.Error("a session has the text of another")
+	}
+}
+
 func TestPublish_WakeMayRead(t *testing.T) {
 	var got []byte
 
 	Follow(func() { got, _ = Read("s") })
 	defer Follow(nil)
 
-	Publish("s", []byte("x"))
+	Publish("s", []byte("x"), nil)
 
 	if string(got) != "x" {
 		t.Errorf("wake read %q", got)
@@ -74,7 +93,7 @@ func TestPublish_FromManyGoroutines(t *testing.T) {
 	for w := range writers {
 		wg.Go(func() {
 			for i := range writes {
-				Publish("busy", []byte(strconv.Itoa(w*writes+i)))
+				Publish("busy", []byte(strconv.Itoa(w*writes+i)), nil)
 				Read("busy")
 			}
 		})

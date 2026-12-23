@@ -11,8 +11,8 @@ func TestView_KeysWalkTheLevels(t *testing.T) {
 		t.Fatal("enter did not open the preview")
 	}
 
-	if path, ok := v.ItemPath(); !ok || path != "/p" {
-		t.Errorf("path = %q, %v", path, ok)
+	if id := v.TextID(); id != "p" {
+		t.Errorf("text id = %q", id)
 	}
 
 	if act, _ := v.Key("\r"); act != OpenItem {

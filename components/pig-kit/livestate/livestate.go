@@ -20,8 +20,9 @@ func Followed() bool {
 	return shared.wake != nil
 }
 
-// Publish makes body the state of the session, which the package keeps: the caller must not change it afterwards.
-func Publish(session string, body []byte) {
+// Publish makes body the state of the session, with the long texts it names by id. The package keeps both: the caller
+// must not change them afterwards.
+func Publish(session string, body []byte, texts map[string]string) {
 	shared.mu.Lock()
 
 	if shared.states == nil {
@@ -29,7 +30,7 @@ func Publish(session string, body []byte) {
 	}
 
 	shared.version++
-	shared.states[session] = state{body: body, version: shared.version}
+	shared.states[session] = state{body: body, texts: texts, version: shared.version}
 	wake := shared.wake
 	shared.mu.Unlock()
 
@@ -47,6 +48,16 @@ func Read(session string) (body []byte, version uint64) {
 	s := shared.states[session]
 
 	return s.body, s.version
+}
+
+// Text is a text of the session's last state, and whether that state has it.
+func Text(session, id string) (string, bool) {
+	shared.mu.Lock()
+	defer shared.mu.Unlock()
+
+	text, ok := shared.states[session].texts[id]
+
+	return text, ok
 }
 
 // Drop forgets the state of a session that ended. It wakes nobody, as the next session's state follows.
@@ -69,5 +80,6 @@ var shared struct {
 
 type state struct {
 	body    []byte
+	texts   map[string]string
 	version uint64
 }

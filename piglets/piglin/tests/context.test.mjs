@@ -145,7 +145,7 @@ describe('context overlay (live file fixture)', () => {
     start(140, 50, live, (work) => {
       const path = join(work, 'item.txt');
       writeFileSync(path, full);
-      live.context.categories[3].preview[0].path = path;
+      live.context.categories[3].preview[0].textId = path;
     });
     await openContext();
     await until('the overlay', () => screen().includes('User messages'));
