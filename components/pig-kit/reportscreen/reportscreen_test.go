@@ -72,3 +72,16 @@ func TestScreen_LaysFieldsOutForTheWidth(t *testing.T) {
 		}
 	}
 }
+
+func TestScreen_DropsTheScrollKeysWhenNarrow(t *testing.T) {
+	t.Parallel()
+
+	s := New("T", nil, make([]string, pageRows+5))
+
+	for width, want := range map[int]string{28: " 1-16 of 21 · esc close ", 60: " 1-16 of 21 · ↑/↓ scroll · esc close "} {
+		out := s.Render(width)
+		if got := out[len(out)-1]; got != want {
+			t.Errorf("width %d: hint = %q, want %q", width, got, want)
+		}
+	}
+}

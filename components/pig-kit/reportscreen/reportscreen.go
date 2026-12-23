@@ -121,19 +121,11 @@ func (s *Screen) Render(width int) []string {
 	end := min(s.offset+pageRows, len(s.rows))
 	out = append(out, s.rows[s.offset:end]...)
 
-	esc := s.p.Strong(rowtext.TokenMuted, "esc") + s.p.Do(rowtext.TokenDim, " close")
-
-	hint := esc
-	if len(s.rows) > pageRows {
-		hint = s.p.Do(rowtext.TokenDim, fmt.Sprintf("%d-%d of %d %s ↑/↓ scroll %s ", s.offset+1, end, len(s.rows),
-			rowtext.GlyphSeparator, rowtext.GlyphSeparator)) + esc
-	}
-
 	if len(s.rows) > 0 {
 		out = append(out, "")
 	}
 
-	out = append(out, hint)
+	out = append(out, s.help(width, end))
 	side := strings.Repeat(" ", sideCells)
 
 	for i, row := range out {
@@ -171,4 +163,22 @@ func (*Screen) HandleMouse(event sdk.MouseEvent) (sdk.RemoteComponentResult, err
 	}
 
 	return sdk.RemoteComponentResult{}, nil
+}
+
+// help is the last row: the rows shown up to end, when the page scrolls, and the keys that fit in width.
+func (s *Screen) help(width, end int) string {
+	esc := s.p.Strong(rowtext.TokenMuted, "esc") + s.p.Do(rowtext.TokenDim, " close")
+	if len(s.rows) <= pageRows {
+		return esc
+	}
+
+	separator := " " + rowtext.GlyphSeparator + " "
+	place := fmt.Sprintf("%d-%d of %d", s.offset+1, end, len(s.rows))
+	keys := separator + "↑/↓ scroll"
+
+	if width > 0 && rowtext.Visible(place+keys+separator+"esc close") > width-chromeCells {
+		keys = ""
+	}
+
+	return s.p.Do(rowtext.TokenDim, place+keys+separator) + esc
 }
