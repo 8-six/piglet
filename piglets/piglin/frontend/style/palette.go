@@ -4,9 +4,11 @@ import (
 	"fmt"
 	"maps"
 	"math"
+	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 )
@@ -259,13 +261,14 @@ func Resolve(theme *fe.Theme) Palette {
 	return NewStyles(theme).Palette
 }
 
+// bandOff ends a background.
+const bandOff = "\x1b[49m"
+
 // Reband is a row an extension painted with the theme's band for the focused row in the band of our own lists.
 func (p Palette) Reband(row string) string {
-	const off = "\x1b[49m"
-
 	rgb, ok := p.rgb(themeSelBg)
 	if !ok {
-		return row
+		return p.reverseFocus(row)
 	}
 
 	before, rest, found := strings.Cut(row, fmt.Sprintf("\x1b[48;2;%d;%d;%dm", rgb[0], rgb[1], rgb[2]))
@@ -273,9 +276,30 @@ func (p Palette) Reband(row string) string {
 		return row
 	}
 
-	band, after, _ := strings.Cut(rest, off)
+	band, after, _ := strings.Cut(rest, bandOff)
 
 	return before + p.Fill(SelBg, SelFg, ansi.Strip(band)) + after
+}
+
+// anyBand starts a background colour.
+var anyBand = regexp.MustCompile(`\x1b\[48;[\d;]+m`)
+
+// reverseFocus is Reband without colours: the extension's band will not show, so a row whose band starts with the
+// cursor is reversed.
+func (p Palette) reverseFocus(row string) string {
+	at := anyBand.FindStringIndex(row)
+	if at == nil {
+		return row
+	}
+
+	band, after, _ := strings.Cut(row[at[1]:], bandOff)
+
+	text := ansi.Strip(band)
+	if !strings.HasPrefix(text, icon.Cursor.Lead()) {
+		return row
+	}
+
+	return row[:at[0]] + p.Fill(SelBg, SelFg, text) + after
 }
 
 func (p Palette) rgb(token Token) ([3]int, bool) { return parseHex(p.Color(token)) }

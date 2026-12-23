@@ -173,3 +173,17 @@ func TestReband_ReplacesTheBandOfTheTheme(t *testing.T) {
 		t.Errorf("Reband of a plain row = %q", got)
 	}
 }
+
+func TestReband_ReversesTheFocusedRowWithoutColours(t *testing.T) {
+	t.Parallel()
+
+	for row, want := range map[string]string{
+		" \x1b[48;2;1;2;3m\x1b[38;2;4;5;6m→ a \x1b[39m\x1b[49m ": " \x1b[7m→ a \x1b[27m ",
+		"\x1b[48;2;1;2;3mcode\x1b[49m":                       "\x1b[48;2;1;2;3mcode\x1b[49m",
+		"→ plain": "→ plain",
+	} {
+		if got := (Palette{}).Reband(row); got != want {
+			t.Errorf("Reband(%q) = %q, want %q", row, got, want)
+		}
+	}
+}
