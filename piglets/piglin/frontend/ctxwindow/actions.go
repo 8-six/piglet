@@ -170,7 +170,7 @@ func (v *View) readingLines(palette style.Palette, text int) pageLayout {
 func (v *View) command(cmd dialog.Command) Action {
 	switch {
 	case v.Reading():
-		v.scrollPreview(cmd)
+		v.Move(cmd)
 
 		return None
 	case v.Previewing():
@@ -194,7 +194,7 @@ func (v *View) previewCommand(cmd dialog.Command) Action {
 	case dialog.CmdUp, dialog.CmdDown, dialog.CmdTop, dialog.CmdBottom:
 		v.moveItem(cmd)
 	case dialog.CmdPageUp, dialog.CmdPageDown:
-		v.scrollPreview(cmd)
+		v.Move(cmd)
 	case dialog.CmdSelect:
 		if _, ok := v.focusedItem(); ok {
 			return OpenItem
@@ -208,25 +208,6 @@ func (v *View) previewCommand(cmd dialog.Command) Action {
 func (v *View) move(cmd dialog.Command) {
 	v.Cursor = max(dialog.Step(len(v.items()), v.Cursor, cmd), 0)
 	v.Follow()
-}
-
-// scrollPreview scrolls the preview page by a move command.
-func (v *View) scrollPreview(cmd dialog.Command) {
-	switch cmd { //nolint:exhaustive // only the moves scroll
-	case dialog.CmdUp:
-		v.Scroll(-1)
-	case dialog.CmdDown:
-		v.Scroll(1)
-	case dialog.CmdPageUp:
-		v.Page(-1)
-	case dialog.CmdPageDown:
-		v.Page(1)
-	case dialog.CmdTop:
-		v.Top()
-	case dialog.CmdBottom:
-		v.Bottom()
-	default:
-	}
 }
 
 // previewOrBack opens the focused category or returns to the list.

@@ -35,6 +35,25 @@ func (p *Pane) Top() { p.Scroll(-p.total) }
 // Bottom jumps to the last row.
 func (p *Pane) Bottom() { p.Scroll(p.total) }
 
+// Move scrolls for a move command and ignores every other one.
+func (p *Pane) Move(cmd Command) {
+	switch cmd { //nolint:exhaustive // only the moves scroll
+	case CmdUp:
+		p.Scroll(-1)
+	case CmdDown:
+		p.Scroll(1)
+	case CmdPageUp:
+		p.Page(-1)
+	case CmdPageDown:
+		p.Page(1)
+	case CmdTop:
+		p.Top()
+	case CmdBottom:
+		p.Bottom()
+	default:
+	}
+}
+
 // Rewind goes back to the first row without following a cursor, for a page that just changed.
 func (p *Pane) Rewind() { p.offset = 0 }
 

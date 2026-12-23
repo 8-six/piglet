@@ -77,7 +77,7 @@ func (v *View) Key(input string) (closes, taken bool) {
 		}
 	}
 
-	v.move(cmd)
+	v.Move(cmd)
 
 	return false, true
 }
@@ -110,25 +110,6 @@ func (v *View) Render(palette style.Palette, area dialog.Area) dialog.Block {
 	x, y := dialog.Place("", area, width, len(block))
 
 	return dialog.Block{Lines: block, X: x, Y: y}
-}
-
-// move scrolls the page for a move command.
-func (v *View) move(cmd dialog.Command) {
-	switch cmd { //nolint:exhaustive // only the moves act
-	case dialog.CmdUp:
-		v.Scroll(-1)
-	case dialog.CmdDown:
-		v.Scroll(1)
-	case dialog.CmdPageUp:
-		v.Page(-1)
-	case dialog.CmdPageDown:
-		v.Page(1)
-	case dialog.CmdTop:
-		v.Top()
-	case dialog.CmdBottom:
-		v.Bottom()
-	default:
-	}
 }
 
 // pair puts left and right on one row, right-aligned in width; at least one space separates them.

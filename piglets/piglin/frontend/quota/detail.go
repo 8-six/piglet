@@ -130,7 +130,7 @@ func (v *View) plain(text string) Action {
 
 func (v *View) command(cmd dialog.Command) {
 	if v.Detailed() {
-		v.scrollDetail(cmd)
+		v.Move(cmd)
 
 		return
 	}
@@ -141,24 +141,6 @@ func (v *View) command(cmd dialog.Command) {
 		v.Follow()
 	case dialog.CmdSelect:
 		v.activate()
-	default:
-	}
-}
-
-func (v *View) scrollDetail(cmd dialog.Command) {
-	switch cmd { //nolint:exhaustive // only the moves scroll
-	case dialog.CmdUp:
-		v.Scroll(-1)
-	case dialog.CmdDown:
-		v.Scroll(1)
-	case dialog.CmdPageUp:
-		v.Page(-1)
-	case dialog.CmdPageDown:
-		v.Page(1)
-	case dialog.CmdTop:
-		v.Top()
-	case dialog.CmdBottom:
-		v.Bottom()
 	default:
 	}
 }

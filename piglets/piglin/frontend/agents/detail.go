@@ -100,23 +100,13 @@ func (v *View) plain(text string) Action {
 }
 
 func (v *View) scrollPage(cmd dialog.Command) {
-	switch cmd { //nolint:exhaustive // only the moves scroll
-	case dialog.CmdUp:
-		v.Scroll(-1)
-	case dialog.CmdDown:
-		v.Scroll(1)
-	case dialog.CmdPageUp:
-		v.Page(-1)
-	case dialog.CmdPageDown:
-		v.Page(1)
-	case dialog.CmdTop:
-		v.Top()
-	case dialog.CmdBottom:
-		v.Bottom()
-	case dialog.CmdLeft:
+	if cmd == dialog.CmdLeft {
 		v.back()
-	default:
+
+		return
 	}
+
+	v.Move(cmd)
 }
 
 // hints are the footer keys of the page; the actions show only where they can act.

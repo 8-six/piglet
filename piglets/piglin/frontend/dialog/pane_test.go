@@ -34,6 +34,25 @@ func TestPane_ScrollsWithinTheContent(t *testing.T) {
 	}
 }
 
+func TestPane_MoveScrollsForMoveCommands(t *testing.T) {
+	var p Pane
+
+	p.Fit(100, 15)
+
+	for _, step := range []struct {
+		cmd  Command
+		want int
+	}{
+		{CmdDown, 1}, {CmdPageDown, 10}, {CmdUp, 9}, {CmdPageUp, 0}, {CmdBottom, 90}, {CmdSelect, 90}, {CmdTop, 0},
+	} {
+		p.Move(step.cmd)
+
+		if p.Offset() != step.want {
+			t.Errorf("command %v = %d, want %d", step.cmd, p.Offset(), step.want)
+		}
+	}
+}
+
 func TestPane_RevealFollowsOnce(t *testing.T) {
 	var p Pane
 
