@@ -21,8 +21,7 @@ type View struct {
 }
 
 const (
-	pad      = 1
-	barCells = 1 // the scrollbar column
+	pad = 1
 )
 
 // Open starts on the list page with the first item focused.
@@ -44,7 +43,7 @@ func (v *View) Target() string {
 // Render draws the overlay centred in area; hover is the index of the row under the pointer, -1 for none.
 func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog.Block {
 	width, height := dialog.Size(area)
-	text := max(1, width-dialog.BorderCells-pad*2-barCells)
+	text := dialog.PaneText(width, pad)
 
 	var page layout
 	if v.Detailed() {

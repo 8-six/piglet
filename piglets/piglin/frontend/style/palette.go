@@ -213,14 +213,9 @@ func (p Palette) Color(token Token) string {
 	return p[token]
 }
 
-func (p Palette) rgb(token Token) ([3]int, bool) {
-	var rgb [3]int
+func (p Palette) rgb(token Token) ([3]int, bool) { return parseHex(p.Color(token)) }
 
-	hex := p.Color(token)
-	if hex == "" {
-		return rgb, false
-	}
-
+func parseHex(hex string) (rgb [3]int, ok bool) {
 	_, err := fmt.Sscanf(hex, "#%02x%02x%02x", &rgb[0], &rgb[1], &rgb[2])
 
 	return rgb, err == nil

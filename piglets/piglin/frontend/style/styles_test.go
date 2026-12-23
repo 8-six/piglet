@@ -1,7 +1,6 @@
 package style
 
 import (
-	"math"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -11,35 +10,11 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 )
 
-func luminance(hex string) float64 {
-	var r, g, b float64
-	for i, p := range []*float64{&r, &g, &b} {
-		var v int
-		for _, c := range hex[1+i*2 : 3+i*2] {
-			v *= 16
-			if c >= 'a' {
-				v += int(c-'a') + 10
-			} else {
-				v += int(c - '0')
-			}
-		}
-
-		*p = float64(v) / 255
-	}
-
-	lin := func(c float64) float64 {
-		if c <= 0.03928 {
-			return c / 12.92
-		}
-
-		return math.Pow((c+0.055)/1.055, 2.4)
-	}
-
-	return 0.2126*lin(r) + 0.7152*lin(g) + 0.0722*lin(b)
-}
-
 func contrast(a, b string) float64 {
-	x, y := luminance(a), luminance(b)
+	first, _ := parseHex(a)
+	second, _ := parseHex(b)
+
+	x, y := luminance(first), luminance(second)
 	if x < y {
 		x, y = y, x
 	}

@@ -14,7 +14,7 @@ func TestCompute_StacksThePanes(t *testing.T) {
 		t.Fatalf("editor %+v does not reach the terminal bottom", geo.Editor)
 	}
 
-	if geo.Chat.W != geo.Editor.W || geo.Chat.W != 120-3 {
+	if geo.Chat.W != geo.Editor.W || geo.Chat.W != 120-2 {
 		t.Fatalf("chat %+v and editor %+v differ in width", geo.Chat, geo.Editor)
 	}
 }

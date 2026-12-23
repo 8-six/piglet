@@ -65,7 +65,7 @@ func TestPane_VisibleAndHits(t *testing.T) {
 
 	p.Fit(2, 14)
 
-	if got := p.Visible(style.Palette{}, []string{"a", "b"}, 3, 1); len(got) != 2 || got[0] != " a  \x1b[0m " {
+	if got := p.Visible(style.Palette{}, []string{"a", "b"}, 3, 1); len(got) != 2 || got[0] != " a   \x1b[0m " {
 		t.Errorf("visible = %q", got)
 	}
 

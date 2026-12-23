@@ -26,10 +26,19 @@ const (
 // workChip is one count on the box's bottom border and the page it opens.
 type workChip struct{ page, text string }
 
+// chipForm is how much of their words the counts keep.
+type chipForm int
+
+const (
+	chipsWhole chipForm = iota
+	chipsShort
+	chipsLeast
+)
+
 // workChips are the counts on the border.
-//
-//nolint:revive // the long or the short forms
-func workChips(live livefile.Live, short bool) []workChip {
+func workChips(live livefile.Live, form chipForm) []workChip {
+	short := form != chipsWhole
+
 	var chips []workChip
 
 	if short {
@@ -50,9 +59,7 @@ func workChips(live livefile.Live, short bool) []workChip {
 	}
 
 	if c := livefile.TodoCount(live); c != "" {
-		if short {
-			c = strings.TrimSuffix(c, " to-dos") + " todos"
-		}
+		c = strings.TrimSuffix(c, " to-dos") + map[chipForm]string{chipsWhole: " to-dos", chipsShort: " todos"}[form]
 
 		chips = append(chips, workChip{pageTodos, c})
 	}
@@ -98,7 +105,7 @@ func (s *session) page() string {
 		return s.workPage
 	}
 
-	if chips := workChips(s.live.view(), false); len(chips) > 0 {
+	if chips := workChips(s.live.view(), chipsWhole); len(chips) > 0 {
 		return chips[0].page
 	}
 

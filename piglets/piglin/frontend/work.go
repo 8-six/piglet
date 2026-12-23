@@ -168,7 +168,7 @@ func (s *session) boxHeading(foot fe.Footer, width int, title string) string {
 	detailRoom := room - room/2 //nolint:mnd // reserve at least half for the location
 
 	if s.showsKeys() || s.mouse.toast != "" { // the keys of an open page and a notice matter more than the location
-		detailRoom = max(0, room-ansi.StringWidth(title)-ansi.StringWidth(boxChipSep))
+		detailRoom = max(0, room-ansi.StringWidth(title))
 	}
 
 	right := ansi.Truncate(s.boxDetail(foot, detailRoom), detailRoom, style.Ellipsis)
@@ -181,7 +181,7 @@ func (s *session) boxHeading(foot fe.Footer, width int, title string) string {
 	}
 
 	where := livefile.Where(s.palette, foot, s.live.view(), max(0, room-ansi.StringWidth(left)))
-	if where != "" {
+	if where != "" && room-ansi.StringWidth(left) >= minWhere {
 		left += where
 	} else {
 		left = title
@@ -211,6 +211,9 @@ func (s *session) boxDetail(foot fe.Footer, room int) string {
 		return ""
 	}
 }
+
+// minWhere is the least room that says where the session is; a path cut shorter says nothing.
+const minWhere = 10
 
 // showsKeys reports that the top border shows the keys of a question, a docked component or a work page.
 func (s *session) showsKeys() bool {

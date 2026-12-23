@@ -61,6 +61,10 @@ func NewStyles(theme *fe.Theme) Styles {
 		s.Palette[token] = hexColor(lightDark(lipgloss.Color(pair[1]), lipgloss.Color(pair[0])))
 	}
 
+	if !s.Dark {
+		s.darkenText()
+	}
+
 	return s
 }
 
@@ -68,20 +72,20 @@ const (
 	accentDark   = "#a798d7"
 	accentLight  = "#6c4ea6"
 	successDark  = "#7bc48a"
-	successLight = "#2b7a45"
+	successLight = "#297441"
 	errorDark    = "#e57373"
 	errorLight   = "#b3261e"
 )
 
-// piMuted is the muted grey of Pi's dark and light themes.
-var piMuted = [2]string{"#9da5a9", "#677176"} //nolint:gochecknoglobals // a fallback pair
+// piMuted is the muted grey of Pi's dark theme, and its light theme's darkened to read on a card.
+var piMuted = [2]string{"#9da5a9", "#60686d"} //nolint:gochecknoglobals // a fallback pair
 
 // tokenDefaults maps each token to its fallback colour for a dark appearance and for a light appearance.
 var tokenDefaults = map[Token][2]string{ //nolint:gochecknoglobals // the one fallback table
 	Text:              {"#e2e0e8", "#2c2a27"},
 	TextMuted:         {"#b9b7c4", "#59554f"},
-	TextSubtle:        {"#9693a3", "#77726b"},
-	FgMostSubtle:      {"#8f8c9e", "#807a71"},
+	TextSubtle:        {"#9693a3", "#6b6660"},
+	FgMostSubtle:      {"#8f8c9e", "#6b655e"},
 	Accent:            {accentDark, accentLight},
 	Info:              {"#8ab4f8", "#1f5fbf"},
 	Success:           {successDark, successLight},
@@ -112,16 +116,16 @@ var tokenDefaults = map[Token][2]string{ //nolint:gochecknoglobals // the one fa
 	ToolErrorBg:       {"#5b282a", "#eee2e1"},
 	ToolTitle:         {"#dee0e1", "#3b3f41"},
 	ToolOutput:        piMuted,
-	MdHeading:         {"#cd9a22", "#8f6802"},
-	MdLink:            {"#69add0", "#2f7899"},
+	MdHeading:         {"#cd9a22", "#896200"},
+	MdLink:            {"#69add0", "#2c6f8f"},
 	MdLinkURL:         piMuted,
-	MdCode:            {"#a798d7", "#7459b4"},
-	MdCodeBlock:       {"#68b78d", "#337e58"},
+	MdCode:            {"#a798d7", "#7157b0"},
+	MdCodeBlock:       {"#68b78d", "#2f7552"},
 	MdCodeBlockBorder: piMuted,
 	MdQuote:           piMuted,
 	MdQuoteBorder:     piMuted,
 	MdHr:              piMuted,
-	MdListBullet:      {"#a798d7", "#7459b4"},
+	MdListBullet:      {"#a798d7", "#7157b0"},
 }
 
 func hexColor(c color.Color) string {

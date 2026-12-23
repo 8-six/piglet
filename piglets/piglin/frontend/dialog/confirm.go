@@ -14,8 +14,6 @@ type Choice struct {
 	// Filter is the filter row's text, with its cursor and selection.
 	Filter Input
 	Hints  []Hint
-	// MaxWidth and MaxHeight override the standard caps when positive.
-	MaxWidth, MaxHeight int
 }
 
 // Choose draws c as Crush's picker dialog.
@@ -29,7 +27,7 @@ func (m *Modal) Choose(palette style.Palette, id string, c Choice, area Area) Bl
 
 	return m.picker(palette, id, picker{
 		ids: ids, title: c.Title, searchable: true, query: c.Filter.Text, rows: c.Rows, selected: c.Selected,
-		hints: c.Hints, maxWidth: c.MaxWidth, maxHeight: c.MaxHeight,
+		hints: c.Hints,
 	}, area)
 }
 

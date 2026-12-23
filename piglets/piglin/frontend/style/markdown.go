@@ -134,7 +134,11 @@ func chromaTheme(theme *fe.Theme, palette Palette) string {
 			return entry("")
 		}
 
-		return entry(theme.Colors[token])
+		if theme.Dark {
+			return entry(theme.Colors[token])
+		}
+
+		return entry(palette.readable(theme.Colors[token]))
 	}
 
 	entries := chroma.StyleEntries{

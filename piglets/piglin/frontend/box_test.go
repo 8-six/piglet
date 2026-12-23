@@ -7,6 +7,7 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/layout"
 	"github.com/8-six/piglin/frontend/modelpicker"
 	"github.com/8-six/piglin/frontend/style"
@@ -93,5 +94,27 @@ func TestBoxControls_DropWholePartsAndNeverCutTheMode(t *testing.T) {
 		if !strings.Contains(line, "mode default ") || !strings.Contains(line, want) || ansi.StringWidth(line) != width {
 			t.Errorf("%d = %q, want %q", width, line, want)
 		}
+	}
+}
+
+func TestBox_CountsAndKeysWinOverNamesWhenNarrow(t *testing.T) {
+	s, _ := testSession(t)
+	withWork(s)
+
+	foot := fe.Footer{Model: "a-model-with-a-long-name", Provider: "some-provider", Cwd: "/a/long/path/to/some/work"}
+	if got := ansi.Strip(s.boxControls(foot, layout.Rect{W: 58}, false)); !strings.Contains(got, "1 agent · 2 bg · 1/3") {
+		t.Errorf("border = %q", got)
+	}
+
+	s.waitHints = []dialog.Hint{
+		{Key: "pgup/pgdn", Desc: "scroll"},
+		{Key: "1-4", Desc: "answer"},
+		{Key: "enter", Desc: "select"},
+		{Key: "esc", Desc: "no"},
+	}
+
+	got := ansi.Strip(s.boxHeading(foot, 58, "Edit file"))
+	if !strings.Contains(got, "1-4 answer • esc no") || strings.Contains(got, style.Ellipsis) {
+		t.Errorf("border = %q", got)
 	}
 }

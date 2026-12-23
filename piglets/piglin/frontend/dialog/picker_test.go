@@ -46,7 +46,7 @@ func TestPicker_HeadingsAndHits(t *testing.T) {
 		t.Error("a list that is not drawn has hits")
 	}
 
-	got := notes(style.Palette{}, fe.Selector{Description: "d", Status: "s", Confirm: "c"})
+	got := notes(style.Palette{}, fe.Selector{Description: "d", Status: "s", Confirm: "c"}, 20)
 	if !slices.Equal(got, []string{" d", " s", " c (y/n)"}) {
 		t.Errorf("notes = %q", got)
 	}
@@ -60,5 +60,12 @@ func TestPicker_HeadingsAndHits(t *testing.T) {
 
 	if providerLast("p"+detailSep+"m") != "m"+detailSep+"p" || providerLast("m") != "m" {
 		t.Error("the provider does not move last")
+	}
+}
+
+func TestNotes_WrapWithAMargin(t *testing.T) {
+	got := notes(style.Palette{}, fe.Selector{Description: "one two three\nfour"}, 10)
+	if !slices.Equal(got, []string{" one two", " three", " four"}) {
+		t.Errorf("notes = %q", got)
 	}
 }

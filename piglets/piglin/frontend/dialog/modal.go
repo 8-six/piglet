@@ -77,7 +77,8 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area
 	helpHints = append(helpHints, HintClose)
 
 	return m.picker(palette, id, picker{
-		node: id, ids: ids, title: sel.Title, info: radios(palette, sel.Tabs, sel.Tab), heading: notes(palette, sel),
+		node: id, ids: ids, title: sel.Title, info: radios(palette, sel.Tabs, sel.Tab),
+		heading:    notes(palette, sel, frameWidth(area)-BorderCells),
 		searchable: sel.Searchable, query: sel.Query, rows: list, selected: selected, loading: sel.Loading,
 		hints: helpHints,
 	}, area)

@@ -22,7 +22,7 @@ func TestHighlightRow_MarksTheFocusedOne(t *testing.T) {
 }
 
 func TestTextHelpers_PadAndWrap(t *testing.T) {
-	if PadRight("a", 3) != "a  " || PadLeft("a", 3) != "  a" || PaneText(80, 1) != 75 {
+	if PadRight("a", 3) != "a  " || PadLeft("a", 3) != "  a" || PaneText(80, 1) != 74 {
 		t.Error("padding is wrong")
 	}
 

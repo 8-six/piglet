@@ -158,7 +158,7 @@ func Fields(palette style.Palette, label, value string, labelWidth, width int, c
 
 // PaneText is the text width of a [Pane] in a frame.
 func PaneText(width, gutter int) int {
-	const scrollCells = 1 // the scroll bar's column
+	const scrollCells = 2 // the scroll bar and a blank column before it
 
 	return max(1, width-BorderCells-gutter*2-scrollCells)
 }

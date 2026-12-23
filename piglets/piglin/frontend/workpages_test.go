@@ -26,11 +26,15 @@ func TestWorkChips_LongAndShort(t *testing.T) {
 	s := &session{}
 	withWork(s)
 
-	long := workChipText(workChips(s.live.view(), false))
-	short := workChipText(workChips(s.live.view(), true))
+	long := workChipText(workChips(s.live.view(), chipsWhole))
+	short := workChipText(workChips(s.live.view(), chipsShort))
 
 	if long == short || short != "1 agent · 2 bg · 1/3 todos" {
 		t.Errorf("long %q, short %q", long, short)
+	}
+
+	if least := workChipText(workChips(s.live.view(), chipsLeast)); least != "1 agent · 2 bg · 1/3" {
+		t.Errorf("least = %q", least)
 	}
 
 	if s.page() != pageAgents || len(s.workPages()) != 3 {
@@ -39,7 +43,7 @@ func TestWorkChips_LongAndShort(t *testing.T) {
 
 	s.workOpen = true
 
-	if got := s.boxWork(workChips(s.live.view(), false)); len(got) != 4 || s.boxWork(nil) != nil {
+	if got := s.boxWork(workChips(s.live.view(), chipsWhole)); len(got) != 4 || s.boxWork(nil) != nil {
 		t.Errorf("chips = %+v", got)
 	}
 }
@@ -48,7 +52,7 @@ func TestWorkPages_KeepWhatEnded(t *testing.T) {
 	s := &session{}
 	s.live.state.Jobs = []jobs.Job{{ID: "j", Ended: 1}}
 
-	if len(workChips(s.live.view(), false)) != 0 || s.page() != pageJobs {
+	if len(workChips(s.live.view(), chipsWhole)) != 0 || s.page() != pageJobs {
 		t.Errorf("page = %q", s.page())
 	}
 

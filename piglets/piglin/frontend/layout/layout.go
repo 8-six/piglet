@@ -32,7 +32,7 @@ func Compute(width, height, editorRows int) Geometry {
 
 	var geo Geometry
 
-	body := Rect{X: 1, Y: 1, W: max(0, width-margins-1), H: max(0, height-1)}
+	body := Rect{X: 1, Y: 1, W: max(0, width-margins), H: max(0, height-1)}
 	editor := min(editorRows, body.H)
 	geo.Editor = Rect{X: body.X, Y: body.Bottom() - editor, W: body.W, H: editor}
 	geo.Chat = Rect{X: body.X, Y: body.Y, W: body.W, H: body.H - editor}

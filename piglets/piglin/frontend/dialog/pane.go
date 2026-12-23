@@ -74,7 +74,7 @@ func (p *Pane) Reveal(itemLine []int, focused int) {
 	p.follow = false
 }
 
-// Visible returns the lines in view, with the scrollbar.
+// Visible returns the lines in view, text cells wide, with the scrollbar.
 func (p *Pane) Visible(palette style.Palette, lines []string, text, gutter int) []string {
 	bar := style.Scrollbar{Total: p.total, View: p.rows, Offset: p.offset}.Cells(palette, false)
 	parts := make([]string, 0, p.rows)
@@ -90,7 +90,7 @@ func (p *Pane) Visible(palette style.Palette, lines []string, text, gutter int) 
 			cell = bar[i]
 		}
 
-		parts = append(parts, strings.Repeat(" ", gutter)+style.Scrollbar{}.Append(row, text, cell))
+		parts = append(parts, strings.Repeat(" ", gutter)+style.Scrollbar{}.Append(row, text+1, cell)) // a blank column
 	}
 
 	return parts

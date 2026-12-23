@@ -190,11 +190,6 @@ func (s *session) openChooser(kind string) {
 	s.clearHover()
 }
 
-const (
-	modelPickerWidth  = 104
-	modelPickerHeight = 28
-)
-
 // chooserBlock draws the open overlay.
 func (s *session) chooserBlock() dialog.Block {
 	entries := s.entries()
@@ -226,7 +221,6 @@ func (s *session) chooserBlock() dialog.Block {
 
 	if s.choose.kind == modelpicker.PickModel {
 		choice.Hints = []dialog.Hint{dialog.HintChoose, {Key: keyEnter, Desc: confirm}, dialog.HintPin, dialog.HintClose}
-		choice.MaxWidth, choice.MaxHeight = modelPickerWidth, modelPickerHeight
 		s.slideModel(entries, rows, choice.Selected)
 	}
 

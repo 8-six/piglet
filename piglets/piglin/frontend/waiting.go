@@ -3,6 +3,8 @@ package frontend
 // The permission question replaces the composer, so the chat stays in view.
 
 import (
+	"slices"
+
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -73,12 +75,23 @@ func (s *session) waiting(width int) (dialog.Waiting, bool) {
 	return dialog.Waiting{}, false
 }
 
-// askChrome is the rows around a question's own: the top row, the gap, the borders and a blank row inside each.
-const askChrome = 6
+// askChrome is the rows around a question's own: the top row, the gap and the borders.
+const askChrome = 4
+
+// askPad is the blank rows above and below the question's rows: none on a short terminal, where the call needs them.
+func (s *session) askPad() int {
+	if s.rows < fullRows {
+		return 0
+	}
+
+	return 1
+}
 
 // askView is the room a question has, and how far its call is scrolled.
 func (s *session) askView(width int) dialog.View {
-	return dialog.View{Width: width, Rows: s.rows - askChrome, Top: s.askBody.Top, Hover: s.modal.Hover}
+	rows := s.rows - askChrome - s.askPad()*2 //nolint:mnd // above and below
+
+	return dialog.View{Width: width, Rows: rows, Top: s.askBody.Top, Hover: s.modal.Hover}
 }
 
 // scrollAsk scrolls the call in the question by delta rows and reports whether it has more rows than fit.
@@ -132,19 +145,22 @@ func (s *session) waitingBlock(w dialog.Waiting, width int) dialog.Block {
 	}
 
 	lines := make([]string, 0, len(w.Rows)+4) //nolint:mnd // the borders and the blank rows
-	lines = append(lines, s.boxHeading(foot, width, p.Bold(style.Primary, w.Title)), row(""))
+	lines = append(lines, s.boxHeading(foot, width, p.Bold(style.Primary, w.Title)))
+	pad := slices.Repeat([]string{row("")}, s.askPad())
+	lines = append(lines, pad...)
 
 	for _, text := range w.Rows {
 		lines = append(lines, row(text))
 	}
 
-	lines = append(lines, row(""), s.boxControls(foot, layout.Rect{W: width}, false))
+	lines = append(lines, pad...)
+	lines = append(lines, s.boxControls(foot, layout.Rect{W: width}, false))
 
 	block := dialog.Block{Lines: lines, Docked: true}
 
 	if w.List != nil {
 		hit := *w.List
-		hit.Top += 2
+		hit.Top += 1 + len(pad)
 		block.List = &hit
 	}
 

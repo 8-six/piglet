@@ -85,6 +85,7 @@ func (s *session) putBox(v boxGeo, foot fe.Footer, put func(layout.Rect, []strin
 const (
 	boxInset     = 3 // a corner, a dash and a space before each label
 	boxLabelRoom = 9 // two corners, four label spaces and at least three dashes
+	minModelRoom = 9 // the context's percentage and a piece of the model's name
 	boxChipSep   = " " + style.DetailSeparator + " "
 )
 
@@ -100,8 +101,16 @@ func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string
 		mode.text = p.FgHover(style.TextMuted, ansi.Strip(mode.text))
 	}
 
+	const workOverhead = 5 // the toggle, space and separator
+
 	room := max(0, e.W-boxLabelRoom)
 	rightRoom := max(0, min(room*2/3, room-ansi.StringWidth(mode.text))) //nolint:mnd // the mode is never cut
+
+	if least := workChips(live, chipsLeast); len(least) > 0 { // the counts matter more than the model's name
+		work := workOverhead + ansi.StringWidth(workChipText(least))
+		rightRoom = max(min(rightRoom, minModelRoom), min(rightRoom, room-ansi.StringWidth(mode.text)-work))
+	}
+
 	right := s.boxModel(foot, rightRoom)
 	rightWidth := min(ansi.StringWidth(chipText(right)), rightRoom)
 	leftRoom := room - rightWidth
@@ -111,11 +120,11 @@ func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string
 	left := make([]boxChip, 0, leftCapacity)
 	left = append(left, mode)
 
-	const workOverhead = 5 // the toggle, space and separator
-
-	counts := workChips(live, false)
-	if ansi.StringWidth(workChipText(counts))+ansi.StringWidth(chipText(left))+workOverhead > leftRoom {
-		counts = workChips(live, true)
+	counts := workChips(live, chipsWhole)
+	for form := chipsShort; form <= chipsLeast; form++ {
+		if ansi.StringWidth(workChipText(counts))+ansi.StringWidth(chipText(left))+workOverhead > leftRoom {
+			counts = workChips(live, form)
+		}
 	}
 
 	left = append(left, s.boxWork(counts)...)

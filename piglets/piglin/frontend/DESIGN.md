@@ -40,6 +40,10 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
   column. It stays above the composer when it fits there. A docked overlay (anchor `bottom-center`, see `isDocked`)
   takes the editor's place and is framed at the editor's full width by `dialog.Docked`, like the box it replaces
   (`dockRect`).
+- Text between a dialog's title and its list wraps with one blank cell on each side, and one blank column stands before
+  a scrollbar.
+- On a narrow box the work counts and the keys of a question come before the model's name and the path.
+- Text of a light theme is darkened to 4.5:1 on its darkest card (`style/contrast.go`).
 - Under `fullRows` (20) terminal rows a floating overlay takes the whole terminal (`dialog.Area.Full`), and the rows a
   floating frame covers are blank on both sides of it (`clearUnder`).
 - The help row sits at the bottom of the frame with one blank row above it (`Render` adds it). Body text never touches

@@ -6,6 +6,8 @@ import (
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/piglin/frontend/dialog"
 )
 
 func TestWaiting_PermissionThenReason(t *testing.T) {
@@ -61,5 +63,20 @@ func TestAskKey_ScrollsTheChange(t *testing.T) {
 		if !strings.Contains(text, want) {
 			t.Errorf("the screen lacks %q:\n%s", want, text)
 		}
+	}
+}
+
+func TestWaitingBlock_HasNoBlankRowsOnAShortTerminal(t *testing.T) {
+	s, _ := testSession(t)
+	w := dialog.Waiting{Title: "T", Rows: []string{"a", "b"}, List: &dialog.ListHit{Top: 1}}
+
+	s.rows = 30
+	if b := s.waitingBlock(w, 40); len(b.Lines) != 6 || b.List.Top != 3 {
+		t.Errorf("tall: %d lines, the list at %d", len(b.Lines), b.List.Top)
+	}
+
+	s.rows = 15
+	if b := s.waitingBlock(w, 40); len(b.Lines) != 4 || b.List.Top != 2 {
+		t.Errorf("short: %d lines, the list at %d", len(b.Lines), b.List.Top)
 	}
 }

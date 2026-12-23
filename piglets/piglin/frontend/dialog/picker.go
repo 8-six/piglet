@@ -27,8 +27,6 @@ type picker struct {
 	settings    bool
 	below       []string
 	tallest     int // the rows of the longest settings tab, so the dialog keeps its height
-	maxWidth    int
-	maxHeight   int
 }
 
 // rowPalette is the palette the rows are painted in: receded while the keys are elsewhere.
@@ -81,18 +79,24 @@ func mark(item fe.SelectorItem) string {
 	return ""
 }
 
-// notes are the lines between the title and the list: the description, the status, and an open confirm question.
-func notes(palette style.Palette, sel fe.Selector) []string {
+// notes are the lines between the title and the list, wrapped to width with a blank cell on each side: the description,
+// the status, and an open confirm question.
+func notes(palette style.Palette, sel fe.Selector, width int) []string {
 	var out []string
 
-	for _, text := range []string{sel.Description, sel.Status} {
-		if text != "" {
-			out = append(out, palette.Fg(style.FgSubtle, " "+text))
+	add := func(token style.Token, text string) {
+		for line := range strings.Lines(text) {
+			for _, row := range Wrap(palette, token, line, width-padCells) {
+				out = append(out, " "+row)
+			}
 		}
 	}
 
+	add(style.FgSubtle, sel.Description)
+	add(style.FgSubtle, sel.Status)
+
 	if sel.Confirm != "" {
-		out = append(out, palette.Fg(style.Warning, " "+sel.Confirm+" (y/n)"))
+		add(style.Warning, sel.Confirm+" (y/n)")
 	}
 
 	return out
@@ -135,10 +139,6 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 	}
 
 	width := frameWidth(area)
-	if p.maxWidth > 0 {
-		width = capWidth(area, p.maxWidth)
-	}
-
 	inner := max(0, width-BorderCells)
 
 	space := chromeNoInput
@@ -151,12 +151,13 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 		space--
 	}
 
+	if len(p.heading) > 0 && !area.Full {
+		p.heading = append(p.heading, "")
+	}
+
 	space += len(p.heading)
 
-	limit := min(MaxHeight, area.Rows)
-	if p.maxHeight > 0 {
-		limit = min(p.maxHeight, area.Rows)
-	}
+	limit := min(max(MaxHeight, area.Rows/halves), area.Rows)
 
 	below := p.below
 	height := min(len(p.rows), max(1, limit-space-len(below)))
@@ -189,9 +190,7 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 		parts = append(parts, "")
 	}
 
-	for _, note := range p.heading {
-		parts = append(parts, ansi.Truncate(note, inner, style.Ellipsis))
-	}
+	parts = append(parts, p.heading...)
 
 	switch {
 	case p.loading && len(p.rows) == 0:

@@ -13,7 +13,7 @@ import (
 const (
 	// MaxWidth is the widest standard dialog, border included.
 	MaxWidth = 76
-	// MaxHeight is the tallest standard dialog, border included.
+	// MaxHeight is the tallest standard dialog, border included, on a terminal where that is more than half of the rows.
 	MaxHeight = 20
 
 	// BorderCells is the cells the frame's border takes across or down: one on each side.
