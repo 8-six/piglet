@@ -6,6 +6,7 @@ import (
 	"time"
 
 	"github.com/8-six/piglin/extensions/pig-kit/icon"
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/agents"
@@ -114,7 +115,7 @@ func runFacts(r agents.Run, now time.Time) string {
 	}
 
 	if r.Turns > 0 {
-		facts = append(facts, agents.Plural(r.Turns, "turn"))
+		facts = append(facts, rowtext.Plural(r.Turns, "turn"))
 	}
 
 	return strings.Join(append(facts, format.Duration(r.Elapsed(now))), " · ")

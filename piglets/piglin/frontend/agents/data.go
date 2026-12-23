@@ -2,7 +2,6 @@ package agents
 
 import (
 	"slices"
-	"strconv"
 	"strings"
 	"time"
 
@@ -120,15 +119,6 @@ func (r Run) Elapsed(now time.Time) time.Duration {
 	default:
 		return max(now.Sub(time.UnixMilli(r.Started)), 0)
 	}
-}
-
-// Plural is "1 run" or "2 runs".
-func Plural(n int, noun string) string {
-	if n == 1 {
-		return "1 " + noun
-	}
-
-	return strconv.Itoa(n) + " " + noun + "s"
 }
 
 // ModelName is the model without its provider, "default" when the run inherits it, with the thinking level after a dot.

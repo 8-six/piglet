@@ -7,10 +7,10 @@ import (
 	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-kit/icon"
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/piglin/frontend/agents"
 	"github.com/8-six/piglin/frontend/style"
 	"github.com/8-six/piglin/frontend/truncate"
 )
@@ -128,7 +128,7 @@ func RunningCount(live Live) string {
 		return ""
 	}
 
-	return agents.Plural(n, "subagent") + " running"
+	return rowtext.Plural(n, "subagent") + " running"
 }
 
 // Pad right-aligns right after left in width cells, cutting left first.

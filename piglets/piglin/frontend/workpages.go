@@ -5,8 +5,8 @@ import (
 	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-kit/icon"
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 
-	"github.com/8-six/piglin/frontend/agents"
 	"github.com/8-six/piglin/frontend/jobs"
 	"github.com/8-six/piglin/frontend/livefile"
 	"github.com/8-six/piglin/frontend/style"
@@ -44,14 +44,14 @@ func workChips(live livefile.Live, form chipForm) []workChip {
 
 	if short {
 		if n := live.Agents.Active(); n > 0 {
-			chips = append(chips, workChip{pageAgents, agents.Plural(n, "agent")})
+			chips = append(chips, workChip{pageAgents, rowtext.Plural(n, "agent")})
 		}
 	} else if c := livefile.RunningCount(live); c != "" {
 		chips = append(chips, workChip{pageAgents, c})
 	}
 
 	if n := jobs.Running(live.Jobs); n > 0 {
-		chips = append(chips, workChip{pageJobs, agents.Plural(n, "job")})
+		chips = append(chips, workChip{pageJobs, rowtext.Plural(n, "job")})
 	}
 
 	if c := livefile.TodoCount(live); c != "" {

@@ -4,6 +4,8 @@ import (
 	"slices"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
+
 	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/style"
 )
@@ -68,7 +70,7 @@ func turnsText(n int) string {
 		return "from settings"
 	}
 
-	return Plural(n, "turn")
+	return rowtext.Plural(n, "turn")
 }
 
 // detailLines is the page of the focused mode.

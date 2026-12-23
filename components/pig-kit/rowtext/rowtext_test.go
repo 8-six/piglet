@@ -1,6 +1,9 @@
 package rowtext
 
-import "testing"
+import (
+	"testing"
+	"time"
+)
 
 func TestCount_UsesLowercaseKAndDropsZeroTenths(t *testing.T) {
 	cases := map[int]string{
@@ -10,6 +13,19 @@ func TestCount_UsesLowercaseKAndDropsZeroTenths(t *testing.T) {
 	for n, want := range cases {
 		if got := Count(n); got != want {
 			t.Errorf("Count(%d) = %q, want %q", n, got, want)
+		}
+	}
+}
+
+func TestAge_ShortForms(t *testing.T) {
+	now := time.Unix(1<<30, 0)
+	day := hoursInDay * time.Hour
+
+	for d, want := range map[time.Duration]string{
+		time.Second: "now", 5 * time.Minute: "5m", 3 * time.Hour: "3h", 3 * day: "3d", 21 * day: "3w",
+	} {
+		if got := Age(now, now.Add(-d)); got != want {
+			t.Errorf("Age(%v) = %q, want %q", d, got, want)
 		}
 	}
 }

@@ -4,6 +4,8 @@ import (
 	"path/filepath"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
+
 	"github.com/8-six/piglin/frontend/editor"
 	"github.com/8-six/piglin/frontend/sessions"
 )
@@ -116,7 +118,7 @@ func (s *session) resetSessions() {
 
 // sessionInfo is a row's age, after its folder when the list has every folder's.
 func (s *session) sessionInfo(row sessions.Row) string {
-	age := sessions.Age(s.sessions.now, row.Modified)
+	age := rowtext.Age(s.sessions.now, row.Modified)
 	if s.sessions.scope != scopeAll || row.Cwd == "" {
 		return age
 	}

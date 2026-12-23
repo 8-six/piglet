@@ -4,9 +4,9 @@ import (
 	"strings"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
-	"github.com/8-six/piglin/frontend/agents"
 	"github.com/8-six/piglin/frontend/keys"
 )
 
@@ -54,7 +54,7 @@ func (s *session) liveWork() string {
 	}
 
 	if n := len(liveRuns(s.live.view())); n > 0 {
-		parts = append(parts, agents.Plural(n, "subagent"))
+		parts = append(parts, rowtext.Plural(n, "subagent"))
 	}
 
 	return strings.Join(parts, " and ")

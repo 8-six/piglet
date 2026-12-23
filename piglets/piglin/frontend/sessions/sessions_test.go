@@ -18,18 +18,6 @@ func write(t *testing.T, path, content string) {
 	}
 }
 
-func TestAge_ShortForms(t *testing.T) {
-	now := time.Unix(1<<30, 0)
-
-	for d, want := range map[time.Duration]string{
-		time.Second: "now", 5 * time.Minute: "5m", 3 * time.Hour: "3h", 3 * day: "3d", 3 * week: "3w",
-	} {
-		if got := Age(now, now.Add(-d)); got != want {
-			t.Errorf("Age(%v) = %q, want %q", d, got, want)
-		}
-	}
-}
-
 func TestReader_ListReadsTitlesNewestFirst(t *testing.T) {
 	dir := t.TempDir()
 	named := filepath.Join(dir, "a.jsonl")

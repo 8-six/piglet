@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/8-six/piglin/extensions/pig-kit/termtext"
 	"github.com/charmbracelet/x/ansi"
 
@@ -50,7 +51,7 @@ func (s *session) agentDetails(r agents.Run, now time.Time, width int) []string 
 	}
 
 	if r.Turns > 0 {
-		turns := agents.Plural(r.Turns, "turn")
+		turns := rowtext.Plural(r.Turns, "turn")
 		if r.MaxTurns > 0 {
 			turns = strconv.Itoa(r.Turns) + " of " + strconv.Itoa(r.MaxTurns) + " turns"
 		}

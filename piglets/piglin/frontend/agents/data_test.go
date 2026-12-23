@@ -53,11 +53,7 @@ func TestRun_ElapsedAndModeRoles(t *testing.T) {
 	}
 }
 
-func TestTexts_PluralAndModel(t *testing.T) {
-	if Plural(1, "run") != "1 run" || Plural(2, "run") != "2 runs" {
-		t.Error("counts are wrong")
-	}
-
+func TestModelName_DropsTheProvider(t *testing.T) {
 	for want, got := range map[string]string{
 		"default": ModelName("", "off"), "opus·High": ModelName("anthropic/opus", "high"),
 	} {
