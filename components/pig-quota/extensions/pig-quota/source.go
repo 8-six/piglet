@@ -14,7 +14,6 @@ import (
 	"github.com/8-six/piglin/extensions/pig-quota/providers/ollama"
 	"github.com/8-six/piglin/extensions/pig-quota/providers/opencodego"
 	"github.com/8-six/piglin/extensions/pig-quota/providers/openkodo"
-	"github.com/8-six/piglin/extensions/pig-quota/providers/openrouter"
 	"github.com/8-six/piglin/extensions/pig-quota/providers/synthetic"
 	"github.com/8-six/piglin/extensions/pig-quota/providers/zai"
 )
@@ -39,10 +38,6 @@ func sources() []source {
 		{
 			id: openkodo.Provider, key: "openkodo", label: "OpenKodo", enabled: func(s quotaSettings) bool { return s.OpenKodo },
 			fetch: openkodo.Fetch,
-		},
-		{
-			id: openrouter.Provider, key: "openrouter", label: "OpenRouter",
-			enabled: func(s quotaSettings) bool { return s.OpenRouter }, fetch: openrouter.Fetch,
 		},
 		{
 			id: anthropic.Provider, key: "anthropic", label: "Anthropic", fetch: anthropic.Fetch,

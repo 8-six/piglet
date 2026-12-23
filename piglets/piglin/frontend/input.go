@@ -35,23 +35,11 @@ func (s *session) HandleInput(input string) bool {
 		return true
 	}
 
-	if s.overlayOpen() {
-		return s.overlayInput(input)
+	if taken, open := s.openDialogInput(input); open {
+		return taken
 	}
 
-	if _, ok := s.dockedOverlay(); ok {
-		return s.dockKey(input)
-	}
-
-	if _, _, open := s.pickerNode(); open {
-		return s.dialogInput(input)
-	}
-
-	if s.workKey(input) {
-		return true
-	}
-
-	if s.focusedCardKey(input) {
+	if s.workKey(input) || s.focusedCardKey(input) {
 		return true
 	}
 
@@ -72,6 +60,24 @@ func (s *session) HandleInput(input string) bool {
 	s.sel = composerSel{}
 
 	return s.editOrScroll(input)
+}
+
+// openDialogInput gives a key to what is open over the chat; open is false when nothing is. An extension's overlay gets
+// its keys from PiG.
+func (s *session) openDialogInput(input string) (taken, open bool) {
+	if s.overlayOpen() {
+		return s.overlayInput(input), true
+	}
+
+	if _, ok := s.dockedOverlay(); ok {
+		return s.dockKey(input), true
+	}
+
+	if _, _, ok := s.pickerNode(); ok {
+		return s.dialogInput(input), true
+	}
+
+	return false, s.capturingOverlay()
 }
 
 // dialogInput handles a key for the open selector or settings.

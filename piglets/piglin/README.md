@@ -47,7 +47,8 @@ With the kitty keyboard protocol: `ctrl+/` opens the keybinds, `ctrl+,` the sett
 list. Until the terminal sends a key of that protocol, the overlays show the slash commands instead.
 
 The model selector closes and opens a provider's models with `left`/`right` or a click on its name, pins a model with
-`p`, and connects or disconnects providers with `ctrl+n`.
+`p`, and connects or disconnects providers with `ctrl+n`. `ctrl+o` opens the providers and routing of an OpenRouter
+model.
 
 The session list renames with `ctrl+r` and deletes with `ctrl+d`. A permission question shows what the call changes;
 `pgup`/`pgdn` scroll it.
@@ -74,6 +75,7 @@ Lists use `up`/`down` (wraps), `pgup`/`pgdn`, `home`/`end`, `enter`, `esc` and `
 | `/prune results`, `now`, `on`, `off`, `status`, …                    | pruned tool results                       |
 | `/provider`, `/provider login`, `/provider logout`                   | connect and disconnect providers          |
 | `/model`, `/model scope`                                             | choose the model, and which ones to offer |
+| `/openrouter`, `model <id>`, `routing`, `account`                    | OpenRouter's providers, rules and balance |
 | `/claude fast`, `account`, `add`, `remove`                           | Claude Code's fast mode and accounts      |
 | `/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, `/quota`     | overlays                                  |
 | `/todo`                                                              | the to-do list                            |

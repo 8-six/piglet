@@ -1,0 +1,223 @@
+package pigopenrouter
+
+import (
+	"path/filepath"
+	"sync"
+	"time"
+
+	"github.com/8-six/piglin/extensions/pig-kit/settingspage"
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
+
+	"github.com/8-six/piglin/extensions/pig-openrouter/internal/advice"
+	"github.com/8-six/piglin/extensions/pig-openrouter/internal/api"
+	"github.com/8-six/piglin/extensions/pig-openrouter/internal/page"
+	"github.com/8-six/piglin/extensions/pig-openrouter/internal/routing"
+)
+
+// app is the extension's state in one session.
+type app struct {
+	ext   *sdk.Extension
+	path  string // the settings file, "" when unknown
+	store *api.Store
+	pages settingspage.Announcer
+
+	mu       sync.Mutex // guards the fields below
+	settings routing.Settings
+	client   api.Client
+	model    string // the OpenRouter id in use, "" for another provider's model
+	name     string // how the model reads
+	reply    string // the id of the last reply
+	unhook   func() // stops changing requests, nil while there is no rule
+	said     map[string]bool
+	quota    time.Time // when the figures last published were read
+	redraw   func()    // redraws the open screen, nil without one
+	models   sdk.ModelRegistry
+}
+
+func newApp(e *sdk.Extension) *app {
+	a := &app{ext: e, said: map[string]bool{}}
+
+	dir, err := sdk.AgentDir()
+	if err == nil && dir != "" {
+		a.path = filepath.Join(dir, "pig-openrouter", "settings.json")
+	}
+
+	a.store = &api.Store{Source: func() api.Client {
+		a.mu.Lock()
+		defer a.mu.Unlock()
+
+		return a.client
+	}}
+
+	return a
+}
+
+// started reads the rules and does no other work.
+func (a *app) started(ctx sdk.Context, _ map[string]any) (any, error) {
+	if a.path != "" {
+		a.pages.Announce(ctx, settingsPage(a.path))
+	}
+
+	a.mu.Lock()
+	a.models = ctx.ModelRegistry()
+	a.mu.Unlock()
+
+	a.load(ctx)
+
+	return nil, nil //nolint:nilnil // PiG's handler signature
+}
+
+func (a *app) stopped(sdk.Context, map[string]any) (any, error) {
+	a.store.Watch(nil)
+
+	return nil, nil //nolint:nilnil // PiG's handler signature
+}
+
+// used runs when a model is chosen and when a turn starts.
+func (a *app) used(ctx sdk.Context, _ map[string]any) (any, error) {
+	a.load(ctx)
+
+	if !a.take(ctx) {
+		return nil, nil //nolint:nilnil // PiG's handler signature
+	}
+
+	if cfg := a.config(); cfg.Reads() {
+		a.store.Watch(func() { a.changed(ctx) })
+		a.store.ReadModel(ctx.Model())
+		a.store.ReadAccount()
+
+		if rule := cfg.For(ctx.Model()); rule.ZDR != nil && *rule.ZDR {
+			a.store.ReadZDR()
+		}
+
+		a.changed(ctx) // the figures may be here already
+	}
+
+	return nil, nil //nolint:nilnil // PiG's handler signature
+}
+
+// take keeps the client and the model in use, and reports whether it is OpenRouter's.
+func (a *app) take(ctx sdk.Context) bool {
+	var (
+		client = api.Client{}
+		model  = ""
+		name   = ""
+	)
+
+	models := ctx.ModelRegistry()
+
+	if ctx.ModelProvider() == providerID {
+		model, name = ctx.Model(), ctx.Model()
+
+		known, err := models.Find(providerID, model)
+		if err == nil {
+			if text, _ := known["name"].(string); text != "" {
+				name = text
+			}
+
+			client.Base, _ = known["baseUrl"].(string)
+		}
+	}
+
+	if key := models.GetApiKeyForProvider(providerID); key != nil {
+		client.Key = *key
+	}
+
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	a.client, a.model, a.name = client, model, name
+
+	return model != ""
+}
+
+// load reads the settings file and starts or stops changing requests. A broken file keeps the last rules, and the
+// user is told: a rule that is not applied may send a prompt where it must not go.
+func (a *app) load(ctx sdk.Context) {
+	if a.path == "" {
+		return
+	}
+
+	settings, err := routing.Load(a.path)
+	if err != nil {
+		a.say(ctx, "The OpenRouter rules were not applied: "+err.Error(), "error")
+
+		return
+	}
+
+	a.use(settings)
+}
+
+// use makes settings the ones in force.
+func (a *app) use(settings routing.Settings) {
+	a.mu.Lock()
+	a.settings = settings
+	unhook, rules := a.unhook, settings.Any()
+
+	if !rules {
+		a.unhook = nil
+	}
+	a.mu.Unlock()
+
+	switch {
+	case rules && unhook == nil:
+		stop := a.ext.OnEvent(sdk.EventBeforeProviderRequest, a.route)
+
+		a.mu.Lock()
+		a.unhook = stop
+		a.mu.Unlock()
+	case !rules && unhook != nil:
+		unhook()
+	default:
+	}
+}
+
+func (a *app) config() routing.Settings {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return a.settings
+}
+
+// changed runs after a value was read: it redraws the open screen, publishes the quota and says what is worth a notice.
+func (a *app) changed(ctx sdk.Context) {
+	defer func() { _ = recover() }() // the session of ctx may be gone by the time the network answers
+
+	a.mu.Lock()
+	redraw, settings, model, name := a.redraw, a.settings, a.model, a.name
+	a.mu.Unlock()
+
+	if redraw != nil {
+		redraw()
+	}
+
+	view := a.store.View(model)
+	a.publish(ctx, &view)
+
+	if model == "" || !settings.Warns() {
+		return
+	}
+
+	rule := page.Effective(&settings, view.Key, model)
+	texts := advice.Account(view.Key, view.Credits, settings.Low(), model, time.Now())
+
+	if rule.ZDR == nil || !*rule.ZDR || view.ZDR != nil { // until the list is here nobody is known to break the rule
+		texts = append(advice.Routes(name, &rule, routing.Routes(&rule, view.Endpoints, view.ZDR)), texts...)
+	}
+
+	for _, text := range texts {
+		a.say(ctx, text, "warning")
+	}
+}
+
+// say shows a notice once in a session.
+func (a *app) say(ctx sdk.Context, text, level string) {
+	a.mu.Lock()
+	again := a.said[text]
+	a.said[text] = true
+	a.mu.Unlock()
+
+	if !again && ctx.HasUI() {
+		ctx.Notify(text, level)
+	}
+}

@@ -139,6 +139,7 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 		Desc: "close / open a provider's models, while there is no filter",
 	},
 	{Category: CategoryDialogs, Keys: "ctrl+n", Desc: "connect or disconnect a provider (models)"},
+	{Category: CategoryDialogs, Keys: "ctrl+o", Desc: "providers and routing of an OpenRouter model (models)"},
 	{Category: CategoryDialogs, Keys: "type", Desc: "filter the list"},
 	{Category: CategoryDialogs, Keys: dialog.KeyEnter, Desc: "select", Name: keys.Enter},
 	{Category: CategoryDialogs, Keys: "esc or ctrl+c", Desc: "close; q too, where there is no filter", Name: keys.Escape},

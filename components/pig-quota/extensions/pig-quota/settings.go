@@ -13,7 +13,6 @@ import (
 type quotaSettings struct {
 	Codex       bool  `json:"codex"`
 	OpenKodo    bool  `json:"openkodo"`
-	OpenRouter  bool  `json:"openrouter"`
 	Anthropic   bool  `json:"anthropic"`
 	Kimi        bool  `json:"kimi"`
 	Zai         bool  `json:"zai"`

@@ -5,7 +5,8 @@ import (
 	"errors"
 )
 
-// Quota carries one provider's figures; Provider and at least one window are required, and other sections are optional.
+// Quota carries one provider's figures. Provider is required, and one of the windows, the balance, the spend and the
+// other figures.
 type Quota struct {
 	// Provider names the provider whose figures are published.
 	Provider string `json:"provider"`
@@ -27,6 +28,11 @@ type Quota struct {
 	Cache *Cache `json:"cache,omitempty"`
 	// Analytics holds other figures returned by the provider.
 	Analytics []Metric `json:"analytics,omitempty"`
+}
+
+// HasFigures reports whether there is anything to show.
+func (q *Quota) HasFigures() bool {
+	return len(q.Windows) > 0 || q.Credits != nil || q.Spend != nil || len(q.Analytics) > 0
 }
 
 // Window is a rate limit. Used is a percent; ResetsAt is Unix seconds and Seconds its length, or 0 when unknown.

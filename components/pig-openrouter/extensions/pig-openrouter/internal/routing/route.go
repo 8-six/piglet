@@ -1,0 +1,137 @@
+package routing
+
+import (
+	"slices"
+
+	"github.com/8-six/piglin/extensions/pig-openrouter/internal/api"
+)
+
+// Route is an endpoint and what the rule makes of it.
+type Route struct {
+	api.Endpoint
+
+	// ZDR reports zero data retention. It is false for every route until the list is read.
+	ZDR bool
+	// Out is why the rule leaves the endpoint out, "" when it may answer.
+	Out string
+	// Place is its place among the preferred ones from 1, 0 for none.
+	Place int
+}
+
+// Health is how reliable an endpoint was in the last 30 minutes.
+type Health int
+
+// The states of an endpoint, by OpenRouter's own bounds for uptime.
+const (
+	Healthy Health = iota
+	Degraded
+	Down
+)
+
+const (
+	healthyUptime  = 95
+	degradedUptime = 80
+)
+
+// Health is how reliable the endpoint was in the last 30 minutes.
+func (r *Route) Health() Health {
+	switch {
+	case r.Uptime != nil && *r.Uptime < degradedUptime:
+		return Down
+	case r.Status < 0, r.Uptime != nil && *r.Uptime < healthyUptime:
+		return Degraded
+	default:
+		return Healthy
+	}
+}
+
+// Why an endpoint is left out.
+const (
+	OutBlocked      = "blocked"
+	OutNotAllowed   = "not in your list"
+	OutNotPreferred = "not preferred"
+	OutRetention    = "no ZDR"
+	OutPrice        = "over your price"
+	OutQuantization = "quantization"
+	OutTools        = "no tools"
+)
+
+// Routes says for each endpoint whether rule lets it answer, the preferred ones first and those left out last. A nil
+// zdr is a list not read yet, which leaves nothing out. Agents send tools, and OpenRouter then skips the endpoints
+// without them unless none has them.
+func Routes(rule *Rule, endpoints []api.Endpoint, zdr api.ZDR) []Route {
+	tools := slices.ContainsFunc(endpoints, func(e api.Endpoint) bool { return e.Tools() })
+	out := make([]Route, 0, len(endpoints))
+
+	for _, e := range endpoints {
+		r := Route{Endpoint: e, ZDR: zdr.Has(&e), Place: Place(rule.Order, e.Tag) + 1}
+
+		if r.Out = rule.leavesOut(&e); r.Out == "" {
+			switch {
+			case rule.ZDR != nil && *rule.ZDR && zdr != nil && !r.ZDR:
+				r.Out = OutRetention
+			case tools && !e.Tools():
+				r.Out = OutTools
+			default:
+			}
+		}
+
+		out = append(out, r)
+	}
+
+	slices.SortStableFunc(out, func(a, b Route) int { return rank(&a) - rank(&b) })
+
+	return out
+}
+
+// Open are the routes that may answer.
+func Open(routes []Route) []Route {
+	return slices.DeleteFunc(slices.Clone(routes), func(r Route) bool { return r.Out != "" })
+}
+
+// leavesOut is why the names, prices and quantizations of the rule leave e out, "" when they do not.
+func (r *Rule) leavesOut(e *api.Endpoint) string {
+	switch {
+	case Names(r.Ignore, e.Tag):
+		return OutBlocked
+	case len(r.Only) > 0 && !Names(r.Only, e.Tag):
+		return OutNotAllowed
+	case r.orderOnly() && !Names(r.Order, e.Tag):
+		return OutNotPreferred
+	case r.MaxPrice.under(&e.Price):
+		return OutPrice
+	case len(r.Quantizations) > 0 && !slices.Contains(r.Quantizations, e.Quantization):
+		return OutQuantization
+	default:
+		return ""
+	}
+}
+
+// orderOnly reports that nobody but the preferred providers may answer.
+func (r *Rule) orderOnly() bool {
+	return len(r.Order) > 0 && r.AllowFallbacks != nil && !*r.AllowFallbacks
+}
+
+// under reports whether p is lower than price asks.
+func (p *MaxPrice) under(price *api.Price) bool {
+	return p != nil && (over(price.Prompt, p.Prompt) || over(price.Completion, p.Completion))
+}
+
+func over(price string, limit *float64) bool {
+	v, ok := api.PerMillion(price)
+
+	return ok && limit != nil && v > *limit
+}
+
+func rank(r *Route) int {
+	const last, left = 1000, 2000
+
+	switch {
+	case r.Out != "":
+		return left
+	case r.Place > 0:
+		return r.Place
+	default:
+		return last
+	}
+}

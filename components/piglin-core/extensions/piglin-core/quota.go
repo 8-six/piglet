@@ -12,13 +12,22 @@ type quotaEntry struct {
 	UpdatedAt int64         `json:"updatedAt"`
 	Windows   []quotaWindow `json:"windows"`
 
+	Credits   json.RawMessage   `json:"credits"`
+	Spend     json.RawMessage   `json:"spend"`
+	Analytics []json.RawMessage `json:"analytics"`
+
 	raw json.RawMessage
 }
 
 // Raw is the payload as it came, which the live state relays to the frontend untouched.
 func (e quotaEntry) Raw() json.RawMessage { return e.raw }
 
-// parseQuota reads an event payload; ok is false without provider or window.
+// hasFigures reports whether there is anything to show.
+func (e quotaEntry) hasFigures() bool {
+	return len(e.Windows)+len(e.Credits)+len(e.Spend)+len(e.Analytics) > 0
+}
+
+// parseQuota reads an event payload; ok is false without provider or figures.
 func parseQuota(data any) (quotaEntry, bool) {
 	raw, err := json.Marshal(data)
 	if err != nil {
@@ -28,7 +37,7 @@ func parseQuota(data any) (quotaEntry, bool) {
 	var q quotaEntry
 
 	err = json.Unmarshal(raw, &q)
-	if err != nil || q.Provider == "" || len(q.Windows) == 0 {
+	if err != nil || q.Provider == "" || !q.hasFigures() {
 		return quotaEntry{}, false
 	}
 

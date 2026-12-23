@@ -16,7 +16,8 @@ func TestPublished_KeepsOnlyShowableQuotas(t *testing.T) {
 	}
 
 	if !p.Store(map[string]any{"provider": "b", "windows": window}) ||
-		!p.Store(map[string]any{"provider": "a", "windows": window}) {
+		!p.Store(map[string]any{"provider": "a", "windows": window}) ||
+		!p.Store(map[string]any{"provider": "c", "credits": map[string]any{"has": true, "balance": "$5.00"}}) {
 		t.Fatal("a quota was refused")
 	}
 }

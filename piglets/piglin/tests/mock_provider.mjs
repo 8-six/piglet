@@ -6,7 +6,8 @@ import { createServer } from 'node:http';
 // startMockProvider listens on a free loopback port and returns its URL, the requests seen and a close function.
 // Scenarios: a message holding "read", "write", "edit", "todo", "ask", "slowbash", "background", "bash", "grep", "long" or "error"
 // streams that tool call or reply; "429" answers HTTP 429. failNext makes the next request answer that HTTP status once.
-export async function startMockProvider() {
+// get, when given, answers a GET: it takes the path after /v1 and returns the data member, or undefined for a 404.
+export async function startMockProvider({ get } = {}) {
   const requests = [];
   const state = { nextStatus: 0, id: 0 };
 
@@ -24,6 +25,12 @@ export async function startMockProvider() {
         return;
       }
       requests.push({ method: req.method, url: req.url, body });
+      if (req.method === 'GET' && get) {
+        const data = get(req.url.replace(/^\/v1/, ''));
+        res.writeHead(data === undefined ? 404 : 200, { 'content-type': 'application/json' });
+        res.end(JSON.stringify({ data }));
+        return;
+      }
       if (req.method === 'GET') {
         res.writeHead(200, { 'content-type': 'application/json' });
         res.end(JSON.stringify({ object: 'list', data: [{ id: 'mock-1', object: 'model' }] }));

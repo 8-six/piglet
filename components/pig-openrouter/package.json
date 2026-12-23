@@ -1,0 +1,32 @@
+{
+  "name": "@8-six/pig-openrouter",
+  "version": "0.1.0",
+  "description": "OpenRouter: the providers of a model, routing rules, balance and warnings.",
+  "keywords": [
+    "pig-package",
+    "openrouter",
+    "routing"
+  ],
+  "license": "GPL-3.0-only",
+  "author": "Mauricio Braz",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/8-six/piglet.git",
+    "directory": "components/pig-openrouter"
+  },
+  "homepage": "https://github.com/8-six/piglet/tree/main/components/pig-openrouter#readme",
+  "files": [
+    "extensions",
+    "README.md",
+    "LICENSE",
+    "provenance.json"
+  ],
+  "pi": {
+    "extensions": [
+      "extensions/pig-openrouter"
+    ]
+  },
+  "dependencies": {
+    "@8-six/pig-kit": "0.1.0"
+  }
+}

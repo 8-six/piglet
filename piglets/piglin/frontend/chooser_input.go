@@ -40,7 +40,7 @@ func (s *session) chooserInput(input string) bool {
 	case dialog.CmdUp, dialog.CmdDown, dialog.CmdPageUp, dialog.CmdPageDown, dialog.CmdTop, dialog.CmdBottom:
 		s.chooserMove(cmd, len(entries))
 	default:
-		if s.foldKey(cmd, entries) || s.providersKey(key) {
+		if s.foldKey(cmd, entries) || s.providerKeys(key, entries) {
 			break
 		}
 

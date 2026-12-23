@@ -95,8 +95,11 @@ const (
 	SectionAnalytics = "analytics"
 )
 
-// Usable reports whether d has anything to draw: a provider and at least one window.
-func (d *Data) Usable() bool { return d != nil && d.Provider != "" && len(d.Windows) > 0 }
+// Usable reports whether d has anything to draw: a provider, and a window, a balance, a spend or another figure.
+func (d *Data) Usable() bool {
+	return d != nil && d.Provider != "" &&
+		(len(d.Windows) > 0 || d.Credits != nil || d.Spend != nil || len(d.Analytics) > 0)
+}
 
 // Sections are the sections of d that have data, in drawing order. Cache figures join the analytics section.
 func (d *Data) Sections() []string {
@@ -104,7 +107,11 @@ func (d *Data) Sections() []string {
 		return nil
 	}
 
-	out := []string{SectionWindows}
+	var out []string
+
+	if len(d.Windows) > 0 {
+		out = append(out, SectionWindows)
+	}
 
 	if d.Credits != nil || d.Spend != nil {
 		out = append(out, SectionCredits)

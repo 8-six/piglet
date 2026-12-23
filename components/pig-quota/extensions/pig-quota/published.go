@@ -17,7 +17,7 @@ type published struct {
 	byProvider map[string]providers.Quota
 }
 
-// Store keeps an event payload, ignoring one without provider or window.
+// Store keeps an event payload, ignoring one without provider or figures.
 func (p *published) Store(data any) bool {
 	raw, err := json.Marshal(data)
 	if err != nil {
@@ -27,7 +27,7 @@ func (p *published) Store(data any) bool {
 	var q providers.Quota
 
 	err = json.Unmarshal(raw, &q)
-	if err != nil || q.Provider == "" || len(q.Windows) == 0 {
+	if err != nil || q.Provider == "" || !q.HasFigures() {
 		return false
 	}
 

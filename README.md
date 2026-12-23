@@ -20,6 +20,7 @@ layout.
 | [`pig-prune`](components/pig-prune/README.md)               | `compress`, `recall`    | cache-aware pruning of stale tool output, recall of compacted history                                 |
 | [`pig-claude-agent`](components/pig-claude-agent/README.md) | none                    | the `claude` provider through Claude Code                                                             |
 | [`pig-openkodo`](components/pig-openkodo/README.md)         | none                    | the `openkodo` provider                                                                               |
+| [`pig-openrouter`](components/pig-openrouter/README.md)     | none                    | OpenRouter's providers, routing rules, balance and warnings: `/openrouter`                            |
 | [`pig-quota`](components/pig-quota/README.md)               | none                    | plan usage of the model's provider: `/quota` and a status line                                        |
 | [`pig-todo`](components/pig-todo/README.md)                 | `todo`                  | the to-do list                                                                                        |
 

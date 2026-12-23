@@ -28,6 +28,11 @@ func TestData_SectionsFollowWhatIsThere(t *testing.T) {
 		t.Error("nil data is usable")
 	}
 
+	balance := &Data{Provider: "p", Credits: &Credits{}}
+	if got := balance.Sections(); !slices.Equal(got, []string{SectionCredits}) {
+		t.Errorf("a balance alone = %v", got)
+	}
+
 	d := &Data{Provider: "p", Windows: []Window{{}}}
 	if got := d.Sections(); !slices.Equal(got, []string{SectionWindows}) {
 		t.Errorf("bare = %v", got)

@@ -3,6 +3,8 @@ package frontend
 import (
 	"testing"
 
+	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+
 	"github.com/8-six/piglin/frontend/modelpicker"
 )
 
@@ -53,5 +55,17 @@ func TestOverlayInput_CopiesASelectionOnCtrlC(t *testing.T) {
 
 	if !s.overlayInput("\x03") || !s.overlayOpen() {
 		t.Error("ctrl+c on a selection closed the overlay")
+	}
+}
+
+func TestHandleInput_LeavesTheKeysOfAnExtensionsOverlay(t *testing.T) {
+	s, h := testSession(t)
+	withEditor(s, "")
+	s.overlay.apply(fe.Op{Kind: fe.Insert, ID: "o", Node: fe.Overlay{Anchor: "center", Lines: []string{"x"}}})
+
+	for _, input := range []string{"\x1b[Z", "?", "\x10", "\x1b[5~"} { // shift+tab, ?, ctrl+p, page up
+		if s.HandleInput(input) || len(h.sent) != 0 || s.overlayOpen() {
+			t.Errorf("the overlay lost %q", input)
+		}
 	}
 }

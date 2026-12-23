@@ -1,0 +1,113 @@
+package pigopenrouter
+
+import (
+	"maps"
+
+	"github.com/Pi-in-Go/PiG/extensions/sdk"
+
+	"github.com/8-six/piglin/extensions/pig-openrouter/internal/advice"
+)
+
+// route puts the user's rules into a request to OpenRouter. They go over what models.json says.
+func (a *app) route(ctx sdk.Context, data map[string]any) (any, error) {
+	payload, _ := data["payload"].(map[string]any)
+	model, _ := payload["model"].(string)
+
+	if model == "" || !isOpenRouters(ctx, model) {
+		return nil, nil //nolint:nilnil // nil leaves the request as it is
+	}
+
+	a.load(ctx)
+
+	settings := a.config()
+	rule := settings.For(model)
+	fields := rule.Fields()
+
+	if len(fields) == 0 {
+		return nil, nil //nolint:nilnil // nil leaves the request as it is
+	}
+
+	payload["provider"] = merged(payload["provider"], fields)
+
+	return payload, nil
+}
+
+// merged is the provider object a request has, which may be missing, with fields over it.
+func merged(set any, fields map[string]any) map[string]any {
+	out := map[string]any{}
+
+	if set, ok := set.(map[string]any); ok {
+		maps.Copy(out, set)
+	}
+
+	maps.Copy(out, fields)
+
+	return out
+}
+
+// isOpenRouters reports whether a request for model goes to OpenRouter. PiG does not say: a request for another model
+// than the session's, such as a summary, is one when only OpenRouter has a model of that id.
+func isOpenRouters(ctx sdk.Context, model string) bool {
+	if ctx.Model() == model {
+		return ctx.ModelProvider() == providerID
+	}
+
+	all, err := ctx.ModelRegistry().GetAvailable()
+
+	return err == nil && onlyOpenRouter(all, model)
+}
+
+// onlyOpenRouter reports whether OpenRouter, and no other provider of models, has a model of that id.
+func onlyOpenRouter(models []map[string]any, model string) bool {
+	found := false
+
+	for _, m := range models {
+		if m["id"] != model {
+			continue
+		}
+
+		if m["provider"] != providerID {
+			return false
+		}
+
+		found = true
+	}
+
+	return found
+}
+
+// replied keeps the id of a reply from OpenRouter, and explains an error that its rules or its balance caused.
+func (a *app) replied(ctx sdk.Context, data map[string]any) (any, error) {
+	message, _ := data["message"].(map[string]any)
+	if message["role"] != "assistant" || message["provider"] != providerID {
+		return nil, nil //nolint:nilnil // PiG's handler signature
+	}
+
+	id, _ := message["responseId"].(string)
+
+	a.mu.Lock()
+	a.reply = id
+	a.mu.Unlock()
+
+	if text, _ := message["errorMessage"].(string); text != "" && ctx.HasUI() {
+		if why := advice.Failure(text); why != "" {
+			ctx.Notify(why, "warning")
+		}
+	}
+
+	return nil, nil //nolint:nilnil // PiG's handler signature
+}
+
+// ended asks who answered, once per turn.
+func (a *app) ended(sdk.Context, map[string]any) (any, error) {
+	a.mu.Lock()
+	id := a.reply
+	a.reply = ""
+	a.mu.Unlock()
+
+	if cfg := a.config(); cfg.Reads() {
+		a.store.ReadReply(id)
+	}
+
+	return nil, nil //nolint:nilnil // PiG's handler signature
+}
