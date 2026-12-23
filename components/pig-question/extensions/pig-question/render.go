@@ -24,8 +24,9 @@ const (
 )
 
 const (
-	padCells    = 5 // a cell of padding on each side, and the frame a frontend draws around the dialog
-	indentCells = 4 // option descriptions sit under the label
+	sideCells   = 2 // of padding on each side of the rows
+	padCells    = 7 // both sides, and the frame a frontend draws around the dialog
+	cursorCells = 2 // the cursor and the blank after it
 
 	reviewRowsEach = 3 // question, answer and a blank row
 	typeHint       = "Type something" + rowtext.GlyphEllipsis
@@ -166,7 +167,7 @@ func title(p paint, text string) string {
 
 func pad(rows []string) []string {
 	for i, row := range rows {
-		rows[i] = " " + row
+		rows[i] = strings.Repeat(" ", sideCells) + row
 	}
 
 	return rows
@@ -197,7 +198,6 @@ func (m *model) optionRows(p paint, i, width int) []string {
 	q := m.questions[m.tab]
 	focused, chosen := m.cursor[m.tab] == i, m.picked[m.tab][i]
 
-	glyph := radio(q.MultiSelect, chosen)
 	label, desc := typeHint, ""
 
 	if i < len(q.Options) {
@@ -210,18 +210,20 @@ func (m *model) optionRows(p paint, i, width int) []string {
 		label += "▏"
 	}
 
-	glyphToken := tokenMuted
+	box, done := marks(q.MultiSelect, chosen)
+
+	token := tokenMuted
 	if chosen {
-		glyphToken = tokenSuccess
+		token = tokenSuccess
 	}
 
 	number := strconv.Itoa(i+1) + ". "
-	labels := labelLines(label, width-indentCells-len(number))
-	indent := strings.Repeat(" ", indentCells+len(number))
-	line := "  " + p.fg(glyphToken, glyph) + " " + p.fg(tokenText, number+labels[0])
+	indent := strings.Repeat(" ", cursorCells+len(box)+len(number))
+	labels := labelLines(label, width-len(indent)-utf8.RuneCountInString(done))
+	line := strings.Repeat(" ", cursorCells) + p.fg(token, box) + p.fg(tokenText, number+labels[0]) + p.fg(token, done)
 
 	if focused {
-		line = p.band(icon.Cursor.Lead()+glyph+" "+number+labels[0], width)
+		line = p.band(icon.Cursor.Lead()+box+number+labels[0]+done, width)
 	}
 
 	described := wrap(desc, width-len(indent))
@@ -239,6 +241,21 @@ func (m *model) optionRows(p paint, i, width int) []string {
 	return rows
 }
 
+// marks are the box before an option of a multiple choice and the check after the answer of a single one, which shows
+// when the user comes back to the question.
+func marks(multiple, chosen bool) (box, done string) {
+	switch {
+	case multiple && chosen:
+		return rowtext.GlyphTicked + " ", ""
+	case multiple:
+		return rowtext.GlyphUnticked + " ", ""
+	case chosen:
+		return "", " " + icon.Done.String()
+	default:
+		return "", ""
+	}
+}
+
 func labelLines(label string, width int) []string {
 	lines := wrap(label, max(1, width))
 	if len(lines) == 0 {
@@ -246,19 +263,6 @@ func labelLines(label string, width int) []string {
 	}
 
 	return lines
-}
-
-func radio(multi, chosen bool) string {
-	switch {
-	case multi && chosen:
-		return icon.Checked.String()
-	case multi:
-		return icon.Empty.String()
-	case chosen:
-		return icon.Current.String()
-	default:
-		return icon.Pending.String()
-	}
 }
 
 func (m *model) reviewRows(p paint, width int) []string {
@@ -269,8 +273,7 @@ func (m *model) reviewRows(p paint, width int) []string {
 		rows = append(rows, p.bold(tokenText, rowtext.Cut(a.Question, width)))
 
 		if choice := a.choice(); choice != "" {
-			mark := p.fg(tokenSuccess, icon.Cursor.Lead())
-			rows = append(rows, "  "+mark+p.fg(tokenText, rowtext.Cut(choice, width-indentCells)))
+			rows = append(rows, "  "+p.fg(tokenText, rowtext.Cut(choice, width-cursorCells)))
 		} else {
 			rows = append(rows, "  "+p.fg(tokenDim, "not answered"))
 		}

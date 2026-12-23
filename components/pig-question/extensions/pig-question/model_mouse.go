@@ -2,7 +2,7 @@ package pigquestion
 
 // pointAt returns the tab or option at a cell.
 func (m *model) pointAt(row, column int) (tab, option int, ok bool) {
-	column-- // the view pads every row by a cell
+	column -= sideCells
 
 	if row == tabRow {
 		for i, span := range m.tabSpans {
