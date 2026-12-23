@@ -35,6 +35,8 @@ type liveFile struct {
 	SettingsTabs []json.RawMessage `json:"settingsTabs,omitempty"`
 	// Agents is pig-durable's report, relayed as it came (see its report type for the keys).
 	Agents json.RawMessage `json:"agents,omitempty"`
+	// Jobs are pig-durable's background jobs, relayed as they came (see its JobInfo type for the keys).
+	Jobs json.RawMessage `json:"jobs,omitempty"`
 	// Commands are the registered slash commands; nil when PiG did not answer.
 	Commands []string `json:"commands,omitempty"`
 }

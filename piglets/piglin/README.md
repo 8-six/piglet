@@ -37,7 +37,7 @@ them off.
 | `shift+arrows`, `shift+home`/`end` | select; `ctrl+c` copies, `ctrl+x` cuts             |
 | `ctrl+c`                           | clear the editor                                   |
 | `ctrl+d`                           | quit, while empty; twice when jobs or agents run   |
-| `alt+w`                            | running subagents, jobs and to-dos                 |
+| `alt+w`                            | subagents and jobs, with `x` to stop, and to-dos   |
 | `ctrl+o`, `ctrl+t`                 | expand every card; show the thinking               |
 | `ctrl+g`, `alt+up`                 | edit in `$EDITOR`; take back the queued messages   |
 | `esc`                              | close a dialog                                     |

@@ -89,21 +89,6 @@ func (d *Data) Foreground() bool {
 	return d != nil && slices.ContainsFunc(d.Runs, func(r Run) bool { return r.Live() && !r.Background })
 }
 
-// Summary is the one-line summary of the runs: "mode plan · 1 running", "mode default · 3 runs" or "no runs".
-func (d *Data) Summary() string {
-	line := "mode " + d.Mode
-
-	switch active := d.Active(); {
-	case active > 0:
-		line += " " + style.DetailSeparator + " " + strconv.Itoa(active) + " running"
-	case len(d.Runs) > 0:
-		line += " " + style.DetailSeparator + " " + Plural(len(d.Runs), "run")
-	default:
-	}
-
-	return line
-}
-
 // Primaries are the modes the main session can switch to.
 func (d *Data) Primaries() []Mode {
 	var out []Mode

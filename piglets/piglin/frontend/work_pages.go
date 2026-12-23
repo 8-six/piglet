@@ -5,38 +5,15 @@ import (
 	"strings"
 	"time"
 
-	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/agents"
 	"github.com/8-six/piglin/frontend/chat"
 	"github.com/8-six/piglin/frontend/format"
+	"github.com/8-six/piglin/frontend/jobs"
 	"github.com/8-six/piglin/frontend/livefile"
 	"github.com/8-six/piglin/frontend/style"
 )
-
-// bgJobs are the running background jobs, each with the time the frontend first saw it; jobs that ended are forgotten.
-func (s *session) bgJobs(foot fe.Footer, now time.Time) []bgJob {
-	cmds := bgCommands(foot)
-	seen := make(map[string]time.Time, len(cmds))
-	out := make([]bgJob, 0, len(cmds))
-
-	for i, c := range cmds {
-		key := strconv.Itoa(i) + "\x00" + c
-
-		since, ok := s.jobSeen[key]
-		if !ok {
-			since = now
-		}
-
-		seen[key] = since
-		out = append(out, bgJob{command: c, since: since})
-	}
-
-	s.jobSeen = seen
-
-	return out
-}
 
 // pageHead is a page's bold title with a dim line under it, then a blank row, as Claude Code opens its dialogs.
 func (s *session) pageHead(title, sub string, width int) []string {
@@ -81,37 +58,58 @@ func (s *session) pickRows(rows []string, plain []string, sel, width int) []stri
 	return out
 }
 
-// agentPage lists the subagents that run: status, kind and task on the left, tool and time on the right.
-func (s *session) agentPage(runs []agents.Run, now time.Time, width int) []string {
-	p := s.palette
-	out := s.pageHead("Subagents", strconv.Itoa(len(runs))+" running", width)
-	modeCells := 0
+// workRow is one row of a list page: a glyph and a name in the item's colours, what it does, and its figures.
+type workRow struct{ status, name, text, facts string }
 
-	for _, r := range runs {
-		modeCells = max(modeCells, ansi.StringWidth(r.Mode))
+// listPage lists the items under their heading, the cursor's row filled.
+func (s *session) listPage(title string, running int, items []workRow, width int) []string {
+	p := s.palette
+	count := strconv.Itoa(running) + " running"
+
+	if ended := len(items) - running; ended > 0 {
+		count += " · " + strconv.Itoa(ended) + " ended"
 	}
 
-	rows := make([]string, len(runs))
-	plain := make([]string, len(runs))
+	nameCells := 0
+	for _, r := range items {
+		nameCells = max(nameCells, ansi.StringWidth(r.name))
+	}
+
+	rows := make([]string, len(items))
+	plain := make([]string, len(items))
 	inner := max(0, width-2) //nolint:mnd // the cursor column
 
-	for i, r := range runs {
-		spec := style.Status(r.Status)
-		gap := strings.Repeat(" ", modeCells-ansi.StringWidth(r.Mode)+2) //nolint:mnd // a gap
-		facts := runFacts(r, now)
-		left := p.Fg(spec.Token, spec.Glyph) + " " + p.Fg(style.Text, r.Mode) + gap + p.Fg(style.TextMuted, r.Description)
-		rows[i] = livefile.Pad(left, p.Fg(style.FgMoreSubtle, facts), inner)
-		plain[i] = ansi.Strip(livefile.Pad(spec.Glyph+" "+r.Mode+gap+r.Description, facts, inner))
+	for i, r := range items {
+		spec := style.Status(r.status)
+		name := r.name + strings.Repeat(" ", nameCells-ansi.StringWidth(r.name)+2) //nolint:mnd // a gap
+		left := p.Fg(spec.Token, spec.Glyph) + " " + p.Fg(style.Text, name) + p.Fg(style.TextMuted, r.text)
+		rows[i] = livefile.Pad(left, p.Fg(style.FgMoreSubtle, r.facts), inner)
+		plain[i] = ansi.Strip(livefile.Pad(spec.Glyph+" "+name+r.text, r.facts, inner))
 	}
 
-	return append(out, s.pickRows(rows, plain, min(s.workSel, len(runs)-1), width)...)
+	return append(s.pageHead(title, count, width), s.pickRows(rows, plain, min(s.workSel, len(items)-1), width)...)
 }
 
-// runFacts is "bash · 3 turns · 6s": the tool a subagent runs, its turns and its time.
+// agentPage lists the subagent runs, newest first.
+func (s *session) agentPage(live livefile.Live, now time.Time, width int) []string {
+	items := make([]workRow, len(live.Agents.Runs))
+	for i, r := range live.Agents.Runs {
+		items[i] = workRow{r.Status, r.Mode, r.Description, runFacts(r, now)}
+	}
+
+	return s.listPage("Subagents", live.Agents.Active(), items, width)
+}
+
+// runFacts is "bash · 3 turns · 6s": the tool a subagent runs or how it ended, its turns and its time.
 func runFacts(r agents.Run, now time.Time) string {
 	var facts []string
-	if r.Tool != "" {
+
+	switch {
+	case !r.Live():
+		facts = append(facts, r.Status)
+	case r.Tool != "":
 		facts = append(facts, r.Tool)
+	default:
 	}
 
 	if r.Turns > 0 {
@@ -121,24 +119,29 @@ func runFacts(r agents.Run, now time.Time) string {
 	return strings.Join(append(facts, format.Duration(r.Elapsed(now))), " · ")
 }
 
-// jobPage lists the running background jobs: the command on the left, how long it has run on the right.
-func (s *session) jobPage(jobs []bgJob, now time.Time, width int) []string {
-	p := s.palette
-	out := s.pageHead("Background jobs", strconv.Itoa(len(jobs))+" running", width)
-	spec := style.Status("running")
-	inner := max(0, width-2) //nolint:mnd // the cursor column
+// jobPage lists the background jobs, newest first: the command, how it ended and its time.
+func (s *session) jobPage(list []jobs.Job, now time.Time, width int) []string {
+	items := make([]workRow, len(list))
 
-	rows := make([]string, len(jobs))
-	plain := make([]string, len(jobs))
+	for i, j := range list {
+		facts := format.Duration(j.Elapsed(now))
+		if !j.Live() {
+			facts = jobOutcome(j) + " · " + facts
+		}
 
-	for i, j := range jobs {
-		took := format.Duration(now.Sub(j.since))
-		left := p.Fg(spec.Token, spec.Glyph) + " " + p.Fg(style.Text, "bash") + "  " + p.Fg(style.TextMuted, j.command)
-		rows[i] = livefile.Pad(left, p.Fg(style.FgMoreSubtle, took), inner)
-		plain[i] = livefile.Pad(spec.Glyph+" bash  "+j.command, took, inner)
+		items[i] = workRow{j.Status(), "bash", j.Line(), facts}
 	}
 
-	return append(out, s.pickRows(rows, plain, min(s.workSel, len(jobs)-1), width)...)
+	return s.listPage("Background jobs", jobs.Running(list), items, width)
+}
+
+// jobOutcome is a job's status, with the exit code of one that failed.
+func jobOutcome(j jobs.Job) string {
+	if j.Status() == agents.Failed {
+		return "exit " + strconv.Itoa(j.Exit)
+	}
+
+	return j.Status()
 }
 
 // todoPage is the to-do checklist, with the boxes the chat card draws.
@@ -153,102 +156,4 @@ func (s *session) todoPage(tasks []livefile.Task, width int) []string {
 	}
 
 	return append(out, s.scrollRows(rows, s.workRoom())...)
-}
-
-// field is one "Label    value" row of a details page.
-func (s *session) field(label, value string, width int) string {
-	p := s.palette
-	lead := p.Fg(style.TextMuted, label+strings.Repeat(" ", max(1, fieldCells-ansi.StringWidth(label))))
-
-	return lead + ansi.Truncate(value, max(0, width-fieldCells), style.Ellipsis)
-}
-
-// agentDetails is one subagent's page.
-func (s *session) agentDetails(r agents.Run, now time.Time, width int) []string {
-	p := s.palette
-	out := s.pageHead("Subagent · "+r.Mode, r.Description, width)
-	spec := style.Status(r.Status)
-	text := func(v string) string { return p.Fg(style.Text, v) }
-
-	out = append(out, s.field("Status", p.Fg(spec.Token, spec.Glyph+" "+r.Status), width))
-	out = append(out, s.field("Runtime", text(format.Duration(r.Elapsed(now))), width))
-
-	if r.Model != "" {
-		model := r.Model
-		if r.Thinking != "" && r.Thinking != thinkingOff {
-			model += " · " + r.Thinking
-		}
-
-		out = append(out, s.field("Model", text(model), width))
-	}
-
-	if r.Tool != "" {
-		out = append(out, s.field("Tool", text(r.Tool), width))
-	}
-
-	if r.Turns > 0 {
-		turns := agents.Plural(r.Turns, "turn")
-		if r.MaxTurns > 0 {
-			turns = strconv.Itoa(r.Turns) + " of " + strconv.Itoa(r.MaxTurns) + " turns"
-		}
-
-		out = append(out, s.field("Turns", text(turns), width))
-	}
-
-	if r.Tokens > 0 {
-		out = append(out, s.field("Tokens", text(format.Tokens(r.Tokens)), width))
-	}
-
-	if r.Branch != "" {
-		out = append(out, s.field("Branch", text(r.Branch), width))
-	}
-
-	out = append(out, s.field("ID", p.Fg(style.TextMuted, r.ID), width))
-
-	if r.Error != "" {
-		out = append(out, "", p.Fg(style.Error, "Error"))
-		out = append(out, s.wrapped(r.Error, style.Error, width)...)
-	}
-
-	if r.Prompt != "" {
-		out = append(out, "", p.Fg(style.TextMuted, "Prompt"))
-		out = append(out, s.wrapped(r.Prompt, style.Text, width)...)
-	}
-
-	return out
-}
-
-// jobDetails is one background job's page: its status, how long it has run and its whole command.
-func (s *session) jobDetails(j bgJob, now time.Time, width int) []string {
-	p := s.palette
-	out := s.pageHead("Background job", "bash", width)
-	spec := style.Status("running")
-
-	out = append(out, s.field("Status", p.Fg(spec.Token, spec.Glyph+" running"), width))
-	out = append(out, s.field("Runtime", p.Fg(style.Text, format.Duration(now.Sub(j.since))), width))
-	out = append(out, "", p.Fg(style.TextMuted, "Command"))
-
-	return append(out, s.wrapped(j.command, style.Text, width)...)
-}
-
-// wrapped is text wrapped to width in the token, at most promptRows rows, the last cut with an ellipsis.
-func (s *session) wrapped(text string, token style.Token, width int) []string {
-	room := max(1, width-2) //nolint:mnd // indent
-	lines := strings.Split(ansi.Wrap(strings.Join(strings.Fields(text), " "), room, " "), "\n")
-
-	cut := len(lines) > promptRows
-	if cut {
-		lines = lines[:promptRows]
-	}
-
-	out := make([]string, len(lines))
-	for i, l := range lines {
-		if cut && i == len(lines)-1 {
-			l = ansi.Truncate(l, max(0, width-3), "") + style.Ellipsis //nolint:mnd // the indent and the ellipsis
-		}
-
-		out[i] = "  " + s.palette.Fg(token, l)
-	}
-
-	return out
 }

@@ -179,9 +179,10 @@ describe('commands overlay', () => {
     for (const text of ['settings', 'sessions', 'chat top when empty']) {
       assert.ok(screen().includes(text), `${text} missing\n${screen()}`);
     }
+    const top = screen();
     type('G');
     await until('the end of the table', has('suspend'));
-    const body = screen();
+    const body = `${top}\n${screen()}`; // the table is a little longer than the screen
     for (const text of ['clear the editor', 'quit (empty editor)', 'suspend', 'chat top / bottom']) {
       assert.ok(body.includes(text), `${text} missing\n${body}`);
     }

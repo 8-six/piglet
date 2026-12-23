@@ -4,33 +4,28 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/dialog"
-	"github.com/8-six/piglin/frontend/format"
 	"github.com/8-six/piglin/frontend/style"
 )
 
 const (
 	markCell    = 2
-	idMin       = 8
+	nameMin     = 8
 	roleMin     = 7 // "primary"
 	columnShare = 4 // a measured column takes at most a quarter of the row
 	activeMark  = "active"
-	timeCell    = 7 // "1h05m"
-	tokCell     = 7 // "12.3k"
-	statCell    = 8 // "running"
 )
 
 const (
-	noRuns   = "No subagents yet. The agent tool starts one, or mention a subagent mode with @ in the prompt."
+	runsNote = "The subagents that run, and those that ended, are in alt+w."
 	noModes  = "pig-durable did not report. It lists the modes it reads from ~/.pig/agent/agents and .pi/agents."
 	emptyDim = style.FgMostSubtle
 )
 
-// listLines is the list page: the runs newest first, then the modes.
+// listLines is the list page: the modes, then where the subagents are.
 func (v *View) listLines(palette style.Palette, text, hover int) layout {
 	var l layout
 
-	items := v.items()
-	v.Cursor = min(max(v.Cursor, 0), max(len(items)-1, 0))
+	v.Cursor = min(max(v.Cursor, 0), max(len(v.Data.Modes)-1, 0))
 
 	put := func(line string, item int) {
 		if item >= 0 {
@@ -41,93 +36,41 @@ func (v *View) listLines(palette style.Palette, text, hover int) layout {
 		l.rowAt = append(l.rowAt, dialog.ItemID(item))
 	}
 
-	put(dialog.SectionHeader(palette, "Subagents", text), -1)
-
-	if len(v.Data.Runs) == 0 {
-		for _, line := range wrapped(palette, emptyDim, noRuns, text) {
-			put(line, -1)
-		}
-	}
-
-	modesHeader := false
 	cols := v.columns(text - markCell)
 
-	for i, it := range items {
-		if !it.isRun && !modesHeader {
-			modesHeader = true
-
-			put("", -1)
-			put(dialog.SectionHeader(palette, "Agents", text), -1)
-		}
-
-		put(v.row(palette, it, text, cols, i == v.Cursor, i == hover), i)
+	for i, m := range v.Data.Modes {
+		put(dialog.HighlightRow(palette, "  "+modeRow(palette, m, text-markCell, cols), text, i == v.Cursor, i == hover), i)
 	}
 
 	if len(v.Data.Modes) == 0 {
-		put("", -1)
-
 		for _, line := range wrapped(palette, emptyDim, noModes, text) {
 			put(line, -1)
 		}
+	}
+
+	put("", -1)
+
+	for _, line := range wrapped(palette, emptyDim, runsNote, text) {
+		put(line, -1)
 	}
 
 	return l
 }
 
 // columns are the text column widths, measured from the content and capped.
-type columns struct{ id, name, role int }
+type columns struct{ name, role int }
 
 func (v *View) columns(room int) columns {
-	c := columns{id: idMin, name: idMin, role: roleMin}
-
-	for _, r := range v.Data.Runs {
-		c.id = max(c.id, ansi.StringWidth(r.ID))
-	}
+	c := columns{name: nameMin, role: roleMin}
 
 	for _, m := range v.Data.Modes {
 		c.name = max(c.name, ansi.StringWidth(m.Name))
 		c.role = max(c.role, ansi.StringWidth(m.Role))
 	}
 
-	limit := max(idMin, room/columnShare)
+	limit := max(nameMin, room/columnShare)
 
-	return columns{id: min(c.id, limit), name: min(c.name, limit), role: min(c.role, limit)}
-}
-
-// row is one run or one mode, the focus mark first.
-func (v *View) row(palette style.Palette, it item, text int, cols columns, focused, hovered bool) string {
-	var row string
-	if it.isRun {
-		row = v.runRow(palette, it.run, text-markCell, cols.id)
-	} else {
-		row = modeRow(palette, it.mode, text-markCell, cols)
-	}
-
-	return dialog.HighlightRow(palette, "  "+row, text, focused, hovered)
-}
-
-// runRow is "● id  task  status  tokens  time".
-func (v *View) runRow(palette style.Palette, r Run, room, idWidth int) string {
-	status := palette.Fg(style.Status(r.Status).Token, dialog.PadRight(r.Status, statCell))
-	tokens := palette.Fg(style.FgMoreSubtle, dialog.PadLeft(Tokens(r.Tokens), tokCell))
-	elapsed := palette.Fg(style.FgMoreSubtle, dialog.PadLeft(elapsedText(v, r), timeCell))
-	id := palette.Fg(style.FgSubtle, dialog.PadRight(dialog.Cut(r.ID, idWidth), idWidth))
-
-	fixed := 2 + idWidth + 1 + statCell + 1 + tokCell + 1 + timeCell + 1
-	task := dialog.PadRight(dialog.Cut(r.Description, max(room-fixed, 0)), max(room-fixed, 0))
-
-	spec := style.Status(r.Status)
-
-	return palette.Fg(spec.Token, spec.Glyph) + " " + id + " " + palette.Fg(style.FgBase, task) +
-		" " + status + " " + tokens + " " + elapsed
-}
-
-func elapsedText(v *View, r Run) string {
-	if r.Started <= 0 {
-		return ""
-	}
-
-	return format.Duration(r.Elapsed(v.Now))
+	return columns{name: min(c.name, limit), role: min(c.role, limit)}
 }
 
 // modeRow is "name  role  description  active".
@@ -150,7 +93,7 @@ func modeRow(palette style.Palette, m Mode, room int, cols columns) string {
 	return name + " " + role + " " + palette.Fg(style.FgMoreSubtle, desc) + active
 }
 
-// hits names the item rows in view; a detail page has none.
+// hits names the mode rows in view; a detail page has none.
 func (v *View) hits(l layout) *dialog.ListHit {
 	if v.Detailed() {
 		return nil

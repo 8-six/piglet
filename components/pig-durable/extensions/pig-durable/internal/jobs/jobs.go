@@ -82,7 +82,7 @@ func (r *Registry) Start(dir, cwd, command string, background bool, shell Shell)
 
 	j := &Job{
 		ID: id, LogPath: filepath.Join(dir, id+".log"), cmd: cmd, done: make(chan struct{}),
-		code: -1, background: background, promoted: make(chan struct{}),
+		code: -1, background: background, promoted: make(chan struct{}), started: time.Now(),
 	}
 
 	r.mu.Lock()
@@ -120,7 +120,7 @@ func (r *Registry) Get(id string) (*Job, bool) {
 	return j, ok
 }
 
-// List returns the jobs currently retained.
+// List returns the jobs currently retained, oldest first.
 func (r *Registry) List() []*Job {
 	r.mu.Lock()
 	defer r.mu.Unlock()
@@ -129,6 +129,8 @@ func (r *Registry) List() []*Job {
 	for _, j := range r.jobs {
 		out = append(out, j)
 	}
+
+	slices.SortFunc(out, func(a, b *Job) int { return a.started.Compare(b.started) })
 
 	return out
 }

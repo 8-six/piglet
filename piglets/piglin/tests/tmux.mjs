@@ -47,7 +47,7 @@ export const liveState = () => JSON.parse(readFileSync(join(liveDir(), liveFiles
 export async function until(what, ready, ms = 20_000) {
   const deadline = Date.now() + ms;
   while (!ready()) {
-    assert.ok(Date.now() < deadline, `timed out waiting for ${what}\n--- screen ---\n${screen()}`);
+    if (Date.now() >= deadline) assert.fail(`timed out waiting for ${what}\n--- screen ---\n${screen()}`);
     await sleep(50);
   }
 }

@@ -37,6 +37,10 @@ const (
 	// pig-durable publishes its modes and subagent runs on agentsChannel.
 	agentsChannel = "pig:agents"
 	agentsRequest = "pig:agents:request"
+
+	// pig-durable publishes its background jobs on jobsChannel.
+	jobsChannel = "pig:jobs"
+	jobsRequest = "pig:jobs:request"
 )
 
 // settingsTab is a /settings page an extension announced; only its id and order are read here, the rest is relayed.
@@ -59,11 +63,13 @@ func (s *state) listen(ctx sdk.Context) {
 func (s *state) listenRelayed(ctx sdk.Context) {
 	s.on(ctx, pruneChannel, func(data any) error { return s.storeRaw(&s.prune, "prune report", data) })
 	s.on(ctx, agentsChannel, func(data any) error { return s.storeRaw(&s.agents, "agents report", data) })
+	s.on(ctx, jobsChannel, func(data any) error { return s.storeRaw(&s.jobs, "jobs report", data) })
 	s.on(ctx, settingsChannel, s.storeSettingsTab)
 	// events are best effort; without the bus the panel stays empty
 	_ = ctx.Events().Emit(settingsRequest, nil) // events are best effort; without the bus the panel stays empty
 	_ = ctx.Events().Emit(pruneRequest, nil)    // events are best effort; without the bus the panel stays empty
 	_ = ctx.Events().Emit(agentsRequest, nil)   // events are best effort; without the bus the panel stays empty
+	_ = ctx.Events().Emit(jobsRequest, nil)     // events are best effort; without the bus the panel stays empty
 	_ = ctx.Events().Emit(todoRequest, nil)     // events are best effort; without the bus the panel stays empty
 }
 

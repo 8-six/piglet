@@ -30,6 +30,7 @@ func (m *Module) watchCompletion(ctx sdk.Context, job *jobs.Job, command string)
 		select {
 		case <-job.Promoted():
 			m.record(ctx, job, command, journal.StatusRunning)
+			publishJobs(ctx, nil)
 			<-job.Done()
 		case <-job.Done():
 		}

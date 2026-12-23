@@ -155,7 +155,7 @@ func (s *session) pollLive() bool {
 	changed := s.applySettings()
 	s.syncAnimation()
 
-	if changed || refreshed || s.pruneAging() {
+	if changed || refreshed || s.pruneAging() || s.workOpen && s.stopCommand() != "" { // its time and output go on
 		_ = s.paint() // a failed repaint is retried by the next one
 	}
 

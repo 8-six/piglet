@@ -73,15 +73,13 @@ func (s *session) frame() (geo layout.Geometry, lines, popup []string) {
 		docked = true
 	}
 
-	foot := s.currentFooter()
-
 	rows := max(len(lines), layout.EditorRows)
 	if !docked {
 		rows = max(len(lines), editor.MinTextRows)
 	}
 
-	geo = layout.Compute(s.columns, s.rows, rows+s.boxExtra(foot, width, rows, docked))
-	geo, s.vgeo = s.boxGeometry(geo, foot, docked)
+	geo = layout.Compute(s.columns, s.rows, rows+s.boxExtra(width, rows, docked))
+	geo, s.vgeo = s.boxGeometry(geo, docked)
 
 	return geo, lines, popup
 }

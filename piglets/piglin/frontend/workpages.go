@@ -1,13 +1,12 @@
 package frontend
 
 import (
+	"slices"
 	"strconv"
 	"strings"
-	"time"
-
-	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/piglin/frontend/agents"
+	"github.com/8-six/piglin/frontend/jobs"
 	"github.com/8-six/piglin/frontend/livefile"
 	"github.com/8-six/piglin/frontend/style"
 )
@@ -21,23 +20,16 @@ const (
 
 const (
 	workListRows = 8 // the rows a page's list shows before it scrolls
-	promptRows   = 3 // the rows of a subagent's prompt on its details page
 	fieldCells   = 9 // the label column of a details page
 )
 
 // workChip is one count on the box's bottom border and the page it opens.
 type workChip struct{ page, text string }
 
-// bgJob is a running background job: its command and when the frontend first saw it run.
-type bgJob struct {
-	command string
-	since   time.Time
-}
-
 // workChips are the counts on the border.
 //
 //nolint:revive // the long or the short forms
-func workChips(live livefile.Live, foot fe.Footer, short bool) []workChip {
+func workChips(live livefile.Live, short bool) []workChip {
 	var chips []workChip
 
 	if short {
@@ -48,7 +40,7 @@ func workChips(live livefile.Live, foot fe.Footer, short bool) []workChip {
 		chips = append(chips, workChip{pageAgents, c})
 	}
 
-	if n := len(bgCommands(foot)); n > 0 {
+	if n := jobs.Running(live.Jobs); n > 0 {
 		text := agents.Plural(n, "bg job")
 		if short {
 			text = strconv.Itoa(n) + " bg"
@@ -78,25 +70,36 @@ func workChipText(chips []workChip) string {
 	return strings.Join(parts, " · ")
 }
 
-// workPages are the pages that have something to show, in the border's order.
+// workPages are the pages that have something to show, in the border's order: what ended keeps its page.
 func (s *session) workPages() []string {
-	chips := workChips(s.live.view(), s.foot, false)
-	pages := make([]string, len(chips))
+	live := s.live.view()
 
-	for i, c := range chips {
-		pages[i] = c.page
+	var pages []string
+
+	if live.Agents != nil && len(live.Agents.Runs) > 0 {
+		pages = append(pages, pageAgents)
+	}
+
+	if len(live.Jobs) > 0 {
+		pages = append(pages, pageJobs)
+	}
+
+	if len(live.Tasks) > 0 {
+		pages = append(pages, pageTodos)
 	}
 
 	return pages
 }
 
-// page is the page the card shows: the one picked, or the first with something to show when the picked one emptied.
+// page is the page the card shows: the one picked, else the first that the border counts, else the first there is.
 func (s *session) page() string {
 	pages := s.workPages()
-	for _, p := range pages {
-		if p == s.workPage {
-			return p
-		}
+	if slices.Contains(pages, s.workPage) {
+		return s.workPage
+	}
+
+	if chips := workChips(s.live.view(), false); len(chips) > 0 {
+		return chips[0].page
 	}
 
 	if len(pages) > 0 {

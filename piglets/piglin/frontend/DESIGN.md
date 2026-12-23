@@ -84,6 +84,8 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
   (`dockWindow`, `dialog.Body`).
 - A work page (the subagents, the background jobs, the to-dos) and a waiting question take the composer's place inside
   the box; a docked dialog takes the whole box. The autocomplete popup opens above the box's border, never over it.
+- `alt+w` is the one place for subagents and background jobs, those that ended included. A job's page has the end of its
+  log; `x` stops what runs. The Agents overlay has only the modes.
 - Chat cards hang on a rail (`chat/mixcard.go`): a coloured left edge and no border. The agent's messages are plain text
   and the user's start with `›` in the accent; neither has a background.
 - A message the program sent is a card, never its raw text: an extension draws its own with `MessageRenderer` (a status

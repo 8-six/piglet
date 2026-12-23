@@ -3,9 +3,8 @@ package frontend
 import (
 	"testing"
 
-	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
-
 	"github.com/8-six/piglin/frontend/agents"
+	"github.com/8-six/piglin/frontend/jobs"
 	"github.com/8-six/piglin/frontend/livefile"
 )
 
@@ -20,15 +19,15 @@ func withWork(s *session) {
 	s.live.state.Tasks = []livefile.Task{
 		{Content: "done", Status: todoCompleted}, {Content: "now", Status: todoInProgress}, {Content: "later"},
 	}
-	s.foot = fe.Footer{ExtensionStatuses: []string{"bg: 2 jobs · make, sleep 9"}}
+	s.live.state.Jobs = []jobs.Job{{ID: "j1", Command: "make"}, {ID: "j2", Command: "sleep 9"}}
 }
 
 func TestWorkChips_LongAndShort(t *testing.T) {
 	s := &session{}
 	withWork(s)
 
-	long := workChipText(workChips(s.live.view(), s.foot, false))
-	short := workChipText(workChips(s.live.view(), s.foot, true))
+	long := workChipText(workChips(s.live.view(), false))
+	short := workChipText(workChips(s.live.view(), true))
 
 	if long == short || short != "1 agent · 2 bg · 1/3 todos" {
 		t.Errorf("long %q, short %q", long, short)
@@ -40,7 +39,22 @@ func TestWorkChips_LongAndShort(t *testing.T) {
 
 	s.workOpen = true
 
-	if got := s.boxWork(workChips(s.live.view(), s.foot, false)); len(got) != 4 || s.boxWork(nil) != nil {
+	if got := s.boxWork(workChips(s.live.view(), false)); len(got) != 4 || s.boxWork(nil) != nil {
 		t.Errorf("chips = %+v", got)
+	}
+}
+
+func TestWorkPages_KeepWhatEnded(t *testing.T) {
+	s := &session{}
+	s.live.state.Jobs = []jobs.Job{{ID: "j", Ended: 1}}
+
+	if len(workChips(s.live.view(), false)) != 0 || s.page() != pageJobs {
+		t.Errorf("page = %q", s.page())
+	}
+
+	s.live.state.Tasks = []livefile.Task{{Content: "a"}}
+
+	if s.page() != pageTodos {
+		t.Errorf("the page opens on %q, not on what the border counts", s.page())
 	}
 }

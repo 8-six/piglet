@@ -18,21 +18,11 @@ func sample() Data {
 	}
 }
 
-func TestData_CountsAndSummary(t *testing.T) {
+func TestData_Counts(t *testing.T) {
 	d := sample()
 
 	if d.Active() != 1 || !d.Foreground() || len(d.Primaries()) != 2 {
 		t.Errorf("data = %d, %v", d.Active(), d.Foreground())
-	}
-
-	if got := d.Summary(); got != "mode plan · 1 running" {
-		t.Errorf("summary = %q", got)
-	}
-
-	d.Runs = d.Runs[1:]
-
-	if got := d.Summary(); got != "mode plan · 1 run" {
-		t.Errorf("finished = %q", got)
 	}
 
 	var none *Data

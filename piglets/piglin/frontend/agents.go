@@ -2,21 +2,18 @@ package frontend
 
 import (
 	"strconv"
-	"time"
 
 	"github.com/8-six/piglin/frontend/agents"
 	"github.com/8-six/piglin/frontend/keybinds"
 )
 
-// syncAgents gives the overlay the live file's report and the clock its times are counted against.
+// syncAgents gives the overlay the live file's report.
 func (s *session) syncAgents() {
 	if d := s.live.state.Agents; d != nil {
 		s.agents.Data = *d
 	} else {
 		s.agents.Data = agents.Data{}
 	}
-
-	s.agents.Now = time.Now()
 }
 
 // openAgents shows the Agents overlay.
@@ -50,8 +47,6 @@ func (s *session) agentsInput(input string) bool {
 		s.closeViewerAndOverlay()
 	case agents.SwitchMode:
 		command = "/agent " + s.agents.Target()
-	case agents.StopRun:
-		command = "/agent-stop " + s.agents.Target()
 	default: // None, and a key that acts on nothing
 	}
 

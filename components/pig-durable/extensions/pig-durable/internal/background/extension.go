@@ -2,6 +2,8 @@
 package background
 
 import (
+	"sync"
+
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
@@ -26,8 +28,18 @@ func Register(e *sdk.Extension, gate *journal.Gate, isChild func(sdk.Context) bo
 
 	announce := announcer()
 
+	var once sync.Once
+
 	e.OnEvent(sdk.EventSessionStart, func(ctx sdk.Context, _ map[string]any) (any, error) {
 		announce(ctx)
+		once.Do(func() {
+			// best effort: only the frontend asks
+			_, _ = ctx.Events().On(JobsRequest, func(ctx sdk.Context, _ any) error {
+				publishJobs(ctx, r)
+
+				return nil
+			})
+		})
 		cleanupLogs()
 
 		return struct{}{}, nil

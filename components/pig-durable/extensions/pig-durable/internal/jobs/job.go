@@ -16,6 +16,7 @@ type Job struct {
 	code        int
 	background  bool
 	promoted    chan struct{}
+	started     time.Time
 	ended       time.Time
 }
 
@@ -24,7 +25,7 @@ type Snapshot struct {
 	ID, LogPath         string
 	Running, Background bool
 	ExitCode            int
-	Ended               time.Time
+	Started, Ended      time.Time
 }
 
 // PID is the process ID of the command's shell, which leads its process group.
@@ -58,7 +59,7 @@ func (j *Job) Snapshot() Snapshot {
 
 	return Snapshot{
 		ID: j.ID, LogPath: j.LogPath, Running: j.ended.IsZero(), Background: j.background,
-		ExitCode: j.code, Ended: j.ended,
+		ExitCode: j.code, Started: j.started, Ended: j.ended,
 	}
 }
 

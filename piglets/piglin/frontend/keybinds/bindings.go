@@ -83,7 +83,7 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 		Category: CategoryOverlays, Keys: "ctrl+shift+b", Desc: "send the bash command to the background",
 		Kitty: true, Slash: "/bg",
 	},
-	{Category: CategoryOverlays, Keys: "alt+w", Desc: "running subagents, jobs and to-dos"},
+	{Category: CategoryOverlays, Keys: "alt+w", Desc: "subagents, jobs and to-dos"},
 	{Category: CategoryOverlays, Keys: "? or ctrl+/", Desc: "keybinds", ID: BindKeybinds},
 
 	{Category: CategoryEditing, Keys: "ctrl+j or shift+enter", Desc: "newline"},
@@ -131,7 +131,8 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	{Category: CategoryDialogs, Keys: "ctrl+r", Desc: "reset a setting, rename a session"},
 	{Category: CategoryDialogs, Keys: "ctrl+d", Desc: "delete a session"},
 	{Category: CategoryDialogs, Keys: "j/k", Desc: "scroll viewers"},
-	{Category: CategoryDialogs, Keys: "m / x", Desc: "switch mode / stop a run (Agents)"},
+	{Category: CategoryDialogs, Keys: "m", Desc: "switch mode (Agents)"},
+	{Category: CategoryDialogs, Keys: "x", Desc: "stop the subagent or job (alt+w)"},
 	{Category: CategoryDialogs, Keys: "p or alt+p", Desc: "pin the model (alt+p while filtering)"},
 	{Category: CategoryDialogs, Keys: "type", Desc: "filter the list"},
 	{Category: CategoryDialogs, Keys: dialog.KeyEnter, Desc: dialog.DescChoose, Name: keys.Enter},

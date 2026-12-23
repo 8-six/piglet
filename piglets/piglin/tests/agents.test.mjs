@@ -110,41 +110,49 @@ describe('agents (live file fixture)', () => {
     key('Escape');
     await until('the page to close', () => !screen().includes('find the parser'));
     await openAgents();
-    for (const want of ['Subagents', 'running', 'done', 'Agents', 'primary', 'active', 'x stop', 'esc close']) {
+    for (const want of ['Agents', 'primary', 'active', 'm switch mode', 'alt+w', 'esc close']) {
       assert.ok(screen().includes(want), `${want}\n${screen()}`);
     }
-    assert.match(screen(), /1m \d+s/);
     key('Escape');
     await until('closed', () => !screen().includes('enter open'));
   });
 
-  it('drills into a run and goes back one level with escape', async () => {
+  it('drills into a run on alt+w and goes back one level with escape', async () => {
     start(140, 50, { makeLive: live });
     await until('the count', () => screen().includes('1 subagent running'), 60_000);
-    await openAgents();
+    key('M-w');
+    await until('the runs', () => has('1 running · 1 ended')() && has('general  fix tests')());
+    assert.ok(has('x stop')(), screen());
     enter();
     await until('the run page', has('Find where the parser lives'));
-    for (const want of ['explore-2 (explore)', '3 turns', '12.3k context', 'Report', 'esc back']) {
+    for (const want of ['Subagent · explore', '3 turns', 'grep', 'esc back']) {
       assert.ok(screen().includes(want), `${want}\n${screen()}`);
     }
     key('Escape');
-    await until('the list', () => screen().includes('general-1') && !screen().includes('Find where the parser lives'));
+    await until('the list', has('general  fix tests'));
+    key('Down');
+    await until('an ended run', () => !has('x stop')());
+    enter();
+    await until('its report', has('All tests pass now.'));
     key('Escape');
-    await until('closed', () => !screen().includes('enter open'));
+    await until('the list again', has('1 running · 1 ended'));
+    key('Escape');
+    await until('closed', () => !has('general  fix tests')());
   });
 
-  it('grows with its content, scrolls with the wheel and lights the row under the pointer', async () => {
+  it('scrolls the runs with the cursor and lights a mode under the pointer', async () => {
     start(140, 30, { makeLive: (at) => live(at, 40) });
     await until('the count', () => screen().includes('1 subagent running'), 60_000);
+    key('M-w');
+    await until('the runs', has('bulk task 0'));
+    key('End');
+    await until('the last run', has('general  fix tests'));
+    key('Escape');
+    await until('closed', () => !has('general  fix tests')());
     await openAgents();
-    const top = rows().findIndex((row) => /╭─ \S/.test(row));
-    const bottom = rows().findLastIndex((row) => row.includes('╰'));
-    assert.ok(bottom - top + 1 <= 30, 'never taller than the window');
-    for (let i = 0; i < 40; i += 1) sgr(65, 70, 15);
-    await until('the list to scroll', () => screen().includes('primary'));
-    const row = rowOf('primary');
+    const row = rowOf('explore  subagent'); // the cursor is on the other one
     const before = colored()[row - 1];
-    sgr(35, rows()[row - 1].indexOf('primary') + 1, row);
+    sgr(35, rows()[row - 1].indexOf('explore') + 1, row);
     await until('the hover colour', () => colored()[row - 1] !== before);
   });
 

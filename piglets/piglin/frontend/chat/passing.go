@@ -9,7 +9,7 @@ import (
 
 // passing starts the notices of the piglin extensions that only confirm a key or a command.
 var passing = []string{ //nolint:gochecknoglobals // a fixed list
-	"Mode: ", "Background job ", "Moved to the background: ", "No background jobs", "No foreground bash command",
+	"Mode: ", "Moved to the background: ", "No background jobs", "No foreground bash command",
 	"No subagent is running", "Unknown command /",
 }
 

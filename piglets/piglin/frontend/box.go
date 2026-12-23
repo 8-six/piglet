@@ -5,7 +5,6 @@ package frontend
 import (
 	"slices"
 	"strings"
-	"time"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
@@ -36,21 +35,21 @@ type boxGeo struct {
 func boxWidth(width int) int { return max(0, width-4) } //nolint:mnd // "│ " and " │"
 
 // boxExtra is the rows the box adds to the editor area.
-func (s *session) boxExtra(foot fe.Footer, chatW, rows int, docked bool) int { //nolint:revive // docked or floating
+func (s *session) boxExtra(chatW, rows int, docked bool) int { //nolint:revive // docked or floating
 	if docked {
 		return 0
 	}
 
 	extra := 3
 	if s.workOpen {
-		extra += max(0, len(s.workCard(foot, boxWidth(chatW)))+1-rows) // a blank row above the bottom border
+		extra += max(0, len(s.workCard(boxWidth(chatW)))+1-rows) // a blank row above the bottom border
 	}
 
 	return extra
 }
 
 // boxGeometry places the composer inside the box.
-func (s *session) boxGeometry(geo layout.Geometry, foot fe.Footer, docked bool) (layout.Geometry, boxGeo) { //nolint:revive,lll // docked or floating
+func (s *session) boxGeometry(geo layout.Geometry, docked bool) (layout.Geometry, boxGeo) { //nolint:revive // as above
 	geo = boxChat(geo)
 
 	if docked {
@@ -62,11 +61,8 @@ func (s *session) boxGeometry(geo layout.Geometry, foot fe.Footer, docked bool) 
 	v := boxGeo{area: e, frame: true}
 	v.composer = layout.Rect{X: e.X + 2, Y: e.Y + 1, W: e.W - 4, H: e.H - 2} //nolint:mnd // "│ " and the borders
 
-	// A job's time counts from when it first shows, card open or not.
-	s.bgJobs(foot, time.Now())
-
 	if s.workOpen {
-		v.card = s.workCard(foot, v.composer.W-1) // right-aligned figures end under the border's labels
+		v.card = s.workCard(v.composer.W - 1) // right-aligned figures end under the border's labels
 	}
 
 	return geo, v
@@ -117,9 +113,9 @@ func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string
 
 	const workOverhead = 5 // the toggle, space and separator
 
-	counts := workChips(live, foot, false)
+	counts := workChips(live, false)
 	if ansi.StringWidth(workChipText(counts))+ansi.StringWidth(chipText(left))+workOverhead > leftRoom {
-		counts = workChips(live, foot, true)
+		counts = workChips(live, true)
 	}
 
 	left = append(left, s.boxWork(counts)...)

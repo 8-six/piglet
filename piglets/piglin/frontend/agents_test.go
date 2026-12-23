@@ -11,7 +11,7 @@ func TestAgentsViewer_OpensAndCloses(t *testing.T) {
 	s.live.state.Agents = &agents.Data{}
 	s.openAgents()
 
-	if s.viewer != viewerAgents || s.agents.Now.IsZero() {
+	if s.viewer != viewerAgents {
 		t.Fatalf("viewer = %d", s.viewer)
 	}
 

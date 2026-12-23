@@ -18,13 +18,13 @@ func TestView_OpenDetailAndCloseByKeys(t *testing.T) {
 
 	v.Key("\x1b[B")
 
-	if v.Target() != "plan-b-2" {
+	if v.Target() != "explore" {
 		t.Errorf("target = %q", v.Target())
 	}
 
 	v.Click(2)
 
-	if !v.Detailed() || v.Target() != "plan" {
+	if !v.Detailed() || v.Target() != "both" {
 		t.Fatalf("detail target = %q", v.Target())
 	}
 

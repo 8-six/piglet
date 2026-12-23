@@ -33,6 +33,7 @@ type state struct {
 	todos       []todoItem
 	prune       json.RawMessage
 	agents      json.RawMessage
+	jobs        json.RawMessage
 	tabs        map[string]settingsTab // by id
 	git         *git.Status
 	stream      stats.StreamLog
@@ -93,7 +94,7 @@ func (s *state) write(ctx sdk.Context) {
 
 	s.mu.Lock()
 	live := liveFile{
-		Prune: s.prune, Agents: s.agents,
+		Prune: s.prune, Agents: s.agents, Jobs: s.jobs,
 		SettingsTabs: s.settingsTabs(),
 		Quota:        s.quotaRaw(provider),
 		Todos:        s.todos, Git: s.git,

@@ -16,6 +16,7 @@ import (
 
 	"github.com/8-six/piglin/frontend/agents"
 	"github.com/8-six/piglin/frontend/ctxwindow"
+	"github.com/8-six/piglin/frontend/jobs"
 	"github.com/8-six/piglin/frontend/modelpicker"
 	"github.com/8-six/piglin/frontend/prune"
 	"github.com/8-six/piglin/frontend/quota"
@@ -66,6 +67,8 @@ type Live struct {
 	Prune *prune.Data `json:"prune,omitempty"`
 	// Agents is the pig-durable report; nil until that extension published one.
 	Agents *agents.Data `json:"agents,omitempty"`
+	// Jobs are the background jobs of pig-durable, newest first.
+	Jobs []jobs.Job `json:"jobs,omitempty"`
 	// Commands are the slash commands extensions registered; nil until piglin-core wrote them.
 	Commands []string `json:"commands,omitempty"`
 	// SettingsTabs are the pages extensions add to /settings after the Piglin tab.

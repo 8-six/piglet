@@ -4,8 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/piglin/frontend/livefile"
 )
 
 func TestWorkKey_TurnsPagesAndOpensDetails(t *testing.T) {
@@ -22,7 +23,7 @@ func TestWorkKey_TurnsPagesAndOpensDetails(t *testing.T) {
 		{"\x1b", "Subagents"},
 		{"\x1b[C", "Background jobs"},
 		{"\x1b[B", "sleep 9"},
-		{"\r", "Command"},
+		{"\r", "Nothing yet."},
 		{"\x1b", "Background jobs"},
 		{"\x1b[C", "To-dos"},
 		{"\x1b[D", "Background jobs"},
@@ -31,12 +32,12 @@ func TestWorkKey_TurnsPagesAndOpensDetails(t *testing.T) {
 			t.Fatalf("%q was not taken", tt.input)
 		}
 
-		if got := ansi.Strip(strings.Join(s.workCard(s.foot, 80), "\n")); !strings.Contains(got, tt.want) {
+		if got := ansi.Strip(strings.Join(s.workCard(80), "\n")); !strings.Contains(got, tt.want) {
 			t.Errorf("after %q the card lacks %q:\n%s", tt.input, tt.want, got)
 		}
 	}
 
-	if s.workKey("x") || s.workOpen {
+	if s.workKey("y") || s.workOpen {
 		t.Error("typing did not close the card")
 	}
 }
@@ -58,9 +59,9 @@ func TestWorkClick_OpensAndClosesAPage(t *testing.T) {
 		t.Error("a second click did not close")
 	}
 
-	s.foot, s.live.state.Agents, s.live.state.Tasks = fe.Footer{}, nil, nil
+	s.live.state = livefile.Live{}
 
-	if got := s.workCard(s.foot, 80); !strings.Contains(ansi.Strip(got[0]), "Nothing is running") || s.pageItems() != 0 {
+	if got := s.workCard(80); !strings.Contains(ansi.Strip(got[0]), "Nothing is running") || s.pageItems() != 0 {
 		t.Errorf("empty = %q", got)
 	}
 }
@@ -76,7 +77,7 @@ func TestWorkKey_AnArrowNeverClosesAPage(t *testing.T) {
 
 	_ = s.paint()
 
-	if s.workKey("x") || strings.Contains(strings.Join(s.painted, ""), "To-dos") {
+	if s.workKey("y") || strings.Contains(strings.Join(s.painted, ""), "To-dos") {
 		t.Error("the closed page is still drawn")
 	}
 }

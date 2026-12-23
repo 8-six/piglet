@@ -102,6 +102,32 @@ describe('bash tool and /bg', () => {
     }, 20_000);
   });
 
+  it('shows the output of a job on alt+w and stops it with x', async () => {
+    await open();
+    await ask('Run: ext tool bash {"command":"echo building; sleep 60","background":true}');
+    await until('the job on the border', hasRow(/╰─ mode .*1 bg/), 30_000);
+    await until('the agent is free', hasRow(/│ Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
+    key('M-w');
+    await until('the jobs', hasRow(/bash {2}echo building; sleep 60/));
+    enter();
+    await until('its output', hasRow(/│ {3}building\s/));
+    assert.ok(hasRow(/Log .*\.log/)() && has('x stop')(), screen());
+    type('x');
+    await until('the job to stop', hasRow(/stopped · <?\d+s/), 20_000);
+    assert.ok(!has('x stop')(), screen());
+    key('Escape');
+    await until('the job in the list', has('0 running · 1 ended'));
+  });
+
+  it('moves a command to the background and says where it went', async () => {
+    await open();
+    await ask('Run: ext tool bash {"command":"sleep 45"}');
+    await until('the command', hasRow(/\$ sleep 45 .*running/), 30_000);
+    await sleep(500);
+    type('\x1b[98;6u');
+    await until('the notice', has('Moved to the background: sleep 45 · alt+w'), 10_000);
+  });
+
   it('offers the id of a running job when completing /bg stop', async () => {
     await open();
     await ask('Run: ext tool bash {"command":"sleep 30","background":true}');

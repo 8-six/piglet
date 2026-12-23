@@ -71,5 +71,10 @@ func (s *session) surfaceNotice(op fe.Op) {
 	}
 
 	s.mouse.seenToasts[op.ID] = text
+
+	if strings.HasPrefix(text, "Moved to the background: ") {
+		text += " · alt+w"
+	}
+
 	s.showLevelToast(text, toast.Level)
 }

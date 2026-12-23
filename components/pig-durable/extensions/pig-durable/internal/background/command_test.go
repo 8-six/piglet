@@ -19,7 +19,7 @@ func TestBGCommand_PromotesAndStops(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	if failure := h.Command("bg", ""); failure != "" || h.Notice() != "Background job "+job.ID {
+	if failure := h.Command("bg", ""); failure != "" || h.Notice() != "Moved to the background: " {
 		t.Errorf("promote = %q, %q", failure, h.Notice())
 	}
 

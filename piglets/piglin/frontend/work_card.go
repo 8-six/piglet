@@ -88,9 +88,9 @@ func (s *session) turnPage(by int) {
 func (s *session) pageItems() int {
 	switch s.page() {
 	case pageAgents:
-		return len(liveRuns(s.live.view()))
+		return len(s.live.view().Agents.Runs)
 	case pageJobs:
-		return len(bgCommands(s.foot))
+		return len(s.live.view().Jobs)
 	case pageTodos:
 		return len(s.live.view().Tasks)
 	default:
@@ -125,7 +125,9 @@ func (s *session) workKey(input string) bool {
 	case k.Name == keys.Escape, s.page() == pageTodos && keybinds.OpensTodo(input):
 		s.workOpen = false
 	case k.Name == keys.Enter && !s.workScrolls() && s.pageItems() > 0:
-		s.workDetail, s.workTop = true, 0
+		s.openDetail()
+	case k.Plain() && k.Text == "x" && s.stopCommand() != "":
+		s.stopWork()
 	case k.Name == keys.Right, k.Name == keys.Tab && !k.Shift:
 		s.turnPage(1)
 	case k.Name == keys.Left, k.Name == keys.Tab && k.Shift:
@@ -154,17 +156,22 @@ func (s *session) workHints() []dialog.Hint {
 		scroll = dialog.Hint{}
 	}
 
+	stop := dialog.Hint{Key: "x", Desc: "stop"}
+	if s.stopCommand() == "" {
+		stop = dialog.Hint{}
+	}
+
 	var hints []dialog.Hint
 
 	switch {
 	case s.workDetail:
-		hints = []dialog.Hint{scroll, turn, {Key: keyEsc, Desc: "back"}}
+		hints = []dialog.Hint{scroll, stop, turn, {Key: keyEsc, Desc: "back"}}
 	case s.pageItems() == 0:
 		hints = []dialog.Hint{turn, dialog.HintClose}
 	case s.page() == pageTodos:
 		hints = []dialog.Hint{scroll, turn, dialog.HintClose}
 	default:
-		hints = []dialog.Hint{{Key: "↑↓", Desc: "select"}, {Key: "enter", Desc: "view"}, turn, dialog.HintClose}
+		hints = []dialog.Hint{{Key: "↑↓", Desc: "select"}, {Key: "enter", Desc: "view"}, stop, turn, dialog.HintClose}
 	}
 
 	out := hints[:0]
@@ -180,7 +187,7 @@ func (s *session) workHints() []dialog.Hint {
 
 // workHintRow is the card's key row; esc is never dropped.
 func (s *session) workHintRow(room int) string {
-	return s.fitHints(s.workHints(), room, "page", "view", "select", "scroll")
+	return s.fitHints(s.workHints(), room, "page", "view", "select", "scroll", "stop")
 }
 
 // fitHints drops the named hints first when narrow.
@@ -200,25 +207,23 @@ func (s *session) fitHints(list []dialog.Hint, room int, drops ...string) string
 }
 
 // workCard is the page the box shows in the composer's place.
-func (s *session) workCard(foot fe.Footer, width int) []string {
+func (s *session) workCard(width int) []string {
 	live := s.live.view()
 	now := time.Now()
-	jobs := s.bgJobs(foot, now)
 
 	switch s.page() {
 	case pageAgents:
-		runs := liveRuns(live)
-		if s.workDetail && s.workSel < len(runs) {
-			return s.detailRows(s.agentDetails(runs[s.workSel], now, width))
+		if r, ok := s.shownRun(); ok && s.workDetail {
+			return s.detailRows(s.agentDetails(r, now, width))
 		}
 
-		return s.agentPage(runs, now, width)
+		return s.agentPage(live, now, width)
 	case pageJobs:
-		if s.workDetail && s.workSel < len(jobs) {
-			return s.detailRows(s.jobDetails(jobs[s.workSel], now, width))
+		if j, ok := s.shownJob(); ok && s.workDetail {
+			return s.detailRows(s.jobDetails(j, now, width))
 		}
 
-		return s.jobPage(jobs, now, width)
+		return s.jobPage(live.Jobs, now, width)
 	case pageTodos:
 		return s.todoPage(live.Tasks, width)
 	default:

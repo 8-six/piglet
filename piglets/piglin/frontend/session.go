@@ -60,28 +60,28 @@ type session struct {
 	suspended, closed bool
 	stopResize        func()
 	stopLive          func()
-	liveWake          chan struct{}        // wakes the live watcher after a session change
-	tick              int                  // frame counter of the working indicator
-	vgeo              boxGeo               // where the box put the composer
-	workOpen          bool                 // the box layout shows the work card in place of the composer
-	workPage          string               // the work page last open: pageAgents, pageJobs or pageTodos
-	workSel           int                  // the cursor on the work page's list
-	workTop           int                  // the first row shown of a work page that scrolls: the to-dos, the details
-	workRows          int                  // how many rows the work page that scrolls has
-	workShown         int                  // how many of them fit
-	workDetail        bool                 // the work page shows the details of the item under the cursor
-	askNode           string               // the permission prompt that shows
-	askBody           dialog.Body          // how far its call is scrolled
-	lastAsk           dialog.Ask           // the call the last permission prompt asked about, for the reason after it
-	jobSeen           map[string]time.Time // when each running background job was first seen
-	dockHints         []dialog.Hint        // the keys of a docked component, shown on the top border
-	dockTop           int                  // how far pgup and pgdn moved a docked component from its cursor
-	waitHints         []dialog.Hint        // the question's keys, fitted to the top border
-	quitAsked         time.Time            // when ctrl+d last said what quitting stops
-	kitty             bool                 // the terminal speaks the kitty keyboard protocol
-	held              heldCommand          // sent once PiG takes input
-	animating         bool                 // the frame ticker runs
-	animDone          chan struct{}        // closed on Close to end the ticker
+	liveWake          chan struct{} // wakes the live watcher after a session change
+	tick              int           // frame counter of the working indicator
+	vgeo              boxGeo        // where the box put the composer
+	workOpen          bool          // the box layout shows the work card in place of the composer
+	workPage          string        // the work page last open: pageAgents, pageJobs or pageTodos
+	workSel           int           // the cursor on the work page's list
+	workTop           int           // the first row shown of a work page that scrolls: the to-dos, the details
+	workRows          int           // how many rows the work page that scrolls has
+	workShown         int           // how many of them fit
+	workDetail        bool          // the work page shows the details of one item
+	workItem          string        // the id of that item
+	askNode           string        // the permission prompt that shows
+	askBody           dialog.Body   // how far its call is scrolled
+	lastAsk           dialog.Ask    // the call the last permission prompt asked about, for the reason after it
+	dockHints         []dialog.Hint // the keys of a docked component, shown on the top border
+	dockTop           int           // how far pgup and pgdn moved a docked component from its cursor
+	waitHints         []dialog.Hint // the question's keys, fitted to the top border
+	quitAsked         time.Time     // when ctrl+d last said what quitting stops
+	kitty             bool          // the terminal speaks the kitty keyboard protocol
+	held              heldCommand   // sent once PiG takes input
+	animating         bool          // the frame ticker runs
+	animDone          chan struct{} // closed on Close to end the ticker
 }
 
 func newSession(env fe.Env) *session {

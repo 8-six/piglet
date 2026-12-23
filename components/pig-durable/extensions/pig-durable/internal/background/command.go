@@ -77,7 +77,7 @@ const promoted = "info"
 func promote(r *jobs.Registry) (text, level string) {
 	for _, job := range r.List() {
 		if job.Promote() {
-			return "Background job " + job.ID, promoted
+			return "Moved to the background: " + firstLine(commandOf(job)), promoted
 		}
 	}
 

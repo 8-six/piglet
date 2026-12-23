@@ -27,7 +27,7 @@ func TestTodoPage_ScrollsFromTheItemInProgress(t *testing.T) {
 	s.live.state.Tasks = longTodos(30, 15)
 	s.openPage(pageTodos)
 
-	card := func() string { return ansi.Strip(strings.Join(s.workCard(s.foot, 60), "\n")) }
+	card := func() string { return ansi.Strip(strings.Join(s.workCard(60), "\n")) }
 
 	if got := card(); !strings.Contains(got, "[~] step 15.") || !strings.Contains(got, "↑ 11 more") {
 		t.Errorf("opened at\n%s", got)
