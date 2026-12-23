@@ -192,7 +192,7 @@ func (s *session) compose() []string {
 // prepareChat gives the chat what the frame draws: the hovered card, the footer and the working indicator.
 func (s *session) prepareChat(foot fe.Footer) {
 	s.chat.SetHover(s.hot.HoverOf(kindCard))
-	s.chat.SetFooter(foot)
+	s.chat.SetFooter(s.turnFooter(foot))
 	s.chat.SetNoModel(s.live.state.UpdatedAt > 0 && !hasModel(foot))
 	s.chat.SetWaiting(s.waitingTool())
 
@@ -208,6 +208,15 @@ func (s *session) prepareChat(foot fe.Footer) {
 	s.chat.SetSpinner(s.spinner())
 
 	s.chat.SetWork(workStatuses(s.live.view()))
+}
+
+// turnFooter is foot with the provider PiG leaves out, as each turn shows the model it ran on in full.
+func (s *session) turnFooter(foot fe.Footer) fe.Footer {
+	if models := s.live.state.Models; models != nil {
+		foot.Provider, foot.Model = modelID(foot, models.Current)
+	}
+
+	return foot
 }
 
 // registerHot registers the clickable chat rows.

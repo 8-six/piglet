@@ -110,20 +110,7 @@ func hasModel(foot fe.Footer) bool { return foot.Model != "" && foot.Model != mo
 // boxModelNames resolves display names by qualified ID so a stale report cannot name another provider's model.
 func (s *session) boxModelNames(foot fe.Footer) (provider, model string) {
 	list := s.chooseList()
-	provider, model = foot.Provider, foot.Model
-
-	if provider == "" {
-		spec := model
-		if strings.HasSuffix(list.Current, "/"+model) {
-			spec = list.Current
-		}
-
-		if p, id, ok := strings.Cut(spec, "/"); ok {
-			provider, model = p, id
-		}
-	} else {
-		model = strings.TrimPrefix(model, provider+"/")
-	}
+	provider, model = modelID(foot, list.Current)
 
 	for _, m := range list.Available {
 		if m.Provider == provider && m.ID == model {
@@ -132,6 +119,25 @@ func (s *session) boxModelNames(foot fe.Footer) (provider, model string) {
 	}
 
 	return provider, model
+}
+
+// modelID is the provider and the model of the footer. PiG leaves the provider out while only one is connected;
+// current, the qualified ID of the model in use, then has it.
+func modelID(foot fe.Footer, current string) (provider, model string) {
+	if foot.Provider != "" {
+		return foot.Provider, strings.TrimPrefix(foot.Model, foot.Provider+"/")
+	}
+
+	spec := foot.Model
+	if strings.HasSuffix(current, "/"+foot.Model) {
+		spec = current
+	}
+
+	if p, id, ok := strings.Cut(spec, "/"); ok {
+		return p, id
+	}
+
+	return "", foot.Model
 }
 
 // todoDone is "1 of 4".

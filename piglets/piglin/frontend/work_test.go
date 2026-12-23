@@ -11,6 +11,27 @@ import (
 	"github.com/8-six/piglin/frontend/dialog"
 )
 
+func TestModelID_FillsInTheProviderPiGLeavesOut(t *testing.T) {
+	tests := []struct {
+		name, current   string
+		foot            fe.Footer
+		provider, model string
+	}{
+		{"given", "q/n", fe.Footer{Provider: "p", Model: "m"}, "p", "m"},
+		{"left out", "p/m", fe.Footer{Model: "m"}, "p", "m"},
+		{"model with a slash", "p/a/m", fe.Footer{Model: "a/m"}, "p", "a/m"},
+		{"stale report", "q/n", fe.Footer{Model: "m"}, "", "m"},
+	}
+
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			if provider, model := modelID(tt.foot, tt.current); provider != tt.provider || model != tt.model {
+				t.Errorf("modelID() = %q %q, want %q %q", provider, model, tt.provider, tt.model)
+			}
+		})
+	}
+}
+
 func TestBoxModel_ModelThinkingAndNames(t *testing.T) {
 	s, _ := testSession(t)
 	foot := fe.Footer{Model: "p/m", ThinkingLevel: "low"}
