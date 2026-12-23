@@ -90,6 +90,25 @@ Click the context meter or press `ctrl+shift+c`.
 - `enter` opens a category's biggest items, then an item's full text; `esc` goes back.
 - `w` switches percentages, `c` copies the table, `z` zooms the grid, `r` refreshes.
 
+## Files
+
+piglin follows the [XDG base directories](https://specifications.freedesktop.org/basedir-spec/latest/) and never creates
+`~/.pig`.
+
+| Variable          | Default                 | Holds                                                                           |
+| ----------------- | ----------------------- | ------------------------------------------------------------------------------- |
+| `XDG_CONFIG_HOME` | `~/.config/piglin`      | settings, keybindings, `models.json`, skills, prompts, themes, extensions       |
+| `XDG_DATA_HOME`   | `~/.local/share/piglin` | sessions, logins (`auth.json`), subagent transcripts, installed packages, tools |
+| `XDG_STATE_HOME`  | `~/.local/state/piglin` | logs, locks, trusted projects, what to resume                                   |
+| `XDG_CACHE_HOME`  | `~/.cache/piglin`       | model lists, built extensions, documentation                                    |
+
+- `<agent dir>` in these READMEs is the configuration directory.
+- `PIG_CODING_AGENT_DIR` puts sessions, logins and settings in one directory, and `PIG_HOME` everything, as in plain
+  PiG.
+- Nothing is read from `~/.pig`. To keep a login and the sessions of plain PiG, copy `~/.pig/agent/auth.json` and
+  `~/.pig/agent/sessions` to `~/.local/share/piglin`.
+- A project's own settings stay in its `.pig` folder. For the home directory that folder is `~/.config/piglin/home`.
+
 ## Settings
 
 `/settings` has PiG's tabs, a Piglin tab and one tab per extension. `left`/`right` step a value, `space` toggles,

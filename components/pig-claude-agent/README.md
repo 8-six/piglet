@@ -32,8 +32,8 @@ The "Claude Code" page of `/settings`, stored in `<agent dir>/pig-claude-agent/c
 `claude-bridge.json` is read until that file exists.
 
 Without `provider.plan`, the subscription plan (which decides the 1M context models) comes from `claude auth status` and
-is kept in `plans.json`. Until it is stored, a start on a `claude` model waits for it; any other start offers the Claude
-models a moment later. A new subscription applies from the second start.
+is kept in `plans.json` of the cache directory. Until it is stored, a start on a `claude` model waits for it; any other
+start offers the Claude models a moment later. A new subscription applies from the second start.
 
 ## Plan usage
 

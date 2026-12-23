@@ -33,7 +33,7 @@ Limits:
 ## Agents and modes
 
 - The `agent` tool runs subagents as child sessions: `run`, `status`, `steer`, `stop`, optionally in a git worktree.
-- Their transcripts are in `<agent dir>/pig-durable/sessions`, so `--continue` and `/resume` skip them.
+- Their transcripts are in `pig-durable/sessions` of the data directory, so `--continue` and `/resume` skip them.
 - Their model calls count in the session totals and `/cost`.
 - A subagent's `bash` has no background jobs, and it has no `goal` tool.
 - `/agent` lists the modes and runs. Subcommands: `mode [name]`, `stop <id>`, `bg`, `clean [id|all]`, `reload`.
@@ -85,7 +85,9 @@ not hold the call.
 
 ## Files
 
-Settings and state are in `<agent dir>/pig-agents/`, `pig-background/`, `pig-goal/` and `pig-durable/`.
+Settings are in `<agent dir>/pig-agents/`, `pig-background/`, `pig-goal/` and `pig-durable/`; logs, locks and
+transcripts are in folders of the same names. Plain PiG has them all in the agent directory, piglin in its
+[XDG directories](../../piglets/piglin/README.md#files).
 
 ## Origin
 

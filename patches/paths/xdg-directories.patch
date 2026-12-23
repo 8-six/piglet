@@ -1,0 +1,2029 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 20:33:06 +0000
+Subject: [PATCH] paths: use the XDG base directories, named piglin
+
+Settings, data, state and cache go to piglin's directory in XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_STATE_HOME and
+XDG_CACHE_HOME. PIG_HOME still keeps everything in one directory, and ~/.pig is never created.
+
+Patch: paths/xdg-directories.patch
+---
+ coding/cli/args.go                            |   3 +-
+ coding/cli/auth_command.go                    |   2 +-
+ coding/cli/auth_commands.go                   |   4 +-
+ coding/cli/auth_contributions.go              |   3 +-
+ coding/cli/auth_run.go                        |   4 +-
+ coding/cli/build_command.go                   |   2 +-
+ coding/cli/builtin_extensions.go              |  15 +-
+ coding/cli/extension_cache_gc.go              |   3 +-
+ coding/cli/extension_upgrade.go               |   5 +-
+ coding/cli/extensions_cache_command.go        |   5 +-
+ coding/cli/mcp_command.go                     |   4 +-
+ coding/cli/package_model_catalogs.go          |   3 +-
+ coding/discover_extensions.go                 |   2 +-
+ coding/extension/host/cellpack/embed.go       |   3 +-
+ coding/extension/host/fusepack/fusepack.go    |   4 +-
+ .../extension/host/runtimecell/go_packed.go   |   4 +-
+ coding/extension/host/subprocess/host.go      |   9 +-
+ .../host/subprocess/host_builtin_tool.go      |   4 +-
+ coding/extension/host/tsruntime/tsruntime.go  |   3 +-
+ coding/extension/pigsdk/pigsdk.go             |   6 +-
+ coding/mcpext/cli.go                          |   5 +-
+ coding/mcpext/config.go                       |   3 +-
+ coding/mcpext/extension.go                    |   3 +-
+ coding/mcpext/oauth.go                        |   6 +-
+ coding/model.go                               |   6 +-
+ coding/model_runtime_create.go                |   5 +-
+ coding/piglet/main.go                         |   2 +-
+ coding/pigletbuild/container_default.go       |   4 +-
+ coding/pigletbuild/publish_npm.go             |   3 +-
+ coding/pigletbuild/source_fetch.go            |   3 +-
+ coding/piglogin/extension.go                  |   2 +-
+ coding/services.go                            |   4 +-
+ coding/session.go                             |   4 +-
+ coding/session_tool_registry.go               |   4 +-
+ internal/codingagent/auth_filter.go           |   5 +-
+ internal/codingagent/crash_log.go             |   3 +-
+ internal/codingagent/exit_record.go           |   5 +-
+ .../codingagent/interactive_api_key_login.go  |   4 +-
+ internal/codingagent/interactive_auth.go      |  14 +-
+ internal/codingagent/interactive_commands.go  |   7 +-
+ internal/codingagent/interactive_login.go     |   6 +-
+ .../codingagent/interactive_post_login.go     |   4 +-
+ internal/codingagent/interactive_turn.go      |   4 +-
+ internal/codingagent/migrations.go            |   7 +-
+ internal/codingagent/model_picker.go          |   4 +-
+ internal/codingagent/paths.go                 |  20 +--
+ internal/codingagent/prompt_templates.go      |   2 +-
+ internal/codingagent/radius_models.go         |   4 +-
+ internal/codingagent/reload_resources.go      |   3 +-
+ internal/codingagent/session_manager.go       |   3 +-
+ internal/codingagent/session_resume.go        |   3 +-
+ internal/codingagent/settings.go              |   2 +-
+ internal/codingagent/skills_loader.go         |   2 +-
+ internal/codingagent/stored_credential.go     |   4 +-
+ internal/codingagent/tools/tools_manager.go   |   3 +-
+ internal/codingagent/trust_manager.go         |   3 +-
+ internal/codingagent/view_endpoint_wire.go    |   5 +-
+ internal/configroot/configroot.go             |  17 +--
+ internal/configroot/xdg.go                    | 130 ++++++++++++++++++
+ internal/configroot/xdg_test.go               |  81 +++++++++++
+ internal/packagemanager/package_manager.go    |   2 +-
+ internal/packagemanager/temporary.go          |   5 +-
+ internal/pigdocs/pigdocs.go                   |   7 +-
+ internal/pigsdklock/lock.go                   |   3 +-
+ internal/pigsdklock/sdkdir.go                 |   4 +-
+ internal/toolchain/toolchain.go               |   6 +-
+ tui/config_selector.go                        |   4 +-
+ tui/render_capture.go                         |   8 +-
+ 68 files changed, 376 insertions(+), 150 deletions(-)
+ create mode 100644 internal/configroot/xdg.go
+ create mode 100644 internal/configroot/xdg_test.go
+
+diff --git a/coding/cli/args.go b/coding/cli/args.go
+index 3088db74af49a261dfb0c673a3ce336ed401b30a..5f0ff07f33bcf52f2918338657cb4bb58862e5db 100644
+--- a/coding/cli/args.go
++++ b/coding/cli/args.go
+@@ -485,7 +485,8 @@ PiG Options:
+   --listen-share-extensions      With --listen, let the sessions share extension processes. WARNING: module-level
+                                  and package-level extension state is then shared between sessions
+ 
+-PiG keeps its configuration in ~/.pig and never reads or writes ~/.pi.
++Files are in the piglin directories of XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_STATE_HOME and XDG_CACHE_HOME, or all in
++PIG_HOME when it is set.
+ 
+ `
+ 
+diff --git a/coding/cli/auth_command.go b/coding/cli/auth_command.go
+index fbbff28fd4f2e4649419558025ddd65131ed651d..ff600feed3cbe7c790fe9131d96cd83b39814343 100644
+--- a/coding/cli/auth_command.go
++++ b/coding/cli/auth_command.go
+@@ -87,7 +87,7 @@ const authCommandHelp = `Usage:
+   pig auth check [--provider <provider>] [--model <model>] [--json] [--credentials] [--no-refresh]
+ 
+ Log in to and out of model providers, print their credentials for external clients, or check that they are ready.
+-Credentials are stored in ~/.pig/agent/auth.json.
++Credentials are stored in ~/.local/share/piglin/auth.json.
+ 
+ Commands:
+   login <provider>        Sign in with an account in the browser, or save an API key, then exit
+diff --git a/coding/cli/auth_commands.go b/coding/cli/auth_commands.go
+index e717ed0dfe643d57edaee4f06237e17fcad2f906..259f11ea7dca1fc9fc86b7fae2ded5c962e50e4d 100644
+--- a/coding/cli/auth_commands.go
++++ b/coding/cli/auth_commands.go
+@@ -8,12 +8,12 @@ import (
+ 	"io"
+ 	"net/http"
+ 	"os"
+-	"path/filepath"
+ 	"slices"
+ 	"strings"
+ 
+ 	"github.com/Pi-in-Go/PiG/ai"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/jsnumber"
+ 	"github.com/Pi-in-Go/PiG/internal/sortx"
+ )
+@@ -122,7 +122,7 @@ func runLoginOptions(ctx context.Context, opts *loginCLIOptions) int {
+ 		return 1
+ 	}
+ 	agentDir := codingagent.AgentDir()
+-	authPath := filepath.Join(agentDir, "auth.json")
++	authPath := configroot.Join(agentDir, "auth.json")
+ 
+ 	switch opts.command {
+ 	case authLogin:
+diff --git a/coding/cli/auth_contributions.go b/coding/cli/auth_contributions.go
+index 116b97220b3f863100fe916c8d65c925c2059145..792b14b10a2a5a38faf88daba5e4a382b8959451 100644
+--- a/coding/cli/auth_contributions.go
++++ b/coding/cli/auth_contributions.go
+@@ -19,6 +19,7 @@ import (
+ 	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess"
+ 	"github.com/Pi-in-Go/PiG/coding/packagecontent"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/packagemanager"
+ 	"github.com/Pi-in-Go/PiG/internal/sortx"
+ 	"github.com/Pi-in-Go/PiG/tui"
+@@ -233,7 +234,7 @@ type authRegistrationProjection struct {
+ const authRegistrationProjectionFile = "auth-registration.json"
+ 
+ func (r *authContributionRegistry) projectionEntry(config subprocess.ExtConfig) (string, string, string, bool) {
+-	cacheRoot := filepath.Join(codingagent.ConfigRoot(), "cache")
++	cacheRoot := configroot.Join(codingagent.ConfigRoot(), "cache")
+ 	entries, errs := subprocess.CurrentCacheEntries([]subprocess.ExtConfig{config}, cacheRoot)
+ 	if len(errs) > 0 || len(entries) != 1 {
+ 		return "", "", "", false
+diff --git a/coding/cli/auth_run.go b/coding/cli/auth_run.go
+index 17927bbda75a58b269e06c35a31b867133906a60..67665e4b80c2cadd24abae99b75ee08c3bd336f6 100644
+--- a/coding/cli/auth_run.go
++++ b/coding/cli/auth_run.go
+@@ -11,7 +11,6 @@ import (
+ 	"fmt"
+ 	"io"
+ 	"os"
+-	"path/filepath"
+ 	"slices"
+ 	"strings"
+ 	"time"
+@@ -19,6 +18,7 @@ import (
+ 	"github.com/Pi-in-Go/PiG/ai"
+ 	"github.com/Pi-in-Go/PiG/coding"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ )
+ 
+ const credentialPrintTimeout = 15 * time.Second // upstream: coding-agent/src/main.ts:resolveCredentialForPrint
+@@ -32,7 +32,7 @@ type authRunEnv struct {
+ 	color          bool
+ }
+ 
+-func authJSONPath(agentDir string) string { return filepath.Join(agentDir, "auth.json") }
++func authJSONPath(agentDir string) string { return configroot.Join(agentDir, "auth.json") }
+ 
+ // runAuthCommand handles `pig auth ...`. It returns -1 for other commands,
+ // otherwise the process exit code.
+diff --git a/coding/cli/build_command.go b/coding/cli/build_command.go
+index 15c6fffa913ab48da22c5f982a9f3b4b894523d2..39b6d97834ee5d58ef4c1fd13b619cd092d1a977 100644
+--- a/coding/cli/build_command.go
++++ b/coding/cli/build_command.go
+@@ -204,7 +204,7 @@ func pigSourceRootCandidates() []string {
+ 		candidates = append(candidates, root)
+ 	}
+ 	if root, err := configroot.Resolve(); err == nil {
+-		candidates = append(candidates, filepath.Join(root, "source"))
++		candidates = append(candidates, configroot.Join(root, "source"))
+ 	}
+ 	return candidates
+ }
+diff --git a/coding/cli/builtin_extensions.go b/coding/cli/builtin_extensions.go
+index 9a27bab86fa92742b058093c32b405314758132b..75f2d19564bc303d8595b7b0c5f05ffc7d51f7c0 100644
+--- a/coding/cli/builtin_extensions.go
++++ b/coding/cli/builtin_extensions.go
+@@ -1,9 +1,6 @@
+ package cli
+ 
+ import (
+-	"os"
+-	"path/filepath"
+-
+ 	"github.com/Pi-in-Go/PiG/coding/extension"
+ 	"github.com/Pi-in-Go/PiG/coding/extension/builtin"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent"
+@@ -39,16 +36,10 @@ func nativeBuiltInExtensions(settings *codingagent.SettingsManager) []extension.
+ 	return inline
+ }
+ 
+-// wazeroCacheDir is where the codemode sandbox keeps wazero's compilation cache: `cache/wazero` under PIG_HOME, else
+-// under the user cache directory. It is an optimization only; an unusable directory is ignored.
++// wazeroCacheDir is where the codemode sandbox keeps wazero's compilation cache: `wazero` in the cache directory. It is an optimization only; an unusable directory is ignored.
+ func wazeroCacheDir() string {
+-	if os.Getenv("PIG_HOME") != "" {
+-		if root, err := configroot.Resolve(); err == nil {
+-			return filepath.Join(root, "cache", "wazero")
+-		}
+-	}
+-	if dir, err := os.UserCacheDir(); err == nil {
+-		return filepath.Join(dir, "pig", "wazero")
++	if root, err := configroot.Resolve(); err == nil {
++		return configroot.Join(root, "cache", "wazero")
+ 	}
+ 	return ""
+ }
+diff --git a/coding/cli/extension_cache_gc.go b/coding/cli/extension_cache_gc.go
+index c39e4e6de9818391ef1fb13f72042776c1caf18f..d6acd09e34ce7d86aad0dbd260f3da32336fefe1 100644
+--- a/coding/cli/extension_cache_gc.go
++++ b/coding/cli/extension_cache_gc.go
+@@ -12,6 +12,7 @@ import (
+ 	"github.com/Pi-in-Go/PiG/coding/extension/host/runtimecell"
+ 	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ )
+ 
+ // The daily collection of the shared extension cache runs in the background, after a mode has taken over the
+@@ -95,7 +96,7 @@ func stopAutomaticExtensionCacheGC() {
+ }
+ 
+ func automaticCacheGCFailurePath() string {
+-	return filepath.Join(codingagent.ConfigRoot(), "cache", ".auto-gc.error")
++	return configroot.Join(codingagent.ConfigRoot(), "cache", ".auto-gc.error")
+ }
+ 
+ // recordAutomaticCacheGCResult keeps a failure where `pig extensions cache stats` shows it. The collection
+diff --git a/coding/cli/extension_upgrade.go b/coding/cli/extension_upgrade.go
+index 6ed7ca80534d651db2451b4051a69e0de4ccaa86..35ef9bca77dee2994257c49d7e507765fa2e295c 100644
+--- a/coding/cli/extension_upgrade.go
++++ b/coding/cli/extension_upgrade.go
+@@ -19,6 +19,7 @@ import (
+ 	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess"
+ 	upgradeplan "github.com/Pi-in-Go/PiG/extensions/sdk/upgrade/plan"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
+ 	"github.com/Pi-in-Go/PiG/internal/pigsdklock"
+ )
+@@ -268,7 +269,7 @@ func (u *extensionUpgrader) sdkDir() string {
+ 	return dir
+ }
+ 
+-func (u *extensionUpgrader) cacheRoot() string { return filepath.Join(u.configRoot, "cache") }
++func (u *extensionUpgrader) cacheRoot() string { return configroot.Join(u.configRoot, "cache") }
+ 
+ func isGoSourceExtension(config subprocess.ExtConfig) bool {
+ 	return config.RuntimeLanguage == "go" && config.Source != ""
+@@ -427,7 +428,7 @@ type backupFile struct {
+ func (u *extensionUpgrader) backup(config subprocess.ExtConfig, result *upgradeplan.Result) (string, error) {
+ 	created := u.now().UTC()
+ 	name := backupNameUnsafe.ReplaceAllString(config.Name, "_")
+-	dir, err := newBackupDir(filepath.Join(u.configRoot, "state", "extension-upgrade"), created.Format("20060102T150405Z")+"-"+name)
++	dir, err := newBackupDir(configroot.Join(u.configRoot, "state", "extension-upgrade"), created.Format("20060102T150405Z")+"-"+name)
+ 	if err != nil {
+ 		return "", err
+ 	}
+diff --git a/coding/cli/extensions_cache_command.go b/coding/cli/extensions_cache_command.go
+index 4ab8a073ff5c45244ec66040b38eddbc8dec3fa7..fa6c70292a7fdd338375534be5ebc534b5128fed 100644
+--- a/coding/cli/extensions_cache_command.go
++++ b/coding/cli/extensions_cache_command.go
+@@ -16,6 +16,7 @@ import (
+ 	"github.com/Pi-in-Go/PiG/coding/extension/pigsdk"
+ 	"github.com/Pi-in-Go/PiG/internal/bytesize"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ )
+ 
+ func runExtensionsCommand(args []string) int {
+@@ -86,7 +87,7 @@ func runExtensionsCommand(args []string) int {
+ 		}
+ 	}
+ 
+-	cacheRoot := filepath.Join(codingagent.ConfigRoot(), "cache")
++	cacheRoot := configroot.Join(codingagent.ConfigRoot(), "cache")
+ 	current, resolutionErrors := currentExtensionCacheRoots(cacheRoot)
+ 	if command == "prune" {
+ 		if err := requireCompleteCurrentCacheRoots(resolutionErrors); err != nil {
+@@ -181,7 +182,7 @@ var automaticCacheLimit int64 = 5 << 30
+ // entries that were in use still records its marker; a failed or cancelled one does not, and runs again at
+ // the next start. It runs in the background (startAutomaticExtensionCacheGC), never before pig accepts input.
+ func runAutomaticExtensionCacheGC(ctx context.Context, configs []subprocess.ExtConfig) error {
+-	cacheRoot := filepath.Join(codingagent.ConfigRoot(), "cache")
++	cacheRoot := configroot.Join(codingagent.ConfigRoot(), "cache")
+ 	if err := os.MkdirAll(cacheRoot, 0o755); err != nil {
+ 		return err
+ 	}
+diff --git a/coding/cli/mcp_command.go b/coding/cli/mcp_command.go
+index 175332b77d1466fbea4f681883df3ee972d29ee4..5bb32e8191f9ffb67e8ee64ccd676d3edc0cc392 100644
+--- a/coding/cli/mcp_command.go
++++ b/coding/cli/mcp_command.go
+@@ -6,7 +6,6 @@ import (
+ 	"context"
+ 	"fmt"
+ 	"os"
+-	"path/filepath"
+ 	"sync"
+ 
+ 	"golang.org/x/term"
+@@ -15,6 +14,7 @@ import (
+ 	"github.com/Pi-in-Go/PiG/coding"
+ 	"github.com/Pi-in-Go/PiG/coding/mcpext"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ )
+ 
+ // runMcpCommand runs `pig mcp <command>` and returns its exit code, or -1 when args are not an `mcp` command. Upstream routes it after the package and config commands and before parsing arguments (main.ts:608-612).
+@@ -72,7 +72,7 @@ func newMcpProviderTokenReader(agentDir string) (read func(ctx context.Context,
+ 		// `list` connects to the servers concurrently.
+ 		once.Do(func() {
+ 			runtime, _ = coding.CreateModelRuntime(ctx, coding.CreateModelRuntimeOptions{
+-				AuthPath:        filepath.Join(agentDir, "auth.json"),
++				AuthPath:        configroot.Join(agentDir, "auth.json"),
+ 				RefreshOnCreate: new(false),
+ 			})
+ 		})
+diff --git a/coding/cli/package_model_catalogs.go b/coding/cli/package_model_catalogs.go
+index f995e554e87b9b4d58c9f4cb7e0bf8e73ebadd19..77069c2093ed3ab85ae45d6d02a50b00406b1693 100644
+--- a/coding/cli/package_model_catalogs.go
++++ b/coding/cli/package_model_catalogs.go
+@@ -16,6 +16,7 @@ import (
+ 	"github.com/Pi-in-Go/PiG/ai"
+ 	"github.com/Pi-in-Go/PiG/coding"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ )
+ 
+ type packageModelRuntime interface {
+@@ -32,7 +33,7 @@ func refreshModelCatalogs(agentDir string) error {
+ 	defer cancel()
+ 	modelsPath := filepath.Join(agentDir, "models.json")
+ 	runtime, err := createPackageModelRuntime(ctx, coding.CreateModelRuntimeOptions{
+-		AuthPath: filepath.Join(agentDir, "auth.json"), ModelsPath: new(&modelsPath), AllowModelNetwork: false,
++		AuthPath: configroot.Join(agentDir, "auth.json"), ModelsPath: new(&modelsPath), AllowModelNetwork: false,
+ 	})
+ 	if err != nil {
+ 		return err
+diff --git a/coding/discover_extensions.go b/coding/discover_extensions.go
+index 9bf9a829a5d0c0999d619d6f8e44087cb7c9531c..932446a12d03c078fc44371a3bfff7aa81cd8d9d 100644
+--- a/coding/discover_extensions.go
++++ b/coding/discover_extensions.go
+@@ -58,7 +58,7 @@ func discoverExtensionPaths(configuredPaths []string, cwd, agentDir string) ([]s
+ 			}
+ 		}
+ 	}
+-	addPaths(discoverExtensionsInDir(filepath.Join(resolvedCwd, icodingagent.ConfigDirName(), "extensions")))
++	addPaths(discoverExtensionsInDir(filepath.Join(icodingagent.ProjectConfigDir(resolvedCwd), "extensions")))
+ 	addPaths(discoverExtensionsInDir(filepath.Join(resolvedAgentDir, "extensions")))
+ 	for _, p := range configuredPaths {
+ 		resolved, err := icodingagent.ResolvePath(resolvepath.NormalizeUnicodeSpaces(p), resolvedCwd)
+diff --git a/coding/extension/host/cellpack/embed.go b/coding/extension/host/cellpack/embed.go
+index 6e1eff366e33d731e9a81cdcdc81a902056d9de9..2495fe5136b6d3d9bf7ba85df83654eaf06ac0a4 100644
+--- a/coding/extension/host/cellpack/embed.go
++++ b/coding/extension/host/cellpack/embed.go
+@@ -16,6 +16,7 @@ import (
+ 
+ 	"github.com/Pi-in-Go/PiG/coding/extension/host/runtimecell"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/execfile"
+ 	"github.com/Pi-in-Go/PiG/internal/fsretry"
+ )
+@@ -286,7 +287,7 @@ func atomicWriteFile(path string, content io.Reader, mode os.FileMode) error {
+ 
+ // extractDir is the absolute piglet-binary-cells directory under the PiG configuration root ($PIG_HOME, else $XDG_CONFIG_HOME/pig, else ~/.pig). It is absolute because the host starts a cell binary in the session's working directory, which a relative path would be resolved against.
+ func extractDir() (string, error) {
+-	dir, err := filepath.Abs(filepath.Join(codingagent.ConfigRoot(), "piglet-binary-cells"))
++	dir, err := filepath.Abs(configroot.Join(codingagent.ConfigRoot(), "piglet-binary-cells"))
+ 	if err != nil {
+ 		return "", err
+ 	}
+diff --git a/coding/extension/host/fusepack/fusepack.go b/coding/extension/host/fusepack/fusepack.go
+index 4da9af50992bdbe30c208f70364336684a5f3555..22825d2144779e352fe76c9abd848b274bf3760d 100644
+--- a/coding/extension/host/fusepack/fusepack.go
++++ b/coding/extension/host/fusepack/fusepack.go
+@@ -12,7 +12,6 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"net"
+-	"path/filepath"
+ 	"sort"
+ 
+ 	"github.com/Pi-in-Go/PiG/coding/extension/host/subprocess"
+@@ -20,6 +19,7 @@ import (
+ 	"github.com/Pi-in-Go/PiG/extensions/sdk/json"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent/tools"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/typebox/engine"
+ )
+ 
+@@ -175,7 +175,7 @@ func managedToolsDir() string {
+ 	if err != nil || agentDir == "" {
+ 		return ""
+ 	}
+-	return filepath.Join(agentDir, "bin")
++	return configroot.Join(agentDir, "bin")
+ }
+ 
+ // FusedConfigs returns a name-only ExtConfig for each fused extension so the
+diff --git a/coding/extension/host/runtimecell/go_packed.go b/coding/extension/host/runtimecell/go_packed.go
+index 59589af6ed4c51dbeb463f43237141e226654214..e6c5402bb5655f88fd59ea72b23eb007b4cdde51 100644
+--- a/coding/extension/host/runtimecell/go_packed.go
++++ b/coding/extension/host/runtimecell/go_packed.go
+@@ -684,7 +684,7 @@ func findSDKRootWithPreferred(extensions []GoExtension, preferred string) (strin
+ 	if incompatiblePath != "" {
+ 		return "", fmt.Errorf("Go SDK at %s (from %s) is older than this pig binary (missing %s) and no compatible staged SDK was found; remove the stale SDK override or update the PiG checkout", incompatiblePath, incompatibleSource, strings.Join(incompatibleMissing, ", "))
+ 	}
+-	return "", fmt.Errorf("cannot locate github.com/Pi-in-Go/PiG SDK; install pig (so ~/.pig/source exists), run inside the pig source tree, or set PIG_SDK_GO_ROOT")
++	return "", fmt.Errorf("cannot locate github.com/Pi-in-Go/PiG SDK; install pig (so its source directory exists), run inside the pig source tree, or set PIG_SDK_GO_ROOT")
+ }
+ 
+ // GoSDKPathOverride returns an extension module's explicit local SDK replace,
+@@ -781,7 +781,7 @@ func installedPigSourceRoots() []string {
+ 		roots = append(roots, r)
+ 	}
+ 	if root, err := configroot.Resolve(); err == nil {
+-		roots = append(roots, filepath.Join(root, "source"))
++		roots = append(roots, configroot.Join(root, "source"))
+ 	}
+ 	return roots
+ }
+diff --git a/coding/extension/host/subprocess/host.go b/coding/extension/host/subprocess/host.go
+index 1d8e2a07ad44e65a52a2f1fcc5f7fc2855ea781b..04738572a0e7fffb0b5fdc45c59d452b5747af3d 100644
+--- a/coding/extension/host/subprocess/host.go
++++ b/coding/extension/host/subprocess/host.go
+@@ -844,7 +844,7 @@ func NewHostWithConfigRoot(cwd, configRoot string) *Host {
+ 	if strings.TrimSpace(configRoot) == "" {
+ 		configRoot = configroot.Dir()
+ 	}
+-	cacheDir := filepath.Join(configRoot, "cache", "ext")
++	cacheDir := configroot.Join(configRoot, "cache", "ext")
+ 	recoveryContext, recoveryCancel := context.WithCancel(context.Background())
+ 
+ 	return &Host{
+@@ -1176,7 +1176,12 @@ func (h *Host) hostInfoEnv() []string {
+ 	if !ok {
+ 		return nil
+ 	}
+-	return []string{hostInfoEnvName + "=" + value}
++	env := []string{hostInfoEnvName + "=" + value}
++	// The SDKs look for the config root on their own, and without PIG_HOME they choose ~/.pig.
++	if root, err := configroot.Resolve(); err == nil && !configroot.Shared() {
++		env = append(env, "PIG_HOME="+root)
++	}
++	return env
+ }
+ 
+ // hostInfoValue is the PIG_EXT_HOST_INFO value, or false for an empty HostInfo.
+diff --git a/coding/extension/host/subprocess/host_builtin_tool.go b/coding/extension/host/subprocess/host_builtin_tool.go
+index fd4d1fcc2234d4ed255ac78edd694a42a196cd55..4a77436f238336851c891c5b3f70930082adc736 100644
+--- a/coding/extension/host/subprocess/host_builtin_tool.go
++++ b/coding/extension/host/subprocess/host_builtin_tool.go
+@@ -9,12 +9,12 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"io"
+-	"path/filepath"
+ 	"slices"
+ 	"strings"
+ 	"sync"
+ 
+ 	"github.com/Pi-in-Go/PiG/extensions/sdk/json"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 
+ 	"github.com/Pi-in-Go/PiG/agent"
+ 	"github.com/Pi-in-Go/PiG/ai"
+@@ -28,7 +28,7 @@ func (h *Host) builtinToolBinDir() string {
+ 	if h.hostInfo.AgentDir == "" {
+ 		return ""
+ 	}
+-	return filepath.Join(h.hostInfo.AgentDir, "bin")
++	return configroot.Join(h.hostInfo.AgentDir, "bin")
+ }
+ 
+ // BuiltinToolDefinitionJSON is CallBuiltinToolDefinition over JSON: the reply for the arguments. The handler and the fused extensions' SDK hook share it.
+diff --git a/coding/extension/host/tsruntime/tsruntime.go b/coding/extension/host/tsruntime/tsruntime.go
+index 39333830f618eca01f46aa8eed947043c6c5af96..50e62c295a50cf67c6e212e8fe864bff14f27e61 100644
+--- a/coding/extension/host/tsruntime/tsruntime.go
++++ b/coding/extension/host/tsruntime/tsruntime.go
+@@ -23,6 +23,7 @@ import (
+ 	"strings"
+ 	"time"
+ 
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
+ )
+ 
+@@ -118,7 +119,7 @@ func Root(agentDir string) string {
+ 	if agentDir == "" {
+ 		return ""
+ 	}
+-	return filepath.Join(agentDir, "runtimes", "typescript")
++	return configroot.Join(agentDir, "runtimes", "typescript")
+ }
+ 
+ // Platform names the running platform as PiG's release targets do: <os>-<arch> with os linux, darwin, windows or android and arch x64 or arm64.
+diff --git a/coding/extension/pigsdk/pigsdk.go b/coding/extension/pigsdk/pigsdk.go
+index 23c5a00dfffc61fa4a4b906a23da60e45ee369db..4a8251cbc879c3e9d7050945ee711042e1df2aae 100644
+--- a/coding/extension/pigsdk/pigsdk.go
++++ b/coding/extension/pigsdk/pigsdk.go
+@@ -222,7 +222,7 @@ func settleStaging(dir string) {
+ 
+ // stagingNames lists the staging entries beside the staged SDKs, or nil when there are none. It reads one directory and takes no lock, so a live sync's tree also counts; callers take the stage lock before they remove anything.
+ func stagingNames(configRoot string) []string {
+-	entries, err := os.ReadDir(filepath.Join(configRoot, "state", "pigsdk"))
++	entries, err := os.ReadDir(configroot.Join(configRoot, "state", "pigsdk"))
+ 	if err != nil {
+ 		return nil
+ 	}
+@@ -363,7 +363,7 @@ type stagedSDK struct{ lang, dir string }
+ 
+ // stagedSDKs lists every staged SDK directory under configRoot, whichever build staged it: each language's per-build directories and the unhashed directory a PiG that predates them stages into.
+ func stagedSDKs(configRoot string) ([]stagedSDK, error) {
+-	parent := filepath.Join(configRoot, "state", "pigsdk")
++	parent := configroot.Join(configRoot, "state", "pigsdk")
+ 	var out []stagedSDK
+ 	for _, entry := range sdkBases {
+ 		dirs, err := contentdirs.Dirs(parent, entry.base)
+@@ -410,7 +410,7 @@ func Prune(configRoot string, _ bool, dryRun bool) (runtimecell.CacheReport, err
+ 
+ // prune is Prune, with the report's byte counts left zero unless sized is set.
+ func prune(configRoot string, dryRun, sized bool) (runtimecell.CacheReport, error) {
+-	cacheRoot := filepath.Join(configRoot, "cache")
++	cacheRoot := configroot.Join(configRoot, "cache")
+ 	// Fingerprints only classify existing entries. With none, hashing every staged tree cannot change the report, so a first start skips it and still requires a staged SDK. HasCacheEntries reads outside the cache GC lock, so the empty answer is confirmed by a dry run under that lock; a build published in between takes the classified path below.
+ 	if entries, err := runtimecell.HasCacheEntries(cacheRoot); err == nil && !entries {
+ 		sdks, err := stagedSDKs(configRoot)
+diff --git a/coding/mcpext/cli.go b/coding/mcpext/cli.go
+index 65acae9aa80fa11be199f5e0c7b08e2515d222d5..fbd95e64f1e2c7414da9b44b3c12a2391702fb7e 100644
+--- a/coding/mcpext/cli.go
++++ b/coding/mcpext/cli.go
+@@ -18,6 +18,7 @@ import (
+ 	"unicode/utf16"
+ 
+ 	"github.com/Pi-in-Go/PiG/coding/extension"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/jsnumber"
+ 	"github.com/Pi-in-Go/PiG/internal/jsonstringify"
+ 	"github.com/Pi-in-Go/PiG/internal/orderedjson"
+@@ -186,7 +187,7 @@ func (c *mcpCLI) newConnection(entry McpServerEntry, credentials *McpOAuthCreden
+ 		CreateTransport: CreateDefaultTransport,
+ 		Credentials:     credentials,
+ 		ProviderToken:   c.options.ProviderToken,
+-		Log:             NewMcpServerLog(filepath.Join(c.options.AgentDir, "mcp.log")),
++		Log:             NewMcpServerLog(configroot.Join(c.options.AgentDir, "mcp.log")),
+ 		OnTools:         func(*Connection) {},
+ 	})
+ }
+@@ -281,7 +282,7 @@ func RunMcpCommand(ctx context.Context, args []string, options McpCommandOptions
+ 		return 0
+ 	}
+ 	command, rest := args[0], args[1:]
+-	projectConfig := filepath.Join(options.Cwd, c.dir, "mcp.json")
++	projectConfig := filepath.Join(configroot.ProjectDir(options.Cwd, c.dir), "mcp.json")
+ 	switch command {
+ 	case "add":
+ 		return c.add(rest, projectConfig)
+diff --git a/coding/mcpext/config.go b/coding/mcpext/config.go
+index cae429473aa6cba718105d647c36ba58314952e2..79ead4f3f1720358c511c6a775301a2e680a37da 100644
+--- a/coding/mcpext/config.go
++++ b/coding/mcpext/config.go
+@@ -11,6 +11,7 @@ import (
+ 	"strings"
+ 
+ 	"github.com/Pi-in-Go/PiG/internal/atomicfile"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
+ 
+ 	"github.com/Pi-in-Go/PiG/coding/extension"
+@@ -238,7 +239,7 @@ func LoadMcpConfig(options LoadOptions) LoadedMcpConfig {
+ 	state.readFile(filepath.Join(options.AgentDir, "mcp.json"), "global")
+ 	projectConfig := ""
+ 	if options.ProjectTrusted {
+-		projectConfig = filepath.Join(options.Cwd, options.ConfigDirName, "mcp.json")
++		projectConfig = filepath.Join(configroot.ProjectDir(options.Cwd, options.ConfigDirName), "mcp.json")
+ 		state.readFile(projectConfig, "project")
+ 	}
+ 	loaded := LoadedMcpConfig{AutoEnableCodemode: state.autoEnableCodemode, Errors: state.errors, ProjectConfig: projectConfig}
+diff --git a/coding/mcpext/extension.go b/coding/mcpext/extension.go
+index 531fcae8bf8872d0191320f0924f0dacba720366..c4e2cc9e5444f1d945cd2d0e523c6bdc1cf1f2df 100644
+--- a/coding/mcpext/extension.go
++++ b/coding/mcpext/extension.go
+@@ -13,6 +13,7 @@ import (
+ 	"time"
+ 	"unicode/utf16"
+ 
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/handleryield"
+ 	"github.com/Pi-in-Go/PiG/internal/jsloop"
+ 	"github.com/Pi-in-Go/PiG/internal/jsstring"
+@@ -511,7 +512,7 @@ func (e *Extension) getServerLog() *McpServerLog {
+ 	if e.serverLog == nil {
+ 		path := e.options.LogPath
+ 		if path == "" {
+-			path = filepath.Join(e.options.AgentDir, "mcp.log")
++			path = configroot.Join(e.options.AgentDir, "mcp.log")
+ 		}
+ 		e.serverLog = NewMcpServerLog(path)
+ 	}
+diff --git a/coding/mcpext/oauth.go b/coding/mcpext/oauth.go
+index 772184a36077c68c461844778bb8e62f8daf1750..80a8b502f46829a0e74823f1b682e55b9f05f5c5 100644
+--- a/coding/mcpext/oauth.go
++++ b/coding/mcpext/oauth.go
+@@ -10,12 +10,14 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"os"
++	"path/filepath"
+ 	"strings"
+ 	"sync"
+ 	"time"
+ 
+ 	"github.com/Pi-in-Go/PiG/ai"
+ 	"github.com/Pi-in-Go/PiG/coding/extension"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/jsonstringify"
+ 	"github.com/Pi-in-Go/PiG/internal/nodeurl"
+ 	"github.com/Pi-in-Go/PiG/internal/orderedjson"
+@@ -82,8 +84,8 @@ type McpOAuthCredentialStore struct {
+ // `<agentDir>/mcp-auth.json`, with refresh locks in agentDir.
+ func NewMcpOAuthCredentialStore(agentDir string) *McpOAuthCredentialStore {
+ 	return &McpOAuthCredentialStore{
+-		backend: NewFileAuthStorageBackend(agentDir + string(os.PathSeparator) + "mcp-auth.json"),
+-		lockDir: agentDir,
++		backend: NewFileAuthStorageBackend(configroot.Join(agentDir, "mcp-auth.json")),
++		lockDir: filepath.Dir(configroot.Join(agentDir, "mcp-auth.json")),
+ 	}
+ }
+ 
+diff --git a/coding/model.go b/coding/model.go
+index 597f3c05d6128af0828cc6c4ba80ee2b5cbc8478..0ead853a0c6e8ed14450b9073f1e9ef4f0e5f3b3 100644
+--- a/coding/model.go
++++ b/coding/model.go
+@@ -7,12 +7,12 @@ import (
+ 	"fmt"
+ 	"maps"
+ 	"os"
+-	"path/filepath"
+ 	"slices"
+ 	"strings"
+ 
+ 	"github.com/Pi-in-Go/PiG/ai"
+ 	icodingagent "github.com/Pi-in-Go/PiG/internal/codingagent"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ )
+ 
+ // BuildModel constructs an *ai.Model from a "provider/model" spec string, using the given Services for auth and registry lookup. The test-faux backend reuses
+@@ -296,7 +296,7 @@ func buildLeafProviderForEntry(providerID, modelID string, apiKind ai.API, entry
+ 	if !resolvedAuth && ai.ProviderHasOwnStreamFor(providerID, apiKind) {
+ 		// Re-open auth from disk so this provider has its own handle
+ 		// (the Services-owned handle is shared and may be in-use).
+-		auth, err := ai.NewAuthStorage(filepath.Join(svcs.AgentDir(), "auth.json"))
++		auth, err := ai.NewAuthStorage(configroot.Join(svcs.AgentDir(), "auth.json"))
+ 		if err != nil {
+ 			return nil, fmt.Errorf("coding: BuildModel: github-copilot auth: %w", err)
+ 		}
+@@ -497,7 +497,7 @@ func acceptsRequestAPIKey(apiKind ai.API) bool {
+ // the configured or environment key. Mirrors upstream resolveProviderAuth
+ // over RuntimeCredentials.
+ func requestAPIKey(svcs *AgentSessionServices, providerID, fallback string) func(context.Context) (string, error) {
+-	stored := storedAPIKey(filepath.Join(svcs.AgentDir(), "auth.json"), providerID, fallback)
++	stored := storedAPIKey(configroot.Join(svcs.AgentDir(), "auth.json"), providerID, fallback)
+ 	registry := svcs.Registry().ModelRegistry
+ 	return func(ctx context.Context) (string, error) {
+ 		if key, ok := registry.RuntimeAPIKey(providerID); ok {
+diff --git a/coding/model_runtime_create.go b/coding/model_runtime_create.go
+index 04d0dee60e8ed8e5d9dba21dfc9ea306758c5cd1..88c461ee756ba944d712808b02a73e0c776cf631 100644
+--- a/coding/model_runtime_create.go
++++ b/coding/model_runtime_create.go
+@@ -9,6 +9,7 @@ import (
+ 
+ 	"github.com/Pi-in-Go/PiG/ai"
+ 	icodingagent "github.com/Pi-in-Go/PiG/internal/codingagent"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ )
+ 
+ // CreateModelRuntimeOptions selects file paths, catalog storage, and initial refresh behavior.
+@@ -36,7 +37,7 @@ func CreateModelRuntime(ctx context.Context, options CreateModelRuntimeOptions)
+ 	if credentials == nil {
+ 		authPath := options.AuthPath
+ 		if authPath == "" {
+-			authPath = filepath.Join(agentDir, "auth.json")
++			authPath = configroot.Join(agentDir, "auth.json")
+ 		}
+ 		var err error
+ 		auth, err = ai.NewAuthStorage(authPath)
+@@ -59,7 +60,7 @@ func CreateModelRuntime(ctx context.Context, options CreateModelRuntimeOptions)
+ 		} else {
+ 			storePath := options.ModelsStorePath
+ 			if storePath == "" {
+-				storePath = filepath.Join(filepath.Dir(modelsPath), "models-store.json")
++				storePath = configroot.Join(filepath.Dir(modelsPath), "models-store.json")
+ 			}
+ 			store = ai.NewFileModelsStore(storePath)
+ 		}
+diff --git a/coding/piglet/main.go b/coding/piglet/main.go
+index 6b2d1750559722aa26496da58064a786dd30d137..14a9db89792df33e36320b52a098e066667734da 100644
+--- a/coding/piglet/main.go
++++ b/coding/piglet/main.go
+@@ -136,7 +136,7 @@ Catalog refs require a Piglet source resolver supplied by an installed product.
+ 
+ Piglets are discovered from (in order):
+   .pig/piglets/         workspace
+-  ~/.pig/piglets/       user
++  ~/.config/piglin/piglets/  user
+   /etc/pig/piglets/     system
+ `
+ 
+diff --git a/coding/pigletbuild/container_default.go b/coding/pigletbuild/container_default.go
+index 17d1aeb50a3dfe8365ca7e8cd613a10e26d517ab..da5d1615a6afd424bb2bbed9b14c13f35439ce0d 100644
+--- a/coding/pigletbuild/container_default.go
++++ b/coding/pigletbuild/container_default.go
+@@ -4,10 +4,10 @@ import (
+ 	"fmt"
+ 	"os"
+ 	"os/exec"
+-	"path/filepath"
+ 	"strings"
+ 
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ )
+ 
+ // defaultContainerBuilderName is the built-in container builder. Auto selection tries it after
+@@ -43,7 +43,7 @@ func (b containerBootstrap) release() (string, bool) {
+ func defaultContainerBuilder() containerBuilder {
+ 	return containerBuilder{
+ 		config:    ContainerBuilderConfig{Name: defaultContainerBuilderName, Engine: "auto", Image: defaultContainerImage},
+-		bootstrap: &containerBootstrap{cacheDir: filepath.Join(codingagent.ConfigRoot(), "cache", "container-go")},
++		bootstrap: &containerBootstrap{cacheDir: configroot.Join(codingagent.ConfigRoot(), "cache", "container-go")},
+ 	}
+ }
+ 
+diff --git a/coding/pigletbuild/publish_npm.go b/coding/pigletbuild/publish_npm.go
+index fef41a13616bd90583878ccbe89dd257a9eb02dd..4e9da4a3dfd35631290fb6dc0f63d86b5e73df0b 100644
+--- a/coding/pigletbuild/publish_npm.go
++++ b/coding/pigletbuild/publish_npm.go
+@@ -18,6 +18,7 @@ import (
+ 	pigletrelease "github.com/Pi-in-Go/PiG/coding/piglet/release"
+ 	sourceref "github.com/Pi-in-Go/PiG/coding/source"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/npmpublish"
+ )
+ 
+@@ -338,7 +339,7 @@ func githubPublicationPath(name, version string) (string, error) {
+ 	if name == "" || version == "" || strings.ContainsAny(name+version, `/\`) || name == ".." || version == ".." {
+ 		return "", fmt.Errorf("invalid Piglet release identity %q %q", name, version)
+ 	}
+-	return filepath.Join(codingagent.ConfigRoot(), "receipts", "piglet-publications", name, version+".json"), nil
++	return configroot.Join(codingagent.ConfigRoot(), "receipts", "piglet-publications", name, version+".json"), nil
+ }
+ 
+ // recordGitHubPublication writes the publication record after a GitHub release exists.
+diff --git a/coding/pigletbuild/source_fetch.go b/coding/pigletbuild/source_fetch.go
+index 6d4af2a2ec9e10982721d5fe206a4d234e7fdcc0..bd45e77ad02fe372738f07dfec18c67377a04ad2 100644
+--- a/coding/pigletbuild/source_fetch.go
++++ b/coding/pigletbuild/source_fetch.go
+@@ -18,6 +18,7 @@ import (
+ 	"github.com/Pi-in-Go/PiG/coding"
+ 	"github.com/Pi-in-Go/PiG/internal/buildprogress"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/fspublish"
+ 	"github.com/Pi-in-Go/PiG/internal/linkerexec"
+ 	"github.com/Pi-in-Go/PiG/internal/toolchain"
+@@ -129,7 +130,7 @@ func (b nativeBuilder) resolveSource(ctx context.Context, stderr io.Writer) (pig
+ 
+ // pigSourceCacheDir is the Pig cache directory holding staged release source trees.
+ func pigSourceCacheDir() string {
+-	return filepath.Join(codingagent.ConfigRoot(), "cache", "pig-source")
++	return configroot.Join(codingagent.ConfigRoot(), "cache", "pig-source")
+ }
+ 
+ // materializeModuleSource stages the module cache tree outside GOMODCACHE, because the Go command
+diff --git a/coding/piglogin/extension.go b/coding/piglogin/extension.go
+index 97ae6d247514c5480bd93adc5d0b08a85a5d389f..0fa71808186df912b3eddb0be5e34dbd2f680d71 100644
+--- a/coding/piglogin/extension.go
++++ b/coding/piglogin/extension.go
+@@ -149,7 +149,7 @@ func runAgentDir() (string, error) {
+ 	if err != nil {
+ 		return "", err
+ 	}
+-	return filepath.Join(root, "agent"), nil
++	return configroot.AgentDir(root), nil
+ }
+ 
+ // hasConfiguredProvider reports whether any provider has auth: a selected model without credentials cannot run the turn.
+diff --git a/coding/services.go b/coding/services.go
+index efbc3c0539eec65f3def17f3fa42000ae7b07730..bc29585badf2eeb2aeb0b14d5e9a3929013a5081 100644
+--- a/coding/services.go
++++ b/coding/services.go
+@@ -14,12 +14,12 @@ import (
+ 	"fmt"
+ 	"maps"
+ 	"os"
+-	"path/filepath"
+ 	"slices"
+ 	"strings"
+ 	"sync"
+ 	"time"
+ 
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/stackprime"
+ 
+ 	"github.com/Pi-in-Go/PiG/ai"
+@@ -225,7 +225,7 @@ func CreateAgentSessionServices(opts CreateAgentSessionServicesOptions) (*AgentS
+ 			testFauxProvider: shared.services.testFauxProvider, sharedRuntime: true,
+ 		}
+ 	} else {
+-		authPath := filepath.Join(agentDir, "auth.json")
++		authPath := configroot.Join(agentDir, "auth.json")
+ 		auth, err := ai.NewAuthStorage(authPath)
+ 		if err != nil {
+ 			return nil, fmt.Errorf("coding.CreateAgentSessionServices: open auth storage at %s: %w", authPath, err)
+diff --git a/coding/session.go b/coding/session.go
+index 044c71d37de0a9b384d144456dcbced8049afd35..e885340b7c61493395479684d813d24878246bbc 100644
+--- a/coding/session.go
++++ b/coding/session.go
+@@ -10,7 +10,6 @@ import (
+ 	"io"
+ 	"math"
+ 	"os"
+-	"path/filepath"
+ 	"runtime/debug"
+ 	"slices"
+ 	"strings"
+@@ -30,6 +29,7 @@ import (
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent/compaction"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent/tools"
+ 	"github.com/Pi-in-Go/PiG/internal/compactprogress"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/imageprocessing"
+ 	"github.com/Pi-in-Go/PiG/internal/jsstring"
+ )
+@@ -2266,7 +2266,7 @@ func (s *Session) executeBash(ctx context.Context, command string, excludeFromCo
+ 		return BashResult{}, err
+ 	}
+ 	if operations == nil {
+-		operations = tools.CreateLocalBashOperations(&tools.LocalBashOptions{ShellPath: shellPath, BinDir: filepath.Join(s.services.AgentDir(), "bin")})
++		operations = tools.CreateLocalBashOperations(&tools.LocalBashOptions{ShellPath: shellPath, BinDir: configroot.Join(s.services.AgentDir(), "bin")})
+ 	}
+ 	// The awaited executor can publish output through the Session event funnel, so release notification admission after setup rather than after Bash completion.
+ 	invocation.Acknowledge(ctx)
+diff --git a/coding/session_tool_registry.go b/coding/session_tool_registry.go
+index c0d5fa9f0e1924304d8eb2447160dd2cddcfb2e2..c933295e1bf4138f66705a61fc3ebfff7e568bae 100644
+--- a/coding/session_tool_registry.go
++++ b/coding/session_tool_registry.go
+@@ -11,7 +11,6 @@ import (
+ 	"errors"
+ 	"fmt"
+ 	"maps"
+-	"path/filepath"
+ 	"slices"
+ 
+ 	"github.com/Pi-in-Go/PiG/agent"
+@@ -21,6 +20,7 @@ import (
+ 	icodingagent "github.com/Pi-in-Go/PiG/internal/codingagent"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent/prompts"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent/tools"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ )
+ 
+ type sessionBoundTool struct {
+@@ -289,7 +289,7 @@ func createSessionToolRegistry(services *AgentSessionServices, opts SessionOptio
+ 		var baseTools []agent.AgentTool
+ 		var overrideKeys []string
+ 		if opts.BaseToolsOverride == nil {
+-			baseTools = tools.CreateAllTools(services.CWD(), tools.ToolsOptionsFromSettings(services.Settings(), filepath.Join(services.AgentDir(), "bin")))
++			baseTools = tools.CreateAllTools(services.CWD(), tools.ToolsOptionsFromSettings(services.Settings(), configroot.Join(services.AgentDir(), "bin")))
+ 		} else {
+ 			// upstream: agent-session.ts:3614-3620: an override is the minimal definition createToolDefinitionFromAgentTool synthesizes, with no built-in prompt snippet.
+ 			for _, entry := range opts.BaseToolsOverride {
+diff --git a/internal/codingagent/auth_filter.go b/internal/codingagent/auth_filter.go
+index 609e245a625d2807c6bd6e49fce10facd80a1bd8..a567188735e57b84ab1435504647e5b000e4824c 100644
+--- a/internal/codingagent/auth_filter.go
++++ b/internal/codingagent/auth_filter.go
+@@ -16,9 +16,8 @@
+ package codingagent
+ 
+ import (
+-	"path/filepath"
+-
+ 	"github.com/Pi-in-Go/PiG/ai"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ )
+ 
+ // ReachableProviders returns the set of provider IDs that ModelRuntime can
+@@ -58,7 +57,7 @@ func AuthenticatedProviders(agentDir string) map[string]bool {
+ 	out := make(map[string]bool)
+ 	registry := NewModelRegistry(agentDir)
+ 
+-	if auth, err := ai.NewAuthStorage(filepath.Join(agentDir, "auth.json")); err == nil {
++	if auth, err := ai.NewAuthStorage(configroot.Join(agentDir, "auth.json")); err == nil {
+ 		registry.SetAuthStorage(auth)
+ 	}
+ 
+diff --git a/internal/codingagent/crash_log.go b/internal/codingagent/crash_log.go
+index 3870f554d96d20ab77c7b89a9d4d65a529174946..9c079c202774ed34d8be7d0e9d3165b450b04178 100644
+--- a/internal/codingagent/crash_log.go
++++ b/internal/codingagent/crash_log.go
+@@ -17,6 +17,7 @@ import (
+ 	"unicode/utf8"
+ 
+ 	"github.com/Pi-in-Go/PiG/ai"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/jsonstringify"
+ 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
+ 	"github.com/Pi-in-Go/PiG/internal/orderedjson"
+@@ -97,7 +98,7 @@ func crashNotifiedTruthy(raw json.RawMessage) bool {
+ 
+ // CrashLogPath returns the crash log location for an agent directory.
+ func CrashLogPath(agentDir string) string {
+-	return filepath.Join(agentDir, "crashes.json")
++	return configroot.Join(agentDir, "crashes.json")
+ }
+ 
+ // readCrashMember decodes one member of a record into target when it has the target's type. A member of another type leaves the field empty: Pi's record keeps it untouched, so only the typed view loses it.
+diff --git a/internal/codingagent/exit_record.go b/internal/codingagent/exit_record.go
+index aafb5f0bbebc22cd40a0fcf2710ca825d8e7c341..6b35a5f7ff4ba7941abb60211647b1f516e5cbba 100644
+--- a/internal/codingagent/exit_record.go
++++ b/internal/codingagent/exit_record.go
+@@ -20,6 +20,7 @@ import (
+ 	"syscall"
+ 	"time"
+ 
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/profiling"
+ )
+ 
+@@ -36,10 +37,10 @@ const (
+ var exitLogMu sync.Mutex
+ 
+ // ExitLogPath returns the log of unexpected exits for an agent directory.
+-func ExitLogPath(agentDir string) string { return filepath.Join(agentDir, exitLogName) }
++func ExitLogPath(agentDir string) string { return configroot.Join(agentDir, exitLogName) }
+ 
+ // CrashOutputDir returns the directory that holds one marker file per running interactive session.
+-func CrashOutputDir(agentDir string) string { return filepath.Join(agentDir, crashOutputDir) }
++func CrashOutputDir(agentDir string) string { return configroot.Join(agentDir, crashOutputDir) }
+ 
+ // RecordExit appends one line saying why this process is ending without a user request. It is best effort: the caller
+ // is already exiting, and a failed write must not change how it exits.
+diff --git a/internal/codingagent/interactive_api_key_login.go b/internal/codingagent/interactive_api_key_login.go
+index 77ecacd44d46cf23942bce2c2be7c9ea23220d71..cbd3ebb1ea59a7b454beaf33c0caae1ee308addb 100644
+--- a/internal/codingagent/interactive_api_key_login.go
++++ b/internal/codingagent/interactive_api_key_login.go
+@@ -6,9 +6,9 @@ import (
+ 	"context"
+ 	"errors"
+ 	"fmt"
+-	"path/filepath"
+ 
+ 	"github.com/Pi-in-Go/PiG/ai"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/tui"
+ )
+ 
+@@ -44,7 +44,7 @@ func (m *InteractiveMode) runAPIKeyLogin(provider tui.OAuthProvider) error {
+ 	requests := make(chan authPromptRequest)
+ 	notifications := make(chan ai.AuthEvent)
+ 	done := make(chan error, 1)
+-	authPath := filepath.Join(m.opts.AgentDir, "auth.json")
++	authPath := configroot.Join(m.opts.AgentDir, "auth.json")
+ 	if method.Login == nil {
+ 		dialog = m.newLoginDialog(provider.Name, func() { cancel(errLoginAborted) }, provider.Name+" setup")
+ 		dialog.ShowInfo(method.Name+" is configured outside pig.", nil, true)
+diff --git a/internal/codingagent/interactive_auth.go b/internal/codingagent/interactive_auth.go
+index bae463fb905f43b9202355d8784e01e0839a9230..07cb5c17ecc9d3cb57f35d6797cd008f7a934b62 100644
+--- a/internal/codingagent/interactive_auth.go
++++ b/internal/codingagent/interactive_auth.go
+@@ -6,7 +6,6 @@ import (
+ 	"context"
+ 	"fmt"
+ 	"os/exec"
+-	"path/filepath"
+ 	"runtime"
+ 	"slices"
+ 	"strings"
+@@ -14,6 +13,7 @@ import (
+ 
+ 	"github.com/Pi-in-Go/PiG/ai"
+ 	"github.com/Pi-in-Go/PiG/coding/extension"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/nodespawn"
+ 	"github.com/Pi-in-Go/PiG/internal/sortx"
+ 	"github.com/Pi-in-Go/PiG/tui"
+@@ -112,7 +112,7 @@ func (m *InteractiveMode) oauthProviderList(mode string, includeStatus ...bool)
+ 	if len(includeStatus) > 0 && !includeStatus[0] {
+ 		return all
+ 	}
+-	auth, err := ai.NewAuthStorage(filepath.Join(m.opts.AgentDir, "auth.json"))
++	auth, err := ai.NewAuthStorage(configroot.Join(m.opts.AgentDir, "auth.json"))
+ 	if err != nil {
+ 		return all
+ 	}
+@@ -311,7 +311,7 @@ func runOAuthProviderLogin(ctx context.Context, provider ai.OAuthProviderInterfa
+ // runLoginRegisteredOAuth runs provider's login in the login dialog. providerName is the selected login option's provider name, which Pi's showLoginDialog shows and reports (interactive-mode.ts:5877, :6338).
+ func (m *InteractiveMode) runLoginRegisteredOAuth(loginCtx context.Context, provider ai.OAuthProviderInterface, providerName, selectedMethod string) error {
+ 	previousModel := m.opts.Model
+-	auth, err := ai.NewAuthStorage(filepath.Join(m.opts.AgentDir, "auth.json"))
++	auth, err := ai.NewAuthStorage(configroot.Join(m.opts.AgentDir, "auth.json"))
+ 	if err != nil {
+ 		return fmt.Errorf("auth storage: %w", err)
+ 	}
+@@ -588,7 +588,7 @@ func (m *InteractiveMode) runLoginOpenAICodex(loginCtx context.Context) error {
+ 		loginMethod = ai.OpenAICodexDeviceCodeLoginMethod
+ 	}
+ 
+-	auth, err := ai.NewAuthStorage(filepath.Join(m.opts.AgentDir, "auth.json"))
++	auth, err := ai.NewAuthStorage(configroot.Join(m.opts.AgentDir, "auth.json"))
+ 	if err != nil {
+ 		return fmt.Errorf("auth storage: %w", err)
+ 	}
+@@ -689,7 +689,7 @@ func (m *InteractiveMode) runLoginOpenAICodex(loginCtx context.Context) error {
+ // runLoginGitHubCopilotDialog runs the GitHub Copilot login flow in the editor slot.
+ func (m *InteractiveMode) runLoginGitHubCopilotDialog(loginCtx context.Context) error {
+ 	previousModel := m.opts.Model
+-	auth, err := ai.NewAuthStorage(filepath.Join(m.opts.AgentDir, "auth.json"))
++	auth, err := ai.NewAuthStorage(configroot.Join(m.opts.AgentDir, "auth.json"))
+ 	if err != nil {
+ 		return fmt.Errorf("auth storage: %w", err)
+ 	}
+@@ -772,7 +772,7 @@ func (m *InteractiveMode) runLoginGitHubCopilotDialog(loginCtx context.Context)
+ // runOAuthLogout removes stored OAuth credentials for a provider.
+ // Mirrors upstream showOAuthSelector logout branch (interactive-mode.ts:4296-4308).
+ func (m *InteractiveMode) runOAuthLogout(ctx context.Context, provider string) error {
+-	auth, err := ai.NewAuthStorage(filepath.Join(m.opts.AgentDir, "auth.json"))
++	auth, err := ai.NewAuthStorage(configroot.Join(m.opts.AgentDir, "auth.json"))
+ 	if err != nil {
+ 		return fmt.Errorf("auth storage: %w", err)
+ 	}
+@@ -866,7 +866,7 @@ func (m *InteractiveMode) footerUsingSubscription(model *ai.Model) bool {
+ 	if !ai.IsOAuthSubscriptionProvider(providerID) {
+ 		return false
+ 	}
+-	auth, err := ai.NewAuthStorage(filepath.Join(m.opts.AgentDir, "auth.json"))
++	auth, err := ai.NewAuthStorage(configroot.Join(m.opts.AgentDir, "auth.json"))
+ 	if err != nil {
+ 		return false
+ 	}
+diff --git a/internal/codingagent/interactive_commands.go b/internal/codingagent/interactive_commands.go
+index 157a3a5799b2e4d6dc2efe06e0f6831614a959bb..9f49aee7ae09f3d2f5a58d4979109bbf5cff1743 100644
+--- a/internal/codingagent/interactive_commands.go
++++ b/internal/codingagent/interactive_commands.go
+@@ -16,6 +16,7 @@ import (
+ 	"github.com/Pi-in-Go/PiG/ai"
+ 	"github.com/Pi-in-Go/PiG/coding/extension"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent/tools"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/jsstring"
+ 	"github.com/Pi-in-Go/PiG/internal/nodeerrno"
+ 	"github.com/Pi-in-Go/PiG/tui"
+@@ -89,7 +90,7 @@ func (m *InteractiveMode) writeDebugLog() (string, error) {
+ 		b.WriteByte('\n')
+ 	}
+ 
+-	path := filepath.Join(m.opts.AgentDir, AppName+"-debug.log")
++	path := configroot.Join(m.opts.AgentDir, AppName+"-debug.log")
+ 	if err := nodeerrno.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+ 		return "", err
+ 	}
+@@ -171,7 +172,7 @@ func (m *InteractiveMode) buildAutocompleteProvider() tui.AutocompleteProvider {
+ 	// Detect fd for fuzzy file search. Mirrors upstream ensureTool("fd")
+ 	// (interactive-mode.ts:527). The pre-warm at startup already populated
+ 	// <agentDir>/bin/fd when needed; LookupToolPath prefers that over PATH.
+-	fdPath := tools.LookupToolPath("fd", filepath.Join(m.opts.AgentDir, "bin"))
++	fdPath := tools.LookupToolPath("fd", configroot.Join(m.opts.AgentDir, "bin"))
+ 
+ 	// The base path is the session's cwd (this.sessionManager.getCwd(), interactive-mode.ts:820), which m.opts.CWD
+ 	// tracks across session replacement; rebindCurrentSession rebuilds the provider, as Pi's rebind does.
+@@ -322,7 +323,7 @@ func (m *InteractiveMode) buildSlashContext(ctx context.Context) *SlashContext {
+ 			// Include the coding-tool baseline (read/write/bash/edit/grep/find/ls)
+ 			// unless --no-builtin-tools hid them.
+ 			if !m.opts.NoBuiltinTools {
+-				for _, t := range tools.CreateCodingTools(m.opts.CWD, tools.ToolsOptionsFromSettings(m.opts.Settings, filepath.Join(m.opts.AgentDir, "bin"))) {
++				for _, t := range tools.CreateCodingTools(m.opts.CWD, tools.ToolsOptionsFromSettings(m.opts.Settings, configroot.Join(m.opts.AgentDir, "bin"))) {
+ 					names = append(names, t.Name())
+ 				}
+ 			}
+diff --git a/internal/codingagent/interactive_login.go b/internal/codingagent/interactive_login.go
+index 2ea92622eee73f65d931ad8d107db85e89216995..81b5b5e94fd4bb7556fb2b09aa42ce196b925da7 100644
+--- a/internal/codingagent/interactive_login.go
++++ b/internal/codingagent/interactive_login.go
+@@ -4,12 +4,12 @@ package codingagent
+ 
+ import (
+ 	"context"
+-	"path/filepath"
+ 	"slices"
+ 	"strings"
+ 	"time"
+ 
+ 	"github.com/Pi-in-Go/PiG/ai"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/sortx"
+ 	"github.com/Pi-in-Go/PiG/tui"
+ )
+@@ -27,7 +27,7 @@ func (m *InteractiveMode) providerAuth(id string) ai.ProviderAuth {
+ }
+ 
+ func (m *InteractiveMode) getLogoutProviderOptions() ([]tui.OAuthProvider, error) {
+-	auth, err := ai.NewAuthStorage(filepath.Join(m.opts.AgentDir, "auth.json"))
++	auth, err := ai.NewAuthStorage(configroot.Join(m.opts.AgentDir, "auth.json"))
+ 	if err != nil {
+ 		return nil, err
+ 	}
+@@ -122,7 +122,7 @@ func (m *InteractiveMode) getLoginProviderOptions(includeStatus ...bool) []tui.O
+ 					status := registry.GetProviderAuthStatus(id)
+ 					usingOAuth := false
+ 					if status.Configured && status.Source == ai.AuthSourceStored {
+-						if store, err := ai.NewAuthStorage(filepath.Join(m.opts.AgentDir, "auth.json")); err == nil {
++						if store, err := ai.NewAuthStorage(configroot.Join(m.opts.AgentDir, "auth.json")); err == nil {
+ 							if credential, exists, err := store.GetRaw(id); err == nil && exists {
+ 								usingOAuth = credential.Type == ai.CredentialOAuth
+ 							}
+diff --git a/internal/codingagent/interactive_post_login.go b/internal/codingagent/interactive_post_login.go
+index 0a1ea9d8084cb00915164b7203b67dfba947a342..c4ca32e67db1222b808116fd9a661d1267b8aafc 100644
+--- a/internal/codingagent/interactive_post_login.go
++++ b/internal/codingagent/interactive_post_login.go
+@@ -6,11 +6,11 @@ import (
+ 	"context"
+ 	"errors"
+ 	"fmt"
+-	"path/filepath"
+ 	"slices"
+ 	"time"
+ 
+ 	"github.com/Pi-in-Go/PiG/ai"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/tui"
+ )
+ 
+@@ -52,7 +52,7 @@ func (m *InteractiveMode) completeProviderAuthentication(providerID, providerNam
+ 	m.invalidatePostLoginSelection()
+ 	generation := m.modelSelectionGeneration
+ 	if authPath == "" {
+-		authPath = filepath.Join(m.opts.AgentDir, "auth.json")
++		authPath = configroot.Join(m.opts.AgentDir, "auth.json")
+ 	}
+ 	actionLabel := m.oauthSignedInLabel(providerID, providerName)
+ 	if authType == ai.CredentialAPIKey {
+diff --git a/internal/codingagent/interactive_turn.go b/internal/codingagent/interactive_turn.go
+index dddb4ef4f78c3671b9a3e3e8fbb240d467d4c911..5ff7aa69692cf2735712a169c6e5057650fc78f0 100644
+--- a/internal/codingagent/interactive_turn.go
++++ b/internal/codingagent/interactive_turn.go
+@@ -4,7 +4,6 @@ import (
+ 	"context"
+ 	"encoding/json"
+ 	"errors"
+-	"path/filepath"
+ 	"strings"
+ 	"time"
+ 
+@@ -13,6 +12,7 @@ import (
+ 	"github.com/Pi-in-Go/PiG/coding/extension"
+ 	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent/tools"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/imageprocessing"
+ 	"github.com/Pi-in-Go/PiG/internal/jsloop"
+ 	"github.com/Pi-in-Go/PiG/internal/pigstrip"
+@@ -761,7 +761,7 @@ func (m *InteractiveMode) handleBashCommand(ctx context.Context, command string,
+ 		var res BashResult
+ 		if err == nil {
+ 			if operations == nil {
+-				operations = tools.CreateLocalBashOperations(&tools.LocalBashOptions{ShellPath: shellPath, BinDir: filepath.Join(agentDir, "bin")})
++				operations = tools.CreateLocalBashOperations(&tools.LocalBashOptions{ShellPath: shellPath, BinDir: configroot.Join(agentDir, "bin")})
+ 			}
+ 			res, err = tools.ExecuteBashWithOperations(task.ctx, resolvedCommand, cwd, operations, BashExecOptions{
+ 				// interactive-mode.ts handleBashCommand: each chunk is appended to the block and a render is requested; requestRender coalesces the
+diff --git a/internal/codingagent/migrations.go b/internal/codingagent/migrations.go
+index 53e156359bac17a6380b6d7f5651c50064e6b39e..818891596010fcf904b26b96fb55ff5e3d255cea 100644
+--- a/internal/codingagent/migrations.go
++++ b/internal/codingagent/migrations.go
+@@ -16,6 +16,7 @@ import (
+ 
+ 	jsjson "github.com/Pi-in-Go/PiG/extensions/sdk/json"
+ 	"github.com/Pi-in-Go/PiG/internal/atomicfile"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/jsonstringify"
+ 	"github.com/Pi-in-Go/PiG/internal/jsstring"
+ 	"github.com/Pi-in-Go/PiG/internal/orderedjson"
+@@ -130,7 +131,7 @@ func marshalMigratedKeybindings(config map[string]any) ([]byte, error) {
+ // into auth.json. Returns the list of provider names migrated.
+ // Mirrors upstream migrateAuthToAuthJson (migrations.ts:20-72).
+ func migrateAuthToAuthJSON(agentDir string) ([]string, error) {
+-	authPath := filepath.Join(agentDir, "auth.json")
++	authPath := configroot.Join(agentDir, "auth.json")
+ 	oauthPath := filepath.Join(agentDir, "oauth.json")
+ 	settingsPath := filepath.Join(agentDir, "settings.json")
+ 
+@@ -314,7 +315,7 @@ func migrateSessionsFromAgentRoot(agentDir string) {
+ 
+ 		// Compute correct session directory.
+ 		// Same encoding as session-manager.ts (one leading separator stripped).
+-		correctDir := filepath.Join(agentDir, "sessions", encodeCwdForSessionDir(header.CWD))
++		correctDir := configroot.Join(agentDir, "sessions", encodeCwdForSessionDir(header.CWD))
+ 		// pig divergence (D132): session directories are 0700.
+ 		_ = MkdirSessionDir(correctDir) // upstream: coding-agent/src/migrations.ts:migrateSessionsFromAgentRoot
+ 
+@@ -336,7 +337,7 @@ func migrateSessionsFromAgentRoot(agentDir string) {
+ // Mirrors upstream migrateToolsToBin (migrations.ts:184-216).
+ func migrateToolsToBin(agentDir string) {
+ 	toolsDir := filepath.Join(agentDir, "tools")
+-	binDir := filepath.Join(agentDir, "bin")
++	binDir := configroot.Join(agentDir, "bin")
+ 
+ 	if _, err := os.Stat(toolsDir); err != nil {
+ 		return
+diff --git a/internal/codingagent/model_picker.go b/internal/codingagent/model_picker.go
+index ab2bbf415773dc0b341a8463e87fc29bd59db316..5248b09b8a8698bc284a05777e858411525a838b 100644
+--- a/internal/codingagent/model_picker.go
++++ b/internal/codingagent/model_picker.go
+@@ -1,11 +1,11 @@
+ package codingagent
+ 
+ import (
+-	"path/filepath"
+ 	"slices"
+ 	"strings"
+ 
+ 	"github.com/Pi-in-Go/PiG/ai"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/jsstring"
+ 	"github.com/Pi-in-Go/PiG/tui"
+ )
+@@ -31,7 +31,7 @@ func (m *InteractiveMode) modelRegistryOrDefault() *ModelRegistry {
+ 	if registry == nil {
+ 		registry = NewModelRegistry(agentDir)
+ 		if agentDir != "" {
+-			if auth, err := ai.NewAuthStorage(filepath.Join(agentDir, "auth.json")); err == nil {
++			if auth, err := ai.NewAuthStorage(configroot.Join(agentDir, "auth.json")); err == nil {
+ 				registry.SetAuthStorage(auth)
+ 			}
+ 		}
+diff --git a/internal/codingagent/paths.go b/internal/codingagent/paths.go
+index c68393a72e35de7d52eb4ead12c39ea81b2430e1..956478314a86ede03c25a26f82e30f3b7a6f4f65 100644
+--- a/internal/codingagent/paths.go
++++ b/internal/codingagent/paths.go
+@@ -81,12 +81,12 @@ func agentDirEnvName() string {
+ // UsesDefaultAgentDir reports whether the active agent directory is the default ~/.pig/agent (or ~/.pi/agent).
+ // Ports packages/coding-agent/src/config.ts usesDefaultAgentDir (Pi dd71a6fc7).
+ func UsesDefaultAgentDir() bool {
+-	return pathsEqual(AgentDir(), filepath.Join(ConfigRoot(), "agent"))
++	return pathsEqual(AgentDir(), configroot.AgentDir(ConfigRoot()))
+ }
+ 
+ // ProjectConfigDir returns the selected workspace-local configuration root.
+ func ProjectConfigDir(cwd string) string {
+-	return filepath.Join(cwd, ConfigDirName())
++	return configroot.ProjectDir(cwd, ConfigDirName())
+ }
+ 
+ // NPMInstallRoot returns the managed npm project for one settings scope.
+@@ -94,7 +94,7 @@ func NPMInstallRoot(cwd, agentDir string, project bool) string {
+ 	if project {
+ 		return filepath.Join(ProjectConfigDir(cwd), "npm")
+ 	}
+-	return filepath.Join(agentDir, "npm")
++	return configroot.Join(agentDir, "npm")
+ }
+ 
+ // GitInstallRoot returns the managed Git checkout root for one settings scope.
+@@ -102,12 +102,12 @@ func GitInstallRoot(cwd, agentDir string, project bool) string {
+ 	if project {
+ 		return filepath.Join(ProjectConfigDir(cwd), "git")
+ 	}
+-	return filepath.Join(agentDir, "git")
++	return configroot.Join(agentDir, "git")
+ }
+ 
+ // CatalogRoot returns the managed catalog materialization root.
+ func CatalogRoot(agentDir string) string {
+-	return filepath.Join(agentDir, "catalog")
++	return configroot.Join(agentDir, "catalog")
+ }
+ 
+ // StateDir returns one additive capability's user-scoped state directory.
+@@ -116,7 +116,7 @@ func StateDir(namespace string) string {
+ 	if namespace == "" || namespace == "." || namespace == ".." || filepath.Clean(namespace) != namespace || strings.ContainsAny(namespace, `/\\`) {
+ 		panic("invalid PiG state namespace: " + namespace)
+ 	}
+-	return filepath.Join(ConfigRoot(), "state", namespace)
++	return configroot.Join(ConfigRoot(), "state", namespace)
+ }
+ 
+ // ProjectStateDir returns one additive capability's workspace-scoped state directory.
+@@ -129,13 +129,13 @@ func ProjectStateDir(cwd, namespace string) string {
+ 
+ // PigletArtifactsDir returns the managed Piglet artifact store.
+ func PigletArtifactsDir() string {
+-	return filepath.Join(ConfigRoot(), "artifacts", "piglets")
++	return configroot.Join(ConfigRoot(), "artifacts", "piglets")
+ }
+ 
+ // PigletRecordsDir returns the managed Piglet record store. Records live
+ // outside Piglet discovery so they never masquerade as editable source.
+ func PigletRecordsDir() string {
+-	return filepath.Join(ConfigRoot(), "receipts", "piglets")
++	return configroot.Join(ConfigRoot(), "receipts", "piglets")
+ }
+ 
+ // PigletsDir returns the user-owned Piglet source directory.
+@@ -258,8 +258,8 @@ func selfUpdateUninstallStep(command string, argsPrefix []string, installedPacka
+ //
+ // Resolution order:
+ //  1. $PIG_HOME if set and non-empty
+-//  2. $XDG_CONFIG_HOME/pig if XDG_CONFIG_HOME is set and non-empty
+-//  3. ~/.pig (default)
++//  2. $XDG_CONFIG_HOME/piglin
++//  3. ~/.config/piglin (default)
+ //
+ // A leading ~ expands to the home directory. PiG-owned state stays here even when the agent and project directories are shared with Pi. It panics with
+ // a [configroot.UnresolvedError] when the home directory is needed and unavailable.
+diff --git a/internal/codingagent/prompt_templates.go b/internal/codingagent/prompt_templates.go
+index 49dbaf6d2a783b77f7134311d1556158a6f2f4a8..974df2d261b7f5051a2ac1a79579ee499dce3b25 100644
+--- a/internal/codingagent/prompt_templates.go
++++ b/internal/codingagent/prompt_templates.go
+@@ -241,7 +241,7 @@ func loadPromptTemplates(cwd, agentDir string, userDefaults, projectDefaults boo
+ 	}
+ 	projectPromptsDir := ""
+ 	if resolvedCwd != "" {
+-		projectPromptsDir = filepath.Join(resolvedCwd, ConfigDirName(), "prompts")
++		projectPromptsDir = filepath.Join(ProjectConfigDir(resolvedCwd), "prompts")
+ 	}
+ 	sources := promptSourceResolver{global: globalPromptsDir, project: projectPromptsDir}
+ 	if userDefaults && globalPromptsDir != "" {
+diff --git a/internal/codingagent/radius_models.go b/internal/codingagent/radius_models.go
+index ad5e2864c19a057f8ac3a18df807cad816f0a844..06b3aa26de34c8a0e9e7b4b1e7187e70aae8bbe2 100644
+--- a/internal/codingagent/radius_models.go
++++ b/internal/codingagent/radius_models.go
+@@ -10,12 +10,12 @@ import (
+ 	"fmt"
+ 	"maps"
+ 	"os"
+-	"path/filepath"
+ 	"slices"
+ 	"strings"
+ 	"sync"
+ 	"time"
+ 
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
+ 
+ 	"github.com/Pi-in-Go/PiG/ai"
+@@ -62,7 +62,7 @@ func defaultModelsStore(agentDir string) ai.ModelsStore {
+ 	if agentDir == "" {
+ 		return ai.NewInMemoryModelsStore()
+ 	}
+-	return ai.NewFileModelsStore(filepath.Join(agentDir, "models-store.json"))
++	return ai.NewFileModelsStore(configroot.Join(agentDir, "models-store.json"))
+ }
+ 
+ // SetModelsStore replaces the dynamic catalog store.
+diff --git a/internal/codingagent/reload_resources.go b/internal/codingagent/reload_resources.go
+index a63ff6f100bda26e2e75245c7434e346f7e44448..9497f3ef3fe42d40ca8a43660c8a63679ce6a131 100644
+--- a/internal/codingagent/reload_resources.go
++++ b/internal/codingagent/reload_resources.go
+@@ -13,6 +13,7 @@ import (
+ 	"github.com/Pi-in-Go/PiG/coding/extension"
+ 	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent/tools"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ )
+ 
+ // ReloadResourceSnapshot is the recomputed settings/resource view used by
+@@ -131,7 +132,7 @@ func (m *InteractiveMode) refreshAgentTools() []error {
+ }
+ 
+ func (m *InteractiveMode) buildAgentTools() ([]agent.AgentTool, []error) {
+-	builtin := tools.CreateAllTools(m.opts.CWD, tools.ToolsOptionsFromSettings(m.opts.Settings, filepath.Join(m.opts.AgentDir, "bin")))
++	builtin := tools.CreateAllTools(m.opts.CWD, tools.ToolsOptionsFromSettings(m.opts.Settings, configroot.Join(m.opts.AgentDir, "bin")))
+ 	// An explicit tool set (--tools, or an extension's setActiveTools) names the
+ 	// active built-ins itself; the startup default set applies only without one.
+ 	active := m.opts.ActiveBuiltinTools
+diff --git a/internal/codingagent/session_manager.go b/internal/codingagent/session_manager.go
+index 90b46db648fe0ca7e523ffd20a1cd02088af4359..81db5725172d36984a825c2be16499b500ce10cf 100644
+--- a/internal/codingagent/session_manager.go
++++ b/internal/codingagent/session_manager.go
+@@ -18,6 +18,7 @@ import (
+ 	"time"
+ 
+ 	"github.com/Pi-in-Go/PiG/extensions/sdk/json"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/jsonstringify"
+ 	"github.com/Pi-in-Go/PiG/internal/nodeerrno"
+ 	"github.com/Pi-in-Go/PiG/internal/nodepath"
+@@ -138,7 +139,7 @@ func GetDefaultSessionDirPath(cwd, agentDir string) string {
+ 	if resolved, err := resolvepath.Resolve(agentDir, ""); err == nil {
+ 		agentDir = resolved
+ 	}
+-	return filepath.Join(agentDir, "sessions", encodeCwdForSessionDir(cwd))
++	return configroot.Join(agentDir, "sessions", encodeCwdForSessionDir(cwd))
+ }
+ 
+ // encodeCwdForSessionDir produces upstream's `--<path>--` directory
+diff --git a/internal/codingagent/session_resume.go b/internal/codingagent/session_resume.go
+index 8abb631e67740bcc00027251fa34904b39d28230..70e2d54367622bf5720e824e3af3fdc04a1e2d53 100644
+--- a/internal/codingagent/session_resume.go
++++ b/internal/codingagent/session_resume.go
+@@ -30,6 +30,7 @@ import (
+ 
+ 	"github.com/Pi-in-Go/PiG/ai"
+ 	"github.com/Pi-in-Go/PiG/extensions/sdk/json"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/jsonvalid"
+ 	"github.com/Pi-in-Go/PiG/internal/nodeerrno"
+ 	"github.com/Pi-in-Go/PiG/internal/nodefs"
+@@ -119,7 +120,7 @@ func (sm *SessionManager) sessionListRoot() string {
+ 	if !sm.sessionDirIsCwdScoped() {
+ 		return sm.sessionDir
+ 	}
+-	return filepath.Join(AgentDir(), "sessions")
++	return configroot.Join(AgentDir(), "sessions")
+ }
+ 
+ func listSessionsAcrossRoot(root string) ([]SessionInfo, error) {
+diff --git a/internal/codingagent/settings.go b/internal/codingagent/settings.go
+index 3443eac1c12195aa7f6e022376bebbe3ba7b62f1..15a95381c3f061de079e1c117bb612c3677e7ae9 100644
+--- a/internal/codingagent/settings.go
++++ b/internal/codingagent/settings.go
+@@ -2188,7 +2188,7 @@ func ResolveDefaultAgentDir() (string, error) {
+ 	if err != nil {
+ 		return "", err
+ 	}
+-	return filepath.Join(root, "agent"), nil
++	return configroot.AgentDir(root), nil
+ }
+ 
+ // AgentDir returns the global settings directory backing this manager.
+diff --git a/internal/codingagent/skills_loader.go b/internal/codingagent/skills_loader.go
+index eb7b522e6d90a02631eb01f13b1a8f7272a4b30c..daea8c777424893b1b9e1aca7b52b92aaa855d4e 100644
+--- a/internal/codingagent/skills_loader.go
++++ b/internal/codingagent/skills_loader.go
+@@ -172,7 +172,7 @@ func LoadSkills(options LoadSkillsOptions) (LoadSkillsResult, error) {
+ 		}
+ 	}
+ 	userDir := filepath.Join(agentDir, "skills")
+-	projectDir := filepath.Join(cwd, CONFIG_DIR_NAME, "skills")
++	projectDir := filepath.Join(ProjectConfigDir(cwd), "skills")
+ 	if options.IncludeDefaults {
+ 		add(LoadSkillsFromDir(LoadSkillsFromDirOptions{Dir: userDir, Source: "user"}))
+ 		add(LoadSkillsFromDir(LoadSkillsFromDirOptions{Dir: projectDir, Source: "project"}))
+diff --git a/internal/codingagent/stored_credential.go b/internal/codingagent/stored_credential.go
+index 9cf2dee8968ace3ef47f77c81d7556caf6674fdd..5aee04952291994d57257e6615e636e6d0946a0c 100644
+--- a/internal/codingagent/stored_credential.go
++++ b/internal/codingagent/stored_credential.go
+@@ -3,9 +3,9 @@ package codingagent
+ import (
+ 	"encoding/json"
+ 	"os"
+-	"path/filepath"
+ 	"strconv"
+ 
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/resolvepath"
+ 	"github.com/Pi-in-Go/PiG/internal/text"
+ )
+@@ -17,7 +17,7 @@ import (
+ // malformed file, an absent entry and a JavaScript-falsy entry (null, false, 0, "") yield nil: a caller that tests `if (credential)` treats them alike.
+ func ReadStoredCredentialEntry(providerID, authPath string) json.RawMessage {
+ 	if authPath == "" {
+-		authPath = filepath.Join(AgentDir(), "auth.json")
++		authPath = configroot.Join(AgentDir(), "auth.json")
+ 	}
+ 	return ReadStoredCredentialEntryAt(providerID, authPath)
+ }
+diff --git a/internal/codingagent/tools/tools_manager.go b/internal/codingagent/tools/tools_manager.go
+index 75ecc42ea4f53bfbd2d4fc89e4b13637a799077d..866a86291012ecd05bd1eb9030595be34ec0c370 100644
+--- a/internal/codingagent/tools/tools_manager.go
++++ b/internal/codingagent/tools/tools_manager.go
+@@ -38,6 +38,7 @@ import (
+ 	"time"
+ 
+ 	"github.com/Pi-in-Go/PiG/ai"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/jsstring"
+ 	"github.com/Pi-in-Go/PiG/internal/managementhttp"
+ 	"github.com/Pi-in-Go/PiG/internal/nodeurl"
+@@ -152,7 +153,7 @@ func NewToolsManager(agentDir string) *ToolsManager {
+ 
+ // BinDir returns <agentDir>/bin (mirrors upstream getBinDir).
+ func (m *ToolsManager) BinDir() string {
+-	return filepath.Join(m.agentDir, "bin")
++	return configroot.Join(m.agentDir, "bin")
+ }
+ 
+ func (m *ToolsManager) platform() string {
+diff --git a/internal/codingagent/trust_manager.go b/internal/codingagent/trust_manager.go
+index 372aafd400d50b1341b05f6bdae51bf118120f04..a859d4379c30a3b1bae653d7ea5a0e9ba9dd908b 100644
+--- a/internal/codingagent/trust_manager.go
++++ b/internal/codingagent/trust_manager.go
+@@ -20,6 +20,7 @@ import (
+ 	"sync"
+ 
+ 	"github.com/Pi-in-Go/PiG/internal/atomicfile"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/jsonparse"
+ 	"github.com/Pi-in-Go/PiG/internal/jsstring"
+ 	"github.com/Pi-in-Go/PiG/internal/nodeerrno"
+@@ -193,7 +194,7 @@ func NewProjectTrustStore(agentDir string) *ProjectTrustStore {
+ 	if err != nil {
+ 		abs = agentDir
+ 	}
+-	return &ProjectTrustStore{trustPath: filepath.Join(abs, "trust.json")}
++	return &ProjectTrustStore{trustPath: configroot.Join(abs, "trust.json")}
+ }
+ 
+ // trustFileKeys are the keys of data that name path, in key order: usually one, several on Windows when the decision was saved with different casing.
+diff --git a/internal/codingagent/view_endpoint_wire.go b/internal/codingagent/view_endpoint_wire.go
+index 2574a8367a17b5e47d6179ec72590c414256dc08..68bafadad57aa21b0074ac86d7bc50efb3c98329 100644
+--- a/internal/codingagent/view_endpoint_wire.go
++++ b/internal/codingagent/view_endpoint_wire.go
+@@ -1,8 +1,7 @@
+ package codingagent
+ 
+ import (
+-	"path/filepath"
+-
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/viewcarrier"
+ 	"github.com/Pi-in-Go/PiG/internal/viewendpoint"
+ )
+@@ -26,7 +25,7 @@ func (m *InteractiveMode) attachViewEndpoint(bridge SubprocessUIBridge) {
+ 	endpoint := m.viewEndpoint.Load()
+ 	if endpoint == nil {
+ 		endpoint = viewendpoint.New(viewendpoint.Options{
+-			Dir: filepath.Join(m.opts.AgentDir, "view-endpoint"),
++			Dir: configroot.Join(m.opts.AgentDir, "view-endpoint"),
+ 			Notify: func(message string) {
+ 				// The endpoint's worker never waits for the loop: a notice the loop cannot take is dropped.
+ 				m.postUITask(func() { (&ExtUIContext{m: m}).Notify(message, "warning") })
+diff --git a/internal/configroot/configroot.go b/internal/configroot/configroot.go
+index d493e618e3806c08896650e7cdd32b073ef4d346..d669cc8e59f4a7b3debbc504a562c5c5d4b38117 100644
+--- a/internal/configroot/configroot.go
++++ b/internal/configroot/configroot.go
+@@ -45,24 +45,13 @@ func expandHome(path string, lenient bool) (string, error) {
+ 	return filepath.Join(home, rest), nil
+ }
+ 
+-// Resolve is the config root: PIG_HOME, else XDG_CONFIG_HOME/pig, else ~/.pig. An empty variable is ignored and a leading ~ in either is expanded. It
++// Resolve is the config root: PIG_HOME with a leading ~ expanded, else piglin's directory in XDG_CONFIG_HOME (see [Join] for the other files). It
+ // returns an error, never a relative path, when the home directory is needed and cannot be found.
+ func Resolve() (string, error) {
+ 	if v := os.Getenv("PIG_HOME"); v != "" {
+ 		return ExpandHome(v)
+ 	}
+-	if v := os.Getenv("XDG_CONFIG_HOME"); v != "" {
+-		base, err := ExpandHome(v)
+-		if err != nil {
+-			return "", err
+-		}
+-		return filepath.Join(base, "pig"), nil
+-	}
+-	home, err := os.UserHomeDir()
+-	if err != nil {
+-		return "", fmt.Errorf("locate home directory: %w", err)
+-	}
+-	return filepath.Join(home, ".pig"), nil
++	return configBase()
+ }
+ 
+ // UnresolvedError is the value [Dir] panics with. The pig command recovers it, prints the message and exits 1.
+@@ -115,7 +104,7 @@ func DocsDir() (string, bool) {
+ 	}
+ 	// pig additive (D22): PiG has no installed package directory; its documentation bundle lives under the config root.
+ 	// pig additive (D92): the literal "docs" is pigdocs.SubDir, so a Binary that strips docs does not link pigdocs.
+-	dir := filepath.Join(Dir(), "docs", bundle)
++	dir := Join(Dir(), "docs", bundle)
+ 	if resolved, err := nodepath.Resolve(dir); err == nil {
+ 		return resolved, true
+ 	}
+diff --git a/internal/configroot/xdg.go b/internal/configroot/xdg.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..667fb997faf0832f48aa125359786eb237a935ba
+--- /dev/null
++++ b/internal/configroot/xdg.go
+@@ -0,0 +1,130 @@
++package configroot
++
++import (
++	"fmt"
++	"maps"
++	"os"
++	"path/filepath"
++	"slices"
++	"strings"
++)
++
++// xdgName is piglin's directory in every XDG base directory. PiG keeps its own in ~/.pig, so the two share nothing.
++const xdgName = "piglin"
++
++// Shared reports whether PIG_HOME names one directory for everything. Otherwise the files are divided over the base directories of the XDG
++// specification, and the config root is also the agent directory.
++func Shared() bool { return os.Getenv("PIG_HOME") != "" }
++
++// base is piglin's directory in an XDG base directory: the one variable names, or fallback under the home directory. The specification has relative
++// values ignored.
++func base(variable, fallback string) (string, error) {
++	if dir := os.Getenv(variable); filepath.IsAbs(dir) {
++		return filepath.Join(dir, xdgName), nil
++	}
++	home, err := os.UserHomeDir()
++	if err != nil {
++		return "", fmt.Errorf("locate home directory: %w", err)
++	}
++	return filepath.Join(home, fallback, xdgName), nil
++}
++
++func configBase() (string, error) { return base("XDG_CONFIG_HOME", ".config") }
++func dataBase() (string, error)   { return base("XDG_DATA_HOME", filepath.Join(".local", "share")) }
++func stateBase() (string, error)  { return base("XDG_STATE_HOME", filepath.Join(".local", "state")) }
++func cacheBase() (string, error)  { return base("XDG_CACHE_HOME", ".cache") }
++
++// places are the entries of the config root and the agent directory that are not configuration.
++var places = map[string]func() (string, error){
++	"artifacts":           dataBase,
++	"auth.json":           dataBase,
++	"bin":                 dataBase,
++	"catalog":             dataBase,
++	"git":                 dataBase,
++	"mcp-auth.json":       dataBase,
++	"npm":                 dataBase,
++	"piglet-binary-cells": dataBase,
++	"receipts":            dataBase,
++	"runtimes":            dataBase,
++	"sessions":            dataBase,
++	"source":              dataBase,
++	"toolchains":          dataBase,
++
++	"crash-output":   stateBase,
++	"crashes.json":   stateBase,
++	"exit.log":       stateBase,
++	"mcp.log":        stateBase,
++	"pig-debug.log":  stateBase,
++	"pig-render.log": stateBase,
++	"state":          stateBase,
++	"trust.json":     stateBase,
++	"view-endpoint":  stateBase,
++
++	"cache":             cacheBase,
++	"docs":              cacheBase,
++	"models-store.json": cacheBase,
++	"tmp":               cacheBase,
++}
++
++// Join is [filepath.Join], but an entry of the default config root that is not configuration is placed in piglin's data, state or cache directory.
++// "state" and "cache" name that directory itself.
++func Join(dir string, elem ...string) string {
++	plain := filepath.Join(append([]string{dir}, elem...)...)
++	if Shared() || len(elem) == 0 {
++		return plain
++	}
++	place, moved := places[elem[0]]
++	if !moved {
++		return plain
++	}
++	if root, err := configBase(); err != nil || filepath.Clean(dir) != root {
++		return plain
++	}
++	root, err := place()
++	if err != nil {
++		return plain
++	}
++	if elem[0] == "state" || elem[0] == "cache" {
++		elem = elem[1:]
++	}
++	return filepath.Join(append([]string{root}, elem...)...)
++}
++
++// AgentDir is the default agent directory of the config root.
++func AgentDir(root string) string {
++	if Shared() {
++		return filepath.Join(root, "agent")
++	}
++	return root
++}
++
++// ProjectDir is the project directory name of cwd. In the home directory that would be ~/.pig, so it is under the config root there.
++func ProjectDir(cwd, name string) string {
++	dir := filepath.Join(cwd, name)
++	if Shared() || !strings.HasPrefix(name, ".pig") {
++		return dir
++	}
++	home, err := os.UserHomeDir()
++	if err != nil || filepath.Clean(cwd) != filepath.Clean(home) {
++		return dir
++	}
++	root, err := configBase()
++	if err != nil {
++		return dir
++	}
++	return filepath.Join(root, "home")
++}
++
++// DocPaths replaces the paths under ~/.pig that PiG's documentation names by the ones in use, so that nobody who follows it creates ~/.pig.
++func DocPaths() *strings.Replacer {
++	root, err := configBase()
++	if Shared() || err != nil {
++		return strings.NewReplacer()
++	}
++	var pairs []string
++	for _, name := range slices.Sorted(maps.Keys(places)) {
++		path := Join(root, name)
++		pairs = append(pairs, "~/.pig/agent/"+name, path, "~/.pig/"+name, path)
++	}
++	return strings.NewReplacer(append(pairs, "~/.pig/agent", root, "~/.pig", root)...)
++}
+diff --git a/internal/configroot/xdg_test.go b/internal/configroot/xdg_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..6b4929f61292286f5a427f1e966f663478042fc9
+--- /dev/null
++++ b/internal/configroot/xdg_test.go
+@@ -0,0 +1,81 @@
++package configroot
++
++import (
++	"os"
++	"path/filepath"
++	"strings"
++	"testing"
++)
++
++func clearEnv(t *testing.T) string {
++	t.Helper()
++	home := t.TempDir()
++	for _, name := range []string{"PIG_HOME", "XDG_CONFIG_HOME", "XDG_DATA_HOME", "XDG_STATE_HOME", "XDG_CACHE_HOME"} {
++		t.Setenv(name, "")
++	}
++	t.Setenv("HOME", home)
++	return home
++}
++
++func TestJoin_PlacesEachKindOfFile(t *testing.T) {
++	home := clearEnv(t)
++	root := Dir()
++	for name, tc := range map[string]struct{ got, want string }{
++		"config":        {Join(root, "settings.json"), ".config/piglin/settings.json"},
++		"sessions":      {Join(root, "sessions", "a"), ".local/share/piglin/sessions/a"},
++		"state":         {Join(root, "state", "pigsdk"), ".local/state/piglin/pigsdk"},
++		"cache":         {Join(root, "cache", "ext"), ".cache/piglin/ext"},
++		"another place": {Join(filepath.Join(home, "x"), "sessions"), "x/sessions"},
++	} {
++		if want := filepath.Join(home, tc.want); tc.got != want {
++			t.Errorf("%s: got %s, want %s", name, tc.got, want)
++		}
++	}
++}
++
++func TestJoin_ReadsTheVariables(t *testing.T) {
++	home := clearEnv(t)
++	t.Setenv("XDG_DATA_HOME", "/data")
++	t.Setenv("XDG_CACHE_HOME", "relative") // the specification has relative values ignored
++	if got := Join(Dir(), "auth.json"); got != "/data/piglin/auth.json" {
++		t.Errorf("auth.json: got %s", got)
++	}
++	if got, want := Join(Dir(), "cache"), filepath.Join(home, ".cache", "piglin"); got != want {
++		t.Errorf("cache: got %s, want %s", got, want)
++	}
++}
++
++func TestJoin_KeepsPigHomeInOneDirectory(t *testing.T) {
++	clearEnv(t)
++	t.Setenv("PIG_HOME", "/pig")
++	if got := Join(Dir(), "cache", "ext"); got != "/pig/cache/ext" {
++		t.Errorf("cache: got %s", got)
++	}
++	if got := AgentDir(Dir()); got != "/pig/agent" {
++		t.Errorf("agent directory: got %s", got)
++	}
++}
++
++func TestProjectDir_IsNeverInTheHomeDirectory(t *testing.T) {
++	home := clearEnv(t)
++	if got, want := ProjectDir(home, ".pig"), filepath.Join(home, ".config", "piglin", "home"); got != want {
++		t.Errorf("home: got %s, want %s", got, want)
++	}
++	if got := ProjectDir("/work", ".pig"); got != filepath.Join("/work", ".pig") {
++		t.Errorf("project: got %s", got)
++	}
++}
++
++func TestDocPaths_NamesNoPigDirectory(t *testing.T) {
++	home := clearEnv(t)
++	text := DocPaths().Replace("~/.pig/agent/sessions/x ~/.pig/agent/skills/ ~/.pig/cache/ext ~/.pig")
++	if strings.Contains(text, "~/.pig") {
++		t.Errorf("still names ~/.pig: %s", text)
++	}
++	if want := filepath.Join(home, ".local/share/piglin/sessions/x"); !strings.HasPrefix(text, want+" ") {
++		t.Errorf("sessions: got %s", text)
++	}
++	if _, err := os.Stat(filepath.Join(home, ".pig")); err == nil {
++		t.Error("~/.pig exists")
++	}
++}
+diff --git a/internal/packagemanager/package_manager.go b/internal/packagemanager/package_manager.go
+index eb73c70b8d7cae0bf50878188cd57bf4af56dd19..fd80a678c5e971109e110c83a3d6cb24ad0784c4 100644
+--- a/internal/packagemanager/package_manager.go
++++ b/internal/packagemanager/package_manager.go
+@@ -278,7 +278,7 @@ func (m *PackageManager) VerifyContributesResources(source string, local bool) e
+ 		return nil
+ 	}
+ 	return fmt.Errorf("%s is an extension, not a package, so installing it as one loads nothing.\n"+
+-		"Load it directly with `pig -e %s`, put it in ~/.pig/agent/extensions/, or publish it inside a "+
++		"Load it directly with `pig -e %s`, put it in ~/.config/piglin/extensions/, or publish it inside a "+
+ 		"package's extensions/ directory", source, source)
+ }
+ 
+diff --git a/internal/packagemanager/temporary.go b/internal/packagemanager/temporary.go
+index 0dfaa5a7ac8e757b6debfeee3af53c1b4230ed09..0c44ec6003d9b281c6b38df148762708dc52d0a9 100644
+--- a/internal/packagemanager/temporary.go
++++ b/internal/packagemanager/temporary.go
+@@ -11,6 +11,7 @@ import (
+ 
+ 	sourceref "github.com/Pi-in-Go/PiG/coding/source"
+ 	"github.com/Pi-in-Go/PiG/internal/codingagent"
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/jsstring"
+ 	"github.com/Pi-in-Go/PiG/internal/lazyregexp"
+ 	"github.com/Pi-in-Go/PiG/internal/nodepath"
+@@ -101,7 +102,7 @@ func NpmPackagePath(root string, source sourceref.Ref) string {
+ }
+ 
+ func TemporaryPackagePath(agentDir, prefix, suffix string) (string, error) {
+-	tempRoot := filepath.Join(agentDir, "tmp", "extensions")
++	tempRoot := configroot.Join(agentDir, "tmp", "extensions")
+ 	if err := os.MkdirAll(tempRoot, 0o700); err != nil {
+ 		return "", err
+ 	}
+@@ -176,7 +177,7 @@ func refreshTemporaryGitSource(sm *codingagent.SettingsManager, ref sourceref.Re
+ // TemporaryGitCheckoutPath is a temporary Git source's checkout below the agent temporary extension root; paths outside that root are refused.
+ // Ports .upstream/v0.99.1/packages/coding-agent/src/core/package-manager.ts:2153-2183 (getGitInstallPath, getTemporaryDir).
+ func TemporaryGitCheckoutPath(agentDir string, ref sourceref.Ref) (string, error) {
+-	root := filepath.Join(agentDir, "tmp", "extensions")
++	root := configroot.Join(agentDir, "tmp", "extensions")
+ 	relative, err := GitCheckoutRelative(runtime.GOOS, root, ref)
+ 	if err != nil {
+ 		return "", err
+diff --git a/internal/pigdocs/pigdocs.go b/internal/pigdocs/pigdocs.go
+index 3d22130664460f59c32b04dc1b7337539b8e89e1..9af00454616022a6377434ef0e8debafb39aadb8 100644
+--- a/internal/pigdocs/pigdocs.go
++++ b/internal/pigdocs/pigdocs.go
+@@ -78,7 +78,7 @@ func DocsDir(configRoot string) string {
+ 		// The embedded bundle is part of the binary; reading it fails only when the binary itself is broken.
+ 		panic(err)
+ 	}
+-	return filepath.Join(configRoot, SubDir, name)
++	return configroot.Join(configRoot, SubDir, name)
+ }
+ 
+ // List returns the embedded doc filenames in stable alphabetical
+@@ -122,7 +122,7 @@ func Read(name string) ([]byte, error) {
+ 		start += size
+ 	}
+ 	// A copy, so the caller does not keep every page alive through one.
+-	return slices.Clone(raw[start : start+pageSizes[index]]), nil
++	return []byte(configroot.DocPaths().Replace(string(raw[start : start+pageSizes[index]]))), nil
+ }
+ 
+ // Sync writes this build's bundle directory from the embedded docs, replacing a directory already there, and returns the page names written.
+@@ -257,8 +257,9 @@ func buildStaging(parent, digest string) (staging string, written []string, err
+ 	if err := os.Chmod(staging, 0o755); err != nil {
+ 		return fail(err)
+ 	}
++	paths := configroot.DocPaths()
+ 	for index, name := range &pageNames {
+-		data := raw[:pageSizes[index]:pageSizes[index]]
++		data := []byte(paths.Replace(string(raw[:pageSizes[index]])))
+ 		raw = raw[pageSizes[index]:]
+ 		if err := writeNewFile(filepath.Join(staging, name), data, 0o644); err != nil {
+ 			return fail(err)
+diff --git a/internal/pigsdklock/lock.go b/internal/pigsdklock/lock.go
+index 8d59e8bc8e91a23af9e76d304dd62e83817bd339..8ae083a65d0f9a34245fd7db4e22e33971360f21 100644
+--- a/internal/pigsdklock/lock.go
++++ b/internal/pigsdklock/lock.go
+@@ -11,6 +11,7 @@ import (
+ 	"sync/atomic"
+ 	"time"
+ 
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/filelock"
+ )
+ 
+@@ -156,7 +157,7 @@ func acquire(ctx context.Context, configRoot string, shared bool) (func() error,
+ 	if err != nil {
+ 		return nil, fmt.Errorf("resolve PiG config root: %w", err)
+ 	}
+-	lockDir := filepath.Join(root, "state", "pigsdk")
++	lockDir := configroot.Join(root, "state", "pigsdk")
+ 	if err := os.MkdirAll(lockDir, 0o755); err != nil {
+ 		return nil, fmt.Errorf("create SDK transaction lock directory: %w", err)
+ 	}
+diff --git a/internal/pigsdklock/sdkdir.go b/internal/pigsdklock/sdkdir.go
+index e93a34c173095c148762a8e8503944de13e281f9..139297b5e4b301c131716642b6186c86f046eb7f 100644
+--- a/internal/pigsdklock/sdkdir.go
++++ b/internal/pigsdklock/sdkdir.go
+@@ -2,9 +2,9 @@ package pigsdklock
+ 
+ import (
+ 	"fmt"
+-	"path/filepath"
+ 	"sync"
+ 
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ 	"github.com/Pi-in-Go/PiG/internal/contentdirs"
+ )
+ 
+@@ -41,5 +41,5 @@ func StagedSDKDir(configRoot, lang string) (string, error) {
+ 	if err != nil {
+ 		return "", fmt.Errorf("%s extension SDK: %w", lang, err)
+ 	}
+-	return filepath.Join(configRoot, "state", "pigsdk", name), nil
++	return configroot.Join(configRoot, "state", "pigsdk", name), nil
+ }
+diff --git a/internal/toolchain/toolchain.go b/internal/toolchain/toolchain.go
+index 35e07304fff8a4a3d55a39d30c0388642eb2daf0..c914bc5cf507fcc19d1737f27ba2f0898b58740e 100644
+--- a/internal/toolchain/toolchain.go
++++ b/internal/toolchain/toolchain.go
+@@ -20,6 +20,8 @@ import (
+ 	"path/filepath"
+ 	"runtime"
+ 	"strings"
++
++	"github.com/Pi-in-Go/PiG/internal/configroot"
+ )
+ 
+ // GoDownloadBase is the official Go distribution site. Its JSON index
+@@ -32,7 +34,7 @@ const maxArchiveBytes = 512 << 20
+ 
+ // ManagedGoRoot is the GOROOT of the PiG-managed Go toolchain.
+ func ManagedGoRoot(configRoot string) string {
+-	return filepath.Join(configRoot, "toolchains", "go")
++	return configroot.Join(configRoot, "toolchains", "go")
+ }
+ 
+ func exeName(name string) string {
+@@ -99,7 +101,7 @@ func InstallGo(ctx context.Context, client *http.Client, base, version, goos, go
+ 	if err != nil {
+ 		return "", err
+ 	}
+-	toolchains := filepath.Join(configRoot, "toolchains")
++	toolchains := configroot.Join(configRoot, "toolchains")
+ 	if err := os.MkdirAll(toolchains, 0o755); err != nil {
+ 		return "", fmt.Errorf("create toolchain directory: %w", err)
+ 	}
+diff --git a/tui/config_selector.go b/tui/config_selector.go
+index 4ad669ec4d533d2f4a79582b329493f9b339f2bf..77e8bf0a8bb4107d1a39a8e62760326d795770a0 100644
+--- a/tui/config_selector.go
++++ b/tui/config_selector.go
+@@ -270,7 +270,7 @@ func (h configSelectorHeader) Render(width int) []string {
+ 	var lines []string
+ 	// Header mirrors upstream global/project write-scope ownership.
+ 	titleText := "Global Resources"
+-	scopeHint := "~/.pig/agent/settings.json"
++	scopeHint := "~/.config/piglin/settings.json"
+ 	action := "toggle"
+ 	if cs.writeScope == "project" {
+ 		titleText = "Project Local Resources"
+@@ -615,7 +615,7 @@ func groupLabel(res *ResourceItem) string {
+ 			return "Project (" + formatBaseDir(res.BaseDir) + ")"
+ 		}
+ 		if res.Scope == "user" {
+-			return "User (~/.pig/agent/)"
++			return "User (~/.config/piglin/)"
+ 		}
+ 		return "Project (.pig/)"
+ 	}
+diff --git a/tui/render_capture.go b/tui/render_capture.go
+index 71ce5169f86a11fb2771c8839a1139e7f6d0eee9..cef4bd1703da2bf039268480d4fc195e20d0bd69 100644
+--- a/tui/render_capture.go
++++ b/tui/render_capture.go
+@@ -3,6 +3,7 @@ package tui
+ import (
+ 	"fmt"
+ 	"os"
++	"path/filepath"
+ 	"sync"
+ 	"time"
+ 
+@@ -27,16 +28,17 @@ func renderCaptureOn() bool {
+ // count changed. Gated by PIG_RENDER_DEBUG. The two buffers can be replayed
+ // through the scroll-aware VT in render_grow_test.go to reproduce (or rule out)
+ // a transient stale-row artifact deterministically, so a fix can be proven
+-// rather than guessed. Appends to agent/pig-render.log under the config root (internal/configroot).
++// rather than guessed. Appends to pig-render.log (internal/configroot).
+ func appendRenderCapture(prevLines, newLines []string, firstChanged, lastChanged, hwCursorRow, prevViewportTop, height int) {
+ 	dir, err := configroot.Resolve()
+ 	if err != nil {
+ 		return
+ 	}
+-	if err := os.MkdirAll(dir+"/agent", 0o755); err != nil {
++	path := configroot.Join(configroot.AgentDir(dir), "pig-render.log")
++	if err := os.MkdirAll(filepath.Dir(path), 0o700); err != nil {
+ 		return
+ 	}
+-	f, err := os.OpenFile(dir+"/agent/pig-render.log", os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
++	f, err := os.OpenFile(path, os.O_CREATE|os.O_APPEND|os.O_WRONLY, 0o600)
+ 	if err != nil {
+ 		return
+ 	}

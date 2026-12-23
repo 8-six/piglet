@@ -19,7 +19,7 @@ const (
 
 const (
 	runsNote = "The subagents that run, and those that ended, are in alt+w."
-	noModes  = "pig-durable did not report. It lists the modes it reads from ~/.pig/agent/agents and .pi/agents."
+	noModes  = "pig-durable did not report. It lists the modes it reads from ~/.config/piglin/agents and .pi/agents."
 	emptyDim = style.FgMostSubtle
 )
 

@@ -3,6 +3,7 @@ package pigdurable
 import (
 	"path/filepath"
 
+	"github.com/8-six/piglin/extensions/pig-kit/appdir"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 )
 
@@ -20,7 +21,7 @@ func (r *recovery) lock(ctx sdk.Context) bool {
 
 	r.unlock()
 
-	release, held, err := lockSession(filepath.Join(dir, "pig-durable", "locks"), *file)
+	release, held, err := lockSession(filepath.Join(appdir.State(dir, "pig-durable"), "locks"), *file)
 	if err != nil {
 		report(ctx, err)
 

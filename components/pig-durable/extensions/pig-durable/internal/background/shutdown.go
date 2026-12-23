@@ -6,10 +6,16 @@ import (
 	"strings"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/appdir"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-durable/internal/jobs"
 )
+
+// logRoot is where the jobs of every session log.
+func logRoot(agentDir string) string {
+	return filepath.Join(appdir.State(agentDir, "pig-background"), "bash")
+}
 
 // cleanupLogs removes job logs older than a day from the extension's log directory.
 func cleanupLogs() {
@@ -18,7 +24,7 @@ func cleanupLogs() {
 		return
 	}
 
-	root := filepath.Join(dir, "pig-background", "bash")
+	root := logRoot(dir)
 	cutoff := time.Now().Add(-24 * time.Hour)
 	_ = filepath.WalkDir(root, func(path string, entry os.DirEntry, walkErr error) error { // cleanup is best effort
 		if walkErr != nil {

@@ -6,6 +6,7 @@ import (
 	"sync"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/appdir"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-claude-agent/internal/accounts"
@@ -101,7 +102,7 @@ func planFile(agentDir string) string {
 		return ""
 	}
 
-	return filepath.Join(filepath.Dir(config.GlobalConfigPath(agentDir)), "plans.json")
+	return filepath.Join(appdir.Cache(agentDir, "pig-claude-agent"), "plans.json")
 }
 
 // accountsFile is the file the account profiles are written to; "" outside a host.

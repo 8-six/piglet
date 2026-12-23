@@ -5,6 +5,8 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+
+	"github.com/8-six/piglin/extensions/pig-kit/appdir"
 )
 
 // Config is claude.json.
@@ -100,7 +102,7 @@ func Load(agentDir string) Config {
 
 // StateDir is where the bridge keeps its own files: the logs and the session mirrors.
 func StateDir(agentDir string) string {
-	return filepath.Join(agentDir, "pig-claude-agent", "claude")
+	return filepath.Join(appdir.State(agentDir, "pig-claude-agent"), "claude")
 }
 
 // DebugLogPath resolves per call so the env override can change mid-process.

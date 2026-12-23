@@ -24,9 +24,9 @@ layout.
 | [`pig-todo`](components/pig-todo/README.md)                 | `todo`                  | the to-do list                                                                                        |
 
 A `pig-` Package works in plain PiG too (`pig install ./components/<name>`): its tools, cards, dialogs and widgets use
-only PiG's public extension API, and its state lives in `<agent dir>/<package name>/`. A `piglin-` Package only makes
-sense inside piglin. [`pig-kit`](components/pig-kit/README.md) is a Go library, not an extension: the helpers the
-extensions share.
+only PiG's public extension API, and its files live in `<agent dir>/<package name>/`, divided over the
+[XDG directories](piglets/piglin/README.md#files) in piglin. A `piglin-` Package only makes sense inside piglin.
+[`pig-kit`](components/pig-kit/README.md) is a Go library, not an extension: the helpers the extensions share.
 
 ## Build
 

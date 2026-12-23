@@ -8,6 +8,8 @@ import (
 	"path/filepath"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/appdir"
+
 	"github.com/8-six/piglin/extensions/pig-durable/internal/permission"
 )
 
@@ -23,16 +25,16 @@ type Handoff struct {
 
 // TranscriptDir keeps subagent transcripts apart, so --continue and /resume skip them.
 func TranscriptDir(agentDir string) string {
-	return filepath.Join(agentDir, "pig-durable", "sessions")
+	return filepath.Join(appdir.Data(agentDir, "pig-durable"), "sessions")
 }
 
-// HandoffDir is where handoff files live: `<agent dir>/pig-agents/agents/children`.
+// HandoffDir is where handoff files live.
 func HandoffDir(agentDir string) string {
 	if agentDir == "" {
 		agentDir = os.TempDir()
 	}
 
-	return filepath.Join(agentDir, "pig-agents", "agents", "children")
+	return filepath.Join(appdir.State(agentDir, "pig-agents"), "agents", "children")
 }
 
 // handoffPath is the handoff file of sessionID in dir; false for an ID that could escape dir.

@@ -10,6 +10,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/8-six/piglin/extensions/pig-kit/appdir"
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-durable/internal/background/settings"
@@ -110,7 +111,7 @@ func runBash(ctx sdk.Context, params map[string]any, m *Module) (any, error) {
 	}
 
 	key := sha256.Sum256([]byte(session))
-	logDir := filepath.Join(dir, "pig-background", "bash", hex.EncodeToString(key[:16]))
+	logDir := filepath.Join(logRoot(dir), hex.EncodeToString(key[:16]))
 
 	background := backgroundRequested(params)
 
@@ -259,7 +260,7 @@ func userShell(ctx sdk.Context, agentDir string) (prefix string, shell jobs.Shel
 		shell.Path, shell.Args = path, []string{"-c"} // a missing shell fails the start, as in PiG
 	}
 
-	bin := filepath.Join(agentDir, "bin")
+	bin := appdir.Data(agentDir, "bin")
 	shell.Env = []string{"PATH=" + bin + string(os.PathListSeparator) + os.Getenv("PATH")}
 
 	return prefix, shell
