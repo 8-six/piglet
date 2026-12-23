@@ -75,12 +75,14 @@ func (p *Pane) Rows() int { return p.rows }
 // Total is the page's length, as of the last Fit.
 func (p *Pane) Total() int { return p.total }
 
-// Reveal scrolls to the focused item after a cursor move.
+// Reveal scrolls to the focused item after a cursor move, and on the first one to the top, for the rows above it.
 func (p *Pane) Reveal(itemLine []int, focused int) {
 	if p.follow && focused >= 0 && focused < len(itemLine) {
 		line := itemLine[focused]
 
 		switch {
+		case focused == 0 && line < p.rows:
+			p.offset = 0
 		case line < p.offset:
 			p.offset = line
 		case line >= p.offset+p.rows:

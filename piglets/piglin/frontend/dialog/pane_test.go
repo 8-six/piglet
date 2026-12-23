@@ -79,6 +79,19 @@ func TestPane_RevealFollowsOnce(t *testing.T) {
 	}
 }
 
+func TestPane_RevealShowsTheRowsAboveTheFirstItem(t *testing.T) {
+	var p Pane
+
+	p.Fit(100, 15)
+	p.Scroll(5)
+	p.Follow()
+	p.Reveal([]int{7, 8}, 0)
+
+	if p.Offset() != 0 {
+		t.Errorf("offset = %d", p.Offset())
+	}
+}
+
 func TestPane_VisibleAndHits(t *testing.T) {
 	var p Pane
 
