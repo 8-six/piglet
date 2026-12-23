@@ -13,7 +13,7 @@ Needs [`pig-kit`](../pig-kit/README.md) beside it, as in a checkout.
 ## Use
 
 - `/quota` shows the current provider's windows, balance and limits, or every provider's when it has none.
-- The status line shows the windows, such as `5 hours 23% · 7 days 91%`.
+- The status line shows the windows, such as `5 hours 23% · 7 days 91%`, or the balance of a provider without any.
 - Results are published on the `pig:quota` event. piglin draws them in its Quota overlay. Other extensions can publish
   there too, as `pig-claude-agent` and `pig-openrouter` do.
 

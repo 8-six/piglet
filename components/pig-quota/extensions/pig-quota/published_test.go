@@ -39,4 +39,10 @@ func TestPublished_AnswersByProvider(t *testing.T) {
 	if p.Status("a") != "5h 23%" || p.Status("") != "" || p.Status("c") != "" {
 		t.Errorf("status = %q", p.Status("a"))
 	}
+
+	p.Store(map[string]any{"provider": "c", "windows": nil, "credits": map[string]any{"has": true, "balance": "$4.20"}})
+
+	if got := p.Status("c"); got != "Credits $4.20" {
+		t.Errorf("status without windows = %q", got)
+	}
 }

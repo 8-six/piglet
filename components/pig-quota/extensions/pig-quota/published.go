@@ -64,7 +64,8 @@ func (p *published) Of(provider string) []providers.Quota {
 	return out
 }
 
-// Status is the one-line form of provider's windows, such as "5 hours 23% · 7 days 91%"; "" without figures.
+// Status is the one-line form of provider's windows, such as "5 hours 23% · 7 days 91%", or without any of its balance,
+// such as "Credits $4.20"; "" without either.
 func (p *published) Status(provider string) string {
 	if provider == "" {
 		return ""
@@ -75,6 +76,10 @@ func (p *published) Status(provider string) string {
 	for _, q := range p.Of(provider) {
 		for _, w := range q.Windows {
 			parts = append(parts, fmt.Sprintf("%s %.0f%%", w.Label, w.Used))
+		}
+
+		if len(q.Windows) == 0 && q.Credits != nil && q.Credits.Balance != "" {
+			parts = append(parts, "Credits "+q.Credits.Balance)
 		}
 	}
 
