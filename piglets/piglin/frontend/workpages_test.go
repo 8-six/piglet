@@ -43,7 +43,7 @@ func TestWorkChips_LongAndShort(t *testing.T) {
 
 	s.workOpen = true
 
-	if got := s.boxWork(workChips(s.live.view(), chipsWhole)); len(got) != 4 || s.boxWork(nil) != nil {
+	if got := s.boxWork(workChips(s.live.view(), chipsWhole)); len(got) != 3 || s.boxWork(nil) != nil {
 		t.Errorf("chips = %+v", got)
 	}
 }

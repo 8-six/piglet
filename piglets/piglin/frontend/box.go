@@ -112,7 +112,7 @@ func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string
 		mode = boxChip{text: p.Fg(style.BashMode, text)}
 	}
 
-	const workOverhead = 5 // the toggle, space and separator
+	const workOverhead = 3 // the separator
 
 	room := max(0, e.W-boxLabelRoom)
 	rightRoom := max(0, min(room*2/3, room-ansi.StringWidth(mode.text))) //nolint:mnd // the mode is never cut
@@ -126,7 +126,7 @@ func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string
 	rightWidth := min(ansi.StringWidth(chipText(right)), rightRoom)
 	leftRoom := room - rightWidth
 
-	const leftCapacity = 5 // mode, toggle and up to three work counts
+	const leftCapacity = 4 // mode and up to three work counts
 
 	left := make([]boxChip, 0, leftCapacity)
 	left = append(left, mode)

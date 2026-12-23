@@ -47,7 +47,6 @@ func TestWorkClick_OpensAndClosesAPage(t *testing.T) {
 	s, _ := testSession(t)
 	withWork(s)
 
-	s.workClick(workTarget)
 	s.workClick(pageTodos)
 
 	if !s.workOpen || s.page() != pageTodos || len(s.workHints()) != 2 {

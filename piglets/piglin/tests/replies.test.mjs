@@ -73,8 +73,8 @@ describe('replies', () => {
     await until('the second model', has('Model: mock-2'));
     await ready();
     await say('again');
-    await until('the second footer', () => row(/mock\/mock-2 · /), 30_000);
-    assert.ok(row(/mock\/mock-1 · /), screen());
+    await until('the second footer', () => row(/mock \/ Mock Model mock-2 · /), 30_000);
+    assert.ok(row(/mock \/ Mock Model · /), screen());
   });
 
   it('says a turn the user stopped was cancelled, without an error', async () => {

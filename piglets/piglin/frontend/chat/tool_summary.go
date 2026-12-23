@@ -10,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/format"
+	"github.com/8-six/piglin/frontend/style"
 )
 
 // compactTools are the tools whose finished calls collapse to one header line.
@@ -123,7 +124,7 @@ func readText(output string) string {
 	return trimmed[:i]
 }
 
-// bashDetail is `ok in 3.2s`, or the failure PiG reports with the time. A cancelled call says so in its state word, and
+// bashDetail is `ok · 3.2s`, or the failure PiG reports with the time. A cancelled call says so in its state word, and
 // one that moved to the background is not over.
 func bashDetail(card fe.ToolCard) string {
 	switch {
@@ -136,7 +137,7 @@ func bashDetail(card fe.ToolCard) string {
 
 	taken := ""
 	if card.Elapsed > 0 {
-		taken = " in " + took(card.Elapsed)
+		taken = " " + style.DetailSeparator + " " + took(card.Elapsed)
 	}
 
 	if card.Status != fe.ToolError {

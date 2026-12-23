@@ -110,7 +110,7 @@ describe('mouse', () => {
 
   it('expands a tool card on click and shifts its colour on hover', async () => {
     await submit('Run: bash long output');
-    await until('the header', () => /│ bash {2}\$ seq 1 30 {2}ok in/.test(screen()), 30_000);
+    await until('the header', () => /│ bash {2}\$ seq 1 30 {2}ok · /.test(screen()), 30_000);
     const row = rows().findIndex((line) => line.includes('│ bash')) + 1;
     const column = rows()[row - 1].indexOf('bash');
     const before = colored()[row - 1];

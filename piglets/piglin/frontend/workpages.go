@@ -121,23 +121,15 @@ func (s *session) boxWork(chips []workChip) []boxChip {
 	}
 
 	p := s.palette
-	glyph := icon.Closed.String()
 	open := ""
 
 	if s.workOpen {
-		glyph, open = icon.Open.String(), s.page()
+		open = s.page()
 	}
 
-	toggle := hotID(kindWork, workTarget)
-	out := []boxChip{{id: toggle, text: s.hot.Paint(p, toggle, style.TextMuted, glyph), gap: boxChipSep}}
+	out := make([]boxChip, 0, len(chips))
 
-	gap := " "
-
-	for i, c := range chips {
-		if i > 0 {
-			gap = boxChipSep
-		}
-
+	for _, c := range chips {
 		id := hotID(kindWork, c.page)
 		text := s.hot.Paint(p, id, style.TextMuted, c.text)
 
@@ -145,7 +137,7 @@ func (s *session) boxWork(chips []workChip) []boxChip {
 			text = style.Strong(s.hot.Paint(p, id, style.Accent, c.text))
 		}
 
-		out = append(out, boxChip{id: id, text: text, gap: gap})
+		out = append(out, boxChip{id: id, text: text, gap: boxChipSep})
 	}
 
 	return out

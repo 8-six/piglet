@@ -118,15 +118,11 @@ func fitParts(parts []string, sep string, room int) string {
 	return text
 }
 
-// ModelSpec is "provider/model", the provider muted.
+// ModelSpec is "provider / model", the provider muted.
 func ModelSpec(p style.Palette, provider, model string) string {
-	if before, after, found := strings.Cut(model, "/"); found {
-		provider, model = before, after
-	}
-
 	if provider == "" {
 		return p.Fg(style.Text, model)
 	}
 
-	return p.Fg(style.TextMuted, provider+"/") + p.Fg(style.Text, model)
+	return p.Fg(style.TextMuted, provider+" / ") + p.Fg(style.Text, model)
 }

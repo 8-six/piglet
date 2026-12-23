@@ -21,7 +21,6 @@ import (
 
 const (
 	kindWork   = "work" // the counts on the box's bottom border
-	workTarget = "card"
 )
 
 // boxChat aligns the chat with the composer.

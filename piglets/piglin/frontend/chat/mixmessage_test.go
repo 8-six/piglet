@@ -22,7 +22,7 @@ func TestMixMessages_PromptMarkerAndFooter(t *testing.T) {
 	}
 
 	for id, want := range map[string]string{
-		"a": "  p/m · <1s · 3.1k in · 5 out", "stored": "  <1s · 3.1k in · 5 out",
+		"a": "  p / m · <1s · 3.1k in · 5 out", "stored": "  <1s · 3.1k in · 5 out",
 	} {
 		if got := plainText(c.turnFooter(&entry{id: id}, turn, 60)); !strings.HasPrefix(got, want) {
 			t.Errorf("footer = %q", got)
@@ -33,7 +33,7 @@ func TestMixMessages_PromptMarkerAndFooter(t *testing.T) {
 		t.Error("no usage has a footer")
 	}
 
-	if got := plainText([]string{ModelSpec(style.Palette{}, "x", "y/z")}); got != "y/z" {
+	if got := plainText([]string{ModelSpec(style.Palette{}, "x", "y/z")}); got != "x / y/z" {
 		t.Errorf("spec = %q", got)
 	}
 }

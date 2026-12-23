@@ -49,7 +49,7 @@ describe('bash tool and /bg', () => {
   it('runs a foreground command without an exit status line', async () => {
     await open();
     await ask('Run: ext tool bash {"command":"printf hi"}');
-    await until('the card', hasRow(/│ bash {2}\$ printf hi {2}ok in/), 30_000);
+    await until('the card', hasRow(/│ bash {2}\$ printf hi {2}ok · /), 30_000);
     await until('the output', has('ext-tool-done: hi'), 30_000);
     await sleep(500);
     assert.ok(!screen().includes('Exit status'), screen());

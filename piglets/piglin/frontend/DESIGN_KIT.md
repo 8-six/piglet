@@ -69,10 +69,10 @@ Columns count from 0.
 ```text
   › the user's words                      › in the accent; keeps line breaks and indents
     The agent's reply, plain.
-    acme/sonnet-x · 12s · 19 tok/s · 5.4k in · 240 out · 77% cached
+    acme / Sonnet X · 12s · 19 tok/s · 5.4k in · 240 out · 77% cached
 ```
 
-The figures are one subtle line. The time has no `in`, which already means input.
+The figures are one subtle line. A time has no `in`, which already means input: `ok · 4s`, `done · 9s`.
 
 ### Card
 
@@ -121,6 +121,7 @@ Tools, extensions, goals, skills, subagent reports and failed turns are all this
 - The location is on that border only when it fits whole; it is never cut to `~…mo`.
 - A dialog opens at its final size. While data loads it keeps the size and says `Reading the models…`.
 - Under 20 rows a floating frame takes the whole terminal.
+- A report puts each value under its label when fewer than 20 cells are left beside it.
 - The list of `/` and `@` is flush above the composer, as wide as it, with one blank row over it.
 
 ### List
@@ -135,7 +136,6 @@ Tools, extensions, goals, skills, subagent reports and failed turns are all this
 - Columns are measured, capped and cut with `…`. Text never moves with focus.
 - A section is `Title ─────`. A folding one starts with `▾` or `▸` and ends in its count.
 - A filtered list puts the group with the best match first.
-- An extension's dialog has no reversed row without colour: there `→` alone marks focus.
 - Numbers show only where a number key answers: permissions, questions and short choices.
 - Multiple choice uses `[x]` and `[ ]`; single choice needs no box, as the cursor chooses.
 
@@ -218,7 +218,7 @@ Warning is U+F071 `nf-fa-warning` in `nerd` and `!` in the other two.
 
 - `chat/mixcard.go` draws the cards of the chat, `cards.Message` of pig-kit those of an extension.
 - `dialog.Render` draws every frame and `dialog.List` every list. `Palette.Reband` gives the focused row of an
-  extension's dialog our band.
+  extension's dialog our band, or reverses it without colour.
 - A row is exactly as wide as its area: a short one leaves cells of the last frame, a long one pushes the next segment.
 - Under `fullRows` rows a floating frame takes the terminal (`dialog.Area.Full`); `clearUnder` blanks its sides.
 - A question taller than the box scrolls and says how many rows are hidden (`dockWindow`, `dialog.Body`).
@@ -226,7 +226,8 @@ Warning is U+F071 `nf-fa-warning` in `nerd` and `!` in the other two.
 - A page that a settings row opens is titled `Settings / <row>`, has no tabs, and `esc` goes back.
 - A click on a key in the help line of a floating dialog presses it (`hintKeys`).
 - `chat.Passing` lists the notices that show on the border for a moment and not in the chat.
-- PiG's own notices lose their rules and outer blank rows (`trimNotice`), and its titles go through `plainTitle`.
+- PiG's own notices lose their rules and outer blank rows (`trimNotice`), its titles go through `plainTitle` and the
+  descriptions of its commands through `commandWords`.
 
 ## Motion
 
@@ -243,6 +244,8 @@ Warning is U+F071 `nf-fa-warning` in `nerd` and `!` in the other two.
 - An error says what failed, then what to do. It never shows `usage:` syntax, Go or key=value text as the answer.
 - Write times as `<1s`, `12s`, `3m`; tokens as `950`, `12.3k`, `1.2M`; plurals in full, never `turn(s)`.
 - The product is piglin in every line it shows.
+- A model is `provider / Name`, with the name the provider shows, and only `Name` where there is no room. The ID is for
+  the model list and for files.
 
 | Say                                                     | Not                                  |
 | ------------------------------------------------------- | ------------------------------------ |

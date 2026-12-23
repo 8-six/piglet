@@ -136,7 +136,7 @@ export async function startMock({
     [provider]: {
       baseUrl: server.url, api: 'openai-completions', apiKey: 'mock',
       models: models.map((id) => ({
-        id, name: 'Mock Model', reasoning: true, input: ['text'],
+        id, name: id === model ? 'Mock Model' : `Mock Model ${id}`, reasoning: true, input: ['text'],
         cost: { input: 0, output: 0, cacheRead: 0, cacheWrite: 0 }, contextWindow: 128000, maxTokens: 4096,
       })),
     },

@@ -29,7 +29,7 @@ func TestSummarize_TargetAndDetailByTool(t *testing.T) {
 				Name: toolBash, Status: fe.ToolError, Elapsed: time.Second, Output: "exited with code 2.",
 				Arguments: map[string]any{"command": "c"},
 			},
-			summary{target: "c", detail: "exit 2 in 1s"},
+			summary{target: "c", detail: "exit 2 · 1s"},
 		},
 		{
 			fe.ToolCard{Name: toolRead, Status: fe.ToolError, Output: "no such file", Arguments: map[string]any{"path": "f"}},

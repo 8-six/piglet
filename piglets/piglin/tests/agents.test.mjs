@@ -99,7 +99,7 @@ describe('agents (live file fixture)', () => {
 
   it('shows the running subagent count and current mode on the bottom border', async () => {
     start(140, 50, { makeLive: live });
-    await until('the count', () => screen().includes('▸ 1 subagent running'), 60_000);
+    await until('the count', () => screen().includes('· 1 subagent running'), 60_000);
     assert.ok(foot().includes('mode plan'), screen());
   });
 

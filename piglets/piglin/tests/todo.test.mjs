@@ -74,7 +74,7 @@ describe('todo', () => {
 
   it('counts the list on the box and draws the call as a card with its boxes', async () => {
     await submit(todos(...plan));
-    await until('the count and the card', () => boxFoot().includes('▸ 1/3 to-dos') &&
+    await until('the count and the card', () => boxFoot().includes('· 1/3 to-dos') &&
       screen().includes('│ to-do  1 of 3 done'), 30_000);
     assert.ok(!screen().includes('todos=['), 'the raw argument line is gone');
     for (const want of ['│ ✓ Plan the work', '│ ⋯ Writing the tests', '│ ◦ Ship it']) {

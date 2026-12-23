@@ -15,14 +15,8 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// workClick handles a click on the card's border.
+// workClick opens the page of a clicked count, or closes it.
 func (s *session) workClick(name string) {
-	if name == workTarget {
-		s.toggleWork()
-
-		return
-	}
-
 	if s.workOpen && s.page() == name && !s.workDetail {
 		s.workOpen = false
 

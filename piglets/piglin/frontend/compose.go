@@ -210,10 +210,10 @@ func (s *session) prepareChat(foot fe.Footer) {
 	s.chat.SetWork(workStatuses(s.live.view()))
 }
 
-// turnFooter is foot with the provider PiG leaves out, as each turn shows the model it ran on in full.
+// turnFooter is foot with the names the composer shows, as each turn says which model it ran on.
 func (s *session) turnFooter(foot fe.Footer) fe.Footer {
-	if models := s.live.state.Models; models != nil {
-		foot.Provider, foot.Model = modelID(foot, models.Current)
+	if hasModel(foot) {
+		foot.Provider, foot.Model = s.boxModelNames(foot)
 	}
 
 	return foot
