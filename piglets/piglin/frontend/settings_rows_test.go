@@ -41,7 +41,7 @@ func TestSettingsTabs_AFilterMakesOneList(t *testing.T) {
 
 	s.picker.filter.Text = []rune("switch")
 
-	if got := s.settingsTabs(node); len(got) != 1 || got[0].rows[len(got[0].rows)-1].label != "Switch" {
+	if got := s.settingsTabs(node); len(got) != 1 || got[0].rows[0].label != "Switch" {
 		t.Errorf("results = %+v", got)
 	}
 }

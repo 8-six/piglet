@@ -56,17 +56,6 @@ func (s *session) stepModel(step int) {
 	s.sendCommand(modelCommand + next.Value)
 }
 
-// sendCommand submits a slash command to PiG, or says why it cannot while PiG is not taking input.
-func (s *session) sendCommand(text string) {
-	if ed, ok := editorNode(s.dock); !ok || !ed.Sendable || s.env.Send == nil {
-		s.showLevelToast("Cannot do that now: PiG is not taking input", fe.ToastError)
-
-		return
-	}
-
-	s.env.Send(text)
-}
-
 // palettePick is the kind of the chooser that lists the commands, opened by ctrl+p.
 const palettePick = "commands"
 

@@ -123,7 +123,8 @@ describe('dialogs', () => {
       const right = lines[top].indexOf('╮');
       assert.ok(lines[top].indexOf('╭') >= 0 && right > 0 && right < 140, `no box borders for ${title}\n${screen()}`);
       assert.ok(bottom < box, `${title} ends on row ${bottom}, over the box at ${box}\n${screen()}`);
-      assert.deepEqual(lines.slice(box, boxEnd + 1), baseline.slice(box, boxEnd + 1),
+      const empty = (row) => row.replace('Ready!', '      '); // PiG's own dialogs hide the placeholder
+      assert.deepEqual(lines.slice(box, boxEnd + 1).map(empty), baseline.slice(box, boxEnd + 1).map(empty),
         `${title}: the composer moved\n${screen()}`);
 
       key('Escape');

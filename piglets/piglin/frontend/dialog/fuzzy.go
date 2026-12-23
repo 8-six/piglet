@@ -31,7 +31,41 @@ func Fuzzy(text, query string) (score int, match []int, ok bool) {
 		return 0, nil, false
 	}
 
-	return best, match, true
+	return best + closeness(strings.ToLower(text), strings.ToLower(strings.TrimSpace(query))), match, true
+}
+
+// Rank is the score of [Fuzzy], or less than any score when text does not match.
+func Rank(text, query string) int {
+	score, _, ok := Fuzzy(text, query)
+	if !ok {
+		return math.MinInt
+	}
+
+	return score
+}
+
+// Points of closeness, far above what a scattered match of one line can score.
+const (
+	closeWithin = 1000 * (iota + 1)
+	closeWord
+	closePrefix
+	closeEqual
+)
+
+// closeness ranks text that holds query as it was typed: the same text, then a prefix, a word start and any place.
+func closeness(text, query string) int {
+	switch at := strings.Index(text, query); {
+	case at < 0:
+		return 0
+	case text == query:
+		return closeEqual
+	case at == 0:
+		return closePrefix
+	case strings.Contains(text, " "+query):
+		return closeWord
+	default:
+		return closeWithin
+	}
 }
 
 // Scores of [Fuzzy], in points per rune.

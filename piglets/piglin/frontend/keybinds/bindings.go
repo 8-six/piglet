@@ -50,7 +50,7 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	{Category: CategoryOverlays, Keys: "ctrl+p", Desc: "commands", ID: BindCommands},
 	{Category: CategoryOverlays, Keys: "ctrl+l", Desc: "model", ID: BindModel},
 	{
-		Category: CategoryOverlays, Keys: "ctrl+,", Desc: "Piglin settings", ID: BindSettings,
+		Category: CategoryOverlays, Keys: "ctrl+,", Desc: "settings", ID: BindSettings,
 		Kitty: true, Slash: "/settings",
 	},
 	{Category: CategoryOverlays, Keys: "shift+tab or alt+a", Desc: "next agent mode"},
@@ -135,7 +135,7 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	{Category: CategoryDialogs, Keys: "p or alt+p", Desc: "pin the model (alt+p while filtering)"},
 	{Category: CategoryDialogs, Keys: "type", Desc: "filter the list"},
 	{Category: CategoryDialogs, Keys: dialog.KeyEnter, Desc: dialog.DescChoose, Name: keys.Enter},
-	{Category: CategoryDialogs, Keys: "esc or q", Desc: dialog.DescClose, Name: keys.Escape},
+	{Category: CategoryDialogs, Keys: "esc or ctrl+c", Desc: "close, q too in viewers", Name: keys.Escape},
 
 	{Category: CategoryMouse, Keys: "click", Desc: "open, select, expand"},
 	{Category: CategoryMouse, Keys: "double click", Desc: "select word, choose row"},
@@ -149,7 +149,7 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 
 	{Category: CategorySession, Keys: dialog.KeyEnter, Desc: "send"},
 	{Category: CategorySession, Keys: "esc", Desc: "cancel the agent"},
-	{Category: CategorySession, Keys: "ctrl+c", Desc: "clear the editor"},
+	{Category: CategorySession, Keys: "ctrl+c", Desc: "clear the editor; pressed twice, quit"},
 	{Category: CategorySession, Keys: "ctrl+d", Desc: "quit (empty editor)"},
 	{Category: CategorySession, Keys: "ctrl+z", Desc: "suspend", Legacy: true},
 }

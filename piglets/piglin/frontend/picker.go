@@ -42,7 +42,8 @@ type pickerState struct {
 	flightUntil time.Time
 	queued      string
 
-	set settingsUI
+	set     settingsUI
+	lastTab string // the settings tab shown last
 }
 
 // isPickerEntry reports a dock entry that is PiG's selector or settings list.

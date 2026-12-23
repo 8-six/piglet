@@ -40,11 +40,10 @@ func (s *session) chooserInput(input string) bool {
 			break
 		}
 
-		if !s.chooserFilter(key) {
-			return key.Char("c")
+		before := s.choose.filter.String()
+		if s.chooserFilter(key); s.choose.filter.String() != before {
+			s.choose.selected = firstChoice(s.entries())
 		}
-
-		s.choose.selected = firstChoice(s.entries())
 	}
 
 	_ = s.paint() // a failed repaint is retried by the next one

@@ -30,3 +30,18 @@ func TestFuzzy_RanksWordStartsAndRuns(t *testing.T) {
 		t.Error("Matches is wrong")
 	}
 }
+
+func TestRank_PutsWhatWasTypedFirst(t *testing.T) {
+	t.Parallel()
+
+	for query, order := range map[string][]string{
+		"switch mode": {"Switch Mode", "Switch Model", "Switch To My Other Desk"},
+		"theme":       {"Theme", "Theme colors", "Light theme", "Mytheme", "The Mean", "Default thinking level"},
+	} {
+		for i := 1; i < len(order); i++ {
+			if Rank(order[i-1], query) <= Rank(order[i], query) {
+				t.Errorf("%q: %q does not come before %q", query, order[i-1], order[i])
+			}
+		}
+	}
+}

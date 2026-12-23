@@ -139,7 +139,9 @@ describe('own session list', () => {
 
   it('renames a session from the list and reads the new name back', async () => {
     const path = fixturePaths['beta-id'];
-    type('\x1b[106;6u');
+    type('/sessions'); // the command's own screen holds PiG's input until it closes
+    await sleep(300);
+    enter();
     await until('the list before the rename', () => screen().includes('● Alpha plan') &&
       screen().includes('Beta fix'), 10_000);
     type('Beta');

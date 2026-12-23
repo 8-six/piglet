@@ -47,7 +47,7 @@ const script = [
 const overlays = [
   ['settings', async () => { type('/settings'); await sleep(400); enter(); }, 'Settings', true],
   ['model selector', async () => csi('\x0c'), 'Select model', false],
-  ['ctrl+, settings', async () => csi('\x1b[44;5u'), 'Tool card lines', true],
+  ['ctrl+, settings', async () => csi('\x1b[44;5u'), 'Auto-compact', true],
 ];
 
 describe('one key script in every overlay', () => {

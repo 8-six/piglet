@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 	"time"
@@ -50,7 +51,15 @@ func (r setRow) numeric() bool {
 }
 
 func (r setRow) boolean() bool {
-	return r.spec != nil && r.spec.Kind == settings.Bool || r.field != nil && r.field.Type == settings.TypeBool
+	switch {
+	case r.spec != nil:
+		return r.spec.Kind == settings.Bool
+	case r.field != nil:
+		return r.field.Type == settings.TypeBool
+	default:
+		return r.item != nil && len(r.item.Values) == 2 && slices.Contains(r.item.Values, "true") &&
+			slices.Contains(r.item.Values, "false")
+	}
 }
 
 type setTab struct {
@@ -111,6 +120,10 @@ func (s *session) settingsTabs(n fe.Settings) []setTab {
 	for _, tab := range tabs {
 		all.rows = append(all.rows, tab.rows...)
 	}
+
+	slices.SortStableFunc(all.rows, func(a, b setRow) int {
+		return cmp.Compare(dialog.Rank(b.label, query), dialog.Rank(a.label, query))
+	})
 
 	return []setTab{all}
 }

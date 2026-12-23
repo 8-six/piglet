@@ -3,11 +3,13 @@ package frontend
 import (
 	"slices"
 	"strings"
+	"time"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/editor"
+	"github.com/8-six/piglin/frontend/keybinds"
 	"github.com/8-six/piglin/frontend/settings"
 	"github.com/8-six/piglin/frontend/style"
 )
@@ -148,15 +150,40 @@ func settingRowHints(r setRow, filtering bool) []dialog.Hint {
 // localSettingsID names the settings view the frontend opens itself.
 const localSettingsID = "piglin.settings"
 
-// openSettings shows the tabbed settings dialog on its Piglin tab.
+// openSettings opens PiG's settings, which our dialog draws with piglin's own. While PiG takes no command, it shows
+// piglin's alone.
 func (s *session) openSettings() {
+	if s.takesCommands() {
+		time.AfterFunc(settingsDelay, func() { s.env.Send(settingsCommand) })
+
+		return
+	}
+
 	s.localSettings = true
 	s.picker.filter, s.picker.node = editor.NewField(""), ""
 	s.picker.set = settingsUI{
-		node: localSettingsID, tab: settings.TabPiglin, picked: map[string]string{}, pending: map[string]pendingValue{},
+		node: localSettingsID, tab: s.picker.lastTab, picked: map[string]string{}, pending: map[string]pendingValue{},
 	}
 	s.clearHover()
 	s.mouse.clearSelection()
+}
+
+// settingsCommand is PiG's command that opens its settings.
+const settingsCommand = "/settings"
+
+// settingsDelay lets PiG finish the key first: a dialog it opens while it handles a key gets no keys.
+const settingsDelay = 20 * time.Millisecond
+
+// closesSettings closes the open settings on the key that opens them.
+func (s *session) closesSettings(input string) bool {
+	id, node, ok := s.pickerNode()
+	if _, isSettings := node.(fe.Settings); !ok || !isSettings || !keybinds.OpensSettings(input) {
+		return false
+	}
+
+	s.act(fe.Action{Node: id, Kind: fe.Dismiss})
+
+	return true
 }
 
 // localSettingsNode is the node of the open dialog, without PiG rows.
@@ -168,11 +195,17 @@ func (s *session) localSettingsNode() fe.Settings {
 func (s *session) settingsState(id string, tabs []setTab) *settingsUI {
 	st := &s.picker.set
 	if st.node != id {
-		*st = settingsUI{node: id, picked: map[string]string{}, pending: map[string]pendingValue{}}
+		*st = settingsUI{
+			node: id, tab: s.picker.lastTab, picked: map[string]string{}, pending: map[string]pendingValue{},
+		}
 	}
 
 	if !slices.ContainsFunc(tabs, func(t setTab) bool { return t.name == st.tab }) {
 		st.tab = tabs[0].name
+	}
+
+	if s.picker.filter.String() == "" {
+		s.picker.lastTab = st.tab
 	}
 
 	return st

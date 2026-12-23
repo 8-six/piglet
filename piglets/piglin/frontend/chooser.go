@@ -253,15 +253,6 @@ func (s *session) slideModel(entries []modelpicker.Entry, rows []dialog.Row, sel
 	rows[at].Slide = 1 + (s.tick-s.choose.slideAt)/2 //nolint:mnd // one cell every two frames
 }
 
-// overlayInput hands a key to the open viewer or the model overlay, whichever is open.
-func (s *session) overlayInput(input string) bool {
-	if s.viewerOpen() {
-		return s.viewerInput(input)
-	}
-
-	return s.chooserInput(input)
-}
-
 // chooserWheelCommand is the move a wheel turn makes: one row per notch.
 func chooserWheelCommand(delta int) dialog.Command {
 	if delta < 0 {

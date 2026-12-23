@@ -139,21 +139,21 @@ describe('commands overlay', () => {
     await until('the Commands overlay', has('Switch Model'));
   });
 
-  it('opens the tabbed settings on the Piglin tab from ctrl+, and from the commands overlay, and closes on esc', async () => {
+  it('opens the whole settings from ctrl+, and from the commands overlay, and closes on esc', async () => {
     await open();
     csi('\x1b[44;5u');
-    await until('the tabbed settings', has('Tool card lines'));
+    await until('the tabbed settings', has('Auto-compact'));
     assert.ok(/Settings/.test(screen()), screen());
     key('Escape');
-    await until('the dialog to close', () => !screen().includes('Tool card lines'));
+    await until('the dialog to close', () => !screen().includes('Auto-compact'));
     key('C-p');
     await until('the commands overlay', has('Switch Model'));
     type('Settings');
     await sleep(300);
     enter();
-    await until('the same tabbed settings', has('Tool card lines'));
+    await until('the same tabbed settings', has('Auto-compact'));
     key('Escape');
-    await until('the dialog to close', () => !screen().includes('Tool card lines'));
+    await until('the dialog to close', () => !screen().includes('Auto-compact'));
     type('still typing');
     await until('the editor to take input again', has('still typing'));
   });
@@ -176,7 +176,7 @@ describe('commands overlay', () => {
     await open(160, 60);
     type('?');
     await until('the overlay', has('Keybinds'));
-    for (const text of ['Piglin settings', 'sessions', 'chat top when empty']) {
+    for (const text of ['settings', 'sessions', 'chat top when empty']) {
       assert.ok(screen().includes(text), `${text} missing\n${screen()}`);
     }
     type('G');
@@ -185,6 +185,6 @@ describe('commands overlay', () => {
     for (const text of ['clear the editor', 'quit (empty editor)', 'suspend', 'chat top / bottom']) {
       assert.ok(body.includes(text), `${text} missing\n${body}`);
     }
-    assert.ok(!/│ ctrl\+c\s+quit/.test(body), `ctrl+c does not quit\n${body}`);
+    assert.match(body, /│ ctrl\+c\s+clear the editor; pressed twice, quit/);
   });
 });

@@ -56,3 +56,27 @@ func TestSettingRowHints_ByKind(t *testing.T) {
 		t.Errorf("edit hints = %+v", got)
 	}
 }
+
+func TestOpenSettings_AsksPiGForTheWholeDialog(t *testing.T) {
+	s, _ := testSession(t)
+	withEditor(s, "")
+
+	sent := make(chan string, 1)
+	s.env.Send = func(text string) { sent <- text }
+	s.openSettings()
+
+	if got := <-sent; got != settingsCommand || s.localSettings {
+		t.Errorf("sent = %q, local = %v", got, s.localSettings)
+	}
+}
+
+func TestSettingsState_ReopensOnTheLastTab(t *testing.T) {
+	s, _ := testSession(t)
+	tabs := []setTab{{name: "A"}, {name: "B"}}
+	s.settingsState("one", tabs).tab = "B"
+	s.settingsState("one", tabs)
+
+	if got := s.settingsState("two", tabs).tab; got != "B" {
+		t.Errorf("tab = %q", got)
+	}
+}

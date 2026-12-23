@@ -89,6 +89,19 @@ describe('bash tool and /bg', () => {
     }, 20_000);
   });
 
+  it('asks for a second ctrl+c while a job runs, and quits on it', async () => {
+    await open();
+    await ask('Run: ext tool bash {"command":"sleep 60","background":true}');
+    await until('the job on the border', hasRow(/╰─ mode .*1 bg/), 30_000);
+    await until('the agent is free', hasRow(/│ Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
+    key('C-c');
+    await until('the question', has('ctrl+c again quits and stops 1 job'), 10_000);
+    key('C-c');
+    await until('piglin to quit', () => {
+      try { tmux('has-session', '-t', session); return false; } catch { return true; }
+    }, 20_000);
+  });
+
   it('offers the id of a running job when completing /bg stop', async () => {
     await open();
     await ask('Run: ext tool bash {"command":"sleep 30","background":true}');

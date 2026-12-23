@@ -81,3 +81,23 @@ func TestActivateItem_CyclesPiGsValues(t *testing.T) {
 		t.Errorf("acts = %+v", h.acts)
 	}
 }
+
+func TestActivateItem_TurnsABooleanOnAndOff(t *testing.T) {
+	s, h := testSession(t)
+	item := &fe.Setting{ID: "x", Values: []string{"true", "false"}}
+	st := &settingsUI{pending: map[string]pendingValue{}}
+
+	for _, tt := range []struct{ shown, want string }{{"on", "false"}, {"off", "true"}} {
+		row := setRow{value: tt.shown, item: item}
+
+		for _, dir := range []int{-1, 0, 1} {
+			h.acts = nil
+
+			s.activate("n", st, row, dir)
+
+			if len(h.acts) != 1 || h.acts[0].Value != tt.want || !row.boolean() {
+				t.Errorf("%s, dir %d: acts = %+v", tt.shown, dir, h.acts)
+			}
+		}
+	}
+}

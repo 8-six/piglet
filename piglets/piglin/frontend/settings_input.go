@@ -208,7 +208,7 @@ func (s *session) activateItem(id string, st *settingsUI, row setRow, dir int) {
 		return
 	}
 
-	at := max(slices.Index(item.Values, row.value), 0)
+	at := max(slices.IndexFunc(item.Values, func(v string) bool { return normalizeSettingValue(v) == row.value }), 0)
 	next := item.Values[(at+dir+len(item.Values))%len(item.Values)]
 
 	st.pending[item.ID] = pendingValue{value: next, at: time.Now()}

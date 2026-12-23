@@ -79,6 +79,7 @@ type session struct {
 	waitHints         []dialog.Hint        // the question's keys, fitted to the top border
 	quitAsked         time.Time            // when ctrl+d last said what quitting stops
 	kitty             bool                 // the terminal speaks the kitty keyboard protocol
+	held              heldCommand          // sent once PiG takes input
 	animating         bool                 // the frame ticker runs
 	animDone          chan struct{}        // closed on Close to end the ticker
 }
@@ -155,6 +156,7 @@ func (s *session) Apply(frame fe.Frame) error {
 
 	s.adoptNative()
 	s.adoptReport()
+	s.sendHeld()
 	s.noteUndo()
 	s.typedAt = time.Time{}
 

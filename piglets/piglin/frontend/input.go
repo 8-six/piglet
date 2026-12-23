@@ -44,12 +44,7 @@ func (s *session) HandleInput(input string) bool {
 	}
 
 	if _, _, open := s.pickerNode(); open {
-		taken := s.pickerInput(input)
-		if taken {
-			_ = s.paint() // a failed repaint is retried by the next one
-		}
-
-		return taken
+		return s.dialogInput(input)
 	}
 
 	if s.workKey(input) {
@@ -75,6 +70,16 @@ func (s *session) HandleInput(input string) bool {
 	s.sel = composerSel{}
 
 	return s.editOrScroll(input)
+}
+
+// dialogInput handles a key for the open selector or settings.
+func (s *session) dialogInput(input string) bool {
+	taken := s.closesSettings(input) || s.pickerInput(input)
+	if taken {
+		_ = s.paint() // a failed repaint is retried by the next one
+	}
+
+	return taken
 }
 
 // editorKey takes the keys of the editor that do more here than in PiG.

@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"slices"
 	"testing"
 	"time"
 
@@ -21,7 +22,7 @@ func TestQuitKey_AsksOnceWhileJobsRun(t *testing.T) {
 		t.Fatalf("work = %q", s.liveWork())
 	}
 
-	if s.quitKey("\x04", fe.Editor{Text: "x"}) || s.quitKey("\x03", ed) {
+	if s.quitKey("\x04", fe.Editor{Text: "x"}) || s.quitKey("\x03", fe.Editor{Text: "x"}) || s.quitKey("x", ed) {
 		t.Error("took a key that does not quit")
 	}
 
@@ -37,5 +38,19 @@ func TestQuitKey_AsksOnceWhileJobsRun(t *testing.T) {
 
 	if !s.quitKey("\x04", ed) {
 		t.Error("an old question still counts")
+	}
+}
+
+func TestQuitKey_TheSecondCtrlCQuits(t *testing.T) {
+	s, h := testSession(t)
+	withEditor(s, "")
+	s.foot = fe.Footer{ExtensionStatuses: []string{"bg: 1 job · make"}}
+
+	if !s.quitKey("\x03", fe.Editor{}) || s.mouse.toast != "ctrl+c again quits and stops 1 job" || len(h.sent) != 0 {
+		t.Errorf("toast = %q, sent = %q", s.mouse.toast, h.sent)
+	}
+
+	if !s.quitKey("\x03", fe.Editor{}) || !slices.Equal(h.sent, []string{quitCommand}) {
+		t.Errorf("sent = %q", h.sent)
 	}
 }
