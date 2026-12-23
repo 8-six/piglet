@@ -12,8 +12,8 @@ type quotaEntry struct {
 	UpdatedAt int64         `json:"updatedAt"`
 	Windows   []quotaWindow `json:"windows"`
 
-	Credits   json.RawMessage   `json:"credits"`
-	Spend     json.RawMessage   `json:"spend"`
+	Credits   *json.RawMessage  `json:"credits"`
+	Spend     *json.RawMessage  `json:"spend"`
 	Analytics []json.RawMessage `json:"analytics"`
 
 	raw json.RawMessage
@@ -24,7 +24,7 @@ func (e quotaEntry) Raw() json.RawMessage { return e.raw }
 
 // hasFigures reports whether there is anything to show.
 func (e quotaEntry) hasFigures() bool {
-	return len(e.Windows)+len(e.Credits)+len(e.Spend)+len(e.Analytics) > 0
+	return len(e.Windows)+len(e.Analytics) > 0 || e.Credits != nil || e.Spend != nil
 }
 
 // parseQuota reads an event payload; ok is false without provider or figures.
