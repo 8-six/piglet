@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"cmp"
 	"regexp"
 	"strconv"
 	"strings"
@@ -128,6 +129,18 @@ func (s *session) putCompletion(grid [][]segment, geo layout.Geometry) {
 // argumentHint is what PiG writes before the description of a command that takes an argument, "<name>|list — ".
 var argumentHint = regexp.MustCompile(`^[<\[].*? — `)
 
+// commandWords are descriptions of PiG's commands that name PiG or a word the design kit does not use, and ours.
+var commandWords = map[string]string{ //nolint:gochecknoglobals // read-only mapping
+	"Quit pig": "Quit piglin",
+	"Export a bug report to attach to a PiG issue": "Write a bug report as a zip file",
+	"Set thinking level":                           "Set the reasoning effort",
+	"Select model (opens selector UI)":             "Choose the model",
+	"Navigate session tree (switch branches)":      "Switch to another branch of the session",
+	"Open settings menu":                           "Open the settings",
+	"Manually compact the session context":         "Compact the context now",
+	"Copy last agent message to clipboard":         "Copy the last reply",
+}
+
 // completionRow is one item of n: its name in a column of names cells, then its description.
 func (s *session) completionRow(n completion, item fe.SelectorItem, names, width int) string {
 	marker := strings.Repeat(" ", dialog.RowGutter) // the names start where the composer's text does
@@ -136,7 +149,8 @@ func (s *session) completionRow(n completion, item fe.SelectorItem, names, width
 	}
 
 	name := marker + pad(truncate.End(item.Label, names), names)
-	words := strings.Fields(argumentHint.ReplaceAllString(item.Detail, ""))
+	hint := argumentHint.ReplaceAllString(item.Detail, "")
+	words := strings.Fields(cmp.Or(commandWords[hint], hint))
 	detail := strings.Repeat(" ", completionGap) + strings.Join(words, " ")
 	detail = pad(truncate.End(detail, max(0, width-ansi.StringWidth(name)-1)), width-ansi.StringWidth(name))
 

@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"os"
 	"slices"
 	"strconv"
 	"strings"
@@ -110,5 +111,34 @@ func TestCompletion_ClickOnOurCommandOpensIt(t *testing.T) {
 	target := s.hot.targets[len(s.hot.targets)-1]
 	if !s.completionClick(mousePoint{Row: target.Row, Col: target.From}) || s.viewer != viewerKeys || len(h.edits) != 1 {
 		t.Errorf("viewer %v, edits %v", s.viewer, h.edits)
+	}
+}
+
+func TestCompletionRow_SaysPiglinAndTheWordsOfTheKit(t *testing.T) {
+	s, _ := testSession(t)
+
+	for detail, want := range map[string]string{
+		"Quit pig": "Quit piglin", "<level> — Set thinking level": "Set the reasoning effort", "Show it": "Show it",
+	} {
+		row := ansi.Strip(s.completionRow(completion{}, fe.SelectorItem{ID: "a", Label: "a", Detail: detail}, 4, 60))
+		if !strings.Contains(row, "  "+want+" ") {
+			t.Errorf("%q = %q", detail, row)
+		}
+	}
+}
+
+func TestCommandWords_MatchTheCommandsOfPiG(t *testing.T) {
+	t.Parallel()
+
+	source, err := os.ReadFile("../../../.pig/source/internal/codingagent/slash_commands.go")
+	if err != nil {
+		t.Skip("PiG's source is not here")
+	}
+
+	text := strings.ReplaceAll(string(source), `"Quit " + AppName`, `"Quit pig"`)
+	for words := range commandWords {
+		if !strings.Contains(text, `"`+words+`"`) {
+			t.Errorf("PiG has no command described as %q", words)
+		}
 	}
 }
