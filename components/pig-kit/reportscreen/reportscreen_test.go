@@ -37,6 +37,17 @@ func TestScreen_ScrollsAndCloses(t *testing.T) {
 	}
 }
 
+func TestHandleInput_Closes(t *testing.T) {
+	t.Parallel()
+
+	for _, key := range []string{"\x1b", "\x03", "\r", "q"} {
+		got, err := New("T", nil, nil).HandleInput(key)
+		if err != nil || !got.Done {
+			t.Errorf("%q = %+v, %v", key, got, err)
+		}
+	}
+}
+
 func TestScreen_EmptyShowsOnlyTheCloseMarker(t *testing.T) {
 	t.Parallel()
 

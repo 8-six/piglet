@@ -135,20 +135,22 @@ func (s *Screen) Render(width int) []string {
 	return out
 }
 
-// HandleInput scrolls the rows, and closes the overlay on escape, enter or q.
+// HandleInput scrolls the rows, and closes the overlay on escape, ctrl+c, enter or q.
 func (s *Screen) HandleInput(data string) (sdk.RemoteComponentResult, error) {
 	last := max(len(s.rows)-pageRows, 0)
 
-	switch {
-	case tui.MatchesKey(data, tui.Key.Escape) || tui.MatchesKey(data, tui.Key.Enter) || data == "q":
+	key, _ := tui.ParseKey(data)
+
+	switch key {
+	case tui.Key.Escape, tui.Key.Ctrl("c"), tui.Key.Enter, "q":
 		return sdk.RemoteComponentResult{Done: true}, nil
-	case tui.MatchesKey(data, tui.Key.Up) || data == "k":
+	case tui.Key.Up, "k":
 		s.offset = max(s.offset-1, 0)
-	case tui.MatchesKey(data, tui.Key.Down) || data == "j":
+	case tui.Key.Down, "j":
 		s.offset = min(s.offset+1, last)
-	case tui.MatchesKey(data, tui.Key.PageUp):
+	case tui.Key.PageUp:
 		s.offset = max(s.offset-pageRows, 0)
-	case tui.MatchesKey(data, tui.Key.PageDown) || data == " ":
+	case tui.Key.PageDown, tui.Key.Space:
 		s.offset = min(s.offset+pageRows, last)
 	default: // any other key does nothing
 	}
