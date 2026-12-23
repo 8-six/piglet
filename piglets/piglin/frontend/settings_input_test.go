@@ -101,3 +101,14 @@ func TestActivateItem_TurnsABooleanOnAndOff(t *testing.T) {
 		}
 	}
 }
+
+func TestSettingsKey_TakesEnterRightAfterAFilter(t *testing.T) {
+	s, h := testSession(t)
+	s.dock.apply(fe.Op{Kind: fe.Insert, ID: "n", Node: fe.Settings{}})
+
+	s.act(fe.Action{Node: "n", Kind: fe.Filter, Value: "x"})
+
+	if len(h.acts) != 1 || !s.pickerInput("\r") {
+		t.Errorf("enter was read as PiG's own key; acts = %+v", h.acts)
+	}
+}

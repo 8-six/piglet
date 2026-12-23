@@ -184,6 +184,9 @@ func (s *session) actKeys(action fe.Action, keysBack int) {
 
 		p.fed = append(p.fed, filterKeys(p.sent, action.Value)...)
 		p.sent, p.fedUntil = action.Value, now.Add(fedLife)
+		s.env.Act(action)
+
+		return // PiG feeds back the text alone, so an enter that follows is the user's
 	}
 
 	s.fedUntil = now.Add(fedWindow + time.Duration(keysBack)*fedPerKey)
