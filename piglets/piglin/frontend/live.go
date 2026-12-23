@@ -94,12 +94,7 @@ func (l *liveState) refresh(getenv func(string) string) bool {
 	path := os.Getenv(livefile.OverrideEnv)
 
 	if path == "" {
-		dir, err := sdk.AgentDir()
-		if err != nil {
-			dir = getenv("PIG_CODING_AGENT_DIR")
-		}
-
-		path = livefile.Path(dir, l.sessionFile)
+		path = livefile.Path(agentDir(getenv), l.sessionFile)
 	}
 
 	state, changed := l.reader.Read(path)

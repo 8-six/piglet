@@ -10,6 +10,8 @@ import (
 	"time"
 
 	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
+
+	"github.com/8-six/piglin/frontend/jsonfile"
 )
 
 const (
@@ -26,40 +28,8 @@ func Path(agentDir string) string {
 	return filepath.Join(agentDir, "piglin", "settings.json")
 }
 
-// Reader parses the file again only when its time or size changed. The zero value is ready.
-type Reader struct {
-	path    string
-	modTime time.Time
-	size    int64
-	current Settings
-	loaded  bool // a file was read since the path last had none
-}
-
-// Read returns the settings, defaults when missing or broken, and whether they changed.
-func (r *Reader) Read(path string) (Settings, bool) {
-	info, err := os.Stat(path)
-	if path == "" || err != nil {
-		had := r.loaded
-		*r = Reader{path: path}
-
-		return Settings{}, had
-	}
-
-	if r.path == path && r.modTime.Equal(info.ModTime()) && r.size == info.Size() {
-		return r.current, false
-	}
-
-	var next Settings
-
-	data, err := os.ReadFile(path) //nolint:gosec // piglin's own settings file
-	if err == nil {
-		_ = json.Unmarshal(data, &next) // malformed input keeps the zero value
-	}
-
-	*r = Reader{path: path, modTime: info.ModTime(), size: info.Size(), current: next, loaded: true}
-
-	return next, true
-}
+// Reader reads the settings when the file changed: the defaults when it is missing or broken.
+type Reader = jsonfile.Reader[Settings]
 
 // Write replaces the file whole through a temporary file, so a reader never sees half of it.
 func Write(path string, s Settings) error {

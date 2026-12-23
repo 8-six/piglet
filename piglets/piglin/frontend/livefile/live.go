@@ -4,13 +4,11 @@ package livefile
 import (
 	"crypto/sha256"
 	"encoding/hex"
-	"encoding/json"
 	"fmt"
 	"os"
 	"path/filepath"
 	"strconv"
 	"strings"
-	"time"
 
 	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
@@ -18,6 +16,7 @@ import (
 	"github.com/8-six/piglin/frontend/agents"
 	"github.com/8-six/piglin/frontend/ctxwindow"
 	"github.com/8-six/piglin/frontend/jobs"
+	"github.com/8-six/piglin/frontend/jsonfile"
 	"github.com/8-six/piglin/frontend/modelpicker"
 	"github.com/8-six/piglin/frontend/prune"
 	"github.com/8-six/piglin/frontend/quota"
@@ -109,40 +108,8 @@ func Path(agentDir, sessionFile string) string {
 	return filepath.Join(agentDir, "piglin", "live", hex.EncodeToString(sum[:8])+".json")
 }
 
-// Reader parses a live file again only when its time or size changed. The zero value is ready.
-type Reader struct {
-	path    string
-	modTime time.Time
-	size    int64
-	live    Live
-	loaded  bool // a file was read since the path last had none
-}
-
-// Read returns the live state at path and whether it differs from the previous call's.
-func (r *Reader) Read(path string) (Live, bool) {
-	info, err := os.Stat(path)
-	if path == "" || err != nil {
-		had := r.loaded
-		*r = Reader{path: path}
-
-		return Live{}, had
-	}
-
-	if r.path == path && r.modTime.Equal(info.ModTime()) && r.size == info.Size() {
-		return r.live, false
-	}
-
-	var live Live
-
-	data, err := os.ReadFile(path) //nolint:gosec // the session's own live file or the fixture override
-	if err == nil {
-		_ = json.Unmarshal(data, &live) // malformed input keeps the zero value
-	}
-
-	*r = Reader{path: path, modTime: info.ModTime(), size: info.Size(), live: live, loaded: true}
-
-	return live, true
-}
+// Reader reads a live file when it changed.
+type Reader = jsonfile.Reader[Live]
 
 // gitMarks is the git status after the branch.
 func gitMarks(p style.Palette, g *Git) string {
