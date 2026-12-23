@@ -47,7 +47,7 @@ func TestLoad_ConcurrentLoadsHookOnce(t *testing.T) {
 	var loads sync.WaitGroup
 
 	for range 50 {
-		loads.Go(func() { a.load(sdk.Context{}) })
+		loads.Go(func() { a.reload() })
 	}
 
 	loads.Wait()
@@ -55,6 +55,48 @@ func TestLoad_ConcurrentLoadsHookOnce(t *testing.T) {
 	// The SDK does not say which handlers there are.
 	if n := reflect.ValueOf(ext).Elem().FieldByName("handlers").Len(); n != 1 {
 		t.Errorf("a request is changed by %d handlers", n)
+	}
+}
+
+func TestLoad_ABrokenFileBlocksUntilItIsFixed(t *testing.T) {
+	a := newApp(sdk.New("test"))
+	a.path = filepath.Join(t.TempDir(), "settings.json")
+
+	for _, step := range []struct {
+		file          string
+		blocks, hooks bool
+	}{
+		{`{"routing":`, true, true},
+		{`{}`, false, false},
+		{`{"routing":`, true, true}, // the rule being written is not known
+		{`{"routing":{"zdr":true}}`, false, true},
+		{`{"routing":`, false, true}, // the last rules stay
+	} {
+		err := os.WriteFile(a.path, []byte(step.file), 0o600)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		a.reload()
+
+		if blocks := a.blocked() != nil; blocks != step.blocks || (a.unhook != nil) != step.hooks {
+			t.Errorf("after %s: blocks = %v, hooked = %v", step.file, blocks, a.unhook != nil)
+		}
+	}
+
+	if cfg := a.config(); !cfg.Any() {
+		t.Error("the last rules are gone")
+	}
+}
+
+func TestLoad_AFileThatCannotBeOpenedBlocks(t *testing.T) {
+	a := newApp(sdk.New("test"))
+	a.path = t.TempDir() // a directory fails for root too, unlike a file without permission
+
+	a.reload()
+
+	if a.blocked() == nil || a.unhook == nil {
+		t.Error("requests go without the rules")
 	}
 }
 

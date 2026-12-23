@@ -2,6 +2,8 @@ package pigopenrouter
 
 import (
 	"fmt"
+	"maps"
+	"os"
 	"testing"
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
@@ -13,6 +15,21 @@ func TestMerged_OursGoOverTheFiles(t *testing.T) {
 	got := merged(map[string]any{"zdr": false, "tee": true}, map[string]any{"zdr": true})
 	if fmt.Sprint(got) != "map[tee:true zdr:true]" || len(merged(nil, got)) != len(got) {
 		t.Errorf("merged() = %v", got)
+	}
+}
+
+func TestBlock_KeepsThePathFromPlainPiG(t *testing.T) {
+	t.Parallel()
+
+	err := os.ErrPermission
+
+	want := map[string]any{"block": true, "reason": blockedText(err)}
+	if got := block(providerID, err); !maps.Equal(got, want) {
+		t.Errorf("block() = %v", got)
+	}
+
+	if got := block(nil, err); !maps.Equal(got, map[string]any{"block": true}) {
+		t.Errorf("plain PiG would send %v", got)
 	}
 }
 

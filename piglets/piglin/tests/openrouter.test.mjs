@@ -76,6 +76,34 @@ describe('openrouter', () => {
     assert.equal(mock.requests.filter((r) => r.url.endsWith('/credits')).length, 1);
   });
 
+  it('sends nothing while the rules cannot be read, then sends them once the file is fixed', async () => {
+    await start({ compaction: { keepRecentTokens: 10, reserveTokens: 1000 } });
+    mkdirSync(dirname(file()), { recursive: true });
+    writeFileSync(file(), '{"routing": {"zdr": true}');
+    await send('hello');
+    await until('the reason', () => screen().includes('are blocked until its rules can be read'));
+    await until('the end of the turn', has('│  Ready'));
+    assert.deepEqual(chats(), [], 'a prompt was sent without the rules');
+
+    writeFileSync(file(), '{"routing": {"zdr": true}}');
+    await send(`delegate it ${'word '.repeat(60)}`);
+    await until('the reply', has('Done with tool.'), 30_000);
+    assert.deepEqual(chats().map((r) => r.body.provider), chats().map(() => ({ zdr: true })));
+
+    writeFileSync(file(), '{"routing":');
+    const before = chats().length;
+    await send('hello again');
+    await until('the request', () => chats().length > before);
+    assert.deepEqual(chats().at(-1).body.provider, { zdr: true }, 'the last rules are gone');
+    await until('the notice', has('keeps the last rules'));
+
+    await send('delegate more');
+    await until('the end of the turn', () => chats().length >= before + 3, 30_000);
+    await sleep(1500);
+    const child = (r) => JSON.stringify(r.body.messages.at(-1)).includes('CHILD look');
+    assert.equal(chats().slice(before).filter(child).length, 0, 'a subagent without rules sent its prompt');
+  });
+
   it('turns rules in the Routing tab and warns when no provider is left', async () => {
     await start();
     await send('/openrouter routing');

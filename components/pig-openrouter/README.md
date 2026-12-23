@@ -30,6 +30,9 @@ Needs [`pig-kit`](../pig-kit/README.md) beside it, as in a checkout, and OpenRou
   blocked. The rules go in the `provider` object of each request to OpenRouter, over the one in `models.json`. Plain PiG
   gives an extension no say in the summary of a compaction or a branch, so there the rules do not reach it; in piglin
   they do.
+- While the settings file cannot be read, the last rules stay. Without any, requests to OpenRouter are blocked until the
+  file is fixed, without a restart. Plain PiG cannot block one: it sends OpenRouter a request without the prompt, which
+  fails, and a summary goes as it is.
 - A notice shows once per session when no provider or a single one passes the rules, a preferred one is failing or does
   not serve the model, the balance or a limit runs out, or the key expires.
 - Plain PiG draws no frame around the screen, and a click beside it does not close it: press `esc`.

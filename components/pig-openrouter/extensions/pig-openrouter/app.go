@@ -29,6 +29,7 @@ type app struct {
 
 	mu       sync.Mutex // guards the fields below
 	settings routing.Settings
+	broken   error // why the rules are unknown, which blocks every request to OpenRouter
 	client   api.Client
 	model    string // the OpenRouter id in use, "" for another provider's model
 	name     string // how the model reads
@@ -143,36 +144,64 @@ func known(models sdk.ModelRegistry, id string) (string, api.Client) {
 	return cmp.Or(name, id), client
 }
 
-// load reads the settings file and starts or stops changing requests. A broken file keeps the last rules, and the
-// user is told: a rule that is not applied may send a prompt where it must not go.
+// load puts the rules of the settings file in force and tells the user when it could not.
 func (a *app) load(ctx sdk.Context) {
+	if text := a.reload(); text != "" {
+		a.say(ctx, text, "error")
+	}
+}
+
+// reload reads the settings file, starts or stops changing requests, and returns what went wrong. A file that cannot be
+// read keeps the last rules. Without any, nobody knows where a prompt must not go, so requests to OpenRouter are
+// blocked until it can be read.
+func (a *app) reload() string {
 	if a.path == "" {
-		return
+		return ""
 	}
 
 	a.rules.Lock()
 	defer a.rules.Unlock()
 
 	settings, err := routing.Load(a.path)
-	if err != nil {
-		a.say(ctx, "The OpenRouter rules were not applied: "+err.Error(), "error")
+	if err == nil {
+		a.use(settings)
 
-		return
+		return ""
 	}
 
-	a.use(settings)
+	if last := a.config(); last.Any() {
+		return "OpenRouter keeps the last rules: " + err.Error()
+	}
+
+	a.mu.Lock()
+	a.broken = err
+	a.mu.Unlock()
+
+	a.hook(true)
+
+	return blockedText(err)
+}
+
+// blockedText is what the user reads in place of a reply.
+func blockedText(err error) string {
+	return "Requests to OpenRouter are blocked until its rules can be read: " + err.Error()
 }
 
 // use makes settings the ones in force. The caller holds rules.
 func (a *app) use(settings routing.Settings) {
 	a.mu.Lock()
-	a.settings = settings
+	a.settings, a.broken = settings, nil
 	a.mu.Unlock()
 
+	a.hook(settings.Any())
+}
+
+// hook starts or stops changing requests. The caller holds rules.
+func (a *app) hook(on bool) {
 	switch {
-	case settings.Any() && a.unhook == nil:
+	case on && a.unhook == nil:
 		a.unhook = a.ext.OnEvent(sdk.EventBeforeProviderRequest, a.route)
-	case !settings.Any() && a.unhook != nil:
+	case !on && a.unhook != nil:
 		a.unhook()
 		a.unhook = nil
 	default:
@@ -184,6 +213,13 @@ func (a *app) config() routing.Settings {
 	defer a.mu.Unlock()
 
 	return a.settings
+}
+
+func (a *app) blocked() error {
+	a.mu.Lock()
+	defer a.mu.Unlock()
+
+	return a.broken
 }
 
 // changed runs after a value was read: it redraws the open screen, publishes the quota and says what is worth a notice.

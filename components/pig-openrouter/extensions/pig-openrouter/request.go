@@ -19,6 +19,11 @@ func (a *app) route(ctx sdk.Context, data map[string]any) (any, error) {
 
 	a.load(ctx)
 
+	err := a.blocked()
+	if err != nil {
+		return block(data["provider"], err), nil
+	}
+
 	settings := a.config()
 	rule := settings.For(model)
 	fields := rule.Fields()
@@ -30,6 +35,18 @@ func (a *app) route(ctx sdk.Context, data map[string]any) (any, error) {
 	payload["provider"] = merged(payload["provider"], fields)
 
 	return payload, nil
+}
+
+// block is the answer that keeps a request from being sent. Plain PiG, which names no provider in the event, does not
+// know it and sends the answer itself in place of the prompt: OpenRouter refuses it, so the reason, which has a path of
+// this machine, stays out.
+func block(provider any, err error) map[string]any {
+	answer := map[string]any{"block": true}
+	if name, _ := provider.(string); name != "" {
+		answer["reason"] = blockedText(err)
+	}
+
+	return answer
 }
 
 // merged is the provider object a request has, which may be missing, with fields over it.

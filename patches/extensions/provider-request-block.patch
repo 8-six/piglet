@@ -1,0 +1,123 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 23:49:27 +0000
+Subject: [PATCH] extensions: let before_provider_request block a request
+
+A handler that answers {block: true, reason} keeps the prompt from being sent. An error does not: PiG reports it and
+sends the request as it was.
+
+Patch: extensions/provider-request-block.patch
+---
+ coding/extension/host/inproc/request_block.go | 38 +++++++++++++++++
+ .../host/inproc/request_block_test.go         | 42 +++++++++++++++++++
+ coding/extension/host/inproc/runner.go        |  3 ++
+ 3 files changed, 83 insertions(+)
+ create mode 100644 coding/extension/host/inproc/request_block.go
+ create mode 100644 coding/extension/host/inproc/request_block_test.go
+
+diff --git a/coding/extension/host/inproc/request_block.go b/coding/extension/host/inproc/request_block.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..2caf0764da514f620e22d0d689d087b8668cb8df
+--- /dev/null
++++ b/coding/extension/host/inproc/request_block.go
+@@ -0,0 +1,38 @@
++package inproc
++
++import (
++	"encoding/json"
++	"errors"
++)
++
++// ErrRequestBlocked reports a request that a before_provider_request handler blocked without a reason.
++var ErrRequestBlocked = errors.New("an extension blocked the request")
++
++// blockedRequest is the reason of a handler that answered {block: true, reason} instead of a payload, as a tool_call handler does. In Pi an error
++// of a handler leaves the request as it is, so a handler has no other way to keep a prompt from being sent.
++func blockedRequest(result any) error {
++	var block bool
++	var reason string
++	switch answer := result.(type) {
++	case map[string]any:
++		block, _ = answer["block"].(bool)
++		reason, _ = answer["reason"].(string)
++	case json.RawMessage:
++		var wire struct {
++			Block  bool   `json:"block"`
++			Reason string `json:"reason"`
++		}
++		if json.Unmarshal(answer, &wire) != nil {
++			return nil // a payload of another shape
++		}
++		block, reason = wire.Block, wire.Reason
++	}
++	switch {
++	case !block:
++		return nil
++	case reason == "":
++		return ErrRequestBlocked
++	default:
++		return errors.New(reason)
++	}
++}
+diff --git a/coding/extension/host/inproc/request_block_test.go b/coding/extension/host/inproc/request_block_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..a0438e7fa3870eb311257af8a91de84d1c1cbfc0
+--- /dev/null
++++ b/coding/extension/host/inproc/request_block_test.go
+@@ -0,0 +1,42 @@
++package inproc_test
++
++import (
++	"context"
++	"encoding/json"
++	"errors"
++	"testing"
++
++	"github.com/Pi-in-Go/PiG/coding/extension"
++	"github.com/Pi-in-Go/PiG/coding/extension/host/inproc"
++)
++
++func TestBeforeProviderRequestBlocks(t *testing.T) {
++	for name, test := range map[string]struct {
++		answer any
++		want   string
++	}{
++		"map":       {map[string]any{"block": true, "reason": "no rules"}, "no rules"},
++		"wire":      {json.RawMessage(`{"block":true,"reason":"no rules"}`), "no rules"},
++		"no reason": {map[string]any{"block": true}, inproc.ErrRequestBlocked.Error()},
++		"payload":   {json.RawMessage(`{"model":"m","reason":1}`), ""},
++		"nothing":   {nil, ""},
++	} {
++		t.Run(name, func(t *testing.T) {
++			later := false
++			runner := inproc.NewRunner([]extension.Extension{
++				extWithBPRHandler("/ext/a", func(extension.BeforeProviderRequestEvent, context.Context) any { return test.answer }),
++				extWithBPRHandler("/ext/b", func(extension.BeforeProviderRequestEvent, context.Context) any { later = true; return nil }),
++			}, t.TempDir())
++			payload, err := runner.EmitBeforeProviderRequest(context.Background(), map[string]any{"model": "m"})
++			if test.want == "" {
++				if err != nil || payload == nil || !later {
++					t.Fatalf("payload = %v, error = %v, next handler ran = %v", payload, err, later)
++				}
++				return
++			}
++			if err == nil || err.Error() != test.want || later || errors.Is(err, context.Canceled) {
++				t.Fatalf("error = %v, want %q; next handler ran = %v", err, test.want, later)
++			}
++		})
++	}
++}
+diff --git a/coding/extension/host/inproc/runner.go b/coding/extension/host/inproc/runner.go
+index ef7aa3183fe5013360d56760823c943a87955e67..8cce7a2b9b3eb3943a835fcc6668b2cd0b78b0c2 100644
+--- a/coding/extension/host/inproc/runner.go
++++ b/coding/extension/host/inproc/runner.go
+@@ -2350,6 +2350,9 @@ func (r *Runner) EmitBeforeProviderRequestTo(ctx context.Context, provider strin
+ 			// In Go, nil is the closest equivalent of undefined; a handler
+ 			// that genuinely wants to set payload to a typed nil should
+ 			// return a non-nil any wrapping it.
++			if err := blockedRequest(handlerResult); err != nil {
++				return nil, err
++			}
+ 			if handlerResult != nil {
+ 				current = handlerResult
+ 			}
