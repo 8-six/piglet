@@ -4,7 +4,6 @@ import (
 	"os"
 	"path/filepath"
 	"testing"
-	"time"
 )
 
 func TestOpenAllSessions_ListsEveryFolder(t *testing.T) {
@@ -31,19 +30,7 @@ func TestOpenAllSessions_ListsEveryFolder(t *testing.T) {
 	s.openAllSessions()
 	s.mu.Unlock()
 
-	for deadline := time.Now().Add(5 * time.Second); ; time.Sleep(time.Millisecond) {
-		s.mu.Lock()
-		loading := s.sessions.loading
-		s.mu.Unlock()
-
-		if !loading {
-			break
-		}
-
-		if time.Now().After(deadline) {
-			t.Fatal("the sessions were not read")
-		}
-	}
+	waitLocked(t, s, func() bool { return !s.sessions.loading })
 
 	s.mu.Lock()
 	defer s.mu.Unlock()

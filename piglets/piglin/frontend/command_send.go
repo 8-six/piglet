@@ -28,6 +28,9 @@ func (s *session) sendCommand(text string) {
 	}
 }
 
+// dialogDelay lets PiG finish the key first: a dialog it opens while it handles a key gets no keys.
+const dialogDelay = 20 * time.Millisecond
+
 // takesCommands reports whether PiG takes a command now.
 func (s *session) takesCommands() bool {
 	ed, ok := editorNode(s.dock)

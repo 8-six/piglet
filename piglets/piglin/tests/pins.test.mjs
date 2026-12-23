@@ -74,6 +74,54 @@ describe('pinned models', () => {
     assert.ok(!JSON.parse(readFileSync(settingsFile(), 'utf8')).pinnedModels?.length);
   });
 
+  it('closes a provider with left and with a click, and remembers it', async () => {
+    start(140, 40, models);
+    await until('the model on the box', has('faux-1'), 60_000);
+    click('faux-1');
+    await until('the providers', () => /▾ test-faux ─+ 1 /.test(screen()) && /▾ zeta ─+ 1 /.test(screen()));
+    press('Left');
+    await until('the closed provider', () => /▸ test-faux\s+✓ 1 /.test(screen()));
+    click('▾ zeta');
+    await until('both closed', () => screen().includes('▸ zeta') && !screen().includes('Zeta Big'));
+    assert.deepEqual(JSON.parse(readFileSync(settingsFile(), 'utf8')).closedProviders, ['test-faux', 'zeta']);
+    type('zeta');
+    await until('a match in a closed provider', has('Zeta Big'));
+    press('Escape');
+    await until('the overlay to close', () => !screen().includes('Select model'));
+    press('C-l');
+    await until('still closed', () => screen().includes('▸ zeta') && screen().includes('▸ test-faux'));
+    press('Right');
+    await until('the models back', () => screen().includes('▾ test-faux'));
+  });
+
+  it('connects a provider from the model overlay', async () => {
+    start(140, 40, models);
+    await until('the model on the box', has('faux-1'), 60_000);
+    press('C-l');
+    await until('the overlay', has('Connect or manage providers'));
+    press('C-n');
+    await until('the providers page', () => screen().includes('─ Providers ─') &&
+      screen().includes('Disconnect a provider') && screen().includes('esc back'));
+    press('Escape');
+    await until('the models again', has('Select model'));
+    click('Connect or manage providers');
+    await until('the providers page', has('Connect a provider'));
+    click('Connect a provider');
+    await until("PiG's sign-in", () => /authentication method|API key/i.test(screen()), 10_000);
+    press('Escape');
+    await until('esc to close it', () => !/authentication method/i.test(screen()), 5_000);
+    type('/model');
+    await sleep(300);
+    enter();
+    await until("the overlay over PiG's selector", has('Select model'));
+    press('C-n');
+    await until('the providers page', has('Disconnect a provider'));
+    enter();
+    await until("PiG's sign-in again", () => /authentication method/i.test(screen()), 10_000);
+    press('Escape');
+    await until('esc to close it again', () => !/authentication method/i.test(screen()), 5_000);
+  });
+
   it('shows pins stored earlier, toggles them with a click on the star and filters with p', async () => {
     start(140, 40, models);
     await until('the model on the box', has('faux-1'), 60_000);

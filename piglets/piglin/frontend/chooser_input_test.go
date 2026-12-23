@@ -51,7 +51,7 @@ func TestChooserClick_TwiceApplies(t *testing.T) {
 	withModels(s)
 	s.openChooser(modelpicker.PickModel)
 
-	if s.chooserClick("0", 1) || s.chooserClick("x", 1) || !s.chooserClick("1", 2) || len(h.sent) != 1 {
+	if s.chooserClick("3", 1) || s.chooserClick("x", 1) || !s.chooserClick("1", 2) || len(h.sent) != 1 {
 		t.Errorf("sent = %q", h.sent)
 	}
 

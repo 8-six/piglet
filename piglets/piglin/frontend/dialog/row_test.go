@@ -53,3 +53,26 @@ func TestRow_StarAndNotes(t *testing.T) {
 		}
 	}
 }
+
+func TestRow_HeaderShowsItsFoldAndCount(t *testing.T) {
+	for fold, want := range map[Fold]string{
+		FoldNone: " Acme " + strings.Repeat("─", 11) + " 3 ", FoldOpen: " ▾ Acme " + strings.Repeat("─", 9) + " 3 ",
+		FoldClosed: " ▸ Acme " + strings.Repeat("─", 9) + " 3 ",
+	} {
+		row := Row{Title: "Acme", Info: "3", Header: true, Fold: fold}
+
+		if got := ansi.Strip(row.paint(style.Palette{}, 20, blurred)); got != want {
+			t.Errorf("fold %d = %q, want %q", fold, got, want)
+		}
+
+		row.Hover = true
+		if got := ansi.Strip(row.paint(style.Palette{}, 20, blurred)); got != want {
+			t.Errorf("hovered fold %d = %q", fold, got)
+		}
+	}
+
+	closed := Row{Title: "Acme", Info: "3", Header: true, Fold: FoldClosed}
+	if got := ansi.Strip(closed.paint(style.Palette{}, 20, focused)); got != " ▸ Acme"+strings.Repeat(" ", 10)+" 3 " {
+		t.Errorf("selected = %q", got)
+	}
+}

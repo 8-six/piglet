@@ -28,36 +28,13 @@ const (
 // chooser is the overlay that lists the models or the thinking levels, opened from the box's border.
 type chooser struct {
 	open     bool
-	kind     string // modelpicker.PickModel, modelpicker.PickThinking or palettePick
+	kind     string // modelpicker.PickModel, modelpicker.PickThinking, modePick, providerPick or palettePick
 	filter   editor.Field
 	selected int    // index into the filtered entries
 	native   string // id of PiG's own selector this overlay stands in for, or ""
+	nested   bool   // esc returns to the model overlay
 	slideID  string // model whose name and ID are scrolling
 	slideAt  int    // frame when that row first took focus
-}
-
-// modelRows inserts group labels without changing the model order used for cycling.
-func modelRows(entries []modelpicker.Entry) []modelpicker.Entry {
-	var rows []modelpicker.Entry
-
-	group := ""
-
-	for _, entry := range entries {
-		next := entry.Detail
-		if entry.Tag == modelpicker.PinnedTag {
-			next = "Pinned"
-		}
-
-		if next != group {
-			rows = append(rows, groupGap(rows)...)
-			rows = append(rows, modelpicker.Entry{Title: next, Header: true})
-			group = next
-		}
-
-		rows = append(rows, entry)
-	}
-
-	return rows
 }
 
 // entries are the rows of the open overlay for the filter text.
@@ -69,10 +46,18 @@ func (s *session) entries() []modelpicker.Entry {
 		return list.LevelEntries(query)
 	case modePick:
 		return s.modeEntries(query)
+	case providerPick:
+		return providerEntries(query)
 	case palettePick:
 		return paletteEntries(query, s.live.view().Commands, s.kitty)
 	default:
-		return modelRows(list.Entries(query))
+		if query != "" { // every match shows, in a closed provider too
+			return modelRows(list.Entries(query), nil)
+		}
+
+		rows := modelRows(list.Entries(query), s.live.cfg.ClosedProviders)
+
+		return append(append(rows, groupGap(rows)...), providersRow())
 	}
 }
 
@@ -123,7 +108,7 @@ func (s *session) modeEntries(query string) []modelpicker.Entry {
 
 // chooserRow is the row of one chooser entry: the model pins and puts the current check after the model id.
 func chooserRow(kind string, e modelpicker.Entry, query string) dialog.Row {
-	row := dialog.Row{Title: e.Title, Info: e.Info, Header: e.Header, Match: dialog.Matches(e.Title, query)}
+	row := dialog.Row{Title: e.Title, Info: e.Info, Header: e.Header, Fold: e.Fold, Match: dialog.Matches(e.Title, query)}
 	if kind == palettePick {
 		row.Info = e.Detail
 	}
@@ -132,7 +117,7 @@ func chooserRow(kind string, e modelpicker.Entry, query string) dialog.Row {
 		row.InfoTag = "default"
 	}
 
-	if kind != modelpicker.PickModel || e.Header {
+	if kind != modelpicker.PickModel || e.Header || e.Value == providerPick {
 		if e.Current {
 			row.Note = style.Check
 		}
@@ -160,12 +145,12 @@ func (s *session) openChooser(kind string) {
 	s.choose.filter.Cursor, s.choose.filter.Anchor = 0, 0
 
 	entries := s.entries()
-	if len(entries) == 0 { // the live file may be newer than what the watcher last read
+	if len(entries) == 0 || s.modelsUnknown() { // the live file may be newer than what the watcher last read
 		s.refreshLive()
 		entries = s.entries()
 	}
 
-	if len(entries) == 0 {
+	if len(entries) == 0 || s.modelsUnknown() {
 		s.choose = chooser{}
 
 		message := "No models to choose from yet"
@@ -190,6 +175,11 @@ func (s *session) openChooser(kind string) {
 	s.clearHover()
 }
 
+// modelsUnknown reports that the model overlay has nothing to list because the extension has written no models.
+func (s *session) modelsUnknown() bool {
+	return s.choose.kind == modelpicker.PickModel && s.live.state.Models == nil
+}
+
 // chooserBlock draws the open overlay.
 func (s *session) chooserBlock() dialog.Block {
 	entries := s.entries()
@@ -207,6 +197,8 @@ func (s *session) chooserBlock() dialog.Block {
 		title = "Reasoning Effort"
 	case modePick:
 		title = "Switch Mode"
+	case providerPick:
+		title, confirm = providersTitle, "open"
 	case palettePick:
 		title, confirm = "Commands", "run"
 	default:
@@ -219,8 +211,17 @@ func (s *session) chooserBlock() dialog.Block {
 		Filter: dialog.Input{Text: f.String(), Cursor: f.Cursor, Anchor: f.Anchor}, Hints: hints,
 	}
 
+	if s.choose.nested {
+		choice.Hints[len(hints)-1] = dialog.HintBack
+	}
+
 	if s.choose.kind == modelpicker.PickModel {
-		choice.Hints = []dialog.Hint{dialog.HintChoose, {Key: keyEnter, Desc: confirm}, dialog.HintPin, dialog.HintClose}
+		choice.Hints = []dialog.Hint{
+			{Key: keyEnter, Desc: confirm},
+			dialog.HintFold,
+			{Key: "ctrl+n", Desc: "providers"},
+			dialog.HintPin, dialog.HintClose,
+		}
 		s.slideModel(entries, rows, choice.Selected)
 	}
 

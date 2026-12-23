@@ -51,7 +51,7 @@ func (p picker) hit(listTop, offset, height int) *ListHit {
 
 	ids := slices.Clone(p.ids)
 	for i, row := range p.rows {
-		if row.Header {
+		if row.Header && row.Fold == FoldNone {
 			ids[i] = ""
 		}
 	}

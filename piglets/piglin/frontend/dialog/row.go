@@ -15,8 +15,9 @@ type Row struct {
 	Modified    bool
 	// Current marks the active or current item: a ● indicator replaces the leading space, or follows ▸ when selected.
 	Current bool
-	// Header marks a noninteractive section label.
+	// Header marks a section label, noninteractive unless it folds.
 	Header bool
+	Fold   Fold
 	// InfoTag is a dim marker inserted after the first word of Info when it fits, or after a one-word Info.
 	InfoTag string
 	// Tag is dim text after the title, such as the owner of a setting.
@@ -35,6 +36,16 @@ type Row struct {
 	// dotColumn aligns rows when another row is current.
 	dotColumn bool
 }
+
+// Fold is whether the rows of a header show.
+type Fold int
+
+// The states of a header.
+const (
+	FoldNone Fold = iota // the section cannot close
+	FoldOpen
+	FoldClosed
+)
 
 // Pin is the pinned state of a row that can be pinned.
 type Pin int
@@ -127,9 +138,7 @@ func (r Row) paint(palette style.Palette, width int, state rowState) string {
 	}
 
 	if r.Header {
-		title := ansi.Truncate(r.Title, max(0, width-padCells-1), style.Ellipsis)
-
-		return " " + SectionHeader(palette, title, max(0, width-padCells)) + " "
+		return r.paintHeader(palette, width, state)
 	}
 
 	if r.Edit != nil {
@@ -241,6 +250,38 @@ func (r Row) paintEdit(palette style.Palette, width int) string {
 	gap := max(1, line-ansi.StringWidth(title)-ansi.StringWidth(field))
 
 	return " " + palette.Fg(style.Primary, title) + strings.Repeat(" ", gap) + field + " "
+}
+
+// paintHeader draws a section label: its fold marker, its title, a rule and its info.
+func (r Row) paintHeader(palette style.Palette, width int, state rowState) string {
+	title := r.Title
+
+	switch r.Fold { //nolint:exhaustive // a section that cannot close has no marker
+	case FoldOpen:
+		title = style.DisclosureOpen + " " + title
+	case FoldClosed:
+		title = style.DisclosureClosed + " " + title
+	default:
+	}
+
+	info := joinNote(r.Note, r.Info)
+	if info != "" {
+		info = " " + info
+	}
+
+	room := max(0, width-padCells-ansi.StringWidth(info))
+	title = ansi.Truncate(title, max(0, room-1), style.Ellipsis)
+
+	switch {
+	case state == focused:
+		return palette.Fill(style.SelBg, style.SelFg, " "+PadRight(title, room)+info+" ")
+	case r.Hover:
+		rest := strings.TrimPrefix(ansi.Strip(SectionHeader(palette, title, room)), title)
+
+		return " " + palette.FgHover(style.FgBase, title) + palette.Fg(style.Separator, rest) + r.subtle(palette, info) + " "
+	default:
+		return " " + SectionHeader(palette, title, room) + palette.Fg(style.TextMuted, info) + " "
+	}
 }
 
 func (r Row) base(palette style.Palette, s string) string {

@@ -50,6 +50,9 @@ const overlays = [
   ['ctrl+, settings', async () => csi('\x1b[44;5u'), 'Auto-compact', true],
 ];
 
+// pickedText is the picked row's text: the list may have scrolled under it.
+const pickedText = () => rows()[pickedRow()]?.replaceAll(/[│┃]/g, '').trim();
+
 describe('one key script in every overlay', () => {
   afterEach(stop);
 
@@ -59,12 +62,12 @@ describe('one key script in every overlay', () => {
       await openOverlay();
       await until(`the ${name}`, () => screen().includes(title));
 
-      const before = pickedRow();
-      assert.ok(before >= 0, screen());
+      const before = pickedText();
+      assert.ok(before, screen());
       csi(script[0][1]);
-      if (moves) await until('down moves the pick', () => pickedRow() !== before, 5_000);
+      if (moves) await until('down moves the pick', () => pickedText() !== before, 5_000);
       csi(script[1][1]);
-      await until('up moves it back', () => pickedRow() === before, 5_000);
+      await until('up moves it back', () => pickedText() === before, 5_000);
       for (const [, sequence] of script.slice(2)) csi(sequence);
       await sleep(300);
       assert.ok(overlayOpen(), `still open\n${screen()}`);

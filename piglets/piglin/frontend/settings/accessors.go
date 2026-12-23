@@ -44,6 +44,8 @@ type Settings struct {
 	LiveUsage *bool `json:"liveUsage,omitempty"`
 	// PinnedModels are the `provider/id` specs the model overlay lists first and Next and Previous Model cycle first.
 	PinnedModels []string `json:"pinnedModels,omitempty"`
+	// ClosedProviders are the provider names whose models the model overlay hides under their header.
+	ClosedProviders []string `json:"closedProviders,omitempty"`
 }
 
 // Defaults of the quota thresholds, in percent.

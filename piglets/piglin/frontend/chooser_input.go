@@ -27,6 +27,12 @@ func (s *session) chooserInput(input string) bool {
 
 	switch cmd := dialog.Bind(key); cmd { //nolint:exhaustive // the other commands are filter text or nothing
 	case dialog.CmdClose:
+		if s.choose.nested {
+			s.turnChooser(modelpicker.PickModel)
+
+			break
+		}
+
 		s.dismissNative()
 		s.choose = chooser{}
 	case dialog.CmdSelect:
@@ -34,6 +40,10 @@ func (s *session) chooserInput(input string) bool {
 	case dialog.CmdUp, dialog.CmdDown, dialog.CmdPageUp, dialog.CmdPageDown, dialog.CmdTop, dialog.CmdBottom:
 		s.chooserMove(cmd, len(entries))
 	default:
+		if s.foldKey(cmd, entries) || s.providersKey(key) {
+			break
+		}
+
 		if s.pinKey(key) {
 			s.togglePin(entries, s.choose.selected)
 
@@ -62,41 +72,35 @@ func (s *session) pinKey(key keys.Key) bool {
 
 // togglePin pins the model of the row at, or unpins it, in the settings file, and keeps the highlight on it.
 func (s *session) togglePin(entries []modelpicker.Entry, at int) {
-	if at < 0 || at >= len(entries) || entries[at].Header {
-		return
-	}
-
-	path := s.live.settingsPath(s.env.Getenv)
-	if path == "" {
-		s.showLevelToast("No settings file: the agent directory is unknown", fe.ToastError)
-
+	if !isModel(entries, at) {
 		return
 	}
 
 	spec := entries[at].Value
-	cfg := settings.Load(path)
-	cfg.PinnedModels = modelpicker.Toggle(cfg.PinnedModels, spec)
 
-	err := settings.Write(path, cfg)
-	if err != nil {
-		s.showLevelToast("Cannot save the pin: "+err.Error(), fe.ToastError)
-
+	saved := s.savePicks(func(cfg *settings.Settings) {
+		cfg.PinnedModels = modelpicker.Toggle(cfg.PinnedModels, spec)
+	})
+	if !saved {
 		return
 	}
-
-	s.live.cfg.PinnedModels = cfg.PinnedModels
 
 	s.choose.selected = max(0, slices.IndexFunc(s.entries(), func(e modelpicker.Entry) bool { return e.Value == spec }))
 }
 
+// isModel reports whether row at of the model overlay is a model, and not a header or the providers row.
+func isModel(entries []modelpicker.Entry, at int) bool {
+	return at >= 0 && at < len(entries) && !entries[at].Header && entries[at].Value != providerPick
+}
+
 func firstChoice(entries []modelpicker.Entry) int {
 	for i, entry := range entries {
-		if !entry.Header {
+		if !entry.Label() && entry.Value != providerPick {
 			return i
 		}
 	}
 
-	return -1
+	return len(entries) - 1
 }
 
 // chooserFilter edits the filter field with a key and reports whether the field took it.
@@ -119,7 +123,8 @@ func (s *session) chooserFilter(key keys.Key) bool {
 func (s *session) chooserMove(cmd dialog.Command, total int) {
 	entries := s.entries()
 
-	at := dialog.StepOver(total, s.choose.selected, cmd, func(i int) bool { return i < len(entries) && entries[i].Header })
+	label := func(i int) bool { return i < len(entries) && entries[i].Label() }
+	at := dialog.StepOver(total, s.choose.selected, cmd, label)
 
 	if at >= 0 && at < len(entries) {
 		s.choose.selected = at
@@ -129,7 +134,11 @@ func (s *session) chooserMove(cmd dialog.Command, total int) {
 // applyChoice closes the overlay and runs the pick.
 func (s *session) applyChoice(entries []modelpicker.Entry) {
 	at := min(s.choose.selected, len(entries)-1)
-	if at < 0 || entries[at].Header {
+	if at < 0 || entries[at].Label() {
+		return
+	}
+
+	if s.applyAction(entries, at) {
 		return
 	}
 
@@ -155,7 +164,24 @@ func (s *session) applyChoice(entries []modelpicker.Entry) {
 	}
 }
 
-// chooserClick moves the selection to the clicked row, id being its index, and a second click picks it.
+// applyAction runs the row at when it is no pick: a provider's header, or a row about the providers.
+func (s *session) applyAction(entries []modelpicker.Entry, at int) bool {
+	switch {
+	case entries[at].Header:
+		s.toggleGroup(entries, at)
+	case entries[at].Value == providerPick:
+		s.turnChooser(providerPick)
+	case s.choose.kind == providerPick:
+		s.sendProvider(entries[at].Value)
+	default:
+		return false
+	}
+
+	return true
+}
+
+// chooserClick moves the selection to the clicked row, id being its index, and a second click picks it. One click is
+// enough for a provider's header and the rows about the providers.
 func (s *session) chooserClick(id string, count int) bool {
 	index, err := strconv.Atoi(id)
 	if err != nil {
@@ -163,11 +189,15 @@ func (s *session) chooserClick(id string, count int) bool {
 	}
 
 	entries := s.entries()
-	if index < 0 || index >= len(entries) || entries[index].Header {
+	if index < 0 || index >= len(entries) || entries[index].Header && entries[index].Fold == dialog.FoldNone {
 		return false
 	}
 
 	s.choose.selected = index
+
+	if s.applyAction(entries, index) {
+		return true
+	}
 
 	if count > 1 {
 		s.applyChoice(s.entries())
@@ -179,10 +209,11 @@ func (s *session) chooserClick(id string, count int) bool {
 // chooserPress pins the model whose star was clicked, and otherwise selects or picks the clicked row.
 func (s *session) chooserPress(at mousePoint, count int) bool {
 	id := s.hotName(at, kindRow)
+	entries := s.entries()
 
 	index, err := strconv.Atoi(id)
-	if err == nil && s.onStar(at) {
-		s.togglePin(s.entries(), index)
+	if err == nil && s.onStar(at) && isModel(entries, index) {
+		s.togglePin(entries, index)
 
 		return true
 	}

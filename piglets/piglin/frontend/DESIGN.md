@@ -65,6 +65,8 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
   row's edge.
 - Extension pages with one title share a settings tab; each page keeps its group headers and its note.
 - Group long lists under headers (`modelpicker.Entry.Header`) while the filter is empty; the cursor steps over headers.
+  A header that folds (`dialog.Fold`) shows `▾` or `▸` and its row count, one click turns it, and the cursor stops on it
+  while it is closed.
   A filtered list is flat. The Commands overlay shows each command's keys, or its slash command, on the right.
 
 ## Empty, loading and error states

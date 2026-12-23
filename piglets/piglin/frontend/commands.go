@@ -16,6 +16,7 @@ import (
 func commandActions() map[string]func(*session) {
 	return map[string]func(*session){
 		paletteModel:         func(s *session) { s.openChooser(modelpicker.PickModel) },
+		providerPick:         func(s *session) { s.openChooser(providerPick) },
 		paletteThinking:      func(s *session) { s.openChooser(modelpicker.PickThinking) },
 		paletteNextModel:     func(s *session) { s.stepModel(1) },
 		palettePreviousModel: func(s *session) { s.stepModel(-1) },
@@ -100,6 +101,7 @@ func paletteList() []paletteCommand {
 		{ID: paletteThinking, Title: "Reasoning Effort", Group: groupModel},
 		{ID: paletteNextModel, Title: "Next Model", Group: groupModel},
 		{ID: palettePreviousModel, Title: "Previous Model", Group: groupModel},
+		{ID: providerPick, Title: providersTitle, Group: groupModel},
 		{ID: paletteContext, Title: "Context", Group: groupContext, Bind: keybinds.BindContext},
 		{ID: palettePruning, Title: "Pruning", Group: groupContext},
 		{ID: "prune-now", Title: "Prune Now", Group: groupContext, Send: "/prune now"},

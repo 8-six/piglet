@@ -154,7 +154,7 @@ const localSettingsID = "piglin.settings"
 // piglin's alone.
 func (s *session) openSettings() {
 	if s.takesCommands() {
-		time.AfterFunc(settingsDelay, func() { s.env.Send(settingsCommand) })
+		time.AfterFunc(dialogDelay, func() { s.env.Send(settingsCommand) })
 
 		return
 	}
@@ -170,9 +170,6 @@ func (s *session) openSettings() {
 
 // settingsCommand is PiG's command that opens its settings.
 const settingsCommand = "/settings"
-
-// settingsDelay lets PiG finish the key first: a dialog it opens while it handles a key gets no keys.
-const settingsDelay = 20 * time.Millisecond
 
 // closesSettings closes the open settings on the key that opens them.
 func (s *session) closesSettings(input string) bool {

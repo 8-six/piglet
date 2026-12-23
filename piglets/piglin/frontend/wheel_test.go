@@ -25,7 +25,7 @@ func TestWheel_MovesTheChooserAndStopsAtTheEnds(t *testing.T) {
 	bottom := s.choose.selected
 	turn(s, 1, mousePoint{})
 
-	if s.choose.selected != bottom || s.entries()[bottom].Value != "p/b" {
+	if s.choose.selected != bottom || s.entries()[bottom].Value != providerPick {
 		t.Errorf("selected = %d", s.choose.selected)
 	}
 

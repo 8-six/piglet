@@ -48,8 +48,13 @@ type Entry struct {
 	Current bool
 	Default bool
 	Header  bool
-	Info    string
+	// Fold is whether a header's rows show; a closed header takes the highlight.
+	Fold dialog.Fold
+	Info string
 }
+
+// Label reports a header that takes no highlight.
+func (e Entry) Label() bool { return e.Header && e.Fold != dialog.FoldClosed }
 
 // PinnedTag is the tag of a pinned model.
 const PinnedTag = "pinned"
@@ -159,13 +164,13 @@ func (l List) entry(m Model) Entry {
 	return e
 }
 
-// Toggle returns pinned with spec added at the end, or removed when it is there. The slice it was given is not changed.
-func Toggle(pinned []string, spec string) []string {
-	if slices.Contains(pinned, spec) {
-		return slices.DeleteFunc(slices.Clone(pinned), func(s string) bool { return s == spec })
+// Toggle returns names with name added at the end, or removed when it is there. The slice it was given is not changed.
+func Toggle(names []string, name string) []string {
+	if slices.Contains(names, name) {
+		return slices.DeleteFunc(slices.Clone(names), func(s string) bool { return s == name })
 	}
 
-	return append(slices.Clone(pinned), spec)
+	return append(slices.Clone(names), name)
 }
 
 // Capitalise is a level as Crush writes it: `X-High` for `xhigh`, a capital first letter otherwise.

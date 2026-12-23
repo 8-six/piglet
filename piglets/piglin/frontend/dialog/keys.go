@@ -38,6 +38,7 @@ var (
 	HintPages  = Hint{KeyPages, "page"}
 	HintClose  = Hint{keyEsc, DescClose}
 	HintBack   = Hint{keyEsc, "back"}
+	HintFold   = Hint{style.ArrowLeft + "/" + style.Arrow, "fold"}
 	HintPin    = Hint{"p", "pin"}
 )
 
