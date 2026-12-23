@@ -9,6 +9,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/format"
+	"github.com/8-six/piglin/frontend/states"
 	"github.com/8-six/piglin/frontend/style"
 )
 
@@ -19,6 +20,10 @@ func (c *Chat) toastLines(n fe.Toast, width int) []string {
 		return prefixed(lines, strings.Repeat(" ", messagePad))
 	}
 
+	if message, failed := strings.CutPrefix(n.Text, compactionFailed); failed || n.Level == fe.ToastError {
+		return states.Error(c.palette, "Error", message, textWidth(width))
+	}
+
 	lines := strings.Split(ansi.Wrap(n.Text, inner, ""), "\n")
 	for i := range lines {
 		lines[i] = c.palette.Fg(style.FgSubtle, lines[i])
@@ -26,6 +31,9 @@ func (c *Chat) toastLines(n fe.Toast, width int) []string {
 
 	return prefixed(lines, strings.Repeat(" ", messagePad))
 }
+
+// compactionFailed starts the notice of a /compact that could not run; PiG sends it with the level of a plain notice.
+const compactionFailed = "Compaction failed: "
 
 // thinkingLines draws reasoning collapsed behind a bar.
 func (c *Chat) thinkingLines(id string, t fe.Thinking, width int, duration time.Duration) []string {

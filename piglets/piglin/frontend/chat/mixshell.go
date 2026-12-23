@@ -59,7 +59,7 @@ func (r *shellRun) read(row string) {
 	case strings.HasPrefix(text, "(exit ") && strings.HasSuffix(text, ")"):
 		r.state, r.word = stateFailed, strings.Trim(text, "()")
 	case text == "(cancelled)":
-		r.state, r.word = stateWarned, "cancelled"
+		r.state, r.word = stateWarned, wordCancelled
 	default:
 		r.output = append(r.output, strings.TrimPrefix(row, " "))
 	}

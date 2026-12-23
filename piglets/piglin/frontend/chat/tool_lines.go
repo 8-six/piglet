@@ -59,8 +59,11 @@ func clickRows(node fe.Node, lines []string) []int {
 	return rows
 }
 
+// wordCancelled is the state of what the user stopped.
+const wordCancelled = "cancelled"
+
 var toolStatusNames = map[fe.ToolStatus]string{ //nolint:gochecknoglobals // read-only mapping
-	fe.ToolDone: "done", fe.ToolError: "failed", fe.ToolCancelled: "cancelled",
+	fe.ToolDone: "done", fe.ToolError: "failed", fe.ToolCancelled: wordCancelled,
 	fe.ToolPending: statusRunning, fe.ToolRunning: statusRunning,
 }
 

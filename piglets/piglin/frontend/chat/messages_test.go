@@ -78,3 +78,15 @@ func TestFitParts_DropsWholeParts(t *testing.T) {
 		}
 	}
 }
+
+func TestGoalValue_SaysCancelled(t *testing.T) {
+	t.Parallel()
+
+	if got := goalValue("Stop reason", "aborted"); got != wordCancelled {
+		t.Errorf("stop reason = %q", got)
+	}
+
+	if got := goalValue("Status", "paused"); got != "paused" {
+		t.Errorf("status = %q", got)
+	}
+}

@@ -24,7 +24,7 @@ func TestPlace_Anchors(t *testing.T) {
 }
 
 func TestSizes_PadViewAndScrollInfo(t *testing.T) {
-	if PadTo("abc", 2) != "ab" || PadTo("a", 3) != "a  " || PadTo("ab", 2) != "ab" {
+	if PadTo("abc", 2) != "a…" || PadTo("a", 3) != "a  " || PadTo("ab", 2) != "ab" {
 		t.Error("PadTo is wrong")
 	}
 

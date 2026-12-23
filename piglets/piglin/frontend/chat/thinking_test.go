@@ -32,3 +32,17 @@ func TestThinkingLines_LabelsAndCut(t *testing.T) {
 		t.Errorf("toast = %q", got)
 	}
 }
+
+func TestToastLines_DrawsAFailureAsACard(t *testing.T) {
+	t.Parallel()
+
+	c := &Chat{}
+
+	for name, toast := range map[string]fe.Toast{
+		"error": {Text: "nothing here", Level: fe.ToastError}, "compaction": {Text: compactionFailed + "nothing here"},
+	} {
+		if got := plainText(c.toastLines(toast, 40)); got != "│ Error\n│ nothing here" {
+			t.Errorf("%s = %q", name, got)
+		}
+	}
+}

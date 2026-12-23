@@ -108,7 +108,7 @@ func (s *session) dockView(width int) (rows []string) {
 			}
 
 			for _, line := range quietRows(withoutTodoWidget(n.Lines)) {
-				rows = append(rows, strings.Replace(strings.TrimPrefix(line, " "), "Alt+Up", "alt+up", 1)) // the box has the margin
+				rows = append(rows, strings.Replace(strings.TrimLeft(line, " "), "Alt+Up", "alt+up", 1)) // the box has the margin
 				noted = noted || strings.TrimSpace(ansi.Strip(line)) != ""
 			}
 		default:

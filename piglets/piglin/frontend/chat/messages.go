@@ -191,11 +191,7 @@ func goalStatusRows(palette style.Palette, text string, width int) ([]string, bo
 			return nil, false
 		}
 
-		keys[i], values[i] = key, value
-
-		if key == "Tokens" { // as the box and the goal card write token counts
-			values[i] = tokenUsage(value)
-		}
+		keys[i], values[i] = key, goalValue(key, value)
 	}
 
 	valueWidth := max(1, width-keyWidth-1)
@@ -214,4 +210,16 @@ func goalStatusRows(palette style.Palette, text string, width int) ([]string, bo
 	}
 
 	return rows, true
+}
+
+// goalValue is a value of the goal's status in the words and figures of the other screens.
+func goalValue(key, value string) string {
+	switch {
+	case key == "Tokens":
+		return tokenUsage(value)
+	case value == "aborted":
+		return wordCancelled
+	default:
+		return value
+	}
 }

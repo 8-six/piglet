@@ -73,10 +73,10 @@ func Render(palette style.Palette, width int, f Frame) []string {
 	return mixFrame(palette, f, body, inner)
 }
 
-// PadTo cuts or pads row to exactly width cells.
+// PadTo pads row to exactly width cells, or cuts it with an ellipsis.
 func PadTo(row string, width int) string {
 	if w := ansi.StringWidth(row); w > width {
-		return ansi.Truncate(row, width, "")
+		return ansi.Truncate(row, width, style.Ellipsis)
 	} else if w < width {
 		return row + strings.Repeat(" ", width-w)
 	}
