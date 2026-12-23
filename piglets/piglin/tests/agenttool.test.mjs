@@ -71,7 +71,7 @@ describe('agent tool and /agent', () => {
   it('moves a foreground run to the background on ctrl+b', async () => {
     await open();
     await ask('Run: ext tool agent {"action":"run","run_in_background":false,"prompt":"R\\u0075n: ext tool bash {\\"command\\":\\"sleep 30\\"}"}');
-    await until('the running card', hasRow(/\(default\) running/), 30_000);
+    await until('the running card', hasRow(/default-\w+…-\d+ · \d+ turns?/), 30_000);
     tmux('send-keys', '-t', session, 'C-b');
     await until('the moved result', has('Moved to the background: default-'), 30_000);
     assert.ok(/to the background\. Its report arrives/.test(screen()), screen());

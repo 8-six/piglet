@@ -4,6 +4,7 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/8-six/piglin/extensions/pig-kit/cards"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
@@ -63,13 +64,35 @@ func progressRows(p rowtext.Paint, text string) []string {
 
 	for i, row := range rows {
 		if i == 0 {
-			rows[i] = p.Do(rowtext.TokenAccent, row)
+			rows[i] = p.Do(rowtext.TokenAccent, stateRow(row))
 		} else {
 			rows[i] = p.Do(rowtext.TokenDim, row)
 		}
 	}
 
 	return rows
+}
+
+// progressHead is a progress text's first line: "<id> (<mode>) running · 1 turn(s) · 23.6k tokens · 2s".
+var progressHead = regexp.MustCompile(`^(\S+) \([^)]*\) (\S+) · (\d+) turn\(s\) · (.+) · (\S+)$`)
+
+// stateRow shortens a progress text's first line for the card, whose header has the mode and says that it runs:
+// "<id> · 1 turn · 23.6k tokens · 2s".
+func stateRow(row string) string {
+	m := progressHead.FindStringSubmatch(row)
+	if m == nil {
+		return row
+	}
+
+	parts := []string{shortID(m[1])}
+	if m[2] != string(subagent.Running) {
+		parts = append(parts, m[2])
+	}
+
+	turns, _ := strconv.Atoi(m[3])     // digits only
+	run, _ := time.ParseDuration(m[5]) // 0 when it is not a time
+
+	return strings.Join(append(parts, rowtext.Plural(turns, "turn"), m[4], took(int(run.Seconds()))), " · ")
 }
 
 // reportRows is a finished run's card: a dim header line, then the reply.
