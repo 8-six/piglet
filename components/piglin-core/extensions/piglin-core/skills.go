@@ -65,9 +65,22 @@ func skillItems(skills []skillInfo, query string) []sdk.AutocompleteItem {
 	return items
 }
 
-// isSkillItem tells a skill of skillItems from a file item, whose label has no `@`.
-func isSkillItem(item sdk.AutocompleteItem) bool {
-	return item.Label != "" && item.Label == item.Value && strings.HasPrefix(item.Value, "@")
+// isSkillItem tells an item of skillItems from the files and the mentions of other providers.
+func isSkillItem(skills []skillInfo, item sdk.AutocompleteItem) bool {
+	return item.Label == item.Value && slices.ContainsFunc(skills, func(s skillInfo) bool {
+		return item.Value == "@"+s.Name && item.Description == s.Description
+	})
+}
+
+// mentionedSkill starts the description that pig-durable gives a skill in the `@` list.
+const mentionedSkill = "skill: "
+
+// withoutSkills drops the skills another provider lists too.
+func withoutSkills(items, skills []sdk.AutocompleteItem) []sdk.AutocompleteItem {
+	return slices.DeleteFunc(slices.Clone(items), func(item sdk.AutocompleteItem) bool {
+		return strings.HasPrefix(item.Description, mentionedSkill) &&
+			slices.ContainsFunc(skills, func(s sdk.AutocompleteItem) bool { return s.Value == item.Value })
+	})
 }
 
 // applySkill moves the skill to "/skill:name" at the start: PiG runs it only there.
@@ -164,7 +177,9 @@ func suggestWithSkills(base suggestFunc) suggestFunc {
 		case files == nil:
 			return &sdk.AutocompleteSuggestions{Items: items, Prefix: token}, nil
 		default:
-			return &sdk.AutocompleteSuggestions{Items: slices.Concat(items, files.Items), Prefix: files.Prefix}, nil
+			all := slices.Concat(items, withoutSkills(files.Items, items))
+
+			return &sdk.AutocompleteSuggestions{Items: all, Prefix: files.Prefix}, nil
 		}
 	}
 }
@@ -172,7 +187,7 @@ func suggestWithSkills(base suggestFunc) suggestFunc {
 func applyWithSkills(base applyFunc) applyFunc {
 	return func(ctx sdk.Context, lines []string, line, col int, item sdk.AutocompleteItem, prefix string,
 	) (sdk.AutocompleteCompletion, error) {
-		if isSkillItem(item) {
+		if isSkillItem(skillsOf(ctx), item) {
 			return applySkill(lines, line, col, item), nil
 		}
 

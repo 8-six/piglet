@@ -24,8 +24,10 @@ func TestAtToken_TakesOnlyAWordThatStartsWithAt(t *testing.T) {
 func TestSkillItems_PutsPrefixMatchesFirst(t *testing.T) {
 	t.Parallel()
 
-	items := skillItems([]skillInfo{{Name: "cargo"}, {Name: "go-style"}, {Name: "go"}, {Name: "rust"}}, "go")
-	if len(items) != 3 || items[0].Value != "@go" || items[2].Value != "@cargo" || !isSkillItem(items[0]) {
+	skills := []skillInfo{{Name: "cargo"}, {Name: "go-style"}, {Name: "go"}, {Name: "rust"}}
+
+	items := skillItems(skills, "go")
+	if len(items) != 3 || items[0].Value != "@go" || items[2].Value != "@cargo" || !isSkillItem(skills, items[0]) {
 		t.Errorf("items = %+v", items)
 	}
 }
@@ -38,5 +40,22 @@ func TestApplySkill_MovesTheCommandToTheStart(t *testing.T) {
 	got := applySkill([]string{"/skill:old fix @g"}, 0, 17, item)
 	if strings.Join(got.Lines, "\n") != "/skill:go fix " || got.CursorCol != len("/skill:go fix ") {
 		t.Errorf("completion = %+v", got)
+	}
+}
+
+func TestSkillItem_LeavesTheMentionsOfOthers(t *testing.T) {
+	t.Parallel()
+
+	skills := []skillInfo{{Name: "deploy", Description: "Ship it"}}
+	mode := sdk.AutocompleteItem{Value: "@explore", Label: "@explore", Description: "subagent mode: Searches"}
+	twin := sdk.AutocompleteItem{Value: "@deploy", Label: "@deploy", Description: "skill: Ship it"}
+
+	if isSkillItem(skills, mode) {
+		t.Error("a subagent mode was taken for a skill")
+	}
+
+	got := withoutSkills([]sdk.AutocompleteItem{mode, twin}, skillItems(skills, ""))
+	if len(got) != 1 || got[0].Value != mode.Value {
+		t.Errorf("items = %+v", got)
 	}
 }
