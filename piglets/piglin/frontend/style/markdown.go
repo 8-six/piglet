@@ -13,7 +13,8 @@ import (
 	"charm.land/glamour/v2/styles"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/alecthomas/chroma/v2"
-	"github.com/alecthomas/chroma/v2/quick"
+	"github.com/alecthomas/chroma/v2/formatters"
+	"github.com/alecthomas/chroma/v2/lexers"
 	chromastyles "github.com/alecthomas/chroma/v2/styles"
 )
 
@@ -203,6 +204,7 @@ type Markdown struct {
 	colors    map[string]string
 	renderers map[int]*glamour.TermRenderer
 	plain     map[int]*glamour.TermRenderer // RenderPlain's, which use no colours and survive theme changes
+	lexers    map[string]chroma.Lexer       // by the language of a fence, nil for one chroma does not know
 }
 
 // Render returns src as styled lines wrapped at width, with surrounding blank lines trimmed.
@@ -245,9 +247,25 @@ func (m *Markdown) Code(theme *fe.Theme, lang, source string) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
+	lexer := m.lexer(lang)
+	if lexer == nil {
+		lexer = lexers.Analyse(source)
+	}
+
+	if lexer == nil {
+		lexer = lexers.Fallback
+	}
+
+	tokens, err := chroma.Coalesce(lexer).Tokenise(nil, source)
+	if err != nil {
+		return source
+	}
+
 	var out strings.Builder
 
-	err := quick.Highlight(&out, source, lang, chromaFormatter, chromaTheme(theme, Resolve(theme)))
+	colours := chromastyles.Get(chromaTheme(theme, Resolve(theme)))
+
+	err = formatters.Get(chromaFormatter).Format(&out, colours, tokens)
 	if err != nil {
 		return source
 	}
@@ -277,6 +295,25 @@ func (m *Markdown) RenderPlain(width int, src string) (string, error) {
 	}
 
 	return render(renderer, src)
+}
+
+// lexer is chroma's lexer for lang, nil for none. Chroma goes through the file patterns of all its lexers for a name it
+// does not know, so the answer is kept.
+//
+//nolint:ireturn // chroma's own type
+func (m *Markdown) lexer(lang string) chroma.Lexer {
+	found, ok := m.lexers[lang]
+	if ok {
+		return found
+	}
+
+	if m.lexers == nil {
+		m.lexers = map[string]chroma.Lexer{}
+	}
+
+	m.lexers[lang] = lexers.Get(lang)
+
+	return m.lexers[lang]
 }
 
 // renderAt is src as glamour lays it out at width, 0 for no width.

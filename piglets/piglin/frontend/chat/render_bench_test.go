@@ -43,16 +43,20 @@ func BenchmarkChat_AnimationFrame(b *testing.B) {
 	}
 }
 
-// A frame of a reply of 40 code blocks that is still written.
+// A frame of a reply of 40 code blocks that is still written; the blocks name a language or none.
 func BenchmarkChat_StreamedReply(b *testing.B) {
-	c := &Chat{}
-	text := strings.Repeat("Some **bold** text with `code`:\n\n```go\nfunc main() {}\n```\n\n", 40)
+	for name, lang := range map[string]string{"named": "go", "unnamed": ""} {
+		b.Run(name, func(b *testing.B) {
+			c := &Chat{}
+			text := strings.Repeat("Some **bold** text with `code`:\n\n```"+lang+"\nfunc main() {}\n```\n\n", 40)
 
-	for i := 0; b.Loop(); i++ {
-		part := fe.MarkdownText{Text: text + strconv.Itoa(i)}
-		c.Apply(fe.Op{Kind: fe.Update, ID: "a", Node: fe.AssistantTurn{
-			Streaming: true, Parts: []fe.AssistantPart{{Markdown: &part}},
-		}})
-		c.Render(120, 40)
+			for i := 0; b.Loop(); i++ {
+				part := fe.MarkdownText{Text: text + strconv.Itoa(i)}
+				c.Apply(fe.Op{Kind: fe.Update, ID: "a", Node: fe.AssistantTurn{
+					Streaming: true, Parts: []fe.AssistantPart{{Markdown: &part}},
+				}})
+				c.Render(120, 40)
+			}
+		})
 	}
 }
