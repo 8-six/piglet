@@ -75,15 +75,15 @@ describe('list navigation', () => {
     await until('the overlay', has('Select model'));
     await until('the first row', () => highlighted().startsWith('Model 000'));
     tmux('send-keys', '-t', session, ...Array(300).fill('Down'));
-    await until('300 downs from the top', () => highlighted().startsWith('Model 100'));
+    await until('300 downs from the top', () => highlighted().startsWith('Model 099')); // the providers row is a stop too
     await sleep(1000);
-    assert.ok(highlighted().startsWith('Model 100'), `the highlight moved on its own\n${highlighted()}`);
-    tmux('send-keys', '-t', session, ...Array(100).fill('Up'));
+    assert.ok(highlighted().startsWith('Model 099'), `the highlight moved on its own\n${highlighted()}`);
+    tmux('send-keys', '-t', session, ...Array(99).fill('Up'));
     await until('back at the top', () => highlighted().startsWith('Model 000'));
     key('Up');
-    await until('up at the top wraps to the last', () => highlighted().startsWith(`Model ${count - 1}`));
+    await until('up at the top wraps to the last', () => highlighted().startsWith('Connect or manage providers'));
     await sleep(1000);
-    assert.ok(highlighted().startsWith(`Model ${count - 1}`), highlighted());
+    assert.ok(highlighted().startsWith('Connect or manage providers'), highlighted());
     key('Down');
     await until('down at the end wraps to the first', () => highlighted().startsWith('Model 000'));
   });

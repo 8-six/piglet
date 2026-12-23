@@ -266,7 +266,7 @@ func (r Row) paintHeader(palette style.Palette, width int, state rowState) strin
 
 	info := joinNote(r.Note, r.Info)
 	if info != "" {
-		info = " " + info
+		info = " " + info + " " // ends in the info column of the rows
 	}
 
 	room := max(0, width-padCells-ansi.StringWidth(info))
