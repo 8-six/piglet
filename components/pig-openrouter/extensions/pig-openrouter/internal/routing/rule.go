@@ -4,6 +4,7 @@ package routing
 import (
 	"cmp"
 	"encoding/json"
+	"fmt"
 	"slices"
 	"strconv"
 	"strings"
@@ -44,6 +45,36 @@ type MaxPrice struct {
 	Image   json.RawMessage `json:"image,omitempty"`
 	Audio   json.RawMessage `json:"audio,omitempty"`
 	Request json.RawMessage `json:"request,omitempty"`
+}
+
+// UnmarshalJSON takes the prices as numbers or as text: OpenRouter documents both.
+func (p *MaxPrice) UnmarshalJSON(data []byte) error {
+	type plain MaxPrice
+
+	raw := struct {
+		*plain
+
+		Prompt     json.Number `json:"prompt"`
+		Completion json.Number `json:"completion"`
+	}{plain: (*plain)(p)}
+
+	err := json.Unmarshal(data, &raw)
+	if err != nil {
+		return fmt.Errorf("max_price: %w", err)
+	}
+
+	p.Prompt, p.Completion = amount(raw.Prompt), amount(raw.Completion)
+
+	return nil
+}
+
+func amount(text json.Number) *float64 {
+	value, err := text.Float64()
+	if err != nil { // no price
+		return nil
+	}
+
+	return &value
 }
 
 // over is the price limits of p with those of top over them.

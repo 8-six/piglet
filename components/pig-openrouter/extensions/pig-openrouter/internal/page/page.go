@@ -2,7 +2,6 @@
 package page
 
 import (
-	"slices"
 	"strings"
 	"time"
 
@@ -20,9 +19,9 @@ type Page struct {
 	Band  func(text string) string
 	// Model is the OpenRouter id the screen is about and Name how it reads. Without a model it is about every provider.
 	Model, Name string
-	// Settings are the rules, and Save writes the rule of a model, or of all for "", and returns them as saved.
+	// Settings are the rules, and Save edits the saved rule of a model, or of all for "", and returns them as saved.
 	Settings routing.Settings
-	Save     func(model string, rule routing.Rule) (routing.Settings, error)
+	Save     func(model string, edit func(*routing.Rule)) (routing.Settings, error)
 	// View is what is known now.
 	View func() api.View
 	// Height is the terminal's rows, 0 when unknown.
@@ -313,16 +312,12 @@ func (p *Page) own() routing.Rule {
 
 // change saves the rule that changes go to after edit.
 func (p *Page) change(edit func(*routing.Rule)) {
-	rule := p.own()
-	rule.Order, rule.Only, rule.Ignore = slices.Clone(rule.Order), slices.Clone(rule.Only), slices.Clone(rule.Ignore)
-	edit(&rule)
-
 	model := p.Model
 	if p.toAll() {
 		model = ""
 	}
 
-	saved, err := p.Save(model, rule)
+	saved, err := p.Save(model, edit)
 	if err != nil {
 		p.problem = err.Error()
 

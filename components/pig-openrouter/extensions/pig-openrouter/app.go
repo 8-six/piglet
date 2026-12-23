@@ -24,13 +24,15 @@ type app struct {
 	pages settingspage.Announcer
 	runs  childsession.Joiner
 
+	rules  sync.Mutex // held from reading or writing the file until its rules are in force; guards unhook
+	unhook func()     // stops changing requests, nil while there is no rule
+
 	mu       sync.Mutex // guards the fields below
 	settings routing.Settings
 	client   api.Client
 	model    string // the OpenRouter id in use, "" for another provider's model
 	name     string // how the model reads
 	reply    string // the id of the last reply
-	unhook   func() // stops changing requests, nil while there is no rule
 	said     map[string]bool
 	quota    time.Time // when the figures last published were read
 	redraw   func()    // redraws the open screen, nil without one
@@ -148,6 +150,9 @@ func (a *app) load(ctx sdk.Context) {
 		return
 	}
 
+	a.rules.Lock()
+	defer a.rules.Unlock()
+
 	settings, err := routing.Load(a.path)
 	if err != nil {
 		a.say(ctx, "The OpenRouter rules were not applied: "+err.Error(), "error")
@@ -158,26 +163,18 @@ func (a *app) load(ctx sdk.Context) {
 	a.use(settings)
 }
 
-// use makes settings the ones in force.
+// use makes settings the ones in force. The caller holds rules.
 func (a *app) use(settings routing.Settings) {
 	a.mu.Lock()
 	a.settings = settings
-	unhook, rules := a.unhook, settings.Any()
-
-	if !rules {
-		a.unhook = nil
-	}
 	a.mu.Unlock()
 
 	switch {
-	case rules && unhook == nil:
-		stop := a.ext.OnEvent(sdk.EventBeforeProviderRequest, a.route)
-
-		a.mu.Lock()
-		a.unhook = stop
-		a.mu.Unlock()
-	case !rules && unhook != nil:
-		unhook()
+	case settings.Any() && a.unhook == nil:
+		a.unhook = a.ext.OnEvent(sdk.EventBeforeProviderRequest, a.route)
+	case !settings.Any() && a.unhook != nil:
+		a.unhook()
+		a.unhook = nil
 	default:
 	}
 }

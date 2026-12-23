@@ -45,8 +45,9 @@ func merged(set any, fields map[string]any) map[string]any {
 	return out
 }
 
-// toOpenRouter reports whether a request for model goes to OpenRouter. Piglin names the provider in the event. Plain PiG
-// does not: there a request for another model than the session's is one when only OpenRouter has a model of that id.
+// toOpenRouter reports whether a request for model goes to OpenRouter. Piglin names the provider in the event. Plain
+// PiG does not: there a request for another model than the session's is one when only OpenRouter has a model of that
+// id.
 func toOpenRouter(ctx sdk.Context, provider any, model string) bool {
 	if name, _ := provider.(string); name != "" {
 		return name == providerID

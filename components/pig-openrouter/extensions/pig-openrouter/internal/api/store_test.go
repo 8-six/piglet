@@ -1,6 +1,7 @@
 package api
 
 import (
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"sync/atomic"
@@ -94,7 +95,7 @@ func TestStore_KeepsALateAnswerFromTheNextKey(t *testing.T) {
 			<-release
 		}
 
-		_, _ = w.Write([]byte(`{"data":{"label":"` + label + `"}}`))
+		_ = json.NewEncoder(w).Encode(map[string]any{"data": map[string]string{"label": label}})
 	}))
 	t.Cleanup(server.Close)
 

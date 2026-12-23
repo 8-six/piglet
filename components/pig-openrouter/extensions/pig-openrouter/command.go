@@ -162,16 +162,14 @@ func (a *app) attach(redraw func()) {
 	a.redraw = redraw
 }
 
-// save writes the rule of model, or of all for "", and puts it in force.
-func (a *app) save(model string, rule routing.Rule) (routing.Settings, error) {
-	err := routing.SaveRule(a.path, model, rule)
+// save changes the rule of model, or of all for "", and puts it in force.
+func (a *app) save(model string, edit func(*routing.Rule)) (routing.Settings, error) {
+	a.rules.Lock()
+	defer a.rules.Unlock()
+
+	settings, err := routing.SaveRule(a.path, model, edit)
 	if err != nil {
 		return routing.Settings{}, fmt.Errorf("save the rules: %w", err)
-	}
-
-	settings, err := routing.Load(a.path)
-	if err != nil {
-		return routing.Settings{}, fmt.Errorf("read the rules back: %w", err)
 	}
 
 	a.use(settings)

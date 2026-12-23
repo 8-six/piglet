@@ -5,8 +5,10 @@ import (
 	"errors"
 	"fmt"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
+	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-kit/atomicfile"
 
@@ -43,11 +45,17 @@ func (s *Settings) Low() float64 {
 	return *s.LowBalance
 }
 
-// For is the rule that applies to model.
+// For is the rule that applies to model. A rule under a routing variant, such as a/b:nitro, goes over the one of a/b.
 func (s *Settings) For(model string) Rule {
-	own := s.Models[api.BaseModel(model)]
+	base := api.BaseModel(model)
+	own := s.Models[base]
+	rule := s.Routing.Over(&own)
 
-	return s.Routing.Over(&own)
+	if variant, has := s.Models[model]; has && model != base {
+		rule = rule.Over(&variant)
+	}
+
+	return rule
 }
 
 // Any reports whether some rule says something.
@@ -86,12 +94,12 @@ func Load(path string) (Settings, error) {
 	return out, nil
 }
 
-// SaveRule replaces the rule of model, or of every model for "", in the file at path and keeps its other keys. A file
-// that cannot be read is left alone.
-func SaveRule(path, model string, rule Rule) error {
+// SaveRule applies edit to the rule of model, or of every model for "", as the file at path has it now, and returns the
+// settings as saved. The file keeps its other keys, those of the rule too. A file that cannot be read is left alone.
+func SaveRule(path, model string, edit func(*Rule)) (Settings, error) {
 	settings, err := Load(path)
 	if err != nil {
-		return err
+		return Settings{}, err
 	}
 
 	doc := map[string]json.RawMessage{}
@@ -101,37 +109,95 @@ func SaveRule(path, model string, rule Rule) error {
 		_ = json.Unmarshal(data, &doc) // Load has read it
 	}
 
-	key, value := "routing", any(rule)
+	if model == "" {
+		was := settings.Routing.Fields()
+		edit(&settings.Routing)
 
-	if model != "" {
-		if settings.Models == nil {
-			settings.Models = map[string]Rule{}
-		}
-
-		settings.Models[api.BaseModel(model)] = rule
-		if rule.Empty() {
-			delete(settings.Models, api.BaseModel(model))
-		}
-
-		key, value = "models", settings.Models
+		err = put(doc, "routing", was, settings.Routing)
+	} else {
+		err = saveModel(doc, &settings, api.BaseModel(model), edit)
 	}
 
-	doc[key], err = json.Marshal(value)
 	if err != nil {
-		return fmt.Errorf("encode the rule: %w", err)
+		return Settings{}, err
 	}
 
 	data, err = json.MarshalIndent(doc, "", "  ")
 	if err != nil {
-		return fmt.Errorf("encode the OpenRouter settings: %w", err)
+		return Settings{}, fmt.Errorf("encode the OpenRouter settings: %w", err)
 	}
 
 	err = os.MkdirAll(filepath.Dir(path), dirMode)
 	if err != nil {
-		return fmt.Errorf("make the settings directory: %w", err)
+		return Settings{}, fmt.Errorf("make the settings directory: %w", err)
 	}
 
-	return atomicfile.Write(path, append(data, '\n'), fileMode)
+	return settings, atomicfile.Write(path, append(data, '\n'), fileMode)
+}
+
+func saveModel(doc map[string]json.RawMessage, settings *Settings, model string, edit func(*Rule)) error {
+	rules := map[string]json.RawMessage{}
+	_ = json.Unmarshal(doc["models"], &rules) // Load has read it; without the key there are none
+
+	rule := settings.Models[model]
+	was := rule.Fields()
+	edit(&rule)
+
+	err := put(rules, model, was, rule)
+	if err != nil {
+		return err
+	}
+
+	if settings.Models == nil {
+		settings.Models = map[string]Rule{}
+	}
+
+	settings.Models[model] = rule
+	if rule.Empty() {
+		delete(settings.Models, model)
+	}
+
+	doc["models"], err = json.Marshal(rules)
+	if err != nil {
+		return fmt.Errorf("encode the rules: %w", err)
+	}
+
+	return nil
+}
+
+// put writes rule under key in doc, where the rule had the fields was. Its other members, which are no field of a
+// [Rule], stay, and a rule without any member goes.
+func put(doc map[string]json.RawMessage, key string, was map[string]any, rule Rule) error {
+	members := map[string]json.RawMessage{}
+	_ = json.Unmarshal(doc[key], &members) // Load has read it; without the key it is a new rule
+
+	for name := range was {
+		maps.DeleteFunc(members, func(member string, _ json.RawMessage) bool { return strings.EqualFold(member, name) })
+	}
+
+	for name, value := range rule.Fields() {
+		data, err := json.Marshal(value)
+		if err != nil {
+			return fmt.Errorf("encode the rule: %w", err)
+		}
+
+		members[name] = data
+	}
+
+	if len(members) == 0 {
+		delete(doc, key)
+
+		return nil
+	}
+
+	data, err := json.Marshal(members)
+	if err != nil {
+		return fmt.Errorf("encode the rule: %w", err)
+	}
+
+	doc[key] = data
+
+	return nil
 }
 
 const (

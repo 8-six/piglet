@@ -36,13 +36,15 @@ func testPage(t *testing.T) (*Page, *api.View) {
 	}
 
 	p := &Page{Model: "a/m", Name: "Model M", View: func() api.View { return *view }}
-	p.Save = func(model string, rule routing.Rule) (routing.Settings, error) {
+	p.Save = func(model string, edit func(*routing.Rule)) (routing.Settings, error) {
 		saved := routing.Settings{Routing: p.Settings.Routing, Models: map[string]routing.Rule{}}
 		maps.Copy(saved.Models, p.Settings.Models)
 
 		if model == "" {
-			saved.Routing = rule
+			edit(&saved.Routing)
 		} else {
+			rule := saved.Models[model]
+			edit(&rule)
 			saved.Models[model] = rule
 		}
 
@@ -100,7 +102,7 @@ func TestChange_SaysWhyItWasNotSaved(t *testing.T) {
 	t.Parallel()
 
 	p, _ := testPage(t)
-	p.Save = func(string, routing.Rule) (routing.Settings, error) {
+	p.Save = func(string, func(*routing.Rule)) (routing.Settings, error) {
 		return routing.Settings{}, errFull
 	}
 	p.Show("routing")
