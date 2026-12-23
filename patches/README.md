@@ -19,6 +19,11 @@ just export-patches   # write the commits of .pig/source back to patches/
 One patch makes one change and brings its own test. New code goes into new files, so a hunk in a file of PiG's stays
 small. Tests of PiG's that state what a patch changes are left as they are.
 
+## Go modules
+
+`modules/<name>/` changes a dependency of the frontend: `upstream.json` names its release, and `just stage` applies the
+`.patch` files, by name, to a copy that only the Binary uses. The version is the one PiG's `go.mod` selects.
+
 ## Move to a new PiG
 
 1. Set `version` and `sum` in `upstream.json` and the version in `.github/actions/setup/action.yml`.

@@ -23,3 +23,24 @@ test('stage puts the shared components inside each Piglet and repoints its paths
   assert.equal(read('frontend/go.mod'), 'replace x => ../components/a\n');
   assert.equal(read('components/a/file'), 'a');
 });
+
+test('stage patches the modules of patches/modules and repoints the frontend to them', (t) => {
+  const root = mkdtempSync(join(tmpdir(), 'stage-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  for (const dir of ['components', 'piglets/p/frontend', 'patches/modules/m', 'release']) {
+    mkdirSync(join(root, dir), { recursive: true });
+  }
+  writeFileSync(join(root, 'LICENSE'), 'license');
+  writeFileSync(join(root, 'piglets/p/piglet.yaml'), '');
+  writeFileSync(join(root, 'piglets/p/frontend/go.mod'), 'module p\n');
+  writeFileSync(join(root, 'release/file'), 'old\n');
+  writeFileSync(join(root, 'patches/modules/m/upstream.json'), '{"module": "example.com/m"}');
+  writeFileSync(join(root, 'patches/modules/m/new.patch'), '--- a/file\n+++ b/file\n@@ -1 +1 @@\n-old\n+new\n');
+
+  stage(root, () => join(root, 'release'));
+
+  const staged = join(root, 'dist/staged/piglets/p');
+  assert.equal(readFileSync(join(staged, 'third_party/m/file'), 'utf8'), 'new\n');
+  assert.equal(readFileSync(join(staged, 'frontend/go.mod'), 'utf8'),
+    'module p\n\nreplace example.com/m => ../third_party/m\n');
+});

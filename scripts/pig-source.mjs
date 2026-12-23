@@ -40,8 +40,8 @@ export const digest = (root) => {
   return hash.digest('hex');
 };
 
-// download fetches the release through the Go module proxy and returns its folder in the module cache.
-function download({ module, version, sum }) {
+// download fetches a release through the Go module proxy and returns its folder in the module cache.
+export function download({ module, version, sum }) {
   const out = execFileSync('go', ['mod', 'download', '-json', `${module}@${version}`], {
     cwd: tmpdir(), encoding: 'utf8', env: { ...process.env, GOWORK: 'off', GOFLAGS: '-mod=mod' },
   });
@@ -51,7 +51,7 @@ function download({ module, version, sum }) {
 }
 
 // writable undoes the read-only modes of the module cache.
-function writable(dir) {
+export function writable(dir) {
   chmodSync(dir, 0o755);
   for (const entry of readdirSync(dir, { withFileTypes: true })) {
     const path = join(dir, entry.name);

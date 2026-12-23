@@ -1,0 +1,341 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: piglin <piglin@localhost>
+Date: Sat, 1 Jan 2000 00:00:00 +0000
+Subject: [PATCH] lexers, styles: load the embedded files on first use
+
+Parsing all of them takes over 10 ms at every start, also when no code is shown.
+---
+ lexers/dns.go    |  2 +-
+ lexers/lexers.go | 24 ++++++++++++++++--------
+ lexers/mysql.go  | 33 ++++++++++++++++-----------------
+ lexers/zed.go    |  2 +-
+ registry.go      | 43 +++++++++++++++++++++++++++++++++++++++++++
+ styles/api.go    | 46 ++++++++++++++++++++++++++++++----------------
+ 6 files changed, 107 insertions(+), 43 deletions(-)
+
+diff --git a/lexers/dns.go b/lexers/dns.go
+index 7e699622ace70d885d16f8e4d72fb01e60aaf57d..e4302de8bce608266a89948642c58d1dee94f4ec 100644
+--- a/lexers/dns.go
++++ b/lexers/dns.go
+@@ -8,7 +8,7 @@ import (
+ var zoneAnalyserRe = regexp.MustCompile(`(?m)^@\s+IN\s+SOA\s+`)
+ 
+ func init() { // nolint: gochecknoinits
+-	Get("dns").SetAnalyser(func(text string) float32 {
++	setAnalyser("dns", func(text string) float32 {
+ 		if zoneAnalyserRe.FindString(text) != "" {
+ 			return 1.0
+ 		}
+diff --git a/lexers/lexers.go b/lexers/lexers.go
+index bef42edeccd0b106c277254d306cb388fc927e73..e12dbfce6755625d7e6a5a91ccdcf953b5ad3d54 100644
+--- a/lexers/lexers.go
++++ b/lexers/lexers.go
+@@ -3,6 +3,7 @@ package lexers
+ import (
+ 	"embed"
+ 	"io/fs"
++	"strings"
+ 
+ 	"github.com/alecthomas/chroma/v2"
+ )
+@@ -10,19 +11,26 @@ import (
+ //go:embed embedded
+ var embedded embed.FS
+ 
+-// GlobalLexerRegistry is the global LexerRegistry of Lexers.
+-var GlobalLexerRegistry = func() *chroma.LexerRegistry {
+-	reg := chroma.NewLexerRegistry()
+-	// index(reg)
++// GlobalLexerRegistry is the global LexerRegistry of Lexers. It parses the embedded ones on first use.
++var GlobalLexerRegistry = chroma.NewLazyLexerRegistry(func() []chroma.Lexer {
+ 	paths, err := fs.Glob(embedded, "embedded/*.xml")
+ 	if err != nil {
+ 		panic(err)
+ 	}
+-	for _, path := range paths {
+-		reg.Register(chroma.MustNewXMLLexer(embedded, path))
++	loaded := make([]chroma.Lexer, len(paths))
++	for i, path := range paths {
++		loaded[i] = chroma.MustNewXMLLexer(embedded, path)
++		if analyser := analysers[strings.ToLower(loaded[i].Config().Name)]; analyser != nil {
++			loaded[i].SetAnalyser(analyser)
++		}
+ 	}
+-	return reg
+-}()
++	return loaded
++})
++
++var analysers = map[string]func(text string) float32{}
++
++// setAnalyser gives the embedded lexer with the lower-case name an analyser when it is loaded.
++func setAnalyser(name string, analyser func(text string) float32) { analysers[name] = analyser }
+ 
+ // Names of all lexers, optionally including aliases.
+ func Names(withAliases bool) []string {
+diff --git a/lexers/mysql.go b/lexers/mysql.go
+index 32e94c2f2ef2200e9284d04714a4977418ef345f..ce89cf70b7dba8176de109b3617c91ad7ed1d2b2 100644
+--- a/lexers/mysql.go
++++ b/lexers/mysql.go
+@@ -10,24 +10,23 @@ var (
+ )
+ 
+ func init() { // nolint: gochecknoinits
+-	Get("mysql").
+-		SetAnalyser(func(text string) float32 {
+-			nameBetweenBacktickCount := len(mysqlAnalyserNameBetweenBacktickRe.FindAllString(text, -1))
+-			nameBetweenBracketCount := len(mysqlAnalyserNameBetweenBracketRe.FindAllString(text, -1))
++	setAnalyser("mysql", func(text string) float32 {
++		nameBetweenBacktickCount := len(mysqlAnalyserNameBetweenBacktickRe.FindAllString(text, -1))
++		nameBetweenBracketCount := len(mysqlAnalyserNameBetweenBracketRe.FindAllString(text, -1))
+ 
+-			var result float32
++		var result float32
+ 
+-			// Same logic as above in the TSQL analysis.
+-			dialectNameCount := nameBetweenBacktickCount + nameBetweenBracketCount
+-			if dialectNameCount >= 1 && nameBetweenBacktickCount >= (2*nameBetweenBracketCount) {
+-				// Found at least twice as many `name` as [name].
+-				result += 0.5
+-			} else if nameBetweenBacktickCount > nameBetweenBracketCount {
+-				result += 0.2
+-			} else if nameBetweenBacktickCount > 0 {
+-				result += 0.1
+-			}
++		// Same logic as above in the TSQL analysis.
++		dialectNameCount := nameBetweenBacktickCount + nameBetweenBracketCount
++		if dialectNameCount >= 1 && nameBetweenBacktickCount >= (2*nameBetweenBracketCount) {
++			// Found at least twice as many `name` as [name].
++			result += 0.5
++		} else if nameBetweenBacktickCount > nameBetweenBracketCount {
++			result += 0.2
++		} else if nameBetweenBacktickCount > 0 {
++			result += 0.1
++		}
+ 
+-			return result
+-		})
++		return result
++	})
+ }
+diff --git a/lexers/zed.go b/lexers/zed.go
+index aadc80f06232735fa3dbc51e2ead4ed8f8c8aee7..e56350ee274f2d2de1d363d758d4a421ab0477ca 100644
+--- a/lexers/zed.go
++++ b/lexers/zed.go
+@@ -6,7 +6,7 @@ import (
+ 
+ // Zed lexer.
+ func init() { // nolint: gochecknoinits
+-	Get("Zed").SetAnalyser(func(text string) float32 {
++	setAnalyser("zed", func(text string) float32 {
+ 		if strings.Contains(text, "definition ") && strings.Contains(text, "relation ") && strings.Contains(text, "permission ") {
+ 			return 0.9
+ 		}
+diff --git a/registry.go b/registry.go
+index a309af9dbf9263be04c68239cf4a1f662f5c5691..a22ff17b32be53ebe24932054b47b530642064e6 100644
+--- a/registry.go
++++ b/registry.go
+@@ -4,6 +4,7 @@ import (
+ 	"path/filepath"
+ 	"sort"
+ 	"strings"
++	"sync"
+ )
+ 
+ var (
+@@ -24,6 +25,10 @@ type LexerRegistry struct {
+ 	Lexers  Lexers
+ 	byName  map[string]Lexer
+ 	byAlias map[string]Lexer
++
++	mu   sync.Mutex     // guards load and late
++	load func() []Lexer // nil once the lexers are loaded
++	late []Lexer        // registered before the load
+ }
+ 
+ // NewLexerRegistry creates a new LexerRegistry of Lexers.
+@@ -34,8 +39,30 @@ func NewLexerRegistry() *LexerRegistry {
+ 	}
+ }
+ 
++// NewLazyLexerRegistry creates a LexerRegistry that calls load on its first use. Lexers registered before that take
++// precedence over the loaded ones.
++func NewLazyLexerRegistry(load func() []Lexer) *LexerRegistry {
++	l := NewLexerRegistry()
++	l.load = load
++	return l
++}
++
++// ready loads the lexers of a lazy registry.
++func (l *LexerRegistry) ready() {
++	l.mu.Lock()
++	defer l.mu.Unlock()
++	if l.load == nil {
++		return
++	}
++	for _, lexer := range append(l.load(), l.late...) {
++		l.register(lexer)
++	}
++	l.load, l.late = nil, nil
++}
++
+ // Names of all lexers, optionally including aliases.
+ func (l *LexerRegistry) Names(withAliases bool) []string {
++	l.ready()
+ 	out := []string{}
+ 	for _, lexer := range l.Lexers {
+ 		config := lexer.Config()
+@@ -51,6 +78,7 @@ func (l *LexerRegistry) Names(withAliases bool) []string {
+ // Aliases of all the lexers, and skip those lexers who do not have any aliases,
+ // or show their name instead
+ func (l *LexerRegistry) Aliases(skipWithoutAliases bool) []string {
++	l.ready()
+ 	out := []string{}
+ 	for _, lexer := range l.Lexers {
+ 		config := lexer.Config()
+@@ -68,6 +96,7 @@ func (l *LexerRegistry) Aliases(skipWithoutAliases bool) []string {
+ 
+ // Get a Lexer by name, alias or file extension.
+ func (l *LexerRegistry) Get(name string) Lexer {
++	l.ready()
+ 	if lexer := l.byName[name]; lexer != nil {
+ 		return lexer
+ 	}
+@@ -99,6 +128,7 @@ func (l *LexerRegistry) Get(name string) Lexer {
+ 
+ // MatchMimeType attempts to find a lexer for the given MIME type.
+ func (l *LexerRegistry) MatchMimeType(mimeType string) Lexer {
++	l.ready()
+ 	matched := PrioritisedLexers{}
+ 	for _, l := range l.Lexers {
+ 		for _, lmt := range l.Config().MimeTypes {
+@@ -118,6 +148,7 @@ func (l *LexerRegistry) MatchMimeType(mimeType string) Lexer {
+ //
+ // Note that this iterates over all file patterns in all lexers, so is not fast.
+ func (l *LexerRegistry) Match(filename string) Lexer {
++	l.ready()
+ 	filename = filepath.Base(filename)
+ 	matched := PrioritisedLexers{}
+ 	// First, try primary filename matches.
+@@ -178,6 +209,7 @@ func (l *LexerRegistry) Match(filename string) Lexer {
+ 
+ // Analyse text content and return the "best" lexer..
+ func (l *LexerRegistry) Analyse(text string) Lexer {
++	l.ready()
+ 	var picked Lexer
+ 	highest := float32(0.0)
+ 	for _, lexer := range l.Lexers {
+@@ -195,6 +227,17 @@ func (l *LexerRegistry) Analyse(text string) Lexer {
+ // Register a Lexer with the LexerRegistry. If the lexer is already registered
+ // it will be replaced.
+ func (l *LexerRegistry) Register(lexer Lexer) Lexer {
++	l.mu.Lock()
++	defer l.mu.Unlock()
++	lexer.SetRegistry(l)
++	if l.load != nil {
++		l.late = append(l.late, lexer)
++		return lexer
++	}
++	return l.register(lexer)
++}
++
++func (l *LexerRegistry) register(lexer Lexer) Lexer {
+ 	lexer.SetRegistry(l)
+ 	config := lexer.Config()
+ 
+diff --git a/styles/api.go b/styles/api.go
+index 43fa26dd08c11ce7600df7273837b330a6800e09..571808f7651d9162a548576d4e12d91a04989e10 100644
+--- a/styles/api.go
++++ b/styles/api.go
+@@ -5,6 +5,7 @@ import (
+ 	"io/fs"
+ 	"sort"
+ 	"strings"
++	"sync"
+ 
+ 	"github.com/alecthomas/chroma/v2"
+ )
+@@ -12,10 +13,11 @@ import (
+ //go:embed *.xml
+ var embedded embed.FS
+ 
+-// Registry of Styles.
+-var Registry = func() map[string]*chroma.Style {
+-	registry := map[string]*chroma.Style{}
+-	// Register all embedded styles.
++// Registry of Styles. It holds the registered ones; the embedded ones join it when a name is not found.
++var Registry = map[string]*chroma.Style{}
++
++// loadEmbedded adds the embedded styles to Registry. A registered style of the same name stays.
++var loadEmbedded = sync.OnceFunc(func() {
+ 	files, err := fs.ReadDir(embedded, ".")
+ 	if err != nil {
+ 		panic(err)
+@@ -24,22 +26,28 @@ var Registry = func() map[string]*chroma.Style {
+ 		if file.IsDir() {
+ 			continue
+ 		}
+-		r, err := embedded.Open(file.Name())
+-		if err != nil {
+-			panic(err)
+-		}
+-		style, err := chroma.NewXMLStyle(r)
+-		if err != nil {
+-			panic(err)
++		style := mustParse(file.Name())
++		if name := strings.ToLower(style.Name); Registry[name] == nil {
++			Registry[name] = style
+ 		}
+-		registry[strings.ToLower(style.Name)] = style
+-		_ = r.Close()
+ 	}
+-	return registry
+-}()
++})
++
++func mustParse(file string) *chroma.Style {
++	r, err := embedded.Open(file)
++	if err != nil {
++		panic(err)
++	}
++	defer r.Close()
++	style, err := chroma.NewXMLStyle(r)
++	if err != nil {
++		panic(err)
++	}
++	return style
++}
+ 
+ // Fallback style. Reassign to change the default fallback style.
+-var Fallback = Registry["swapoff"]
++var Fallback = mustParse("swapoff.xml")
+ 
+ // Register a chroma.Style.
+ func Register(style *chroma.Style) *chroma.Style {
+@@ -49,6 +57,7 @@ func Register(style *chroma.Style) *chroma.Style {
+ 
+ // Names of all available styles.
+ func Names() []string {
++	loadEmbedded()
+ 	out := []string{}
+ 	for name := range Registry {
+ 		out = append(out, name)
+@@ -59,6 +68,10 @@ func Names() []string {
+ 
+ // Get named style, or Fallback.
+ func Get(name string) *chroma.Style {
++	if style, ok := Registry[strings.ToLower(name)]; ok {
++		return style
++	}
++	loadEmbedded()
+ 	if style, ok := Registry[strings.ToLower(name)]; ok {
+ 		return style
+ 	}
+@@ -77,6 +90,7 @@ func GetForMode(name string, mode chroma.Mode) *chroma.Style {
+ 	if style.Counterpart == "" {
+ 		return style
+ 	}
++	loadEmbedded()
+ 	counterpart, ok := Registry[style.Counterpart]
+ 	if !ok || counterpart.Mode() != mode {
+ 		return style
