@@ -39,11 +39,12 @@ jobs:
 
       - uses: ./.github/actions/setup
 
-      - name: Stage the Piglet
-        run: just stage
+      - name: Stage the Piglet and patch PiG
+        run: just stage patch
 
       - name: Build the signed Binary
         env:
+          PIG_SOURCE_ROOT: ${{ github.workspace }}/.pig/source
           PIGLET_SIGNING_KEY: ${{ secrets.PIGLET_SIGNING_KEY }}
         run: |
           key="$RUNNER_TEMP/piglet-signing.key"

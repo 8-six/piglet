@@ -1,0 +1,108 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 13:09:16 +0000
+Subject: [PATCH] commands: run a command whose argument is already complete on
+ the first Enter
+
+Enter on an open list accepted the argument that was already typed, and only a second Enter ran the command. A completion
+that ends in a space now lists what may follow it.
+
+Patch: commands/submit-complete-argument.patch
+---
+ tui/editor.go                       |  2 ++
+ tui/editor_async_provider.go        |  3 ++-
+ tui/editor_command_argument.go      | 22 ++++++++++++++++++++++
+ tui/editor_command_argument_test.go | 20 ++++++++++++++++++++
+ 4 files changed, 46 insertions(+), 1 deletion(-)
+ create mode 100644 tui/editor_command_argument.go
+ create mode 100644 tui/editor_command_argument_test.go
+
+diff --git a/tui/editor.go b/tui/editor.go
+index eb17798273275439e04bbeadbcc6dad129304fff..0344e5ed1ce1acd52bd87cfc657d933193dddbc3 100644
+--- a/tui/editor.go
++++ b/tui/editor.go
+@@ -1308,6 +1308,7 @@ func (e *Editor) AutocompleteAccept() (submit bool) {
+ 	e.lastAction = ""
+ 	lines, row, byteCol := e.autocompleteView()
+ 	newLines, nl, nc := e.autocomplete.ApplyCompletion(lines, row, byteCol, item, prefix)
++	submitsCommand = submitsCommand || completesCommand(lines, newLines, item)
+ 	e.applyAutocompleteState(newLines, nl, nc)
+ 	// A slash command name falls through to submit; anything else (an argument or a path completion) does not (upstream
+ 	// editor.ts tui.select.confirm).
+@@ -1315,6 +1316,7 @@ func (e *Editor) AutocompleteAccept() (submit bool) {
+ 	if !submitsCommand && e.OnChange != nil {
+ 		e.OnChange(e.Text())
+ 	}
++	e.completeNextArgument(item)
+ 	return submitsCommand
+ }
+ 
+diff --git a/tui/editor_async_provider.go b/tui/editor_async_provider.go
+index bdfa431483dffb3e15b268a44a3dbdf33b8499c5..ba64861e60ab12f18f4a4e59e32f9a25926eddb0 100644
+--- a/tui/editor_async_provider.go
++++ b/tui/editor_async_provider.go
+@@ -105,8 +105,9 @@ func (e *Editor) acceptAsyncAutocomplete(done func(bool)) {
+ 				e.OnChange(e.Text())
+ 			}
+ 			if done != nil {
+-				done(strings.HasPrefix(prefix, "/"))
++				done(strings.HasPrefix(prefix, "/") || completesCommand(queryLines, result, item))
+ 			}
++			e.completeNextArgument(item)
+ 		}, nil
+ 	})
+ }
+diff --git a/tui/editor_command_argument.go b/tui/editor_command_argument.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..6c38fa1575653a269b8c4428e2aa7a0774b28ca1
+--- /dev/null
++++ b/tui/editor_command_argument.go
+@@ -0,0 +1,22 @@
++package tui
++
++import (
++	"slices"
++	"strings"
++
++	"github.com/Pi-in-Go/PiG/tui/widthx"
++)
++
++// completesCommand reports that accepting item left a slash command as it was typed: Enter then runs the command
++// instead of asking for a second one. A value that ends in a space still wants an argument.
++func completesCommand(before, after []string, item AutocompleteItem) bool {
++	return len(before) == 1 && strings.HasPrefix(widthx.JSTrimStart(before[0]), "/") && !strings.HasSuffix(item.Value, " ") &&
++		slices.EqualFunc(before, after, func(a, b string) bool { return widthx.JSTrim(a) == widthx.JSTrim(b) })
++}
++
++// completeNextArgument lists what may follow a subcommand that was just accepted with its space.
++func (e *Editor) completeNextArgument(item AutocompleteItem) {
++	if strings.HasSuffix(item.Value, " ") && len(e.lines) == 1 && strings.HasPrefix(widthx.JSTrimStart(e.lines[0]), "/") {
++		e.refreshAutocomplete()
++	}
++}
+diff --git a/tui/editor_command_argument_test.go b/tui/editor_command_argument_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..219d161ec57a7c6229d4961ebb1c2cd06c2498e8
+--- /dev/null
++++ b/tui/editor_command_argument_test.go
+@@ -0,0 +1,20 @@
++package tui
++
++import "testing"
++
++func TestCompletesCommand(t *testing.T) {
++	for name, tt := range map[string]struct {
++		before, after, value string
++		want                 bool
++	}{
++		"complete argument":   {"/agent stop a1", "/agent stop a1", "stop a1", true},
++		"space added":         {"/thinking high", "/thinking high ", "high", true},
++		"partial argument":    {"/thinking hi", "/thinking high", "high", false},
++		"wants an argument":   {"/agent stop", "/agent stop ", "stop ", false},
++		"mention in a prompt": {"see @go.mod", "see @go.mod ", "@go.mod", false},
++	} {
++		if got := completesCommand([]string{tt.before}, []string{tt.after}, AutocompleteItem{Value: tt.value}); got != tt.want {
++			t.Errorf("%s = %v", name, got)
++		}
++	}
++}

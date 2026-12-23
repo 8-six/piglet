@@ -1,0 +1,37 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 13:08:46 +0000
+Subject: [PATCH] commands: drop the [t] source tag from command descriptions
+
+The tag says where a command was loaded from, which nobody needs while picking one.
+
+Patch: commands/no-source-tags.patch
+---
+ internal/codingagent/autocomplete_source_tag.go | 14 ++------------
+ 1 file changed, 2 insertions(+), 12 deletions(-)
+
+diff --git a/internal/codingagent/autocomplete_source_tag.go b/internal/codingagent/autocomplete_source_tag.go
+index 922ff211ae35c28791403e6e6a1b81158b8442e3..59498e4837935750d23bcafb9b3399afc0aec418 100644
+--- a/internal/codingagent/autocomplete_source_tag.go
++++ b/internal/codingagent/autocomplete_source_tag.go
+@@ -41,18 +41,8 @@ func autocompleteSourceTag(info *PiSourceInfo) string {
+ 	return scopePrefix
+ }
+ 
+-// prefixAutocompleteDescription prepends the source tag to an autocomplete description.
+-// upstream: packages/coding-agent/src/modes/interactive/interactive-mode.ts:666-672
+-func prefixAutocompleteDescription(description string, info *PiSourceInfo) string {
+-	tag := autocompleteSourceTag(info)
+-	if tag == "" {
+-		return description
+-	}
+-	if description == "" {
+-		return "[" + tag + "]"
+-	}
+-	return "[" + tag + "] " + description
+-}
++// prefixAutocompleteDescription is the description alone: the source tag says nothing to who picks a command.
++func prefixAutocompleteDescription(description string, _ *PiSourceInfo) string { return description }
+ 
+ // sourceInfoOf is a loaded resource's SourceInfo, absent when the loader recorded none.
+ func sourceInfoOf(info PiSourceInfo) *PiSourceInfo {

@@ -30,7 +30,7 @@ go.work.sum
 # env file
 .env
 
-# PiG source and binary built by `just pig`
+# PiG's patched source, written by `just patch`
 .pig/
 
 # Built Piglet Binary

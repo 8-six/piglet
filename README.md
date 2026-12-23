@@ -7,6 +7,7 @@ layout.
 | --------------------------------------------- | --------------------------------------------------------------------- |
 | [`piglets/piglin/`](piglets/piglin/README.md) | the piglin Piglet: its manifest, frontend and end-to-end tests        |
 | [`components/`](components)                   | one PiG Package each, installable on its own                          |
+| [`patches/`](patches/README.md)               | the changes to PiG that piglin is built with                          |
 | [`scripts/`](scripts)                         | repository tooling: `stage-piglets.mjs` prepares a Piglet for a build |
 
 ## Packages
@@ -30,7 +31,7 @@ extensions share.
 ## Build
 
 ```sh
-just build      # stages the Piglet and builds dist/piglin
+just build      # stages the Piglet, patches PiG and builds dist/piglin
 just check      # format, lint, tests, vulnerability scan and manifest validation
 just test-e2e   # drives the built Binary in tmux
 ```

@@ -1,0 +1,135 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 13:15:33 +0000
+Subject: [PATCH] tui: report a dialog in the editor's place without its rules
+ and the footer
+
+The login and bug report dialogs reached a frontend as one block of the whole dock: rules, status line and footer included.
+
+Patch: tui/dialog-lines.patch
+---
+ tui/tui_surface.go             |  5 +++
+ tui/tui_surface_dialog.go      | 59 ++++++++++++++++++++++++++++++++++
+ tui/tui_surface_dialog_test.go | 31 ++++++++++++++++++
+ 3 files changed, 95 insertions(+)
+ create mode 100644 tui/tui_surface_dialog.go
+ create mode 100644 tui/tui_surface_dialog_test.go
+
+diff --git a/tui/tui_surface.go b/tui/tui_surface.go
+index 0f9a740e0a1d19157ae545bf3f129ff1e51ac26a..338ad02c3dc436a8d493576ad555af56b9afd75a 100644
+--- a/tui/tui_surface.go
++++ b/tui/tui_surface.go
+@@ -609,6 +609,11 @@ func (t *TuiSurface) dockEntries(width int, capturing bool) []surfaceEntry {
+ 	if native == nil {
+ 		t.nativeComp, t.nativeIDText = nil, ""
+ 	}
++	if !capturing && editor == nil && native == nil {
++		if entries := t.dialogEntries(width); entries != nil {
++			return entries
++		}
++	}
+ 	if capturing || (editor == nil && native == nil) {
+ 		lines := t.resolveFakeCursors(t.dock.Render(width))
+ 		node := frontend.Lines{Lines: surfaceLines(lines)}
+diff --git a/tui/tui_surface_dialog.go b/tui/tui_surface_dialog.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..1db01d03bf9ffa7645c89b4008dda0d6c15ca27a
+--- /dev/null
++++ b/tui/tui_surface_dialog.go
+@@ -0,0 +1,59 @@
++package tui
++
++import (
++	"slices"
++	"strings"
++
++	"github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
++	"github.com/Pi-in-Go/PiG/tui/widthx"
++)
++
++// dialogEntries reports a dock whose editor gave way to a component the dock does not model, such as the login dialog:
++// its lines without the rules around it, then the working indicator and the footer as nodes of their own, as beside the
++// editor. It reports nothing for an extension's view, which keeps its lines whole.
++func (t *TuiSurface) dialogEntries(width int) []surfaceEntry {
++	leaves := dockLeaves(nil, t.dock)
++	if slices.ContainsFunc(leaves, func(c Component) bool {
++		source, ok := c.(ViewSource)
++		return ok && source.FrontendView(width) != nil
++	}) {
++		return nil
++	}
++	var lines []string
++	var nodes []surfaceEntry
++	for _, c := range leaves {
++		if _, border := c.(*DynamicBorder); border {
++			continue
++		}
++		if _, ok := c.(*StatusIndicator); ok && t.hooks.Working != nil {
++			if working, shows := t.hooks.Working(); shows {
++				nodes = append(nodes, surfaceEntry{id: "working", node: working})
++				continue
++			}
++		}
++		if t.hooks.Footer != nil {
++			if footer, ok := t.hooks.Footer(c); ok {
++				nodes = append(nodes, surfaceEntry{id: "footer", node: footer})
++				continue
++			}
++		}
++		lines = append(lines, withoutRules(t.resolveFakeCursors(c.Render(width)))...)
++	}
++	return append([]surfaceEntry{{id: "dock", node: frontend.Lines{Lines: surfaceLines(lines)}}}, nodes...)
++}
++
++// withoutRules drops the horizontal rules a component draws above and below itself.
++func withoutRules(lines []string) []string {
++	if len(lines) > 0 && isRule(lines[0]) {
++		lines = lines[1:]
++	}
++	if len(lines) > 0 && isRule(lines[len(lines)-1]) {
++		lines = lines[:len(lines)-1]
++	}
++	return lines
++}
++
++func isRule(line string) bool {
++	plain := widthx.StripAnsi(line)
++	return plain != "" && strings.Trim(plain, "─") == ""
++}
+diff --git a/tui/tui_surface_dialog_test.go b/tui/tui_surface_dialog_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..77bc1b01ec4ef624a6f12d65f9a53580e22c00d0
+--- /dev/null
++++ b/tui/tui_surface_dialog_test.go
+@@ -0,0 +1,31 @@
++package tui
++
++import (
++	"slices"
++	"strings"
++	"testing"
++
++	"github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
++)
++
++func TestTuiSurfaceReportsADialogWithoutRulesAndFooter(t *testing.T) {
++	editor := NewEditor()
++	sendable := false
++	surface, session, editorContainer := editorDock(t, editor, &sendable)
++	surface.SetHooks(SurfaceHooks{
++		Editor: func() *Editor { return editor },
++		Footer: func(c Component) (frontend.Footer, bool) {
++			lines := c.Render(60)
++			return frontend.Footer{}, len(lines) == 1 && strings.Contains(lines[0], "footer")
++		},
++	})
++	editorContainer.SetChildren(NewLoginDialogComponent(nil, "p", nil, "Provider"))
++	surface.Render()
++
++	if ids := dockIDs(session); !slices.Equal(ids, []string{"dock", "footer"}) {
++		t.Fatalf("dock ids = %q", ids)
++	}
++	if text := dockText(session, "dock"); !strings.Contains(text, "Login to Provider") || strings.Contains(text, "─") || strings.Contains(text, "footer") {
++		t.Fatalf("dialog = %q", text)
++	}
++}

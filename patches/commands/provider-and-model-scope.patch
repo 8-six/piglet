@@ -1,0 +1,417 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 13:11:43 +0000
+Subject: [PATCH] commands: replace /login, /logout and /scoped-models by
+ subcommands
+
+/provider login [provider] and /provider logout [provider] manage the providers, /model scope the model list, each with
+completions. The messages that named the old commands name the new ones.
+
+Patch: commands/provider-and-model-scope.patch
+---
+ ai/google_interactions_errors.go             |  2 +-
+ ai/oauth_google_ai_ultra.go                  |  2 +-
+ ai/oauth_meta.go                             |  2 +-
+ coding/mcpext/cli.go                         |  2 +-
+ coding/mcpext/runtime.go                     |  2 +-
+ coding/piglogin/extension.go                 |  4 +-
+ coding/session_prompt.go                     |  2 +-
+ internal/codingagent/auth_guidance.go        |  2 +-
+ internal/codingagent/configschema/mcp.go     |  2 +-
+ internal/codingagent/interactive_auth.go     |  2 +-
+ internal/codingagent/interactive_commands.go |  6 +-
+ internal/codingagent/llama/index.go          |  2 +-
+ internal/codingagent/slash_auth.go           |  9 ++-
+ internal/codingagent/slash_commands.go       | 14 ++--
+ internal/codingagent/slash_provider.go       | 75 ++++++++++++++++++++
+ internal/codingagent/slash_provider_test.go  | 23 ++++++
+ tui/model_select.go                          |  2 +-
+ tui/oauth_selector.go                        |  4 +-
+ 18 files changed, 131 insertions(+), 26 deletions(-)
+ create mode 100644 internal/codingagent/slash_provider.go
+ create mode 100644 internal/codingagent/slash_provider_test.go
+
+diff --git a/ai/google_interactions_errors.go b/ai/google_interactions_errors.go
+index e9cfd9ddf29fd525f2abeb6fb0495318360c56b5..0603046bb2333ec3ac3b13d6e050ca8c52a80637 100644
+--- a/ai/google_interactions_errors.go
++++ b/ai/google_interactions_errors.go
+@@ -60,7 +60,7 @@ type googleInteractionsRateLimit struct {
+ const (
+ 	googleInteractionsUpgradeURL      = "https://ai.dev/ultra"
+ 	googleInteractionsGuideURL        = "https://ai.dev/connect"
+-	googleInteractionsSignInAgain     = "Run /login to sign in again."
++	googleInteractionsSignInAgain     = "Run /provider login to sign in again."
+ 	googleInteractionsMinResetSeconds = 300.0 // upstream: packages/ai/src/api/google-interactions-errors.ts:formatResetDuration
+ )
+ 
+diff --git a/ai/oauth_google_ai_ultra.go b/ai/oauth_google_ai_ultra.go
+index 91bd20d3b81f11c391c3738043b28674de033fdf..55d0c141551f64c9ebc0040b65ecc4e0422e0d1f 100644
+--- a/ai/oauth_google_ai_ultra.go
++++ b/ai/oauth_google_ai_ultra.go
+@@ -36,7 +36,7 @@ const (
+ 	googleAIUltraScopes           = "openid email profile " + googleAIUltraQuotaScope
+ 	googleAIUltraCallbackPath     = "/oauth2callback"
+ 	googleAIUltraCallbackTimeout  = 10 * time.Minute // upstream: packages/ai/src/auth/oauth/google-ai-ultra.ts:loginGoogleAiUltra
+-	googleAIUltraSignInAgain      = "Your Google AI Ultra plan sign-in is no longer valid. Run /login to sign in again."
++	googleAIUltraSignInAgain      = "Your Google AI Ultra plan sign-in is no longer valid. Run /provider login to sign in again."
+ 	googleAIUltraUnpaidTermsURL   = "https://ai.google.dev/gemini-api/terms#unpaid-services"
+ 	googleAIUltraTokenHTTPTimeout = 30 * time.Second // upstream: packages/ai/src/auth/oauth/google-ai-ultra.ts:exchangeToken
+ )
+diff --git a/ai/oauth_meta.go b/ai/oauth_meta.go
+index d81db7c495e1563ace6c9a34648b102611af3b45..40cd8eb8d70ea12bca5214b7fee2be7c90f3b514 100644
+--- a/ai/oauth_meta.go
++++ b/ai/oauth_meta.go
+@@ -201,7 +201,7 @@ func (p metaOAuthProvider) mintAPIKey(ctx context.Context, identityToken string)
+ 	}
+ 	if status == http.StatusUnauthorized || status == http.StatusForbidden {
+ 		// The identity token is not renewable; only a fresh device flow helps.
+-		return OAuthCredentials{}, fmt.Errorf("Meta session expired (status %d). Run `/login meta` to sign in again.%s", status, metaErrorDetail(body))
++		return OAuthCredentials{}, fmt.Errorf("Meta session expired (status %d). Run `/provider login meta` to sign in again.%s", status, metaErrorDetail(body))
+ 	}
+ 	if !httpStatusOK(status) {
+ 		return OAuthCredentials{}, fmt.Errorf("Meta API key mint failed with status %d%s", status, metaErrorDetail(body))
+diff --git a/coding/mcpext/cli.go b/coding/mcpext/cli.go
+index 25cbe8c47f7d08e30dd946391a7db4ac3ccbb7d8..65acae9aa80fa11be199f5e0c7b08e2515d222d5 100644
+--- a/coding/mcpext/cli.go
++++ b/coding/mcpext/cli.go
+@@ -795,7 +795,7 @@ func (c *mcpCLI) list(ctx context.Context, loaded LoadedMcpConfig, asJSON bool,
+ 		}
+ 		if report.state == string(StateNeedsAuth) {
+ 			if report.authProvider != "" {
+-				c.log("  sign in with: /login " + report.authProvider + " in " + c.app)
++				c.log("  sign in with: /provider login " + report.authProvider + " in " + c.app)
+ 			} else {
+ 				c.log(fmt.Sprintf("  sign in with: %s mcp login %s", c.app, report.name))
+ 			}
+diff --git a/coding/mcpext/runtime.go b/coding/mcpext/runtime.go
+index 07119528f13b9c1ddb43db4361592caf682cdb14..0201428a34af3331e811263e06f7e1607fd7b9df 100644
+--- a/coding/mcpext/runtime.go
++++ b/coding/mcpext/runtime.go
+@@ -75,7 +75,7 @@ type TransportFactory func(entry McpServerEntry, cwd string, authProvider mcp.Au
+ func signInRequiredMessage(entry McpServerEntry) string {
+ 	command := "/mcp"
+ 	if entry.Config.IsHTTP() && entry.Config.Auth != nil && entry.Config.Auth.Provider != "" {
+-		command = "/login " + entry.Config.Auth.Provider
++		command = "/provider login " + entry.Config.Auth.Provider
+ 	}
+ 	return fmt.Sprintf(`MCP server "%s" requires sign-in. Run %s to sign in.`, entry.Name, command)
+ }
+diff --git a/coding/piglogin/extension.go b/coding/piglogin/extension.go
+index 6d2d364473a5217de9b02a9f620e40932a2100f4..97ae6d247514c5480bd93adc5d0b08a85a5d389f 100644
+--- a/coding/piglogin/extension.go
++++ b/coding/piglogin/extension.go
+@@ -99,10 +99,10 @@ func selectSpriteInteractively(ctx context.Context) error {
+ const CreateOption = "Create your own..."
+ 
+ // CreateHint explains how to create a sprite.
+-const CreateHint = "To create your own sprite: log in with /login and pick a model with /model, then run /sprite create and describe your pig. PiG writes a sprite extension and loads it with /reload."
++const CreateHint = "To create your own sprite: log in with /provider login and pick a model with /model, then run /sprite create and describe your pig. PiG writes a sprite extension and loads it with /reload."
+ 
+ // CreateNeedsModel is what `/sprite create` shows when no model is selected.
+-const CreateNeedsModel = "Designing a sprite needs a working model. Run /login to log into a provider, select a model with /model, then run /sprite create."
++const CreateNeedsModel = "Designing a sprite needs a working model. Run /provider login to log into a provider, select a model with /model, then run /sprite create."
+ 
+ // createSprite starts a guided turn in which the model designs a sprite with the user and writes an extension that
+ // registers it with registerSprite. Without a model it explains how to get one.
+diff --git a/coding/session_prompt.go b/coding/session_prompt.go
+index a1d94e2c9fbdbd5ce86c2594a3cca3d066ecb05d..98df23fc968ec40ac7a94e4e4a00392e52eff03a 100644
+--- a/coding/session_prompt.go
++++ b/coding/session_prompt.go
+@@ -257,7 +257,7 @@ func (s *Session) ValidatePromptModelAuth(ctx context.Context) error {
+ 		}
+ 		if check == nil {
+ 			if s.modelRuntime.IsUsingOAuth(provider) {
+-				return errors.New(`Authentication failed for "` + provider + `". Credentials may have expired or network is unavailable. Run '/login ` + provider + `' to re-authenticate.`)
++				return errors.New(`Authentication failed for "` + provider + `". Credentials may have expired or network is unavailable. Run '/provider login ` + provider + `' to re-authenticate.`)
+ 			}
+ 			return errors.New(icodingagent.FormatNoAPIKeyFoundMessage(provider))
+ 		}
+diff --git a/internal/codingagent/auth_guidance.go b/internal/codingagent/auth_guidance.go
+index 60d58c8b9eba4c0b24641c0c03ccb7fbd088edc6..a11613b76e5fb80522c723bfbdbd7f968cb772c9 100644
+--- a/internal/codingagent/auth_guidance.go
++++ b/internal/codingagent/auth_guidance.go
+@@ -29,7 +29,7 @@ func ProviderLoginHelp() string {
+ 	configroot.WriteDocs()
+ 	var help []string
+ 	if !pigstrip.Has(pigstrip.ListCommands, "/login") {
+-		help = append(help, "Use /login to log into a provider via OAuth or API key.")
++		help = append(help, "Use /provider login to log into a provider via OAuth or API key.")
+ 	}
+ 	providers, ok := PigDocsFile("providers.md")
+ 	if ok {
+diff --git a/internal/codingagent/configschema/mcp.go b/internal/codingagent/configschema/mcp.go
+index eaa27db530e47cfdcf8d0eea4bb857189cf3795f..7b0cee9c9220ad80a43828ab48996a635a08950a 100644
+--- a/internal/codingagent/configschema/mcp.go
++++ b/internal/codingagent/configschema/mcp.go
+@@ -101,7 +101,7 @@ func McpConfigSchema() *Schema {
+ 		Optional("headers", piMap(String(), D("Sent with every request. Values may reference environment variables (${NAME}) or run a command (!cmd)."))),
+ 		Optional("oauth", McpOAuthSchema()),
+ 		Optional("auth", piClosedObject([]Prop{
+-			P("provider", String(Opt{"minLength", 1}, D("A provider name, as used with /login."))),
++			P("provider", String(Opt{"minLength", 1}, D("A provider name, as used with /provider login."))),
+ 		}, D("Send the credential of a pi provider instead of using OAuth. Allowed only in the user-level mcp.json, and requires an https url except on loopback hosts, since the credential is sent to url."))),
+ 	}, mcpSharedServerFields()...)
+ 	httpEntry := piClosedObject(httpProps, D("A server reached over streamable HTTP."))
+diff --git a/internal/codingagent/interactive_auth.go b/internal/codingagent/interactive_auth.go
+index 2f1a7d6505fe9d15b3ea9c9b6257268aa9f26ef1..ce5193645b1aa1b123a44c1ed1d9139c040edb4c 100644
+--- a/internal/codingagent/interactive_auth.go
++++ b/internal/codingagent/interactive_auth.go
+@@ -806,7 +806,7 @@ func (m *InteractiveMode) runOAuthLogout(ctx context.Context, provider string) e
+ 		}
+ 	}
+ 	if !deleted {
+-		m.showStatus(fmt.Sprintf("No credentials stored for %q. Use /login first.", provider))
++		m.showStatus(fmt.Sprintf("No credentials stored for %q. Use /provider login first.", provider))
+ 		return nil
+ 	}
+ 
+diff --git a/internal/codingagent/interactive_commands.go b/internal/codingagent/interactive_commands.go
+index f260788f38b016777172ed72333231f3297825df..157a3a5799b2e4d6dc2efe06e0f6831614a959bb 100644
+--- a/internal/codingagent/interactive_commands.go
++++ b/internal/codingagent/interactive_commands.go
+@@ -110,11 +110,11 @@ func (m *InteractiveMode) buildAutocompleteProvider() tui.AutocompleteProvider {
+ 			continue
+ 		}
+ 		sc := tui.SlashCommand{Name: b.Name, Description: b.Description, ArgumentHint: b.ArgumentHint}
+-		if b.Name == "login" {
+-			sc.GetArgumentCompletions = m.loginArgCompletions
++		if b.Name == "provider" {
++			sc.GetArgumentCompletions = m.providerArgCompletions
+ 		}
+ 		if b.Name == "model" {
+-			sc.GetArgumentCompletions = m.modelArgCompletions
++			sc.GetArgumentCompletions = m.modelScopeCompletions
+ 		}
+ 		if b.Name == "thinking" {
+ 			sc.GetArgumentCompletions = m.thinkingArgCompletions
+diff --git a/internal/codingagent/llama/index.go b/internal/codingagent/llama/index.go
+index 9cd05736adbb4346d497bf211707a7d2b9ad1a0b..c0d300a9e801615a547480a172733b5dd5d18d59 100644
+--- a/internal/codingagent/llama/index.go
++++ b/internal/codingagent/llama/index.go
+@@ -70,7 +70,7 @@ func configuredClient(ctx CommandContext, registry ModelRegistry) (*LlamaClient,
+ 		return nil, err
+ 	}
+ 	if result == nil {
+-		ctx.Notify("Configure llama.cpp with /login "+LlamaProviderID, "warning")
++		ctx.Notify("Configure llama.cpp with /provider login "+LlamaProviderID, "warning")
+ 		return nil, nil
+ 	}
+ 	serverURL := result.Env["LLAMA_BASE_URL"]
+diff --git a/internal/codingagent/slash_auth.go b/internal/codingagent/slash_auth.go
+index a077d1348c6f7bd65d745353d7892981bf6dd441..08ee3643c621bbf6ff5ced53a23e0ebaa7501ba1 100644
+--- a/internal/codingagent/slash_auth.go
++++ b/internal/codingagent/slash_auth.go
+@@ -98,10 +98,15 @@ func handleLogoutCommand(sc *SlashContext) error {
+ 		return fmt.Errorf("Could not read stored credentials: %w", err)
+ 	}
+ 	if len(providers) == 0 {
+-		showStatusOrAppend(sc, "No stored credentials to remove. /logout only removes credentials saved by /login; environment variables and models.json config are unchanged.")
++		showStatusOrAppend(sc, "No stored credentials to remove. /provider logout only removes credentials saved by /provider login; environment variables and models.json config are unchanged.")
+ 		return nil
+ 	}
+-	provider, ok := sc.SelectAuthProvider("logout", providers, "")
++	provider, ok := tui.OAuthProvider{}, false
++	if named := FindMatchingProviders(providers, sc.Args, func(p tui.OAuthProvider) (string, string) { return p.ID, p.Name }); len(named) == 1 {
++		provider, ok = named[0], true
++	} else {
++		provider, ok = sc.SelectAuthProvider("logout", providers, sc.Args)
++	}
+ 	if !ok {
+ 		return nil
+ 	}
+diff --git a/internal/codingagent/slash_commands.go b/internal/codingagent/slash_commands.go
+index 04cc1b02a8631be723cad8e1d4c2559b933f285c..b254b036fb721282dc9c786cd2be76116354e3fd 100644
+--- a/internal/codingagent/slash_commands.go
++++ b/internal/codingagent/slash_commands.go
+@@ -664,10 +664,9 @@ func upstreamBuiltinCommandNames() map[string]struct{} {
+ func defaultBuiltins() []BuiltinSlashCommand {
+ 	cmds := []BuiltinSlashCommand{
+ 		{Name: "settings", Description: "Open settings menu", Handler: settingsHandler},
+-		{Name: "model", Description: "Select model (opens selector UI)", ArgumentHint: "<provider/model>", TakesArguments: true, Handler: modelHandler},
++		{Name: "model", Description: "Select model (opens selector UI)", ArgumentHint: "<provider/model>|scope", TakesArguments: true, Handler: modelHandler},
+ 		{Name: "tree", Description: "Navigate session tree (switch branches)", Handler: treeHandler},
+ 		{Name: "thinking", Description: "Set thinking level", ArgumentHint: "<level>", TakesArguments: true, Handler: thinkingHandler},
+-		{Name: "scoped-models", Description: "Enable/disable models for Ctrl+P cycling", Handler: scopedModelsHandler},
+ 		{Name: "export", Description: "Export session (HTML default, or specify path: .html/.jsonl)", TakesArguments: true, Handler: exportHandler},
+ 		{Name: "import", Description: "Import a JSONL session, preserving its ID and working directory", TakesArguments: true, Handler: importHandler},
+ 		// pig divergence (D64): PiG shares through its own expiring gateway, not a GitHub gist.
+@@ -682,8 +681,7 @@ func defaultBuiltins() []BuiltinSlashCommand {
+ 		{Name: "fork", Description: "Create a new fork from a previous user message", AdditiveArguments: func(rest string, headless bool) bool { return headless && widthx.JSTrim(rest) != "" }, Handler: forkHandler},
+ 		{Name: "clone", Description: "Duplicate the current session at the current position", Handler: cloneHandler},
+ 		{Name: "trust", Description: "Save project trust decision for future sessions", Handler: trustHandler},
+-		{Name: "login", Description: "Configure provider authentication", ArgumentHint: "<provider>", TakesArguments: true, Handler: loginHandler},
+-		{Name: "logout", Description: "Remove provider authentication", Handler: logoutHandler},
++		{Name: "provider", Description: "Connect or disconnect a model provider", ArgumentHint: "login|logout", TakesArguments: true, Handler: providerHandler},
+ 		{Name: "new", Description: "Start a new session", Handler: newHandler},
+ 		{Name: "compact", Description: "Manually compact the session context", TakesArguments: true, Handler: compactHandler},
+ 		{Name: "resume", Description: "Resume another session", Handler: resumeHandler},
+@@ -894,10 +892,14 @@ func modelHandler(sc *SlashContext) error {
+ 		// Headless or test context: just print current.
+ 		sc.Append(fmt.Sprintf("Current model: %s", current))
+ 		// Upstream v0.70.0 hint text.
+-		sc.Append("(Model picker unavailable in this context. Only showing models from configured providers. Use /login to add providers.)")
++		sc.Append("(Model picker unavailable in this context. Only showing models from configured providers. Use /provider login to add providers.)")
+ 		return nil
+ 	}
+ 
++	if sc.Args == modelScope {
++		return scopedModelsHandler(sc)
++	}
++
+ 	// Direct switch: /model <spec>
+ 	if sc.SwitchModel == nil {
+ 		sc.Append("Model switching is not available in this context.")
+@@ -954,7 +956,7 @@ func showModelSelectionStatus(sc *SlashContext, spec string) {
+ 	sc.ShowStatus("Model: " + bareID)
+ }
+ 
+-// scopedModelsHandler implements /scoped-models: enable/disable models
++// scopedModelsHandler implements /model scope: enable/disable models
+ // for Ctrl+P cycling. Mirrors upstream interactive-mode.ts:3925
+ // (showModelsSelector). Opens a multi-select toggle list via the
+ // editor-slot pattern.
+diff --git a/internal/codingagent/slash_provider.go b/internal/codingagent/slash_provider.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..289e79538c613993bf755e084804e7eb8e0fd94c
+--- /dev/null
++++ b/internal/codingagent/slash_provider.go
+@@ -0,0 +1,75 @@
++package codingagent
++
++import (
++	"errors"
++	"strings"
++
++	"github.com/Pi-in-Go/PiG/internal/jsstring"
++	"github.com/Pi-in-Go/PiG/tui"
++)
++
++const (
++	providerLogin  = "login"
++	providerLogout = "logout"
++	modelScope     = "scope"
++)
++
++var errProviderUsage = errors.New("usage: /provider login|logout [provider]")
++
++// providerHandler implements /provider login [provider] and /provider logout [provider]; alone it starts a login.
++func providerHandler(sc *SlashContext) error {
++	sub, rest, _ := strings.Cut(jsstring.Trim(sc.Args), " ")
++	sc.Args = jsstring.Trim(rest)
++	switch sub {
++	case "", providerLogin:
++		return loginHandler(sc)
++	case providerLogout:
++		return logoutHandler(sc)
++	default:
++		return errProviderUsage
++	}
++}
++
++// providerArgCompletions offers the subcommands of /provider, then the providers each can act on.
++func (m *InteractiveMode) providerArgCompletions(prefix string) []tui.AutocompleteItem {
++	sub, rest, named := strings.Cut(prefix, " ")
++	if !named {
++		var items []tui.AutocompleteItem
++		for _, item := range []tui.AutocompleteItem{
++			{Value: providerLogin, Label: providerLogin, Description: "Connect a provider with an account or an API key"},
++			{Value: providerLogout, Label: providerLogout, Description: "Remove a provider's stored credentials"},
++		} {
++			if strings.HasPrefix(item.Value, sub) {
++				items = append(items, item)
++			}
++		}
++		return items
++	}
++	var items []tui.AutocompleteItem
++	switch sub {
++	case providerLogin:
++		items = m.loginArgCompletions(rest)
++	case providerLogout:
++		providers, err := m.getLogoutProviderOptions()
++		if err != nil {
++			return nil // the command itself reports the error
++		}
++		for _, p := range tui.FuzzyFilter(providers, rest, func(p tui.OAuthProvider) string { return p.ID + " " + p.Name }) {
++			items = append(items, tui.AutocompleteItem{Value: p.ID, Label: p.ID, Description: p.Name})
++		}
++	}
++	for i := range items {
++		items[i].Value = sub + " " + items[i].Value
++	}
++	return items
++}
++
++// modelScopeCompletions puts the scope subcommand before the models that match prefix.
++func (m *InteractiveMode) modelScopeCompletions(prefix string) []tui.AutocompleteItem {
++	items := m.modelArgCompletions(prefix)
++	if !strings.HasPrefix(modelScope, prefix) {
++		return items
++	}
++	scope := tui.AutocompleteItem{Value: modelScope, Label: modelScope, Description: "Choose the models this list offers"}
++	return append([]tui.AutocompleteItem{scope}, items...)
++}
+diff --git a/internal/codingagent/slash_provider_test.go b/internal/codingagent/slash_provider_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..f407094249750fee5daf5b6ef306d778f4869e06
+--- /dev/null
++++ b/internal/codingagent/slash_provider_test.go
+@@ -0,0 +1,23 @@
++package codingagent
++
++import (
++	"errors"
++	"testing"
++)
++
++func TestProviderHandlerPicksTheSubcommand(t *testing.T) {
++	for args, want := range map[string]string{
++		"":                "Provider login is not available in this context.",
++		"login openai":    "Provider login is not available in this context.",
++		" logout  openai": "Provider logout is not available in this context.",
++	} {
++		var got string
++		sc := &SlashContext{Args: args, Append: func(text string) { got = text }}
++		if err := providerHandler(sc); err != nil || got != want {
++			t.Errorf("%q = %q, %v", args, got, err)
++		}
++	}
++	if err := providerHandler(&SlashContext{Args: "sign-in"}); !errors.Is(err, errProviderUsage) {
++		t.Errorf("unknown subcommand = %v", err)
++	}
++}
+diff --git a/tui/model_select.go b/tui/model_select.go
+index a630f0d03164ab644ca67a32573684019aba4508..8f4019fdcf654b82e2f4003da50b0b3763b05ed1 100644
+--- a/tui/model_select.go
++++ b/tui/model_select.go
+@@ -256,7 +256,7 @@ func (m *ModelSelectorComponent) hintLine() string {
+ // warningLine is the header shown instead of the scope rows when no scoped
+ // models exist. Mirrors upstream model-selector.ts constructor hint text.
+ func (m *ModelSelectorComponent) warningLine() string {
+-	return fg(ActiveTheme().Warning, "Only showing models from configured providers. Use /login to add providers.")
++	return fg(ActiveTheme().Warning, "Only showing models from configured providers. Use /provider login to add providers.")
+ }
+ 
+ // Done / Cancelled / SelectedFQ: modal contract.
+diff --git a/tui/oauth_selector.go b/tui/oauth_selector.go
+index 8de8b77f6ef8c38659b41cd544c4b61ed095e0d1..86f2ed0b0c7b9deb4c92b4f39fa75783048038c5 100644
+--- a/tui/oauth_selector.go
++++ b/tui/oauth_selector.go
+@@ -316,7 +316,7 @@ func (s *OAuthSelectorComponent) updateList() {
+ 			if s.mode == "login" {
+ 				msg = "No providers available"
+ 			} else {
+-				msg = "No providers logged in. Use /login first."
++				msg = "No providers logged in. Use /provider login first."
+ 			}
+ 		}
+ 		s.listContainer.Add(NewTruncatedText(t.Fg("muted", "  "+msg), 1, 0))
+@@ -416,7 +416,7 @@ func (s *OAuthSelectorComponent) NativeNode() (frontend.Node, bool) {
+ 		case s.mode == "login":
+ 			node.Status = "No providers available"
+ 		default:
+-			node.Status = "No providers logged in. Use /login first."
++			node.Status = "No providers logged in. Use /provider login first."
+ 		}
+ 	}
+ 	return node, true

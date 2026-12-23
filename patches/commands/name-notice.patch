@@ -1,0 +1,25 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 13:15:50 +0000
+Subject: [PATCH] commands: announce a new session name as a notice
+
+The transcript kept "Session name set" as a line of its own; the other commands confirm with a notice.
+
+Patch: commands/name-notice.patch
+---
+ internal/codingagent/slash_session_handlers.go | 2 +-
+ 1 file changed, 1 insertion(+), 1 deletion(-)
+
+diff --git a/internal/codingagent/slash_session_handlers.go b/internal/codingagent/slash_session_handlers.go
+index a9f8e446e6ec081d472362b1de7a598fd4b6c1ea..800872b9c999d0d0ff43c6b5567e170dac6f132b 100644
+--- a/internal/codingagent/slash_session_handlers.go
++++ b/internal/codingagent/slash_session_handlers.go
+@@ -78,7 +78,7 @@ func nameHandler(sc *SlashContext) error {
+ 	if name != args {
+ 		showWarningOrAppend(sc, fmt.Sprintf("Session name was normalized from %s to %s", jsonStringifyString(args), jsonStringifyString(name)))
+ 	}
+-	appendNameText(sc, "Session name set: "+name)
++	showStatusOrAppend(sc, "Session name set: "+name)
+ 	// Update terminal title + status-line footer.
+ 	if sc.OnNameChange != nil {
+ 		sc.OnNameChange(name)

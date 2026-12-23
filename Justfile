@@ -8,6 +8,9 @@ set default-script
 set shell := ['bash', '-euo', 'pipefail', '-c']
 set script-interpreter := ['bash', '-euo', 'pipefail']
 
+# The patched PiG that `pig piglet build` compiles
+export PIG_SOURCE_ROOT := justfile_directory() / '.pig/source'
+
 pig := require('pig')
 out := justfile_directory() / 'dist/piglin'
 manifest := justfile_directory() / 'dist/staged/piglets/piglin/piglet.yaml'
@@ -20,9 +23,14 @@ markdown := `git ls-files --cached --others --exclude-standard '*.md' | while re
 stage:
     node scripts/stage-piglets.mjs
 
+# Write PiG's source with the patches of patches/ into .pig/source
+[group('build')]
+patch:
+    node scripts/pig-source.mjs apply
+
 # Build the Binary into dist/piglin
 [group('build')]
-build: stage
+build: stage patch
     mkdir -p dist
     rm -f {{ quote(out) }}
     {{ pig }} piglet build {{ quote(manifest) }} --format binary --targets linux/amd64 --out {{ quote(out) }}
@@ -77,6 +85,11 @@ vuln *dirs=modules:
 [group('verify')]
 validate: stage
     {{ pig }} piglet validate {{ quote(manifest) }}
+
+# Write the commits of .pig/source back to patches/
+[group('maintain')]
+export-patches:
+    node scripts/pig-source.mjs export
 
 # Rewrite Go, YAML, TOML, JSON and Markdown files to the project format
 [group('maintain')]

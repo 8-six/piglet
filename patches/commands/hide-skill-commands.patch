@@ -1,0 +1,29 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 13:07:57 +0000
+Subject: [PATCH] commands: leave /skill:name out of the command list by
+ default
+
+"@" lists the skills. A typed /skill:name still runs, and the "Skill commands" setting brings the entries back.
+
+Patch: commands/hide-skill-commands.patch
+---
+ internal/codingagent/settings.go | 4 ++--
+ 1 file changed, 2 insertions(+), 2 deletions(-)
+
+diff --git a/internal/codingagent/settings.go b/internal/codingagent/settings.go
+index 4f2a1e987d7b0f57fe68382823333758f1141872..3443eac1c12195aa7f6e022376bebbe3ba7b62f1 100644
+--- a/internal/codingagent/settings.go
++++ b/internal/codingagent/settings.go
+@@ -2816,9 +2816,9 @@ func (sm *SettingsManager) GetMermaidRenderingMode() MermaidRenderingMode {
+ }
+ 
+ // GetEnableSkillCommands returns whether skill commands are shown in autocomplete.
+-// Default: true. Mirrors upstream getEnableSkillCommands (settings-manager.ts:1264-1266).
++// Default: false, as "@" lists the skills; upstream's getEnableSkillCommands (settings-manager.ts:1264-1266) says true.
+ func (sm *SettingsManager) GetEnableSkillCommands() bool {
+-	return readMerged(sm, func(s *Settings) bool { return s.EnableSkillCommands == nil || *s.EnableSkillCommands })
++	return readMerged(sm, func(s *Settings) bool { return s.EnableSkillCommands != nil && *s.EnableSkillCommands })
+ }
+ 
+ // GetCollapseChangelog returns whether to show a condensed changelog.

@@ -1,0 +1,193 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Wed, 23 Dec 2026 13:07:57 +0000
+Subject: [PATCH] tui: report the completion list to a frontend as a selector
+
+A frontend got the "/" and "@" list as lines drawn at PiG's width, which it could neither click nor scroll. The dock now
+holds a Selector node "completion" after the editor while the list is open, and Env.Act drives it.
+
+Patch: tui/completion-node.patch
+---
+ tui/tui_surface.go                 | 13 +++++--
+ tui/tui_surface_completion.go      | 48 ++++++++++++++++++++++++++
+ tui/tui_surface_completion_test.go | 55 ++++++++++++++++++++++++++++++
+ tui/tui_surface_native.go          |  3 ++
+ 4 files changed, 116 insertions(+), 3 deletions(-)
+ create mode 100644 tui/tui_surface_completion.go
+ create mode 100644 tui/tui_surface_completion_test.go
+
+diff --git a/tui/tui_surface.go b/tui/tui_surface.go
+index 190722bdfb7214ad47f2e8ca0050866db97c7675..0f9a740e0a1d19157ae545bf3f129ff1e51ac26a 100644
+--- a/tui/tui_surface.go
++++ b/tui/tui_surface.go
+@@ -629,6 +629,8 @@ func (t *TuiSurface) dockEntries(width int, capturing bool) []surfaceEntry {
+ 	var above, below []string
+ 	var aboveParts, belowParts []dockPart
+ 	slot := surfaceEntry{id: "editor"}
++	var completion frontend.Selector
++	hasCompletion := false
+ 	found := false
+ 	var walk func(Component)
+ 	walk = func(c Component) {
+@@ -651,7 +653,9 @@ func (t *TuiSurface) dockEntries(width int, capturing bool) []surfaceEntry {
+ 			node, rest := editor.frontendParts(width)
+ 			node.Sendable = t.hooks.EditorSendable != nil && t.hooks.EditorSendable()
+ 			slot.node = node
+-			below = append(below, rest...)
++			if completion, hasCompletion = editor.completionNode(); !hasCompletion {
++				below = append(below, rest...)
++			}
+ 			found = true
+ 			return
+ 		case native != nil && c == Component(native):
+@@ -679,7 +683,7 @@ func (t *TuiSurface) dockEntries(width int, capturing bool) []surfaceEntry {
+ 		}
+ 	}
+ 	walk(t.dock)
+-	entries := make([]surfaceEntry, 0, 5)
++	entries := make([]surfaceEntry, 0, 6)
+ 	entries = append(entries, surfaceEntry{id: "dock", node: frontend.Lines{Lines: surfaceLines(above), View: t.dockPartsView("dock", aboveParts, width)}})
+ 	if hasWorking {
+ 		entries = append(entries, surfaceEntry{id: "working", node: working})
+@@ -688,8 +692,11 @@ func (t *TuiSurface) dockEntries(width int, capturing bool) []surfaceEntry {
+ 	if len(below) != dockPartsRows(belowParts) {
+ 		belowView = nil // the editor's completion rows lead the blob
+ 	}
++	entries = append(entries, slot)
++	if hasCompletion {
++		entries = append(entries, surfaceEntry{id: completionNodeID, node: completion})
++	}
+ 	entries = append(entries,
+-		slot,
+ 		surfaceEntry{id: "dock.below", node: frontend.Lines{Lines: surfaceLines(below), View: belowView}},
+ 	)
+ 	if hasFooter {
+diff --git a/tui/tui_surface_completion.go b/tui/tui_surface_completion.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..a881ff36e13ef080c9fbb8dc2ba19813c4f19f02
+--- /dev/null
++++ b/tui/tui_surface_completion.go
+@@ -0,0 +1,48 @@
++package tui
++
++import (
++	"strconv"
++
++	"github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
++)
++
++// completionNodeID is the id of the editor's completion list in the dock, right after the editor.
++const completionNodeID = "completion"
++
++// completionNode reports the open completion list as a selector, so a session draws it and drives it with Env.Act like
++// any other list. Query is the text being completed. An item's id holds its position, as two items can share a value.
++func (e *Editor) completionNode() (frontend.Selector, bool) {
++	if !e.AutocompleteOpen() {
++		return frontend.Selector{}, false
++	}
++	node := frontend.Selector{Query: e.autocompletePrefix, Items: make([]frontend.SelectorItem, len(e.autocompleteItems))}
++	for i, item := range e.autocompleteItems {
++		label := item.Label
++		if label == "" {
++			label = item.Value
++		}
++		node.Items[i] = frontend.SelectorItem{
++			ID: strconv.Itoa(i) + ":" + item.Value, Label: plainText(label), Detail: plainText(item.Description),
++		}
++	}
++	if e.autocompleteCursor >= 0 && e.autocompleteCursor < len(node.Items) {
++		node.Selected = node.Items[e.autocompleteCursor].ID
++	}
++	return node, true
++}
++
++// completionKeys is NativeKeys for the completion list. The list takes its keys through the focused editor.
++func (t *TuiSurface) completionKeys(a *NativeAction) []string {
++	var keys []string
++	if t.hooks.Editor != nil && a.phase != nativeDone {
++		if editor := t.hooks.Editor(); editor != nil && t.GetFocusedComponent() == Component(editor) {
++			if node, ok := editor.completionNode(); ok {
++				keys = a.step(nil, node)
++			}
++		}
++	}
++	if len(keys) == 0 {
++		a.phase = nativeDone
++	}
++	return keys
++}
+diff --git a/tui/tui_surface_completion_test.go b/tui/tui_surface_completion_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..b40ce7decc5b5756621d85b89d6869c0de3cf860
+--- /dev/null
++++ b/tui/tui_surface_completion_test.go
+@@ -0,0 +1,55 @@
++package tui
++
++import (
++	"context"
++	"slices"
++	"testing"
++
++	"github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
++)
++
++type fixedProvider []AutocompleteItem
++
++func (p fixedProvider) GetSuggestions(context.Context, []string, int, int, AutocompleteSuggestionOptions) *AutocompleteSuggestions {
++	return &AutocompleteSuggestions{Items: p, Prefix: "/"}
++}
++
++func (fixedProvider) ApplyCompletion(lines []string, row, col int, _ AutocompleteItem, _ string) ([]string, int, int) {
++	return lines, row, col
++}
++
++func TestTuiSurfaceReportsTheCompletionListAsASelector(t *testing.T) {
++	editor := NewEditor()
++	sendable := true
++	surface, session, _ := editorDock(t, editor, &sendable)
++	surface.SetFocus(editor)
++	editor.SetAutocomplete(fixedProvider{{Value: "model", Description: "\x1b[2mPick a model\x1b[0m"}, {Value: "model"}, {Value: "new"}})
++	editor.HandleInput("/")
++	surface.Render()
++
++	if ids := dockIDs(session); !slices.Equal(ids, []string{"dock", "editor", "completion", "dock.below"}) {
++		t.Fatalf("dock ids = %q", ids)
++	}
++	node := session.tree[frontend.RegionDock][2].node.(frontend.Selector)
++	if node.Selected != "0:model" || len(node.Items) != 3 || node.Items[0].Detail != "Pick a model" || node.Items[1].ID != "1:model" {
++		t.Fatalf("completion = %#v", node)
++	}
++
++	action := NewNativeAction(frontend.Action{Node: "completion", Kind: frontend.Choose, Item: "2:new"})
++	if keys := surface.NativeKeys(action); len(keys) != 2 {
++		t.Fatalf("moves = %q", keys)
++	}
++	editor.AutocompleteMove(2)
++	if keys := surface.NativeKeys(action); len(keys) != 1 {
++		t.Fatalf("confirm = %q", keys)
++	}
++
++	editor.AutocompleteCancel()
++	surface.Render()
++	if ids := dockIDs(session); !slices.Equal(ids, []string{"dock", "editor", "dock.below"}) {
++		t.Fatalf("dock ids after closing = %q", ids)
++	}
++	if keys := surface.NativeKeys(NewNativeAction(frontend.Action{Node: "completion", Kind: frontend.Dismiss})); keys != nil {
++		t.Fatalf("keys without a list = %q", keys)
++	}
++}
+diff --git a/tui/tui_surface_native.go b/tui/tui_surface_native.go
+index 1c6235309a99e5a7f0910f775a56ce8d9c52e864..e1869d623ce8a07e906263a161d5fc06c819d4cc 100644
+--- a/tui/tui_surface_native.go
++++ b/tui/tui_surface_native.go
+@@ -57,6 +57,9 @@ func NewNativeAction(action frontend.Action) *NativeAction {
+ // names as that node is now, or nil once the action is complete or the node
+ // is no longer shown. Each key is one input sequence.
+ func (t *TuiSurface) NativeKeys(a *NativeAction) []string {
++	if a.action.Node == completionNodeID {
++		return t.completionKeys(a)
++	}
+ 	if a.action.ViewNode != "" {
+ 		// pig additive (D107): a list of an extension's view, which takes
+ 		// the keys through the node that shows it.
