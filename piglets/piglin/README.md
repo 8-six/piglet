@@ -47,8 +47,7 @@ With the kitty keyboard protocol: `ctrl+/` opens the keybinds, `ctrl+,` the sett
 list. Until the terminal sends a key of that protocol, the overlays show the slash commands instead.
 
 The model selector closes and opens a provider's models with `left`/`right` or a click on its name, pins a model with
-`p`, and connects or disconnects providers with `ctrl+n`. `ctrl+o` opens the providers and routing of an OpenRouter
-model.
+`p`, and connects or disconnects providers with `ctrl+n`. `ctrl+o` opens the providers and rules of an OpenRouter model.
 
 The session list renames with `ctrl+r` and deletes with `ctrl+d`. A permission question shows what the call changes;
 `pgup`/`pgdn` scroll it.

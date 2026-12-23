@@ -48,11 +48,11 @@ func (r *Route) Health() Health {
 // Why an endpoint is left out.
 const (
 	OutBlocked      = "blocked"
-	OutNotAllowed   = "not in your list"
+	OutNotAllowed   = "not in Use only"
 	OutNotPreferred = "not preferred"
-	OutRetention    = "no ZDR"
+	OutRetention    = "may keep prompts"
 	OutPrice        = "over your price"
-	OutQuantization = "quantization"
+	OutQuantization = "low precision"
 	OutTools        = "no tools"
 )
 

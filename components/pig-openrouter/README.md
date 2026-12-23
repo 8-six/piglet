@@ -20,10 +20,12 @@ Needs [`pig-kit`](../pig-kit/README.md) beside it, as in a checkout, and OpenRou
 | `/openrouter account`    | warnings, balance, usage, limits, policy and the last reply |
 
 - **Providers** has the price in and out per million tokens, the context and the uptime of the last 30 minutes, and says
-  why a rule leaves one out. Type to filter: a name, `zdr`, `tools`, `cache`, `fp8`, a country, or an input price such
-  as `<0.5`. `enter` opens a provider to prefer, allow or block it.
+  why one is left out. `●` is the one that answered last. Type to filter: a name, `zdr`, `tools`, `cache`, `fp8`, a
+  country, or an input price such as `<0.5`. `enter` opens a provider to prefer, allow or block it.
 - **Routing** has the other rules: fallback, zero data retention, data collection, sort, highest prices, precision and
-  parameters. A dim value is inherited.
+  parameters. A bright value is set here; a dim one is OpenRouter's own, or says that it comes from the rules for all
+  models or from your account.
+- **Account** has the icon of a warning after its name while the balance, a limit or the key needs a look.
 - A rule is for one model or for all. The one for the model goes over the other, and a provider blocked in either is
   blocked. The rules go in the `provider` object of each request to OpenRouter, over the one in `models.json`.
 - A notice shows once per session when no provider or a single one passes the rules, a preferred one is failing or does

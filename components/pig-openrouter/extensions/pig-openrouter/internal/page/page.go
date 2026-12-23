@@ -41,6 +41,9 @@ type Page struct {
 	width int         // the cells of a row in the last frame
 	hits  map[int]int // the list index of each drawn row
 	spans [tabCount][2]int
+
+	helpRow int       // the help line
+	keys    []keySpan // and what it shows
 }
 
 // The tabs.
@@ -87,58 +90,20 @@ func (p *Page) Show(name string) {
 func (p *Page) Press(key Key, typed string) (closes bool) {
 	p.problem = ""
 
+	if key == Text && p.editing == nil && (p.opened != "" || p.tab != tabProviders) {
+		key = p.letter(typed)
+	}
+
 	switch {
 	case p.editing != nil:
 		p.editPrice(key, typed)
 	case p.opened != "":
-		p.pressProvider(key, typed)
+		p.pressProvider(key)
 	default:
 		return p.pressTab(key, typed)
 	}
 
 	return false
-}
-
-// Click acts on the cell at row and column of the last frame: a tab opens, and a row takes the focus. A second click on
-// it, or one click on a row of a provider's page, acts as enter.
-func (p *Page) Click(row, column, count int) {
-	if row == tabsRow && p.opened == "" {
-		for i, span := range p.spans {
-			if column >= span[0] && column < span[1] {
-				p.tab, p.editing = i, nil
-			}
-		}
-
-		return
-	}
-
-	index, ok := p.hits[row]
-	if !ok || p.editing != nil {
-		return
-	}
-
-	at := &p.at[p.tab]
-	if p.opened != "" {
-		at = &p.action
-	}
-
-	again := *at == index && count > 1
-	*at = index
-
-	if again || p.opened != "" {
-		p.Press(Enter, "")
-	}
-}
-
-// Wheel moves the focus by one row, down for a positive delta.
-func (p *Page) Wheel(delta int) {
-	switch {
-	case delta > 0:
-		p.Press(Down, "")
-	case delta < 0:
-		p.Press(Up, "")
-	default:
-	}
 }
 
 func (p *Page) pressTab(key Key, typed string) (closes bool) {
@@ -160,10 +125,40 @@ func (p *Page) pressTab(key Key, typed string) (closes bool) {
 	case Backspace, Text, Delete:
 		p.write(key, typed)
 	default:
-		p.at[p.tab] = step(key, p.at[p.tab], p.rows(), p.page())
+		move := around
+		if p.tab == tabAccount {
+			move = step
+		}
+
+		p.at[p.tab] = move(key, p.at[p.tab], p.rows(), p.page())
 	}
 
 	return false
+}
+
+// letter is what a letter does where there is no text field: j, k, g and G move and q goes back, as in every screen.
+// Space changes a rule and scrolls the account.
+func (p *Page) letter(typed string) Key {
+	switch typed {
+	case "j":
+		return Down
+	case "k":
+		return Up
+	case "g":
+		return Home
+	case "G":
+		return End
+	case "q":
+		return Escape
+	case " ":
+		if p.tab == tabAccount && p.opened == "" {
+			return PageDown
+		}
+
+		return Enter
+	default:
+		return None
+	}
 }
 
 // enter opens the focused provider or changes the focused rule.
@@ -184,8 +179,6 @@ func (p *Page) write(key Key, typed string) {
 	switch {
 	case p.tab == tabRouting && key != Text:
 		p.clear(p.at[p.tab])
-	case p.tab == tabRouting && typed == " ":
-		p.act(p.at[p.tab])
 	case p.tab != tabProviders || key == Delete:
 	case key == Text:
 		p.filter += typed
@@ -205,16 +198,21 @@ func (p *Page) rows() int {
 	case tabRouting:
 		return ruleCount
 	default:
-		return max(len(p.accountRows())-p.page(), 0) + 1
+		return max(len(p.accountRows())-p.bodyRows(), 0) + 1
 	}
 }
 
 const (
 	mostRows  = 12
-	leastRows = 4
-	// aroundRows are the terminal's rows that the list cannot have: the frame, the rows around the list and a composer.
+	leastRows = 6
+	// aroundRows are the terminal's rows that the list leaves free, for the rows around it, the frame and a composer.
 	aroundRows = 18
+	// frameRows are the rows of the screen that no list may have: the frame, the tabs, the help line and the blanks.
+	frameRows = 8
 )
+
+// bodyRows are the rows between the tabs and the note.
+func (p *Page) bodyRows() int { return headRows + p.sentenceRows() + p.page() }
 
 // page is how many rows of a list show at once. It depends on the terminal alone, so the frame keeps its size.
 func (p *Page) page() int {
@@ -227,7 +225,21 @@ func (p *Page) page() int {
 		return mostRows
 	}
 
-	return min(max(height-aroundRows, leastRows), mostRows)
+	fits := height - frameRows - headRows - p.sentenceRows() - p.sentenceRows() // a warning and a note
+
+	return max(min(max(height-aroundRows, leastRows), mostRows, fits), 1)
+}
+
+// around is step in a list, where up and down go on at the other end.
+func around(key Key, at, total, page int) int {
+	switch {
+	case key == Up && at == 0:
+		return max(total-1, 0)
+	case key == Down && at >= total-1:
+		return 0
+	default:
+		return step(key, at, total, page)
+	}
 }
 
 // step is where key moves the focus at in a list of total rows, page of them shown.
@@ -320,14 +332,20 @@ func (p *Page) change(edit func(*routing.Rule)) {
 	p.Settings = saved
 }
 
-// warnings are what the user should know about the routes and the account.
-func (p *Page) warnings() []string {
-	view, rule := p.View(), p.rule()
-
-	var out []string
-	if p.Model != "" {
-		out = advice.Routes(p.Name, &rule, p.routes())
+// routeWarnings are what the user should know about the routes of the model, the most urgent first.
+func (p *Page) routeWarnings() []string {
+	if p.Model == "" {
+		return nil
 	}
 
-	return append(out, advice.Account(view.Key, view.Credits, p.Settings.Low(), p.Model, time.Now())...)
+	rule := p.rule()
+
+	return advice.Routes("this model", &rule, p.routes())
+}
+
+// accountWarnings are what the user should know about the money and the key.
+func (p *Page) accountWarnings() []string {
+	view := p.View()
+
+	return advice.Account(view.Key, view.Credits, p.Settings.Low(), p.Model, time.Now())
 }

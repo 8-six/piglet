@@ -20,14 +20,14 @@ const (
 	actionCount
 )
 
-func (p *Page) pressProvider(key Key, typed string) {
-	switch {
-	case key == Escape:
+func (p *Page) pressProvider(key Key) {
+	switch key { //nolint:exhaustive // the others move
+	case Escape:
 		p.opened = ""
-	case key == Enter, key == Text && typed == " ":
+	case Enter:
 		p.turnProvider()
 	default:
-		p.action = step(key, p.action, actionCount, actionCount)
+		p.action = around(key, p.action, actionCount, actionCount)
 	}
 }
 
@@ -119,41 +119,131 @@ func (p *Page) ruleName() string {
 	return slug
 }
 
-// providerRows are the rows above the actions of the open provider's page.
-func (p *Page) providerRows(width int) []string {
+// providerTitle names the open provider, the model it serves, and what the rules call it.
+func (p *Page) providerTitle(width int) string {
+	name := p.opened
+	if r := p.openRoute(); r != nil {
+		name = title(r)
+	}
+
+	name = rowtext.Cut(name, width)
+	left := width - rowtext.Visible(name)
+	model := rowtext.Cut(" for "+p.Name, max(left, 0))
+
+	if p.Model == "" {
+		model = ""
+	}
+
+	tag := "  " + p.opened
+	if rowtext.Visible(model+tag) > left {
+		tag = ""
+	}
+
+	return p.Paint.Strong(rowtext.TokenText, name) + p.Paint.Do(rowtext.TokenMuted, model) +
+		p.Paint.Do(rowtext.TokenDim, tag)
+}
+
+// openRoute is the provider whose page is open, nil when the model has it no longer.
+func (p *Page) openRoute() *routing.Route {
 	routes := p.routes()
 
 	at := slices.IndexFunc(routes, func(r routing.Route) bool { return r.Tag == p.opened })
 	if at < 0 {
-		return []string{p.Paint.Do(rowtext.TokenMuted, "This provider is gone.")}
+		return nil
 	}
 
-	r := &routes[at]
+	return &routes[at]
+}
+
+// drawProvider draws the facts about the open provider and what can be done with it, scrolled to the focused row.
+func (p *Page) drawProvider(out []string, width int) (rows []string, note string) {
+	actions := p.actionRows()
+	lines := append(p.providerFacts(width-barCells), "")
+	first := len(lines)
+
+	for i, row := range actions {
+		pieces := []piece{
+			{rowtext.TokenMuted, fmt.Sprintf("%-*s", factCells-cursorCells, row.label)}, {row.token(), row.value},
+		}
+		lines = append(lines, p.drawLine(pieces, true, i == p.action, width-barCells))
+	}
+
+	page := p.bodyRows()
+	from := max(first+p.action-page+1, 0)
+	to := min(from+page, len(lines))
+
+	for i := max(first, from); i < to; i++ {
+		p.hits[len(out)+i-from] = i - first
+	}
+
+	return append(out, p.scrollbar(lines[from:to], from, len(lines), width)...), actions[p.action].help
+}
+
+// factCells is the column of the values on a provider's page.
+const factCells = 14
+
+// providerFacts are the rows above the actions.
+func (p *Page) providerFacts(width int) []string {
+	r := p.openRoute()
+	if r == nil {
+		return []string{p.Paint.Do(rowtext.TokenMuted, rowtext.Cut("It serves this model no longer.", width))}
+	}
+
 	view := p.View()
-	rows := []string{p.Paint.Strong(rowtext.TokenText, title(r)) + p.Paint.Do(rowtext.TokenDim, "  "+r.Tag), ""}
+	label := factCells
 
-	verdict := "may answer"
-	if r.Out != "" {
-		verdict = "left out: " + r.Out
+	if p.stacked() { // each value says what it is, so the labels are the first to go
+		label = 0
 	}
+
+	var rows []string
 
 	for _, fact := range [][2]string{
 		{"Price", priceFacts(r)},
 		{"Limits", facts(count(r.Context, "context"), count(r.MaxOutput, "output"), r.Quantization)},
 		{"Health", healthFacts(r)},
 		{"Privacy", facts(p.privacy(r), places(&view, r.Slug()))},
-		{"Your rules", verdict},
+		{"Your rules", verdict(r)},
 	} {
-		if fact[1] != "" {
-			rows = append(rows, p.Paint.Do(rowtext.TokenMuted, fmt.Sprintf("%-*s", labelCells, fact[0]))+
-				p.Paint.Do(rowtext.TokenText, rowtext.Cut(fact[1], width-labelCells)))
+		if fact[1] == "" {
+			continue
+		}
+
+		name := fact[0]
+
+		for _, line := range rowtext.Wrap(fact[1], width-label) {
+			rows = append(rows, p.Paint.Do(rowtext.TokenMuted, fmt.Sprintf("%-*.*s", label, label, name))+
+				p.Paint.Do(rowtext.TokenText, line))
+			name = ""
 		}
 	}
 
-	return append(rows, "")
+	return rows
 }
 
-const labelCells = 12
+// verdict says whether the provider may answer, and else which rule leaves it out.
+func verdict(r *routing.Route) string {
+	switch r.Out {
+	case "":
+		return "it may answer"
+	case routing.OutBlocked:
+		return "left out: you block it"
+	case routing.OutNotAllowed:
+		return "left out: it is not one of those you use only"
+	case routing.OutNotPreferred:
+		return "left out: you do not prefer it, and fallback is not allowed"
+	case routing.OutRetention:
+		return "left out: it may keep prompts, and you require zero retention"
+	case routing.OutPrice:
+		return "left out: it costs more than your highest price"
+	case routing.OutQuantization:
+		return "left out: its precision is too low or not known"
+	case routing.OutTools:
+		return "left out by OpenRouter: it cannot call tools"
+	default:
+		return "left out: " + r.Out
+	}
+}
 
 func (p *Page) privacy(r *routing.Route) string {
 	switch {
@@ -208,7 +298,7 @@ func healthFacts(r *routing.Route) string {
 		latency = fmt.Sprintf("%.1fs to the first token", r.Latency.P50/millis)
 	}
 
-	return facts(uptime, speed, latency)
+	return facts(healthWord(r), uptime, speed, latency)
 }
 
 const millis = 1000
@@ -260,17 +350,18 @@ func (p *Page) actionRows() []ruleRow {
 	}
 
 	return []ruleRow{
-		actionScope: {"Applies to", p.scopeName(), "A rule for this model goes over the one for all models.", true},
+		actionScope: {label: "Applies to", value: p.scopeName(), help: scopeHelp, set: true},
 		actionPrefer: {
-			"Prefer", place, "Tried before the others, in the order you add them.", routing.Names(own.Order, p.opened),
+			label: "Prefer", value: place, help: "Tried before the others, in the order you add them.",
+			set: routing.Names(own.Order, p.opened),
 		},
 		actionOnly: {
-			"Use only", word(routing.Names(now.Only, p.opened), "yes", "no"),
-			"Providers that are not on this list never answer.", routing.Names(own.Only, p.opened),
+			label: "Use only", value: word(routing.Names(now.Only, p.opened), "yes", "no"),
+			help: "Only this provider and others you mark like this may answer.", set: routing.Names(own.Only, p.opened),
 		},
 		actionBlock: {
-			"Block", word(routing.Names(now.Ignore, p.opened), "yes", "no"), "Never used.",
-			routing.Names(own.Ignore, p.opened),
+			label: "Block", value: word(routing.Names(now.Ignore, p.opened), "yes", "no"), help: "It never answers.",
+			set: routing.Names(own.Ignore, p.opened),
 		},
 	}
 }

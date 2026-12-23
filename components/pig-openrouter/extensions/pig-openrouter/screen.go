@@ -30,7 +30,7 @@ func (s *screen) HandleInput(data string) (sdk.RemoteComponentResult, error) {
 func (s *screen) HandleMouse(event sdk.MouseEvent) (sdk.RemoteComponentResult, error) {
 	switch {
 	case event.Type == sdk.MouseClick && event.Button == sdk.MouseButtonLeft:
-		s.page.Click(event.Y, event.X, max(event.ClickCount, 1))
+		return sdk.RemoteComponentResult{Done: s.page.Click(event.Y, event.X, max(event.ClickCount, 1))}, nil
 	case event.Type == sdk.MouseWheel:
 		s.page.Wheel(event.WheelDelta)
 	default:

@@ -14,13 +14,22 @@ func TestAccount_ShowsMoneyLimitsAndTheLastReply(t *testing.T) {
 
 	contains(t, screen(p), "No account yet")
 
-	view.CreditsErr = api.ErrDenied
+	view.ReadingAccount = true
+
+	contains(t, screen(p), "Reading the account")
+
+	view.ReadingAccount, view.KeyErr = false, api.ErrStatus
+
+	contains(t, screen(p), "The account could not be read", "in a minute")
+
+	view.KeyErr, view.CreditsErr = api.ErrDenied, api.ErrDenied
 
 	contains(t, screen(p), "OpenRouter refused the key")
 
 	view.Key = &api.Key{UsageDaily: 1.25, Policy: api.Policy{ZDR: map[string]bool{"anthropic": true}}}
 
-	contains(t, screen(p), "this key may not read it", "$1.25", "Key limit           none", "required for Anthropic")
+	contains(t, screen(p), "only a management key may read it", "$1.25", "Key limit            none",
+		"required for Anthropic")
 
 	view.Credits = &api.Credits{Total: 20, Used: 7.5}
 	view.Key = &api.Key{Limit: new(10.0), Remaining: new(4.0), Reset: "monthly"}
@@ -32,5 +41,5 @@ func TestAccount_ShowsMoneyLimitsAndTheLastReply(t *testing.T) {
 
 	p.at[tabAccount] = 8
 
-	contains(t, screen(p), "Beta", "$0.0020", "0.6s to the first token", "Failed before it    Alpha")
+	contains(t, screen(p), "Beta", "$0.0020", "0.6s to the first token", "Failed before it     Alpha")
 }

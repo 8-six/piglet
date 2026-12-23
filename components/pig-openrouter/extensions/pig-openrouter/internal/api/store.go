@@ -45,8 +45,10 @@ type View struct {
 	AccountAt time.Time
 	// Reading reports that the endpoints, or the providers without a model, are on their way for the first time.
 	Reading bool
-	// Err is why there are none, and CreditsErr why there is no balance.
-	Err, CreditsErr error
+	// ReadingAccount reports the same of the key.
+	ReadingAccount bool
+	// Err is why there are none, KeyErr why nothing is known of the key, and CreditsErr why there is no balance.
+	Err, KeyErr, CreditsErr error
 }
 
 // How long a value stays fresh.
@@ -66,6 +68,7 @@ func (s *Store) View(model string) View {
 	out := View{
 		Endpoints: of.value, ZDR: s.zdr.value, Providers: s.providers.value, Key: s.key.value, Credits: s.credits.value,
 		Last: s.last, Reading: of.busy && of.at.IsZero(), Err: of.err, CreditsErr: s.credits.err,
+		KeyErr: s.key.err, ReadingAccount: s.key.busy && s.key.at.IsZero(),
 	}
 
 	if !s.key.at.IsZero() && !s.credits.at.IsZero() {

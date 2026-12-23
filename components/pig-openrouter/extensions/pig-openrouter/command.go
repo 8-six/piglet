@@ -88,7 +88,7 @@ func (a *app) command(ctx sdk.Context, args string) error {
 	_, err := ctx.Custom(&screen{page: p, attach: a.attach}, sdk.RemoteOverlayOptions{
 		Overlay: true,
 		OverlayOptions: &sdk.OverlayOptions{
-			Width: sdk.OverlayCells(width), Anchor: "center", Margin: &sdk.OverlayMargin{Left: 1, Right: 1},
+			Width: sdk.OverlayCells(width), Anchor: "center", Margin: &sdk.OverlayMargin{Left: margin, Right: margin},
 		},
 	})
 	if err != nil {
@@ -100,6 +100,9 @@ func (a *app) command(ctx sdk.Context, args string) error {
 
 // width is the screen's cells, border excluded: with it, the widest a dialog may be.
 const width = 74
+
+// margin is free on each side, as a frontend draws its frame in from the edges: a wider row would wrap in it.
+const margin = 4
 
 // about is the model the screen is about and its name: the one asked for, else the one in use.
 func (a *app) about(ctx sdk.Context, asked string) (model, name string) {

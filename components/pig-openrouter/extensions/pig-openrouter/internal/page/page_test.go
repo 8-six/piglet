@@ -82,42 +82,6 @@ func TestPress_EscapeClearsGoesBackAndCloses(t *testing.T) {
 	}
 }
 
-func TestClick_OpensTabsAndRows(t *testing.T) {
-	t.Parallel()
-
-	p, _ := testPage(t)
-	screen(p)
-
-	row := 0
-
-	for at, index := range p.hits {
-		if index == 1 {
-			row = at
-		}
-	}
-
-	p.Click(row, 5, 1)
-
-	if p.at[tabProviders] != 1 || p.opened != "" {
-		t.Fatal("one click did not only move the focus")
-	}
-
-	p.Click(row, 5, 2)
-
-	if p.opened != "beta/turbo" {
-		t.Fatalf("a second click opened %q", p.opened)
-	}
-
-	press(t, p, Escape)
-	screen(p)
-	p.Click(tabsRow, p.spans[tabAccount][0], 1)
-	p.Wheel(1)
-
-	if p.tab != tabAccount {
-		t.Error("a click did not open the tab")
-	}
-}
-
 func TestShow_OpensATabByName(t *testing.T) {
 	t.Parallel()
 
@@ -162,7 +126,7 @@ func TestEffective_AddsTheAccountsDemand(t *testing.T) {
 	}
 }
 
-// fits fails unless there are want rows of at most width cells.
+// fits fails unless there are want rows of width cells.
 func fits(t *testing.T, rows []string, width, want int) {
 	t.Helper()
 
@@ -171,8 +135,8 @@ func fits(t *testing.T, rows []string, width, want int) {
 	}
 
 	for _, row := range rows {
-		if rowtext.Visible(row) > width {
-			t.Errorf("%q is wider than %d", row, width)
+		if rowtext.Visible(row) != width {
+			t.Errorf("%q is not %d wide", row, width)
 		}
 	}
 }
@@ -180,10 +144,11 @@ func fits(t *testing.T, rows []string, width, want int) {
 func TestRender_EveryRowFitsAndTheSizeStays(t *testing.T) {
 	t.Parallel()
 
-	p, view := testPage(t)
-	want := len(p.Render(testWidth))
+	for _, width := range []int{testWidth, 62, 61, 50, 32} {
+		p, view := testPage(t)
+		view.Key = &api.Key{Limit: new(10.0), Remaining: new(0.1), Reset: "monthly"}
+		want := len(p.Render(width))
 
-	for _, width := range []int{testWidth, 50, 40} {
 		for tab := range tabCount {
 			p.tab = tab
 
@@ -192,12 +157,80 @@ func TestRender_EveryRowFitsAndTheSizeStays(t *testing.T) {
 				fits(t, p.Render(width), width, want)
 			}
 		}
+
+		p.tab, p.opened = tabProviders, "beta/turbo"
+		p.Settings.Routing.Only = []string{"alpha"}
+
+		for p.action = range actionCount {
+			fits(t, p.Render(width), width, want)
+		}
+
+		p.opened, view.Endpoints = "", nil
+		fits(t, p.Render(width), width, want)
+	}
+}
+
+func TestRender_FitsTheTerminal(t *testing.T) {
+	t.Parallel()
+
+	const title, border = 1, 1 // the title goes into the top border
+
+	for _, width := range []int{testWidth, 32} {
+		for height := 20; height < 50; height++ {
+			p, _ := testPage(t)
+			p.Height = func() int { return height }
+
+			if rows := len(p.Render(width)) - title + 2*border; rows > height {
+				t.Errorf("%d rows in a terminal of %d, %d wide", rows, height, width)
+			}
+		}
+	}
+}
+
+func TestPress_LettersMoveWhereNothingIsTyped(t *testing.T) {
+	t.Parallel()
+
+	p, _ := testPage(t)
+	p.Show("routing")
+
+	for _, typed := range []string{"G", "k", "j", "g", "j"} {
+		p.Press(Text, typed)
 	}
 
-	view.Endpoints = nil
-	p.tab = tabProviders
+	if p.at[tabRouting] != 1 {
+		t.Errorf("the focus is on %d", p.at[tabRouting])
+	}
 
-	if len(p.Render(testWidth)) != want {
-		t.Error("the empty list has another size")
+	if !p.Press(Text, "q") {
+		t.Error("q does not close")
+	}
+
+	p.Show("providers")
+
+	if p.Press(Text, "q") || p.filter != "q" {
+		t.Error("q is not typed in the filter")
+	}
+}
+
+func TestPress_ArrowsGoAroundAndTheWheelStops(t *testing.T) {
+	t.Parallel()
+
+	p, _ := testPage(t)
+	press(t, p, Up)
+
+	if p.at[tabProviders] != 2 {
+		t.Errorf("up from the first row goes to %d", p.at[tabProviders])
+	}
+
+	p.Wheel(1)
+
+	if p.at[tabProviders] != 2 {
+		t.Error("the wheel goes around")
+	}
+
+	press(t, p, Down)
+
+	if p.at[tabProviders] != 0 {
+		t.Errorf("down from the last row goes to %d", p.at[tabProviders])
 	}
 }

@@ -20,7 +20,7 @@ func TestRoutes_WarnsAboutWhatFails(t *testing.T) {
 	}{
 		"fine":       {routing.Rule{}, ""},
 		"none left":  {routing.Rule{Only: []string{"z"}}, "No provider passes your rules for M."},
-		"one left":   {routing.Rule{Only: []string{"b"}}, "there is no fallback"},
+		"one left":   {routing.Rule{Only: []string{"b"}}, "with no fallback"},
 		"one, down":  {routing.Rule{Only: []string{"a"}}, "it is failing, with 50% uptime"},
 		"first down": {routing.Rule{Order: []string{"a"}}, "Aa, your first choice for M, is failing"},
 		"not served": {routing.Rule{Order: []string{"z"}}, "z, which you prefer, does not serve M."},

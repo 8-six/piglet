@@ -224,6 +224,11 @@ Warning is U+F071 `nf-fa-warning` in `nerd` and `!` in the other two.
 - A question taller than the box scrolls and says how many rows are hidden (`dockWindow`, `dialog.Body`).
 - Extension settings with one title share a tab; each page keeps its group headers and one short note.
 - A page that a settings row opens is titled `Settings / <row>`, has no tabs, and `esc` goes back.
+- An extension's dialog leaves 4 cells free on each side of the terminal and pads every row to its width: a wider row
+  wraps in our frame, and a shorter one narrows it. Under 60 cells a row's figures stand under its name.
+- A press beside an extension's dialog reaches it as a click on its title row. It closes, unless a field has text.
+- A list with figures names its columns, dim, over the first row. A value that comes from elsewhere says from where.
+- A tab whose page holds a warning has the warning icon after its name; the last tab, so that no other one moves.
 - A click on a key in the help line of a floating dialog presses it (`hintKeys`).
 - `chat.Passing` lists the notices that show on the border for a moment and not in the chat.
 - PiG's own notices lose their rules and outer blank rows (`trimNotice`), its titles go through `plainTitle` and the

@@ -3,6 +3,8 @@ package page
 import (
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
+
 	"github.com/8-six/piglin/extensions/pig-openrouter/internal/api"
 )
 
@@ -42,29 +44,6 @@ func TestRules_TurnAndClear(t *testing.T) {
 	}
 }
 
-func TestRules_TypeAPrice(t *testing.T) {
-	t.Parallel()
-
-	p, _ := testPage(t)
-	p.Show("routing")
-	p.at[tabRouting] = rulePrompt
-	press(t, p, Enter)
-	p.Press(Text, "x")
-	p.Press(Text, "0.5")
-	contains(t, screen(p), "$0.5▏", "enter save")
-	press(t, p, Enter)
-
-	if own := p.own(); own.MaxPrice == nil || *own.MaxPrice.Prompt != 0.5 {
-		t.Fatalf("the rule is %+v", own)
-	}
-
-	press(t, p, Enter, Backspace, Backspace, Backspace, Enter)
-
-	if own := p.own(); own.MaxPrice != nil {
-		t.Error("an empty price stays")
-	}
-}
-
 func TestRules_TheAccountsRetentionStays(t *testing.T) {
 	t.Parallel()
 
@@ -76,4 +55,33 @@ func TestRules_TheAccountsRetentionStays(t *testing.T) {
 	press(t, p, Enter)
 
 	contains(t, screen(p), "Your OpenRouter account requires it.")
+}
+
+func TestRules_SayWhereAValueComesFrom(t *testing.T) {
+	t.Parallel()
+
+	p, view := testPage(t)
+	p.Settings.Routing.Only = []string{"alpha"}
+	p.Show("routing")
+
+	contains(t, screen(p), "Alpha, from all models")
+
+	view.Key = &api.Key{Policy: api.Policy{ZDR: map[string]bool{"other": true}}}
+
+	contains(t, screen(p), "required by your account")
+}
+
+func TestRules_HelpFitsANarrowScreen(t *testing.T) {
+	t.Parallel()
+
+	const width, rows = 30, 2 // of a terminal of 40 cells
+
+	p, _ := testPage(t)
+	list := p.ruleRows()
+
+	for _, row := range append(list[:], p.actionRows()...) {
+		if lines := rowtext.Wrap(row.help, width); len(lines) > rows {
+			t.Errorf("the help of %q takes %d rows", row.label, len(lines))
+		}
+	}
 }

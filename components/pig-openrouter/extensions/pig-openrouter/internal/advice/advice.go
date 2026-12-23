@@ -33,12 +33,12 @@ func Routes(name string, rule *routing.Rule, routes []routing.Route) []string {
 
 	switch first := &open[0]; {
 	case len(open) == 1 && first.Health() != routing.Healthy:
-		out = append(out, fmt.Sprintf("Only %s passes your rules for %s, and it is %s.",
+		out = append(out, fmt.Sprintf("Only %s may answer for %s, and it is %s.",
 			first.Provider, name, trouble(first)))
 	case first.Place > 0 && first.Health() != routing.Healthy:
 		out = append(out, fmt.Sprintf("%s, your first choice for %s, is %s.", first.Provider, name, trouble(first)))
 	case len(open) == 1 && len(routes) > 1:
-		out = append(out, fmt.Sprintf("Only %s passes your rules for %s, so there is no fallback.", first.Provider, name))
+		out = append(out, fmt.Sprintf("Only %s may answer for %s, with no fallback.", first.Provider, name))
 	default:
 	}
 

@@ -1,10 +1,13 @@
 package page
 
 import (
+	"fmt"
 	"slices"
-	"strconv"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
+
+	"github.com/8-six/piglin/extensions/pig-openrouter/internal/api"
 	"github.com/8-six/piglin/extensions/pig-openrouter/internal/routing"
 )
 
@@ -31,60 +34,133 @@ type ruleRow struct {
 	label, value, help string
 	// set reports that the rule the changes go to says it, and not one it inherits or OpenRouter.
 	set bool
+	// typing reports that value is being typed.
+	typing bool
 }
 
-// ruleRows are the rows of the Routing tab. An inherited value shows dim.
+// token is the colour of the value.
+func (r *ruleRow) token() string {
+	switch {
+	case r.typing:
+		return tokenField
+	case r.set:
+		return rowtext.TokenText
+	default:
+		return rowtext.TokenDim
+	}
+}
+
+const scopeHelp = "Where changes go. This model's rules win over those for all."
+
+// ruleRows are the rows of the Routing tab. A value from the rules for all models says so.
 func (p *Page) ruleRows() [ruleCount]ruleRow {
 	own, now := p.own(), p.inForce()
 
-	return [ruleCount]ruleRow{
-		ruleScope: {
-			"Applies to", p.scopeName(), "A rule for this model goes over the one for all models.", true,
-		},
+	rows := [ruleCount]ruleRow{
+		ruleScope: {label: "Applies to", value: p.scopeName(), help: scopeHelp},
 		ruleOrder: {
-			"Prefer", p.names(now.Order, "none"), "Tried first, in this order. Choose them in Providers.",
-			len(own.Order) > 0,
+			label: "Prefer", value: p.names(now.Order, "none"),
+			help: "Tried first, in this order. Choose them in Providers.",
 		},
 		ruleOnly: {
-			"Use only", p.names(now.Only, "any provider"), "No other provider may answer. Choose them in Providers.",
-			len(own.Only) > 0,
+			label: "Use only", value: p.names(now.Only, "any provider"),
+			help: "No other provider may answer. Choose them in Providers.",
 		},
 		ruleIgnore: {
-			"Block", p.names(now.Ignore, "none"), "Never used. Choose them in Providers.", len(own.Ignore) > 0,
+			label: "Block", value: p.names(now.Ignore, "none"), help: "They never answer. Choose them in Providers.",
 		},
 		ruleFallbacks: {
-			"Fallback", word(yes(now.AllowFallbacks, true), "allowed", "not allowed"),
-			"Whether others may answer when the preferred ones cannot.", own.AllowFallbacks != nil,
+			label: "Fallback", value: word(yes(now.AllowFallbacks, true), "allowed", "not allowed"),
+			help: "Whether others may answer when the preferred ones fail.",
 		},
 		ruleZDR: {
-			"Zero data retention", word(yes(now.ZDR, false), "required", "not required"),
-			"Use only providers that keep no prompts.", own.ZDR != nil,
+			label: "Zero data retention", value: word(yes(now.ZDR, false), "required", "not required"),
+			help: "Use only providers that keep no prompts.",
 		},
 		ruleData: {
-			"Data collection", word(now.DataCollection != routing.Deny, "allowed", "denied"),
-			"Whether a provider may store prompts and train on them.", own.DataCollection != "",
+			label: "Data collection", value: word(now.DataCollection != routing.Deny, "allowed", "not allowed"),
+			help: "Whether a provider may store prompts and train on them.",
 		},
 		ruleSort: {
-			"Sort by", sortWord(&now), "What to put first when no provider is preferred.", len(own.Sort) > 0,
+			label: "Sort by", value: sortWord(&now), help: "What to try first when you prefer no provider.",
 		},
 		rulePrompt: {
-			"Highest input price", p.priceWord(rulePrompt, now.MaxPrice), "In USD per million tokens.",
-			priceOf(rulePrompt, own.MaxPrice) != nil,
+			label: "Highest input price", value: p.priceWord(rulePrompt, now.MaxPrice), help: priceHelp,
+			typing: p.typing(rulePrompt),
 		},
 		ruleCompletion: {
-			"Highest output price", p.priceWord(ruleCompletion, now.MaxPrice), "In USD per million tokens.",
-			priceOf(ruleCompletion, own.MaxPrice) != nil,
+			label: "Highest output price", value: p.priceWord(ruleCompletion, now.MaxPrice), help: priceHelp,
+			typing: p.typing(ruleCompletion),
 		},
 		ruleQuantization: {
-			"Precision", precisionWord(now.Quantizations), "A limit also leaves out providers that do not say theirs.",
-			len(own.Quantizations) > 0,
+			label: "Precision", value: precisionWord(now.Quantizations),
+			help: "Fewer bits cost less but are less exact.",
 		},
 		ruleParameters: {
-			"All parameters", word(yes(now.RequireParameters, false), "required", "not required"),
-			"Use only providers that support every parameter of a request.", own.RequireParameters != nil,
+			label: "All parameters", value: word(yes(now.RequireParameters, false), "required", "not required"),
+			help: "Use only providers that support every parameter sent.",
 		},
-		ruleClear: {"Clear these rules", "", "Removes every rule for " + p.scopeName() + ".", true},
+		ruleClear: {label: "Clear these rules", help: "Removes every rule for " + p.scopeName() + "."},
 	}
+
+	p.markRules(&rows, &own)
+
+	return rows
+}
+
+// markRules says of each row whether own sets it, and of an inherited value where it comes from.
+func (p *Page) markRules(rows *[ruleCount]ruleRow, own *routing.Rule) {
+	set, all := setRules(own), setRules(&p.Settings.Routing)
+
+	for i := range rows {
+		rows[i].set = set[i]
+
+		if all[i] && !set[i] && !p.toAll() {
+			rows[i].value += ", from all models"
+		}
+	}
+
+	if p.accountZDR(own.ZDR) {
+		rows[ruleZDR].value = "required by your account"
+	}
+}
+
+// setRules reports for each row whether rule says something about it. Two rows are no rule and always show as set.
+func setRules(rule *routing.Rule) [ruleCount]bool {
+	return [ruleCount]bool{
+		ruleScope: true, ruleOrder: len(rule.Order) > 0, ruleOnly: len(rule.Only) > 0, ruleIgnore: len(rule.Ignore) > 0,
+		ruleFallbacks: rule.AllowFallbacks != nil, ruleZDR: rule.ZDR != nil, ruleData: rule.DataCollection != "",
+		ruleSort: len(rule.Sort) > 0, rulePrompt: priceOf(rulePrompt, rule.MaxPrice) != nil,
+		ruleCompletion:   priceOf(ruleCompletion, rule.MaxPrice) != nil,
+		ruleQuantization: len(rule.Quantizations) > 0, ruleParameters: rule.RequireParameters != nil, ruleClear: true,
+	}
+}
+
+// drawRules draws the rules, each value beside its label or, in a narrow screen, under it.
+func (p *Page) drawRules(out []string, rows []ruleRow, width int) []string {
+	const labels = 22
+
+	items := make([]item, len(rows))
+
+	for i := range rows {
+		row := &rows[i]
+		room := width - barCells - cursorCells
+
+		if p.stacked() {
+			items[i] = item{
+				{{rowtext.TokenMuted, row.label}},
+				{{rowtext.TokenDim, strings.Repeat(" ", cursorCells)}, {row.token(), rowtext.Cut(row.value, room-cursorCells)}},
+			}
+
+			continue
+		}
+
+		items[i] = item{{
+			{rowtext.TokenMuted, fmt.Sprintf("%-*s", labels, row.label)}, {row.token(), rowtext.Cut(row.value, room-labels)},
+		}}
+	}
+
+	return p.drawList(out, items, p.at[tabRouting], p.bodyRows(), width)
 }
 
 // inForce is the rule that applies where the changes go.
@@ -117,6 +193,12 @@ func yes(v *bool, unset bool) bool {
 
 func sortWord(r *routing.Rule) string {
 	switch name := r.SortName(); {
+	case name == "price":
+		return "lowest price"
+	case name == "throughput":
+		return "most tokens per second"
+	case name == "latency":
+		return "shortest wait for the first token"
 	case name != "":
 		return name
 	case len(r.Sort) > 0:
@@ -138,6 +220,12 @@ func (p *Page) names(list []string, empty string) string {
 	for i, name := range list {
 		out[i] = name
 
+		if at := slices.IndexFunc(view.Endpoints, func(e api.Endpoint) bool { return e.Slug() == name }); at >= 0 {
+			out[i] = view.Endpoints[at].Provider
+
+			continue
+		}
+
 		for _, provider := range view.Providers {
 			if slug, variant, _ := strings.Cut(name, "/"); slug == provider.Slug {
 				out[i] = strings.TrimSpace(provider.Name + " " + variant)
@@ -148,30 +236,7 @@ func (p *Page) names(list []string, empty string) string {
 	return strings.Join(out, ", ")
 }
 
-func priceOf(row int, price *routing.MaxPrice) *float64 {
-	switch {
-	case price == nil:
-		return nil
-	case row == rulePrompt:
-		return price.Prompt
-	default:
-		return price.Completion
-	}
-}
-
-func (p *Page) priceWord(row int, price *routing.MaxPrice) string {
-	if p.editing != nil && p.at[tabRouting] == row {
-		return "$" + *p.editing + "▏"
-	}
-
-	limit := priceOf(row, price)
-	if limit == nil {
-		return "any"
-	}
-
-	return "$" + strconv.FormatFloat(*limit, 'f', -1, 64)
-}
-
+// typing reports whether the price at row is being typed.
 // precision is a choice of quantizations.
 type precision struct {
 	name string
@@ -240,16 +305,21 @@ func (p *Page) turnScope() {
 }
 
 // turnZDR changes the rule for zero data retention, which cannot be looser than the account's.
-//
-//nolint:revive // now is the value in force
 func (p *Page) turnZDR(own *bool, now bool) {
-	if key := p.View().Key; now && own == nil && !p.toAll() && key != nil && key.Policy.RequiresZDR(p.Model) {
+	if p.accountZDR(own) {
 		p.problem = "Your OpenRouter account requires it."
 
 		return
 	}
 
 	p.change(func(r *routing.Rule) { r.ZDR = turn(own, now) })
+}
+
+// accountZDR reports that the account itself requires zero data retention for the model, own being its rule.
+func (p *Page) accountZDR(own *bool) bool {
+	key := p.View().Key
+
+	return own == nil && !p.toAll() && key != nil && key.Policy.RequiresZDR(p.Model)
 }
 
 // turn is the next state of a yes or no: the opposite of the value in force, and from there back to unset.
@@ -312,66 +382,6 @@ func (p *Page) clear(row int) {
 	})
 }
 
-func setPrice(r *routing.Rule, row int, limit *float64) {
-	price := routing.MaxPrice{}
-	if r.MaxPrice != nil {
-		price = *r.MaxPrice
-	}
-
-	if row == rulePrompt {
-		price.Prompt = limit
-	} else {
-		price.Completion = limit
-	}
-
-	r.MaxPrice = &price
-	if price.Prompt == nil && price.Completion == nil &&
-		len(price.Image)+len(price.Audio)+len(price.Request) == 0 {
-		r.MaxPrice = nil
-	}
-}
-
 // startPrice edits a price, limit being the one set.
-func (p *Page) startPrice(limit *float64) {
-	text := ""
-	if limit != nil {
-		text = strconv.FormatFloat(*limit, 'f', -1, 64)
-	}
-
-	p.editing = &text
-}
-
 // editPrice handles a key while a price is typed.
-func (p *Page) editPrice(key Key, typed string) {
-	switch key { //nolint:exhaustive // the others do nothing in the field
-	case Escape:
-		p.editing = nil
-	case Backspace:
-		if n := len(*p.editing); n > 0 {
-			*p.editing = (*p.editing)[:n-1]
-		}
-	case Text:
-		if strings.Trim(typed, "0123456789.") == "" {
-			*p.editing += typed
-		}
-	case Enter:
-		row, text := p.at[tabRouting], *p.editing
-		if text == "" {
-			p.editing = nil
-			p.clear(row)
-
-			return
-		}
-
-		limit, err := strconv.ParseFloat(text, 64)
-		if err != nil {
-			p.problem = "Type a price such as 0.5."
-
-			return
-		}
-
-		p.editing = nil
-		p.change(func(r *routing.Rule) { setPrice(r, row, &limit) })
-	default:
-	}
-}
+// typePrice adds typed to the price, unless that makes it no price.

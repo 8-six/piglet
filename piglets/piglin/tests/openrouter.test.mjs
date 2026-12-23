@@ -9,9 +9,9 @@ import { dialogText, enter, has, key, screen, sleep, startMock, stop, type, unti
 
 let mock;
 
-async function start(options) {
+async function start(options, size = { width: 120, height: 44 }) {
   mock = await startMockProvider({ get: openRouter(options) });
-  await startMock({ mock, provider: 'openrouter', model, width: 120, height: 44 });
+  await startMock({ mock, provider: 'openrouter', model, ...size });
   await until('the composer', has('│  Ready'), 60_000);
 }
 
@@ -49,7 +49,6 @@ describe('openrouter', () => {
     await start();
     await send('/openrouter routing');
     await until('the rules', has('Zero data retention'));
-    key('Up');
     for (let i = 0; i < 8; i++) key('Down');
     await sleep(300);
     enter();
@@ -77,11 +76,45 @@ describe('openrouter', () => {
     await until('the quota', () => screen().includes('Credits and spend') && screen().includes('$1.60'));
   });
 
+  for (const size of [{ width: 80, height: 24 }, { width: 40, height: 24 }]) {
+    it(`fits a terminal of ${size.width} by ${size.height}`, async () => {
+      await start({ credits: 23 }, size);
+      await send('/openrouter');
+      await until('the providers', has('DeepInfra'));
+      const frame = () => screen().split('\n').filter((row) => /[╭╰].*[╮╯]/.test(row) && !/main|mode/.test(row));
+      const before = frame().map((row) => row.trimEnd().length);
+      for (let i = 0; i < 3; i++) {
+        assert.match(screen(), /esc close/, 'the help line is gone');
+        assert.deepEqual(frame().map((row) => row.trimEnd().length), before, 'the frame changed its size');
+        key('Tab');
+        await sleep(400);
+      }
+      type('zzz');
+      await until('no match', has('No provider matches'));
+      assert.deepEqual(frame().map((row) => row.trimEnd().length), before, 'an empty list has another size');
+    });
+  }
+
+  it('closes on a click beside it, unless the filter has text', async () => {
+    await start();
+    await send('/openrouter');
+    await until('the providers', has('DeepInfra'));
+    type('fire');
+    await until('the filter', () => !screen().includes('DeepInfra'));
+    type('\x1b[<0;2;2M\x1b[<0;2;2m');
+    await sleep(500);
+    assert.ok(screen().includes('OpenRouter ─'), 'the filter was lost');
+    key('Escape');
+    await until('the list', has('DeepInfra'));
+    type('\x1b[<0;2;2M\x1b[<0;2;2m');
+    await until('the chat', () => !screen().includes('OpenRouter ─'));
+  });
+
   it('opens from the model list', async () => {
     await start();
     key('C-l');
     await until('the models', has('Select model'));
-    await until('the key', has('ctrl+o routing'));
+    await until('the key', () => screen().includes('ctrl+o routes') && screen().includes('ctrl+n connect'));
     key('C-o');
     await until('the screen', () => screen().includes('Providers') && screen().includes('SiliconFlow'));
   });
