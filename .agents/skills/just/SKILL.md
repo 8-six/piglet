@@ -1,6 +1,7 @@
-______________________________________________________________________
-
-## name: "just" description: "Justfile conventions (just 1.59+): strict header, quoting, arguments, environment, safety. Use when writing, editing or reviewing a justfile."
+---
+name: "just"
+description: "Justfile conventions (just 1.59+): strict header, quoting, arguments, environment, safety. Use when writing, editing or reviewing a justfile."
+---
 
 # Just
 

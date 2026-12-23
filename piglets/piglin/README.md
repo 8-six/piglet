@@ -43,8 +43,8 @@ them off.
 | `ctrl+g`, `alt+up`                 | edit in `$EDITOR`; take back the queued messages   |
 | `esc`                              | close a dialog                                     |
 
-With the kitty keyboard protocol: `ctrl+,` opens the settings and `ctrl+shift+j` the session list. Until the terminal
-sends a key of that protocol, the overlays show the slash commands instead.
+With the kitty keyboard protocol: `ctrl+/` opens the keybinds, `ctrl+,` the settings and `ctrl+shift+j` the session
+list. Until the terminal sends a key of that protocol, the overlays show the slash commands instead.
 
 The model selector closes and opens a provider's models with `left`/`right` or a click on its name, pins a model with
 `p`, and connects or disconnects providers with `ctrl+n`.
@@ -65,18 +65,18 @@ Lists use `up`/`down` (wraps), `pgup`/`pgdn`, `home`/`end`, `enter`, `esc` and `
 
 ## Commands
 
-| Command                                                             | What it does                               |
-| ------------------------------------------------------------------- | ------------------------------------------ |
-| `/agent`                                                            | modes and subagents                        |
-| `/agent mode [name]`, `stop <id>`, `bg`, `clean [id\|all]`, `reload` | switch the mode, act on subagents          |
-| `/bg`, `/bg list`, `/bg stop <id>`                                  | background jobs                            |
-| `/goal <text>`, `edit`, `pause`, `resume`, `done`, `clear`          | work until a goal is met                   |
-| `/prune results`, `now`, `on`, `off`, `status`, …                   | pruned tool results                        |
-| `/provider`, `/provider login`, `/provider logout`                  | connect and disconnect providers           |
-| `/model`, `/model scope`                                            | choose the model, and which ones to offer  |
-| `/claude fast`, `account`, `add`, `remove`                          | Claude Code's fast mode and accounts       |
-| `/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, `/quota`    | overlays                                   |
-| `/todo`                                                             | the to-do list                             |
+| Command                                                              | What it does                              |
+| -------------------------------------------------------------------- | ----------------------------------------- |
+| `/agent`                                                             | modes and subagents                       |
+| `/agent mode [name]`, `stop <id>`, `bg`, `clean [id\|all]`, `reload` | switch the mode, act on subagents         |
+| `/bg`, `/bg list`, `/bg stop <id>`                                   | background jobs                           |
+| `/goal <text>`, `edit`, `pause`, `resume`, `done`, `clear`           | work until a goal is met                  |
+| `/prune results`, `now`, `on`, `off`, `status`, …                    | pruned tool results                       |
+| `/provider`, `/provider login`, `/provider logout`                   | connect and disconnect providers          |
+| `/model`, `/model scope`                                             | choose the model, and which ones to offer |
+| `/claude fast`, `account`, `add`, `remove`                           | Claude Code's fast mode and accounts      |
+| `/sessions`, `/context`, `/tools`, `/cost`, `/prompts`, `/quota`     | overlays                                  |
+| `/todo`                                                              | the to-do list                            |
 
 The rest are PiG's own. `/hotkeys` opens the keybinds overlay, and `/resume` the session list with the sessions of every
 folder. The list offers subcommands and their values; it scrolls with the wheel and runs on a click. Type `@` for files

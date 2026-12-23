@@ -67,9 +67,9 @@ a `deny` on `read` does not cover `cat`.
 ## Bash
 
 `bash` can run in the background and returns a log path. `/bg` or `ctrl+shift+b` backgrounds a running command,
-`/bg list` lists the jobs, `/bg stop <id>` stops one. In piglin, `alt+w` shows each job with the end of its
-output and its log, and `x` stops it. It uses PiG's `shellPath` and `shellCommandPrefix`. A
-process the shell leaves running does not hold the call.
+`/bg list` lists the jobs, `/bg stop <id>` stops one. In piglin, `alt+w` shows each job with the end of its output and
+its log, and `x` stops it. It uses PiG's `shellPath` and `shellCommandPrefix`. A process the shell leaves running does
+not hold the call.
 
 ## Goal
 
@@ -77,7 +77,8 @@ process the shell leaves running does not hold the call.
 - While active, each settled turn sends a continuation until the model reports `complete` or `blocked`, a budget ends,
   or you abort.
 - Continuations follow the normal permission rules.
-- Settings: "Goal" on the "Tasks" page, `<agent dir>/pig-goal/goal.json`: `maxText` (4000), `maxTurns` (20), `maxTokens` (200000).
+- Settings: "Goal" on the "Tasks" page, `<agent dir>/pig-goal/goal.json`: `maxText` (4000), `maxTurns` (20), `maxTokens`
+  (200000).
 
 ## Files
 

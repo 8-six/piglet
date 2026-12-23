@@ -1,6 +1,7 @@
-______________________________________________________________________
-
-## name: "go" description: "Go 1.27 idioms, errors, concurrency, tests and pitfalls that tools miss. Use when writing, editing or reviewing Go."
+---
+name: "go"
+description: "Go 1.27 idioms, errors, concurrency, tests and pitfalls that tools miss. Use when writing, editing or reviewing Go."
+---
 
 # Go
 

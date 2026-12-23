@@ -19,11 +19,15 @@ The project's `.golangci.yml` is the authority for lint limits. This skill cover
 ## Files
 
 - Every file MUST cover one topic. A file that gains a second topic MUST be split.
-- File names MUST use `snake_case` families: `<topic>.go`, `<topic>_<aspect>.go` and `<topic>_bench_test.go`. The topic MUST be a domain noun, such as `session.go` or `quota_refill.go`. Names such as `util.go`, `common.go` and `helpers.go` name no topic.
+- File names MUST use `snake_case` families: `<topic>.go`, `<topic>_<aspect>.go` and `<topic>_bench_test.go`. The topic
+  MUST be a domain noun, such as `session.go` or `quota_refill.go`. Names such as `util.go`, `common.go` and
+  `helpers.go` name no topic.
 - Every `x.go` MUST have an `x_test.go` beside it that covers its behavior.
-- The endings `_<os>` and `_<arch>` MUST appear only on platform files. Go reads them as build constraints, so `render_windows.go` compiles only on Windows. `go tool dist list` prints every reserved word.
+- The endings `_<os>` and `_<arch>` MUST appear only on platform files. Go reads them as build constraints, so
+  `render_windows.go` compiles only on Windows. `go tool dist list` prints every reserved word.
 - A file SHOULD stay within 400 lines. Split a longer file by topic, not by declaration kind.
-- Declarations that clients use together MUST stay in the same file. Helpers that serve one caller MUST stay next to that caller, not in a file shared by unrelated code.
+- Declarations that clients use together MUST stay in the same file. Helpers that serve one caller MUST stay next to
+  that caller, not in a file shared by unrelated code.
 
 ## File layout
 
@@ -37,11 +41,14 @@ A file MUST read top-down from its main thing to its details. The default order 
 1. Unexported helpers below their first caller.
 
 - Constants, variables and helper types that only part of the file uses MUST sit immediately above their first use.
-- Related declarations MUST sit together: a type's constructor and its methods, `Parse` and `MustParse`, and other variants of one operation.
+- Related declarations MUST sit together: a type's constructor and its methods, `Parse` and `MustParse`, and other
+  variants of one operation.
 - A struct SHOULD declare exported fields before unexported fields, with related fields next to each other.
-- Methods MUST follow a logical order, such as call order or lifecycle order, with higher-level operations first. Alphabetical order and visibility order MUST NOT decide the layout.
+- Methods MUST follow a logical order, such as call order or lifecycle order, with higher-level operations first.
+  Alphabetical order and visibility order MUST NOT decide the layout.
 - A type's methods that implement an interface MUST appear in the same order as the methods of the interface.
-- A helper type used by one function MUST sit next to that function. A type used across the package MAY sit near the top of its file.
+- A helper type used by one function MUST sit next to that function. A type used across the package MAY sit near the top
+  of its file.
 
 ## Naming
 
@@ -55,8 +62,10 @@ A file MUST read top-down from its main thing to its details. The default order 
 
 ## Comments
 
-- A comment MUST carry what the code cannot show: a constraint, a workaround, the reason for a choice, or a bug link, such as `// TODO(#123): ...`. Good names carry the rest.
-- Every exported identifier MUST have a doc comment that starts with its name, usually one short sentence. A second sentence is only for what a caller must know: units, concurrency safety, ownership, side effects and returned errors.
+- A comment MUST carry what the code cannot show: a constraint, a workaround, the reason for a choice, or a bug link,
+  such as `// TODO(#123): ...`. Good names carry the rest.
+- Every exported identifier MUST have a doc comment that starts with its name, usually one short sentence. A second
+  sentence is only for what a caller must know: units, concurrency safety, ownership, side effects and returned errors.
 - Comments MUST be simple, technical and direct: no history, no origin stories, no restating the code.
 - Comment lines MUST wrap at 120 columns with a tab width of 4. Fill each line and break between words.
 - A trailing comment that makes its line pass 120 columns MUST move above the line it comments.
@@ -65,25 +74,32 @@ A file MUST read top-down from its main thing to its details. The default order 
 
 ## Blank lines
 
-`gofumpt` removes blank lines after `{`, before `}`, in runs of two, and before an `if err != nil` that follows an assignment. Reviewers check the remaining blank lines in function bodies, function literals and blocks:
+`gofumpt` removes blank lines after `{`, before `}`, in runs of two, and before an `if err != nil` that follows an
+assignment. Reviewers check the remaining blank lines in function bodies, function literals and blocks:
 
-- A blank line MUST come before `if`, `switch`, `select`, `for`, `go`, `defer` and `return`, unless the statement is the first statement of its block.
+- A blank line MUST come before `if`, `switch`, `select`, `for`, `go`, `defer` and `return`, unless the statement is the
+  first statement of its block.
 - A blank line MUST come after the `}` of a multi-line block when another statement follows.
 - A blank line MUST come between a group of declarations (`:=`, `var`, `const`) and the logic after it.
 - Top-level declarations MUST be separated by one blank line.
-- The `if err != nil` check MUST stay attached to the call it checks. The `defer` that releases a resource MUST stay attached to that check.
+- The `if err != nil` check MUST stay attached to the call it checks. The `defer` that releases a resource MUST stay
+  attached to that check.
 - `else`, `else if` and `case` continue their statement, so they MUST follow the `}` directly.
 
 ## Formatting and limits
 
-- Code MUST be formatted with `gofumpt`, `gofmt` and `goimports`. Imports MUST be grouped by `gci` into standard library, third-party and local module sections.
+- Code MUST be formatted with `gofumpt`, `gofmt` and `goimports`. Imports MUST be grouped by `gci` into standard
+  library, third-party and local module sections.
 - Source lines MUST stay within 120 columns, with a tab width of 4.
-- Functions SHOULD stay within 60 lines and 40 statements, with cyclomatic complexity at most 12 (`cyclop`), cognitive complexity at most 15 (`gocognit`) and nesting at most 4 (`nestif`). The project's `.golangci.yml` overrides these limits.
+- Functions SHOULD stay within 60 lines and 40 statements, with cyclomatic complexity at most 12 (`cyclop`), cognitive
+  complexity at most 15 (`gocognit`) and nesting at most 4 (`nestif`). The project's `.golangci.yml` overrides these
+  limits.
 - `go.mod` and `go.sum` MUST change only through `go` commands.
 
 ## Example
 
-This file follows the rules above: imports sorted, declarations ordered top-down, related methods next to each other, helpers last, and blank lines grouping the logic.
+This file follows the rules above: imports sorted, declarations ordered top-down, related methods next to each other,
+helpers last, and blank lines grouping the logic.
 
 ```go
 package session
@@ -210,10 +226,12 @@ func readIDs(path string) ([]string, error) {
 
 ## Checklist
 
-- Each file still has one topic, a domain-noun name and at most 400 lines, and every `x.go` has an `x_test.go` beside it.
+- Each file still has one topic, a domain-noun name and at most 400 lines, and every `x.go` has an `x_test.go` beside
+  it.
 - Each file reads top-down: package, imports, declarations of the main type, then helpers below their first caller.
 - Related declarations sit together, and each helper sits next to its caller.
-- Methods follow a logical order, not alphabetical or visibility order, and interface methods follow the interface order.
+- Methods follow a logical order, not alphabetical or visibility order, and interface methods follow the interface
+  order.
 - Each exported identifier has a short doc comment that starts with its name.
 - Each comment line stays within 120 columns.
 - Each `if`, `for`, `switch`, `go`, `defer` and `return` has a blank line before it unless it opens the block.

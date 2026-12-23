@@ -20,8 +20,8 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
 - Use glyphs every common monospace font draws at one cell: box drawing (`─│╭╮╰╯`), block elements (`▁▂▃▄▅▆▇█`),
   `→ ▸ ▾ ● • …`. Braille (`⠋⠙…`) draws as an empty box in many fonts, so nothing on by default uses it; the `dots`
   working preset is opt-in.
-- Avoid East Asian ambiguous-width glyphs (`○ □ ◆ ★ ※` and most arrows outside `→ ←`). Some terminals draw them two cells
-  wide, which shifts every cell after them and makes a highlighted row look short.
+- Avoid East Asian ambiguous-width glyphs (`○ □ ◆ ★ ※` and most arrows outside `→ ←`). Some terminals draw them two
+  cells wide, which shifts every cell after them and makes a highlighted row look short.
 
 ## Colour
 
@@ -30,8 +30,8 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
   Focus, selection, errors and the current item must still read without colour, through a glyph (`→`, `●`), bold or
   reverse. The `nocolor-120x40` golden files check it.
 - A colour that means something is drawn the same way everywhere it appears. In the Context overlay the grid cell and
-  the table row of a category share one swatch, so the table is the grid's legend; a focused row keeps its swatch. Without
-  colours each category has its own glyph (`categoryShades`).
+  the table row of a category share one swatch, so the table is the grid's legend; a focused row keeps its swatch.
+  Without colours each category has its own glyph (`categoryShades`).
 
 ## Frames and overlays
 
@@ -67,15 +67,15 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
 - Extension pages with one title share a settings tab; each page keeps its group headers and its note.
 - Group long lists under headers (`modelpicker.Entry.Header`) while the filter is empty; the cursor steps over headers.
   A header that folds (`dialog.Fold`) shows `▾` or `▸` and its row count, one click turns it, and the cursor stops on it
-  while it is closed.
-  A filtered list is flat. The Commands overlay shows each command's keys, or its slash command, on the right.
+  while it is closed. A filtered list is flat. The Commands overlay shows each command's keys, or its slash command, on
+  the right.
 
 ## Words and keys
 
 - Titles, commands and rows have a capital on the first word only; the names of modes stay as written. PiG's own titles
   go through `plainTitle`.
-- In a footer the arrow keys `choose`, `enter` selects or names what it does, and `esc` is `close` for an overlay, `back`
-  for a page in one, or `cancel` for an edit. Shared hints are in `dialog/keys.go`.
+- In a footer the arrow keys `choose`, `enter` selects or names what it does, and `esc` is `close` for an overlay,
+  `back` for a page in one, or `cancel` for an edit. Shared hints are in `dialog/keys.go`.
 - A click on a single key in the footer of a floating dialog presses it (`hintKeys`).
 - A page that a settings row opens has the title `Settings / <row>`, no tabs and `esc back`.
 - In counts `jobs` and `to-dos` are the words; `bg` is only the command.
@@ -86,8 +86,8 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
 - Without a model the empty chat says `/provider login` (`Chat.SetNoModel`).
 - A notice that only confirms a key or a command shows on the box's top border for a moment and not in the chat
   (`chat.Passing`). One that says that nothing was there has a muted `•`, not the check.
-- A key that needs the kitty keyboard protocol has `Kitty` and its slash command in `keybinds.Bindings`; the overlays show
-  the command until the terminal proves the protocol (`noteKeyboard`).
+- A key that needs the kitty keyboard protocol has `Kitty` and its slash command in `keybinds.Bindings`; the overlays
+  show the command until the terminal proves the protocol (`noteKeyboard`).
 - A running tool shows the block-bar spinner (`working.Spinner`); a still preset shows `●`.
 
 ## Layouts
@@ -95,10 +95,9 @@ this file is fixed. Read it with `AGENTS.md`, which owns naming, files and comme
 - One layout (`layout.Compute`): the chat above the editor in one column. The box (`box.go`) sits at the bottom of the
   terminal. Its rounded frame puts the path first and Git info after it on top. The bottom has the mode and work counts
   on the left, and model, reasoning and context on the right. The top border also holds notices or the keys of an open
-  docked dialog or work page; the keys come before the path. When the bottom is
-  narrow, whole parts go in this order: effort, provider name, token counts (`boxModel`). The mode is never cut; after `!` the
-  word `bash` takes its place and the frame its colour. The
-  editor sits two cells inside the box (`boxWidth`).
+  docked dialog or work page; the keys come before the path. When the bottom is narrow, whole parts go in this order:
+  effort, provider name, token counts (`boxModel`). The mode is never cut; after `!` the word `bash` takes its place and
+  the frame its colour. The editor sits two cells inside the box (`boxWidth`).
 - A question taller than the box scrolls with the cursor, or with `pgup`/`pgdn`, and says how many rows are hidden
   (`dockWindow`, `dialog.Body`).
 - A work page (the subagents, the background jobs, the to-dos) and a waiting question take the composer's place inside
