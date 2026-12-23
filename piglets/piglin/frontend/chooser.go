@@ -4,7 +4,6 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/modellist"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
@@ -24,7 +23,6 @@ const (
 	keyEnter  = "enter"
 	keyEsc    = "esc"
 	keyCancel = "cancel"
-	starFrom  = 1 + dialog.RowGutter // cells from the overlay's left edge to the star: the border and the row's lead
 )
 
 // chooser is the overlay that lists the models or the thinking levels, opened from the box's border.
@@ -109,9 +107,12 @@ func (s *session) modeEntries(query string) []modelpicker.Entry {
 	})
 }
 
-// chooserRow is the row of one chooser entry: the model pins and puts the current check after the model id.
+// chooserRow is the row of one chooser entry; a model has a pin.
 func chooserRow(kind string, e modelpicker.Entry, query string) dialog.Row {
-	row := dialog.Row{Title: e.Title, Info: e.Info, Header: e.Header, Fold: e.Fold, Match: dialog.Matches(e.Title, query)}
+	row := dialog.Row{
+		Title: e.Title, Info: e.Info, Header: e.Header, Fold: e.Fold, Current: e.Current,
+		Match: dialog.Matches(e.Title, query),
+	}
 	if kind == palettePick {
 		row.Info = e.Detail
 	}
@@ -121,21 +122,12 @@ func chooserRow(kind string, e modelpicker.Entry, query string) dialog.Row {
 	}
 
 	if kind != modelpicker.PickModel || e.Header || e.Value == providerPick {
-		if e.Current {
-			row.Note = icon.Done.String()
-		}
-
 		return row
 	}
 
 	row.Pin = dialog.PinOff
 	if e.Tag == modelpicker.PinnedTag {
 		row.Pin = dialog.PinOn
-	}
-
-	if e.Current {
-		id, rest, _ := strings.Cut(e.Info, " ")
-		row.Info = strings.TrimSpace(id + " " + icon.Done.Lead() + rest)
 	}
 
 	return row
@@ -145,6 +137,7 @@ func chooserRow(kind string, e modelpicker.Entry, query string) dialog.Row {
 func (s *session) openChooser(kind string) {
 	s.choose = chooser{open: true, kind: kind, filter: editor.NewField("")}
 	s.choose.filter.Text = nil
+	s.modal.Reset()
 	s.choose.filter.Cursor, s.choose.filter.Anchor = 0, 0
 
 	entries := s.entries()
@@ -271,6 +264,7 @@ func (s *session) chooserBlock() dialog.Block {
 	choice := dialog.Choice{
 		Title: title, Status: status, Rows: rows, Selected: min(s.choose.selected, len(rows)-1),
 		Filter: dialog.Input{Text: f.String(), Cursor: f.Cursor, Anchor: f.Anchor}, Hints: hints,
+		Steady: s.choose.reading,
 	}
 
 	if s.choose.nested {
@@ -279,10 +273,11 @@ func (s *session) chooserBlock() dialog.Block {
 
 	if s.choose.kind == modelpicker.PickModel {
 		choice.Hints = []dialog.Hint{
+			dialog.HintChoose,
 			{Key: keyEnter, Desc: confirm},
-			dialog.HintFold,
+			dialog.HintPin,
 			{Key: "ctrl+n", Desc: "providers"},
-			dialog.HintPin, dialog.HintClose,
+			dialog.HintFold, dialog.HintClose, // the fold signs say it too, so it is the first to go
 		}
 		s.slideModel(entries, rows, choice.Selected)
 	}

@@ -44,14 +44,14 @@ func workChips(live livefile.Live, form chipForm) []workChip {
 
 	if short {
 		if n := live.Agents.Active(); n > 0 {
-			chips = append(chips, workChip{pageAgents, rowtext.Plural(n, "agent")})
+			chips = append(chips, workChip{pageAgents, icon.Agent.Lead() + rowtext.Plural(n, "agent")})
 		}
 	} else if c := livefile.RunningCount(live); c != "" {
-		chips = append(chips, workChip{pageAgents, c})
+		chips = append(chips, workChip{pageAgents, icon.Agent.Lead() + c})
 	}
 
 	if n := jobs.Running(live.Jobs); n > 0 {
-		chips = append(chips, workChip{pageJobs, rowtext.Plural(n, "job")})
+		chips = append(chips, workChip{pageJobs, icon.Shell.Lead() + rowtext.Plural(n, "job")})
 	}
 
 	if c := livefile.TodoCount(live); c != "" {
@@ -59,7 +59,7 @@ func workChips(live livefile.Live, form chipForm) []workChip {
 			c = strings.TrimSuffix(c, " to-dos")
 		}
 
-		chips = append(chips, workChip{pageTodos, c})
+		chips = append(chips, workChip{pageTodos, icon.Todo.Lead() + c})
 	}
 
 	return chips

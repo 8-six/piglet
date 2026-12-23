@@ -40,6 +40,10 @@ func (s *session) ownCommandKey(input string, ed fe.Editor) bool {
 		name = s.pickedCommand() // "" for an argument, which PiG completes
 	}
 
+	if s.asksToQuit(name) { // the text stays, for the second enter
+		return true
+	}
+
 	open := s.ownCommand(name)
 
 	if open == nil {

@@ -12,7 +12,7 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// mixPad is the cells before a card's text, lined up with the text of a message.
+// mixPad is the cells before all text of the chat; a mark, such as a card's rail or the user's "›", takes the first.
 const mixPad = 2
 
 var (
@@ -57,8 +57,7 @@ func (c *Chat) mixHeader(card fe.ToolCard, width int, fg painter, state cardStat
 	target, detail := mixTarget(card)
 	word, wordToken := c.stateWord(card, state)
 
-	head := p.Fg(style.ToolTitle, toolIcon(card.Name).Lead()) +
-		p.Bold(style.ToolTitle, strings.ToLower(toolTitle(card.Name))) + "  "
+	head := p.Bold(style.ToolTitle, strings.ToLower(toolTitle(card.Name))) + "  "
 
 	tail := c.diffTail(summarize(card), fg)
 
@@ -136,8 +135,6 @@ func mixTarget(card fe.ToolCard) (target, detail string) {
 		}
 
 		return "entry " + scalar(args["id"]), ""
-	case card.Name == toolAsk && (card.Status == fe.ToolPending || card.Status == fe.ToolRunning):
-		return "waiting for your answer", ""
 	case card.Name == toolAsk:
 		if qs, _ := args["questions"].([]any); len(qs) == 1 {
 			fields, _ := qs[0].(map[string]any)
@@ -188,9 +185,10 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 		return []string{p.Fg(style.TextMuted, "job") + p.Fg(style.FgMoreSubtle, " · "+shortID(m[1]))}
 	}
 
-	body := toolBody(card)
-	if card.Name == toolBash { // the header says "exit 2" already
-		body = trimExitLine(body)
+	body := squeeze(toolBody(card))
+
+	if card.Name == toolBash { // the header says "exit 2" or "cancelled" already, and the job's page has its log
+		body = trimExitLine(trimCancelled(card, body))
 	}
 
 	if len(body) == 0 {
@@ -225,6 +223,11 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 		body, hidden = cut(body, keep)
 	}
 
+	token := style.ToolOutput
+	if card.Status == fe.ToolError && card.Name != toolBash { // a command's output is its own; an error is ours to paint
+		token = style.Error
+	}
+
 	rows := make([]string, 0, len(body)+1)
 	hint := fg(style.TextSubtle, hiddenHint(hidden))
 
@@ -234,7 +237,7 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 
 	for _, row := range body {
 		for piece := range strings.SplitSeq(ansi.Wrap(row, max(1, width), ""), "\n") {
-			rows = append(rows, fg(style.ToolOutput, piece))
+			rows = append(rows, fg(token, piece))
 		}
 	}
 

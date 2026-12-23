@@ -66,6 +66,11 @@ func (c *Chat) Press(key Key) {
 	}
 }
 
+// bugHint reports PiG's line under a failed turn that asks for a bug report, a rate limit's too.
+func bugHint(n fe.Lines) bool {
+	return strings.HasPrefix(strings.TrimSpace(ansi.Strip(strings.Join(n.Lines, " "))), "If this looks like a pig bug")
+}
+
 // toggleNotices are PiG's notices after a key that shows or hides part of every card, "Tool output: expanded".
 var toggleNotices = regexp.MustCompile(`^(Tool output|Thinking blocks): \S+$`)
 
@@ -131,12 +136,18 @@ func (c *Chat) hidden(e entry, drawing bool) bool {
 
 	switch n := e.node.(type) {
 	case fe.Lines:
-		starting := !c.startupOver && !drawing && !talks(n) // after a drawn message, lines are the replayed transcript
-
-		return starting || c.banners[e.id] || resourceListing(n) || (blankLines(n) && !drawing)
+		return c.banners[e.id] || c.startupLines(n, drawing)
 	case fe.Toast:
 		return !c.Started() || c.banners[e.id]
 	default:
 		return false
 	}
+}
+
+// startupLines reports whether n is a line PiG writes around the messages. After a drawn message, lines are the
+// replayed transcript.
+func (c *Chat) startupLines(n fe.Lines, drawing bool) bool {
+	starting := !c.startupOver && !drawing && !talks(n)
+
+	return starting || bugHint(n) || resourceListing(n) || (blankLines(n) && !drawing)
 }

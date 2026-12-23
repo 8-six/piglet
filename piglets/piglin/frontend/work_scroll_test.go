@@ -29,7 +29,7 @@ func TestTodoPage_ScrollsFromTheItemInProgress(t *testing.T) {
 
 	card := func() string { return ansi.Strip(strings.Join(s.workCard(60), "\n")) }
 
-	if got := card(); !strings.Contains(got, "[~] step 15.") || !strings.Contains(got, "↑ 11 more") {
+	if got := card(); !strings.Contains(got, "⋯ step 15.") || !strings.Contains(got, "↑ 11 more") {
 		t.Errorf("opened at\n%s", got)
 	}
 

@@ -26,12 +26,12 @@ func TestWords_PickAndCount(t *testing.T) {
 }
 
 func TestTurnFigures_SkipWhatIsZero(t *testing.T) {
-	if got := turnFigures(&fe.TurnUsage{Duration: time.Second}); !slices.Equal(got, []string{"in 1s"}) {
+	if got := turnFigures(&fe.TurnUsage{Duration: time.Second}); !slices.Equal(got, []string{"1s"}) {
 		t.Errorf("bare = %v", got)
 	}
 
 	got := turnFigures(&fe.TurnUsage{Duration: time.Second, Input: 10, Output: 20, CacheRead: 30})
-	if len(got) != 5 || got[4] != "cache 75%" {
+	if len(got) != 5 || got[4] != "75% cached" {
 		t.Errorf("full = %v", got)
 	}
 }

@@ -22,7 +22,7 @@ func TestMixMessages_PromptMarkerAndFooter(t *testing.T) {
 	}
 
 	for id, want := range map[string]string{
-		"a": "  p/m · in <1s · 3.1k in · 5 out", "stored": "  in <1s · 3.1k in · 5 out",
+		"a": "  p/m · <1s · 3.1k in · 5 out", "stored": "  <1s · 3.1k in · 5 out",
 	} {
 		if got := plainText(c.turnFooter(&entry{id: id}, turn, 60)); !strings.HasPrefix(got, want) {
 			t.Errorf("footer = %q", got)
@@ -48,7 +48,7 @@ func TestMixUser_KeepsLinesAndIndents(t *testing.T) {
 		rows[i] = strings.TrimRight(rows[i], " ")
 	}
 
-	want := " › def f(x):\n       return *x*\n\n   - end\n\n     go\n     x := 1\n\n   after"
+	want := "› def f(x):\n      return *x*\n\n  - end\n\n    go\n    x := 1\n\n  after"
 	if got = strings.Join(rows, "\n"); got != want {
 		t.Errorf("user =\n%s\nwant\n%s", got, want)
 	}

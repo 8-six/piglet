@@ -1,6 +1,9 @@
 package agents
 
 import (
+	"strings"
+
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/dialog"
@@ -8,11 +11,10 @@ import (
 )
 
 const (
-	markCell    = 2
+	markCell    = 4 // the cursor and the dot of the mode in use
 	nameMin     = 8
 	roleMin     = 7 // "primary"
 	columnShare = 4 // a measured column takes at most a quarter of the row
-	activeMark  = "active"
 )
 
 const (
@@ -39,7 +41,8 @@ func (v *View) listLines(palette style.Palette, text, hover int) layout {
 	cols := v.columns(text - markCell)
 
 	for i, m := range v.Data.Modes {
-		put(dialog.HighlightRow(palette, "  "+modeRow(palette, m, text-markCell, cols), text, i == v.Cursor, i == hover), i)
+		row := modeMark(palette, m) + modeRow(palette, m, text-markCell, cols)
+		put(dialog.HighlightRow(palette, row, text, i == v.Cursor, i == hover), i)
 	}
 
 	if len(v.Data.Modes) == 0 {
@@ -73,24 +76,22 @@ func (v *View) columns(room int) columns {
 	return columns{name: min(c.name, limit), role: min(c.role, limit)}
 }
 
-// modeRow is "name  role  description  active".
+// modeMark is the cells before a mode: room for the cursor, then the dot of the mode in use.
+func modeMark(palette style.Palette, m Mode) string {
+	if m.Active {
+		return "  " + palette.Fg(style.Accent, icon.Current.String()) + " "
+	}
+
+	return strings.Repeat(" ", markCell)
+}
+
+// modeRow is "name  role  description".
 func modeRow(palette style.Palette, m Mode, room int, cols columns) string {
 	name := palette.Fg(style.FgBase, dialog.PadRight(dialog.Cut(m.Name, cols.name), cols.name))
 	role := palette.Fg(style.FgMoreSubtle, dialog.PadRight(dialog.Cut(m.Role, cols.role), cols.role))
-	active := ""
+	desc := dialog.Cut(m.Description, max(room-cols.name-1-cols.role-1, 0))
 
-	if m.Active {
-		active = " " + palette.Fg(style.Success, activeMark)
-	}
-
-	descRoom := max(room-cols.name-1-cols.role-1-ansi.StringWidth(active), 0)
-	desc := dialog.Cut(m.Description, descRoom)
-
-	if active != "" {
-		desc = dialog.PadRight(desc, descRoom)
-	}
-
-	return name + " " + role + " " + palette.Fg(style.FgMoreSubtle, desc) + active
+	return name + " " + role + " " + palette.Fg(style.FgMoreSubtle, desc)
 }
 
 // hits names the mode rows in view; a detail page has none.

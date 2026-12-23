@@ -124,7 +124,9 @@ func TabStrip( //nolint:cyclop,funlen,gocognit // window selection and painting 
 
 		switch {
 		case i == current:
-			label = style.Underline(palette.Bold(style.Accent, label))
+			word := strings.TrimSpace(label)
+			lead, tail, _ := strings.Cut(label, word)
+			label = lead + style.Underline(palette.Bold(style.Accent, word)) + tail
 		case hover == strconv.Itoa(i):
 			label = palette.FgHover(style.Text, label)
 		default:

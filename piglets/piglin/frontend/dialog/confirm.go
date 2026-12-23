@@ -21,6 +21,8 @@ type Choice struct {
 	View  string
 	// Status is a message about the list, "" for none.
 	Status string
+	// Steady draws the list at its full height, for rows that are still being read.
+	Steady bool
 }
 
 // Choose draws c as Crush's picker dialog.
@@ -39,7 +41,7 @@ func (m *Modal) Choose(palette style.Palette, id string, c Choice, area Area) Bl
 
 	return m.picker(palette, id, picker{
 		ids: ids, title: c.Title, searchable: true, query: c.Filter.Text, rows: c.Rows, selected: c.Selected,
-		hints: c.Hints, info: radios(palette, views, c.View),
+		hints: c.Hints, steady: c.Steady, info: scopes(palette, views, c.View),
 		heading: notes(palette, fe.Selector{Status: c.Status}, frameWidth(area)-BorderCells),
 	}, area)
 }
@@ -54,7 +56,7 @@ type Confirm struct {
 // Confirm draws c in the shared dialog frame, centred in area, wrapping Text at word boundaries inside the frame.
 func (m *Modal) Confirm(palette style.Palette, id string, c Confirm, area Area) Block {
 	if m.id != id {
-		m.id, m.scroll = id, Scroll{}
+		m.id, m.scroll, m.tallest = id, Scroll{}, 0
 	}
 
 	width := frameWidth(area)

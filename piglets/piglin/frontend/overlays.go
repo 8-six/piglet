@@ -115,13 +115,12 @@ func (s *session) overlayBlocks() []dialog.Block {
 	return blocks
 }
 
-// dimBackground dims the text behind a modal.
+// dimBackground makes the page behind a modal fainter than it: lines stay lines, and text and panels lose their
+// colours.
 func (s *session) dimBackground(grid [][]segment) {
 	for r := range grid {
 		for i := range grid[r] {
-			text := style.KeepBackgrounds(grid[r][i].text)
-
-			grid[r][i].text = s.palette.Fg(style.TextSubtle, text)
+			grid[r][i].text = s.palette.Faded(ansi.Strip(grid[r][i].text))
 		}
 	}
 }
@@ -142,7 +141,7 @@ func (s *session) putBlocks(grid [][]segment, blocks []dialog.Block) {
 		block := blocks[n]
 		if !block.Docked {
 			if s.rows >= fullRows { // keep the composer heading visible when the dialog fits above it
-				block.Y = min(block.Y, max(0, s.vgeo.area.Y-len(block.Lines)))
+				block.Y = max(1, min(block.Y, s.vgeo.area.Y-len(block.Lines)))
 				blocks[n].Y = block.Y
 			}
 

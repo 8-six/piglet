@@ -12,7 +12,7 @@ const minContrast = 4.5
 var textTokens = []Token{ //nolint:gochecknoglobals // a fixed list
 	Text, TextMuted, TextSubtle, FgMostSubtle, Accent, Info, Success, Warning, Error, Chip,
 	SuccessMoreSubtle, InfoMoreSubtle, DiffAdded, DiffRemoved, DiffContext, ToolTitle, ToolOutput,
-	MdHeading, MdLink, MdLinkURL, MdCode, MdCodeBlock, MdQuote, MdListBullet,
+	MdLink, MdLinkURL, MdCode, MdCodeBlock, MdQuote, MdListBullet,
 }
 
 // darkenText darkens the text of a light palette until it reads on every card.

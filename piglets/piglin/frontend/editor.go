@@ -3,8 +3,10 @@ package frontend
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/chat"
 	"github.com/8-six/piglin/frontend/editor"
@@ -88,6 +90,7 @@ func isDocked(o fe.Overlay) bool {
 func (s *session) dockView(width int) (rows []string) {
 	state := s.editorState()
 	capturing := s.capturingOverlay()
+	noted := false
 
 	for _, e := range s.dock {
 		switch n := e.node.(type) {
@@ -104,12 +107,20 @@ func (s *session) dockView(width int) (rows []string) {
 				continue
 			}
 
-			rows = append(rows, quietRows(withoutTodoWidget(n.Lines))...)
+			for _, line := range quietRows(withoutTodoWidget(n.Lines)) {
+				rows = append(rows, strings.Replace(strings.TrimPrefix(line, " "), "Alt+Up", "alt+up", 1)) // the box has the margin
+				noted = noted || strings.TrimSpace(ansi.Strip(line)) != ""
+			}
 		default:
 		}
 	}
 
-	return s.trimBlankRows(rows)
+	rows = s.trimBlankRows(rows)
+	if noted { // beside queued messages the text keeps a blank row over the border
+		rows = append(rows, "")
+	}
+
+	return rows
 }
 
 // redoState adds redo, which PiG's editor lacks.

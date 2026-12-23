@@ -16,7 +16,7 @@ func TestThinkingLines_LabelsAndCut(t *testing.T) {
 		want     string
 	}{
 		{fe.Thinking{Hidden: true}, "Thought for 2s"},
-		{fe.Thinking{Streaming: true}, "Thinking..."},
+		{fe.Thinking{Streaming: true}, "Thinking…"},
 		{fe.Thinking{Text: "one\n\ntwo\n\nthree"}, "Thought for 2s"},
 	} {
 		if got := plainText(c.thinkingLines("a", tt.thinking, 40, 2*time.Second)); !strings.Contains(got, tt.want) {

@@ -15,9 +15,10 @@ func TestWorkingRow_LabelOrPiGsMessage(t *testing.T) {
 		t.Fatal("an idle session works")
 	}
 
-	s.dock.apply(fe.Op{Kind: fe.Insert, ID: "w", Node: fe.Working{Kind: fe.WorkingKind("other"), Message: " a \n b "}})
+	node := fe.Working{Kind: fe.WorkingKind("other"), Message: " a \n b... (escape to cancel)"}
+	s.dock.apply(fe.Op{Kind: fe.Insert, ID: "w", Node: node})
 
-	if got := ansi.Strip(s.workingRow()); !strings.Contains(got, "a b") {
+	if got := ansi.Strip(s.workingRow()); !strings.Contains(got, "a b… · esc to cancel") {
 		t.Errorf("row = %q", got)
 	}
 

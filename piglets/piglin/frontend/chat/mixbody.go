@@ -2,9 +2,11 @@ package chat
 
 import (
 	"cmp"
+	"regexp"
 	"strconv"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -38,15 +40,15 @@ func (c *Chat) mixTodos(id string, card fe.ToolCard) []string {
 	return append(rows[from:from+keep], c.palette.Fg(style.TextSubtle, hiddenHint(len(rows)-keep)))
 }
 
-// TodoRow is one to-do item as every screen draws it: its box, then the text, or active for the one in progress.
+// TodoRow is one to-do item as every screen draws it: its mark, then the text, or active for the one in progress.
 func TodoRow(p style.Palette, status, text, active string) string {
 	switch status {
 	case todoCompleted, todoDone:
-		return p.Fg(style.TextSubtle, "[x] ") + style.Struck(p.Fg(style.TextSubtle, text))
+		return p.Fg(style.Success, icon.Done.Lead()) + style.Struck(p.Fg(style.TextSubtle, text))
 	case todoInProgress:
-		return p.Fg(style.Accent, "[~] ") + p.Bold(style.Text, cmp.Or(active, text))
+		return p.Fg(style.Accent, icon.Running.Lead()) + p.Bold(style.Text, cmp.Or(active, text))
 	default:
-		return p.Fg(style.MdListBullet, "[ ] ") + p.Fg(style.Text, text)
+		return p.Fg(style.TextMuted, icon.Pending.Lead()) + p.Fg(style.Text, text)
 	}
 }
 
@@ -127,7 +129,7 @@ func (c *Chat) mixWelcome(width int) []string {
 	dot := p.Fg(style.FgMoreSubtle, " · ")
 	key := func(k, desc string) string { return p.Fg(style.Text, k) + " " + p.Fg(style.TextMuted, desc) }
 
-	hint := key("/", "commands") + dot + key("ctrl+p", "palette") + dot + key("?", "keys")
+	hint := fitParts([]string{key("/", "commands"), key("ctrl+p", "palette"), key("?", "keys")}, dot, room)
 	if c.noModel {
 		hint = p.Fg(style.TextMuted, "No model yet.") + " " + key("/provider login", "connects a provider")
 	}
@@ -157,9 +159,47 @@ func trimExitLine(body []string) []string {
 	return body[:end]
 }
 
-// waits reports whether the card is the running call a permission prompt asks about.
+// squeeze drops the blank rows around body and leaves one of each run of them inside.
+func squeeze(body []string) []string {
+	blank := func(row string) bool { return strings.TrimSpace(ansi.Strip(row)) == "" }
+	out := make([]string, 0, len(body))
+
+	for _, row := range body {
+		if blank(row) && (len(out) == 0 || blank(out[len(out)-1])) {
+			continue
+		}
+
+		out = append(out, row)
+	}
+
+	if len(out) > 0 && blank(out[len(out)-1]) {
+		out = out[:len(out)-1]
+	}
+
+	return out
+}
+
+// trimCancelled drops what a cancelled command's result says after its output: that it was cancelled, and its log.
+func trimCancelled(card fe.ToolCard, body []string) []string {
+	if card.Status != fe.ToolCancelled {
+		return body
+	}
+
+	for i, row := range body {
+		if cancelledRow.MatchString(strings.TrimSpace(ansi.Strip(row))) {
+			return squeeze(body[:i])
+		}
+	}
+
+	return body
+}
+
+// cancelledRow starts what follows the output of a cancelled command.
+var cancelledRow = regexp.MustCompile(`^(?:bash cancelled|Command aborted|Operation aborted|\[?Full output: )`)
+
+// waits reports whether the card is the running call a permission prompt asks about, or a question itself.
 func (c *Chat) waits(card fe.ToolCard) bool {
-	return c.waitingFor != "" && card.Name == c.waitingFor && running(card)
+	return running(card) && !c.idle && (card.Name == toolAsk || c.waitingFor != "" && card.Name == c.waitingFor)
 }
 
 // deniedPrefix starts the result pig-durable' permission gate gives the model for a call the user denied.

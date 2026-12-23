@@ -54,3 +54,24 @@ func TestQuitKey_TheSecondCtrlCQuits(t *testing.T) {
 		t.Errorf("sent = %q", h.sent)
 	}
 }
+
+func TestAsksToQuit_OnlyBeforeItStopsWork(t *testing.T) {
+	s, _ := testSession(t)
+	if s.asksToQuit("quit") {
+		t.Error("asked with nothing running")
+	}
+
+	s.foot = fe.Footer{ExtensionStatuses: []string{"bg: 1 job · make"}}
+
+	if s.asksToQuit("model") {
+		t.Error("asked for a command that does not quit")
+	}
+
+	if !s.asksToQuit("quit") || s.mouse.toast != "enter again quits and stops 1 job" {
+		t.Errorf("toast = %q", s.mouse.toast)
+	}
+
+	if s.asksToQuit("quit") {
+		t.Error("the second enter was held back")
+	}
+}

@@ -35,8 +35,6 @@ func config(theme *fe.Theme) gansi.StyleConfig {
 		List:          gansi.StyleList{StyleBlock: gansi.StyleBlock{StylePrimitive: fg(FgBase)}, LevelIndent: indent},
 		Item:          gansi.StylePrimitive{BlockPrefix: Bullet + " "},
 		Enumeration:   gansi.StylePrimitive{BlockPrefix: ". "},
-		Heading:       gansi.StyleBlock{StylePrimitive: bold(fg(Primary))},
-		H1:            gansi.StyleBlock{StylePrimitive: bold(fg(Primary))},
 		Strong:        gansi.StylePrimitive{Bold: new(true)},
 		Emph:          gansi.StylePrimitive{Italic: new(true)},
 		Strikethrough: gansi.StylePrimitive{CrossedOut: new(true)},
@@ -60,30 +58,18 @@ func config(theme *fe.Theme) gansi.StyleConfig {
 		},
 	}
 
-	cfg.H2 = cfg.Heading
-	cfg.H3 = cfg.Heading
-	cfg.H4 = cfg.Heading
-	cfg.H5 = cfg.Heading
-	cfg.H6 = cfg.Heading
-
 	piMarkdown(&cfg, palette, fg)
 
 	return cfg
 }
 
-// piMarkdown styles Markdown as Pi does.
+// piMarkdown styles Markdown as Pi does, but for its headings: gold is the colour of what waits for the user.
 func piMarkdown(cfg *gansi.StyleConfig, palette Palette, fg func(Token) gansi.StylePrimitive) {
 	bullet := fg(MdListBullet)
 
-	cfg.Heading = gansi.StyleBlock{StylePrimitive: bold(fg(MdHeading))}
-	cfg.H1 = gansi.StyleBlock{StylePrimitive: gansi.StylePrimitive{
-		Color: hexOf(palette.Color(MdHeading)), Bold: new(true), Underline: new(true),
-	}}
-	cfg.H2 = cfg.Heading
-	cfg.H3 = cfg.Heading
-	cfg.H4 = gansi.StyleBlock{StylePrimitive: fg(MdHeading)}
-	cfg.H5 = cfg.H4
-	cfg.H6 = cfg.H4
+	cfg.Heading = gansi.StyleBlock{StylePrimitive: bold(fg(Text))}
+	cfg.H1 = gansi.StyleBlock{StylePrimitive: bold(fg(Accent))}
+	cfg.H2, cfg.H3, cfg.H4, cfg.H5, cfg.H6 = cfg.Heading, cfg.Heading, cfg.Heading, cfg.Heading, cfg.Heading
 	// Glamour paints a list's marker in the text's colour; the marker carries its own, as Pi paints it.
 	cfg.Item = gansi.StylePrimitive{BlockPrefix: palette.Fg(MdListBullet, "-") + " "}
 	cfg.Enumeration = gansi.StylePrimitive{BlockPrefix: ". "}

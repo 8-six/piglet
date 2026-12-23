@@ -54,6 +54,7 @@ const (
 	quotaReportTitle    = "Quota"
 	agentsReportTitle   = "Agents"
 	todoReportTitle     = "To-Do"
+	jobsReportTitle     = "Background jobs"
 	prunedReportTitle   = "Pruned results"
 	sessionsReportTitle = "Sessions"
 	minReportLines      = 2 // the title row and the close marker
@@ -69,7 +70,7 @@ func reportTitle(o fe.Overlay) string {
 
 	switch title {
 	case contextReportTitle, report.TitleTools, report.TitleCost, report.TitlePrompts,
-		quotaReportTitle, agentsReportTitle, todoReportTitle,
+		quotaReportTitle, agentsReportTitle, todoReportTitle, jobsReportTitle,
 		prunedReportTitle, sessionsReportTitle:
 	default:
 		return ""
@@ -113,7 +114,7 @@ func (s *session) adoptReport() {
 	s.refreshLive()
 	openMarkerOverlay(s, title)
 
-	if s.reportViewer = s.viewer; title == todoReportTitle {
+	if s.reportViewer = s.viewer; title == todoReportTitle || title == jobsReportTitle { // pages of the box
 		s.reportViewer = viewerWork
 		s.dismissReport()
 	}
@@ -132,6 +133,8 @@ func openMarkerOverlay(s *session, title string) {
 		s.openAgents()
 	case todoReportTitle:
 		s.openTodos()
+	case jobsReportTitle:
+		s.openPage(pageJobs)
 	case prunedReportTitle:
 		s.openPruned()
 	case sessionsReportTitle:

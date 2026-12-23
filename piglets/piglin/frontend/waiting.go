@@ -139,9 +139,9 @@ func (s *session) waitingBlock(w dialog.Waiting, width int) dialog.Block {
 	p := s.palette
 	foot := s.currentFooter()
 	edge := p.Fg(style.Separator, style.BorderThin)
-	inner := max(0, width-waitingFrame) // the text column, inside "│ " and " │" as on the work pages
+	inner := max(0, width-waitingFrame) // the text column, inside "│  " and "  │" as on the work pages
 	row := func(text string) string {
-		return edge + " " + dialog.PadTo(ansi.Truncate(text, inner, ""), inner) + " " + edge
+		return edge + "  " + dialog.PadTo(ansi.Truncate(text, inner, ""), inner) + "  " + edge
 	}
 
 	lines := make([]string, 0, len(w.Rows)+4) //nolint:mnd // the borders and the blank rows
@@ -167,8 +167,8 @@ func (s *session) waitingBlock(w dialog.Waiting, width int) dialog.Block {
 	return block
 }
 
-// waitingFrame is the cells the box spends around the question's rows: the sides and a blank cell inside each.
-const waitingFrame = 4
+// waitingFrame is the cells the box spends around the question's rows: the sides and two blank cells inside each.
+const waitingFrame = 6
 
 // waitingTool is the tool whose call the question in the composer's place asks about, "" when none waits.
 func (s *session) waitingTool() string {

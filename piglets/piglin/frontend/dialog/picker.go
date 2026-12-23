@@ -27,7 +27,8 @@ type picker struct {
 	dim         bool // the rows recede: the keys are elsewhere
 	settings    bool
 	below       []string
-	tallest     int // the rows of the longest settings tab, so the dialog keeps its height
+	tallest     int  // the rows of the longest settings tab, so the dialog keeps its height
+	steady      bool // the list is as tall as it can be from the start: its rows are still being read
 }
 
 // rowPalette is the palette the rows are painted in: receded while the keys are elsewhere.
@@ -62,7 +63,7 @@ func (p picker) hit(listTop, offset, height int) *ListHit {
 	}
 }
 
-// mark is the check of the current choice, drawn before the detail so the detail column ends every row alike.
+// providerLast moves the first part of a detail, the provider, to its end.
 func providerLast(detail string) string {
 	parts := strings.Split(detail, detailSep)
 	if len(parts) < minParts {
@@ -70,14 +71,6 @@ func providerLast(detail string) string {
 	}
 
 	return strings.Join(slices.Concat(parts[1:], parts[:1]), detailSep)
-}
-
-func mark(item fe.SelectorItem) string {
-	if item.Checked {
-		return icon.Done.String()
-	}
-
-	return ""
 }
 
 // notes are the lines between the title and the list, wrapped to width with a blank cell on each side: the description,
@@ -103,8 +96,8 @@ func notes(palette style.Palette, sel fe.Selector, width int) []string {
 	return out
 }
 
-// radios is the tab strip Crush puts right of the commands title: a filled radio for the open tab.
-func radios(palette style.Palette, tabs []fe.SelectorTab, current string) string {
+// scopes are the views of a list, right of its title, the open one marked as an open tab is.
+func scopes(palette style.Palette, tabs []fe.SelectorTab, current string) string {
 	if len(tabs) < minTabs {
 		return ""
 	}
@@ -112,15 +105,14 @@ func radios(palette style.Palette, tabs []fe.SelectorTab, current string) string
 	parts := make([]string, 0, len(tabs))
 
 	for _, tab := range tabs {
-		glyph := icon.Pending.String()
 		if tab.ID == current {
-			glyph = icon.Current.String()
+			parts = append(parts, style.Underline(palette.Bold(style.Accent, tab.Label)))
+		} else {
+			parts = append(parts, palette.Fg(style.TextMuted, tab.Label))
 		}
-
-		parts = append(parts, palette.Fg(style.FgSubtle, " "+glyph+" "+tab.Label))
 	}
 
-	return strings.Join(parts, " ")
+	return strings.Join(parts, "  ")
 }
 
 // Prompt is a dialog that asks for one line of text, such as a session's new name.
@@ -130,13 +122,16 @@ type Prompt struct {
 	Hints []Hint
 }
 
+// barCells is the scrollbar and the cell of padding after it, as in a scrolled page.
+const barCells = 2
+
 // minSettingRows is the fewest rows a settings list keeps beside a long description.
 const minSettingRows = 2
 
 //nolint:cyclop,funlen,gocognit // the shared picker assembles optional chrome and list states in one place
 func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Block {
 	if m.id != id {
-		m.id, m.scroll = id, Scroll{}
+		m.id, m.scroll, m.tallest = id, Scroll{}, 0
 	}
 
 	width := frameWidth(area)
@@ -158,13 +153,13 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 
 	space += len(p.heading)
 
-	limit := min(max(MaxHeight, area.Rows/halves), area.Rows)
+	limit := min(max(MaxHeight, area.Rows/halves), area.Rows-topGap(area))
 
 	below := p.below
 	height := min(len(p.rows), max(1, limit-space-len(below)))
 
 	if p.settings {
-		limit = area.Rows
+		limit = area.Rows - topGap(area)
 		if !area.Full {
 			limit -= BorderCells
 		}
@@ -173,6 +168,15 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 		steady := min(max(p.tallest, len(p.rows), 1)+DescriptionLines+1, max(minSettingRows+1, limit-space))
 		below = below[:min(len(below), steady-minSettingRows)]
 		height = steady - len(below)
+	}
+
+	if p.searchable && !p.settings { // the dialog keeps the height it opened with while the filter hides rows
+		most := max(1, limit-space-len(below))
+		if p.steady {
+			m.tallest = most
+		}
+
+		m.tallest = min(max(m.tallest, height), most)
 	}
 
 	offset := m.scroll.Follow(len(p.rows), p.selected, height)
@@ -196,18 +200,18 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 	switch {
 	case p.loading && len(p.rows) == 0:
 		parts = append(parts, " "+states.Loading(palette, icon.Running.String(), "Loading"))
-		parts = append(parts, blankRows(height-1)...)
+		parts = append(parts, blankRows(max(height, m.tallest)-1)...)
 	case len(p.rows) == 0:
 		parts = append(parts, palette.Fg(style.FgMostSubtle, " No matches."))
-		if p.settings {
-			parts = append(parts, blankRows(height-1)...)
+		if p.settings || p.searchable {
+			parts = append(parts, blankRows(max(height, m.tallest)-1)...)
 		}
 	default:
 		listTop = len(parts)
 
-		list := List(p.rowPalette(palette), p.rows, p.selected, offset, height, inner)
-		if p.settings && len(list) < height {
-			list = append(list, blankRows(height-len(list))...)
+		list := list(p.rowPalette(palette), p.rows, p.selected, offset, height, inner, p.settings || p.searchable)
+		if p.settings || p.searchable {
+			list = append(list, blankRows(max(height, m.tallest)-len(list))...)
 		}
 
 		parts = append(parts, list...)
@@ -240,18 +244,34 @@ func Matches(text, query string) []int {
 	return match
 }
 
+// topGap is the row a floating dialog leaves free above it.
+func topGap(area Area) int {
+	if area.Full {
+		return 0
+	}
+
+	return 1
+}
+
 // List paints the rows in a window of height rows at offset, with a scrollbar column when they overflow.
 func List(palette style.Palette, rows []Row, selected, offset, height, width int) []string {
+	return list(palette, rows, selected, offset, height, width, false)
+}
+
+// list is List; reserved keeps the scrollbar's column when all rows show, for a tab or a filter that changes how many.
+//
+//nolint:revive // reserved is part of the layout
+func list(palette style.Palette, rows []Row, selected, offset, height, width int, reserved bool) []string {
 	bar := style.Scrollbar{Total: len(rows), View: height, Offset: offset}.Cells(palette, false)
 	rowWidth := width
 
-	if bar != nil {
-		rowWidth -= 2 // the bar and the cell of padding after it, as in a scrolled page
+	if bar != nil || reserved {
+		rowWidth -= barCells
 	}
 
 	end := min(len(rows), offset+height)
 	out := make([]string, 0, height)
-	dots := slices.ContainsFunc(rows, func(r Row) bool { return r.Current })
+	dots := slices.ContainsFunc(rows, func(r Row) bool { return r.Current && !r.Header })
 
 	for i := offset; i < end; i++ {
 		state := blurred
@@ -265,6 +285,8 @@ func List(palette style.Palette, rows []Row, selected, offset, height, width int
 		line := row.paint(palette, rowWidth, state)
 		if bar != nil {
 			line += bar[i-offset] + " "
+		} else if reserved {
+			line += strings.Repeat(" ", barCells)
 		}
 
 		out = append(out, line)

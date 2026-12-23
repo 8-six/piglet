@@ -199,7 +199,7 @@ func (c *Chat) SetIdle(idle bool) { //nolint:revive // the flag is the state bei
 
 	for i := range c.entries {
 		card, ok := c.entries[i].node.(fe.ToolCard)
-		if ok && (card.Status == fe.ToolPending || card.Status == fe.ToolRunning) {
+		if ok && running(card) || failed(c.entries[i]) {
 			c.entries[i].lines = nil
 		}
 	}

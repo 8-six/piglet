@@ -116,10 +116,6 @@ func (s *session) settingsHints(st *settingsUI, tab setTab, at int) []dialog.Hin
 	filtering := s.picker.filter.String() != ""
 
 	hints := []dialog.Hint{dialog.HintChoose}
-	if filtering {
-		hints = append([]dialog.Hint{{Key: keyEsc, Desc: "clear filter"}}, hints...)
-	}
-
 	if !st.single {
 		hints = append(hints, dialog.HintTabs)
 	}
@@ -130,6 +126,7 @@ func (s *session) settingsHints(st *settingsUI, tab setTab, at int) []dialog.Hin
 
 	switch {
 	case filtering:
+		hints = append(hints, dialog.Hint{Key: keyEsc, Desc: "clear filter"})
 	case st.single:
 		hints = append(hints, dialog.HintBack)
 	default:

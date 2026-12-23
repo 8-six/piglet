@@ -1,6 +1,7 @@
 package dialog
 
 import (
+	"slices"
 	"strconv"
 	"strings"
 
@@ -208,6 +209,12 @@ func Docked(palette style.Palette, o fe.Overlay, width int) Block {
 // framed frames extension lines, lifting a short first title into the border.
 func framed(palette style.Palette, lines []string, width int) ([]string, []int) {
 	title, body, lifted := liftTitle(lines)
+	body = slices.Clone(body)
+
+	for i, row := range body {
+		body[i] = palette.Reband(row)
+	}
+
 	parts, source := Fit(body, width-BorderCells)
 
 	if !lifted {

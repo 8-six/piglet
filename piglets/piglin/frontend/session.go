@@ -40,6 +40,8 @@ type session struct {
 	sessions          sessionList
 	reportView        report.View
 	viewer            viewerKind // the full-screen viewer showing, one at a time
+	workTitle         string     // the title of the open work page, on the box's border
+	workingSince      time.Time  // when the indicator row came up, zero while PiG is idle
 	typedAt           time.Time  // when a key last went to PiG's editor, before any frame could show it
 	redo              redoState
 	sel               composerSel

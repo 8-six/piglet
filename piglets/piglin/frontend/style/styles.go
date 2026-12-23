@@ -61,6 +61,8 @@ func NewStyles(theme *fe.Theme) Styles {
 		s.Palette[token] = hexColor(lightDark(lipgloss.Color(pair[1]), lipgloss.Color(pair[0])))
 	}
 
+	s.tintSelection()
+
 	if !s.Dark {
 		s.darkenText()
 	}
@@ -117,7 +119,6 @@ var tokenDefaults = map[Token][2]string{ //nolint:gochecknoglobals // the one fa
 	ToolErrorBg:       {"#5b282a", "#eee2e1"},
 	ToolTitle:         {"#dee0e1", "#3b3f41"},
 	ToolOutput:        piMuted,
-	MdHeading:         {"#cd9a22", "#896200"},
 	MdLink:            {"#69add0", "#2c6f8f"},
 	MdLinkURL:         piMuted,
 	MdCode:            {"#a798d7", "#7157b0"},

@@ -17,7 +17,7 @@ func TestChat_ShellRunDrawsAsACard(t *testing.T) {
 	c := &Chat{}
 	got := ansi.Strip(strings.Join(c.noticeLines(lines, 60), "\n"))
 
-	if got != " │ bash  $ make all  exit 2\n │ built" {
+	if got != "│ bash  $ make all  exit 2\n│ built" {
 		t.Fatalf("card:\n%q", got)
 	}
 

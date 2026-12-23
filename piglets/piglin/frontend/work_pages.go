@@ -17,15 +17,11 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// pageHead is a page's bold title with a dim line under it, then a blank row, as Claude Code opens its dialogs.
+// pageHead puts a page's title on the box's border and is the dim line under it, between two blank rows.
 func (s *session) pageHead(title, sub string, width int) []string {
-	p := s.palette
+	s.workTitle = title
 
-	return []string{
-		ansi.Truncate(p.Bold(style.Text, title), width, style.Ellipsis),
-		ansi.Truncate(p.Fg(style.TextMuted, sub), width, style.Ellipsis),
-		"",
-	}
+	return []string{"", ansi.Truncate(s.palette.Fg(style.TextMuted, sub), width, style.Ellipsis), ""}
 }
 
 // pickRows is a scrolled list with "↑ n more" markers.

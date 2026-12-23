@@ -90,20 +90,23 @@ func (c *Chat) toggleCompact(id string) bool {
 	return false
 }
 
-// diffTail is ` +12 −3`, the added count green and the removed count red; empty for a call with no change.
+// diffTail is `  +12 −3`, the added count green and the removed count red; empty for a call with no change.
 func (c *Chat) diffTail(sum summary, fg painter) string {
-	var out strings.Builder
+	var parts []string
 
 	if sum.added > 0 {
-		// Writes to a [strings.Builder] cannot fail.
-		_, _ = out.WriteString(" " + fg(style.Success, "+"+strconv.Itoa(sum.added)))
+		parts = append(parts, fg(style.Success, "+"+strconv.Itoa(sum.added)))
 	}
 
 	if sum.gone > 0 {
-		_, _ = out.WriteString(" " + fg(style.Error, style.Minus+strconv.Itoa(sum.gone)))
+		parts = append(parts, fg(style.Error, style.Minus+strconv.Itoa(sum.gone)))
 	}
 
-	return out.String()
+	if len(parts) == 0 {
+		return ""
+	}
+
+	return "  " + strings.Join(parts, " ")
 }
 
 // chipText swaps the pasted image paths of a user message for tokens the renderer keeps whole.

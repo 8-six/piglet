@@ -20,7 +20,7 @@ func TestMixTodos_MarksEachState(t *testing.T) {
 		map[string]any{"content": "c"},
 	}}}))
 
-	if got != "[x] a\n[~] doing b\n[ ] c" {
+	if got != "✓ a\n⋯ doing b\n◦ c" {
 		t.Errorf("todos = %q", got)
 	}
 }
@@ -38,7 +38,7 @@ func TestMixTodos_CutsALongListAroundTheItemInProgress(t *testing.T) {
 	got := c.mixTodos("t", card)
 
 	text := plainText(got)
-	if len(got) != 7 || !strings.Contains(text, "[~] now") || !strings.Contains(text, "+24 lines") {
+	if len(got) != 7 || !strings.Contains(text, "⋯ now") || !strings.Contains(text, "+24 lines") {
 		t.Errorf("cut = %q", got)
 	}
 

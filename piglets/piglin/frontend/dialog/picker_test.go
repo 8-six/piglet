@@ -5,7 +5,6 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -54,9 +53,9 @@ func TestPicker_HeadingsAndHits(t *testing.T) {
 
 	tabs := []fe.SelectorTab{{ID: "a", Label: "A"}, {ID: "b", Label: "B"}}
 
-	single, both := radios(style.Palette{}, tabs[:1], "a"), radios(style.Palette{}, tabs, "b")
-	if single != "" || !strings.Contains(both, icon.Current.String()) {
-		t.Error("radios are wrong")
+	single, both := scopes(style.Palette{}, tabs[:1], "a"), scopes(style.Palette{}, tabs, "b")
+	if single != "" || both != "A  "+style.Underline(style.Strong("B")) {
+		t.Error("scopes are wrong")
 	}
 
 	if providerLast("p"+detailSep+"m") != "m"+detailSep+"p" || providerLast("m") != "m" {

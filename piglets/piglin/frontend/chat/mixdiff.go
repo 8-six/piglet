@@ -46,7 +46,7 @@ func (r diffRow) paint(p style.Palette) string {
 	case diffAdded:
 		return p.Fg(style.DiffAdded, num+" + "+r.text)
 	case diffGap:
-		return p.Fg(style.TextSubtle, strings.Repeat(" ", max(0, r.cells-1))+"  ...")
+		return p.Fg(style.TextSubtle, strings.Repeat(" ", max(0, r.cells-1))+"  "+style.Ellipsis)
 	case diffHint:
 		return p.Fg(style.TextSubtle, r.text)
 	case diffContext:

@@ -4,6 +4,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
+
 	"github.com/8-six/piglin/frontend/style"
 )
 
@@ -12,7 +14,7 @@ func TestView_ListsTheModes(t *testing.T) {
 	got := v.listLines(style.Palette{}, 80, -1)
 	all := text(got.lines)
 
-	for _, want := range []string{"plan", "explore", activeMark, "alt+w"} {
+	for _, want := range []string{"plan", "explore", icon.Current.String(), "alt+w"} {
 		if !strings.Contains(all, want) {
 			t.Errorf("list lacks %q:\n%s", want, all)
 		}

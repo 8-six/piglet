@@ -67,7 +67,7 @@ func (c *Chat) thinkingLines(id string, t fe.Thinking, width int, duration time.
 func thinkingLabel(t fe.Thinking, duration time.Duration) string {
 	switch {
 	case t.Streaming:
-		return "Thinking..."
+		return "Thinking" + style.Ellipsis
 	case duration > 0:
 		return "Thought for " + format.Duration(duration)
 	default:

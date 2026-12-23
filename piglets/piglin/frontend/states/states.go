@@ -79,7 +79,7 @@ func Toast(palette style.Palette, message, level string, width int) string {
 		text = ansi.Truncate(text, width, style.Ellipsis)
 	}
 
-	return " " + palette.Bold(token, glyph) + " " + palette.Fg(token, strings.TrimPrefix(text, glyph+" ")) + " "
+	return palette.Bold(token, glyph) + " " + palette.Fg(token, strings.TrimPrefix(text, glyph+" "))
 }
 
 // StatusForToast returns the icon and token for a toast level ("info", "note", "warning" or "error").

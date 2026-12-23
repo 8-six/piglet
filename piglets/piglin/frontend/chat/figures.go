@@ -133,7 +133,7 @@ func (c *Chat) turnText(text fe.MarkdownText, width int, header string) []string
 	return append([]string{header}, body...)
 }
 
-// turnFooter is "provider/model · in 2s · 41 tok/s · 3.1k in · 120 out · cache 80%".
+// turnFooter is "provider/model · 2s · 41 tok/s · 3.1k in · 120 out · 80% cached".
 // It is kept in e, whose lines have just been drawn or are still good, as every frame shows the footers of all turns.
 func (c *Chat) turnFooter(e *entry, turn fe.AssistantTurn, width int) []string {
 	if turn.TurnUsage == nil {
@@ -153,7 +153,7 @@ const minSpeedTime = 200 * time.Millisecond
 
 // turnFigures are the time, speed, tokens and cache share.
 func turnFigures(u *fe.TurnUsage) []string {
-	parts := []string{"in " + format.Duration(u.Duration)}
+	parts := []string{format.Duration(u.Duration)}
 
 	if u.Output > 0 && u.Duration >= minSpeedTime {
 		parts = append(parts, format.Speed(float64(u.Output)/u.Duration.Seconds()))
@@ -168,7 +168,7 @@ func turnFigures(u *fe.TurnUsage) []string {
 	}
 
 	if prompt := u.CacheRead + u.Input; prompt > 0 {
-		parts = append(parts, "cache "+format.Percent(float64(u.CacheRead)*percentOf/float64(prompt)))
+		parts = append(parts, format.Percent(float64(u.CacheRead)*percentOf/float64(prompt))+" cached")
 	}
 
 	return parts

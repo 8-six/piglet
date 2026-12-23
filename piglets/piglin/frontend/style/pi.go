@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"github.com/charmbracelet/x/ansi"
 )
@@ -128,42 +129,29 @@ func carryStyles(rows []string) []string {
 	return rows
 }
 
-// sgr matches one Select Graphic Rendition escape.
-var sgr = regexp.MustCompile("\x1b\\[([0-9;:]*)m")
+// Faded is plain text as the page behind a dialog: its lines in the colour of every line, the rest subtle.
+func (p Palette) Faded(plain string) string {
+	var out strings.Builder
 
-// KeepBackgrounds drops every style but background colors.
-//
-//nolint:cyclop // one branch per SGR parameter kind
-func KeepBackgrounds(s string) string {
-	return sgr.ReplaceAllStringFunc(s, func(seq string) string {
-		params := strings.Split(sgr.FindStringSubmatch(seq)[1], ";")
+	isLine := func(r rune) bool { return r >= '─' && r <= '╿' }
 
-		var kept []string
+	for len(plain) > 0 {
+		first, _ := utf8.DecodeRuneInString(plain)
+		line := isLine(first)
 
-		for i := 0; i < len(params); i++ {
-			switch n := params[i]; {
-			case n == "" || n == "0" || n == "49":
-				kept = append(kept, "49")
-			case n == "48" && i+1 < len(params) && params[i+1] == "2" && i+4 < len(params):
-				kept = append(kept, strings.Join(params[i:i+5], ";"))
-				i += 4
-			case n == "48" && i+2 < len(params) && params[i+1] == "5":
-				kept = append(kept, strings.Join(params[i:i+3], ";"))
-				i += 2
-			case n == "38" && i+1 < len(params) && params[i+1] == "2":
-				i += 4
-			case n == "38" && i+1 < len(params) && params[i+1] == "5":
-				i += 2
-			case len(n) == 2 && n[0] == '4' || len(n) == 3 && strings.HasPrefix(n, "10"):
-				kept = append(kept, n)
-			default:
-			}
+		end := strings.IndexFunc(plain, func(r rune) bool { return isLine(r) != line })
+		if end < 0 {
+			end = len(plain)
 		}
 
-		if len(kept) == 0 {
-			return ""
+		token := TextSubtle
+		if line {
+			token = Separator
 		}
 
-		return "\x1b[" + strings.Join(kept, ";") + "m"
-	})
+		_, _ = out.WriteString(p.Fg(token, plain[:end])) // writes to a [strings.Builder] cannot fail
+		plain = plain[end:]
+	}
+
+	return out.String()
 }

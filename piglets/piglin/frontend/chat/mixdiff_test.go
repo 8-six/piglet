@@ -21,7 +21,7 @@ func TestParsePatch_NumbersRowsAndMarksGaps(t *testing.T) {
 		got[i] = ansi.Strip(r.paint(style.Palette{}))
 	}
 
-	want := " 2   same| 3 - old| 3 + new|   ...|10 + more"
+	want := " 2   same| 3 - old| 3 + new|   …|10 + more"
 	if strings.Join(got, "|") != want {
 		t.Errorf("rows = %q", strings.Join(got, "|"))
 	}

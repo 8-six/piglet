@@ -32,6 +32,7 @@ type Modal struct {
 	TabHover string
 	id       string
 	scroll   Scroll
+	tallest  int // the most rows the open list has had
 
 	// Hover is the id of the item under the pointer, set before each draw.
 	Hover string
@@ -39,6 +40,9 @@ type Modal struct {
 	// Query, when set, is the filter row's text with its cursor and selection; PiG's own query is then ignored.
 	Query *Input
 }
+
+// Reset forgets the dialog drawn before, for one that opens under the same id.
+func (m *Modal) Reset() { m.id = "" }
 
 // Selector draws a PiG selector as Crush's picker dialog, centred in area.
 func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area Area) Block {
@@ -58,10 +62,18 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area
 		}
 
 		list = append(list, Row{
-			Title: strings.Repeat("  ", item.Depth) + label, Note: mark(item), Info: providerLast(item.Detail),
+			Title: strings.Repeat("  ", item.Depth) + label, Info: providerLast(item.Detail),
 			Match: Matches(item.Label, sel.Query),
 		})
 		ids = append(ids, item.ID)
+	}
+
+	for i := len(sel.Items) - 1; i >= 0; i-- { // the session tree checks the whole branch: its last entry is current
+		if sel.Items[i].Checked {
+			list[i].Current = true
+
+			break
+		}
 	}
 
 	selected := slices.IndexFunc(sel.Items, func(item fe.SelectorItem) bool { return item.ID == sel.Selected })
@@ -78,7 +90,7 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area
 	helpHints = append(helpHints, HintClose)
 
 	return m.picker(palette, id, picker{
-		node: id, ids: ids, title: plainTitle(sel.Title), info: radios(palette, sel.Tabs, sel.Tab),
+		node: id, ids: ids, title: plainTitle(sel.Title), info: scopes(palette, sel.Tabs, sel.Tab),
 		heading:    notes(palette, sel, frameWidth(area)-BorderCells),
 		searchable: sel.Searchable, query: sel.Query, rows: list, selected: selected, loading: sel.Loading,
 		hints: helpHints,
@@ -106,7 +118,7 @@ func (m *Modal) Settings(palette style.Palette, id string, set fe.Settings, area
 // Prompt draws p in the shared dialog frame, centred in area.
 func (m *Modal) Prompt(palette style.Palette, id string, p Prompt, area Area) Block {
 	if m.id != id {
-		m.id, m.scroll = id, Scroll{}
+		m.id, m.scroll, m.tallest = id, Scroll{}, 0
 	}
 
 	width := frameWidth(area)

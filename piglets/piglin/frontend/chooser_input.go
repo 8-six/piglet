@@ -227,7 +227,10 @@ func (s *session) onStar(at mousePoint) bool {
 		return false
 	}
 
-	left := s.mouse.blocks[0].X + starFrom
+	left := s.mouse.blocks[0].X + 1 + dialog.RowGutter // the border and the cursor
+	if slices.ContainsFunc(s.entries(), func(e modelpicker.Entry) bool { return e.Current && !e.Header }) {
+		left += dialog.PinCells // the dot of the model in use
+	}
 
 	return at.Col >= left && at.Col < left+dialog.PinCells
 }

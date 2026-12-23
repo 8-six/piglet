@@ -32,7 +32,8 @@ func TestWorkKey_TurnsPagesAndOpensDetails(t *testing.T) {
 			t.Fatalf("%q was not taken", tt.input)
 		}
 
-		if got := ansi.Strip(strings.Join(s.workCard(80), "\n")); !strings.Contains(got, tt.want) {
+		rows := s.workCard(80)
+		if got := s.workTitle + ansi.Strip(strings.Join(rows, "\n")); !strings.Contains(got, tt.want) {
 			t.Errorf("after %q the card lacks %q:\n%s", tt.input, tt.want, got)
 		}
 	}

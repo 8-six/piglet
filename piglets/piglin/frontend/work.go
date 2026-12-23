@@ -7,7 +7,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -43,19 +42,28 @@ func (s *session) sides(top, bottom int, r layout.Rect, put func(layout.Rect, []
 }
 
 // boxModel paints the model, reasoning effort and context controls on the bottom border. When they do not fit in room,
-// whole parts go: the effort, the provider's name, then the context's token counts.
+// whole parts go: the effort, the provider's name, the context's token counts, then the
+// model's name once too little of it would show.
 func (s *session) boxModel(foot fe.Footer, room int) []boxChip {
 	var chips []boxChip
 
 	for drop := range 4 { // nothing, then one more part each time
 		chips = s.modelChips(foot, drop < 1, drop < 2, drop < 3) //nolint:mnd // the order the parts go in
 		if ansi.StringWidth(chipText(chips)) <= room {
-			break
+			return chips
 		}
+	}
+
+	if last := len(chips) - 1; last > 0 && room < leastModelRoom {
+		chips = chips[last:]
+		chips[0].gap = ""
 	}
 
 	return chips
 }
+
+// leastModelRoom is the room in which a cut model name still says which model it is, beside the context's percentage.
+const leastModelRoom = 15
 
 // modelChips are the controls with the parts asked for.
 //
@@ -73,7 +81,7 @@ func (s *session) modelChips(foot fe.Footer, effort, named, counts bool) []boxCh
 
 		parts = append(parts, boxChip{
 			id:   modelpicker.PickModel,
-			text: s.hot.Paint(p, modelpicker.PickModel, style.TextMuted, icon.Model.Lead()+label),
+			text: s.hot.Paint(p, modelpicker.PickModel, style.TextMuted, label),
 		})
 
 		if thinking := helpThinkingLabel(foot.ThinkingLevel); thinking != "" && effort {
@@ -173,7 +181,10 @@ func (s *session) boxHeading(foot fe.Footer, width int, title string) string {
 	}
 
 	where := livefile.Where(s.palette, foot, s.live.view(), max(0, room-ansi.StringWidth(left)))
-	if where != "" && room-ansi.StringWidth(left) >= minWhere {
+
+	// Beside the keys, the location shows whole or not at all.
+	cut := s.showsKeys() && strings.Contains(where, style.Ellipsis)
+	if where != "" && !cut && room-ansi.StringWidth(left) >= minWhere {
 		left += where
 	} else {
 		left = title

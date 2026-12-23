@@ -1,6 +1,7 @@
 package frontend
 
 import (
+	"regexp"
 	"strconv"
 	"strings"
 
@@ -8,6 +9,7 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/editor"
 	"github.com/8-six/piglin/frontend/layout"
 	"github.com/8-six/piglin/frontend/style"
@@ -114,20 +116,28 @@ func (s *session) putCompletion(grid [][]segment, geo layout.Geometry) {
 
 	s.mouse.panes = append(s.mouse.panes, pane{id: paneID{kind: paneCompletion}, area: area})
 
+	if above := area.Y - 1; above >= 0 {
+		grid[above] = nil // a blank row parts the list from the chat
+	}
+
 	for i, line := range lines {
 		grid[area.Y+i] = cover(grid[area.Y+i], area.X, line+style.Reset, s.columns)
 	}
 }
 
+// argumentHint is what PiG writes before the description of a command that takes an argument, "<name>|list — ".
+var argumentHint = regexp.MustCompile(`^[<\[].*? — `)
+
 // completionRow is one item of n: its name in a column of names cells, then its description.
 func (s *session) completionRow(n completion, item fe.SelectorItem, names, width int) string {
-	marker := "  "
+	marker := strings.Repeat(" ", dialog.RowGutter) // the names start where the composer's text does
 	if item.ID == n.Selected {
-		marker = icon.Cursor.Lead()
+		marker = " " + icon.Cursor.Lead()
 	}
 
 	name := marker + pad(truncate.End(item.Label, names), names)
-	detail := strings.Repeat(" ", completionGap) + strings.Join(strings.Fields(item.Detail), " ")
+	words := strings.Fields(argumentHint.ReplaceAllString(item.Detail, ""))
+	detail := strings.Repeat(" ", completionGap) + strings.Join(words, " ")
 	detail = pad(truncate.End(detail, max(0, width-ansi.StringWidth(name)-1)), width-ansi.StringWidth(name))
 
 	switch {
@@ -164,6 +174,10 @@ func (s *session) completionClick(at mousePoint) bool {
 	for _, choice := range n.Items {
 		if choice.ID != item {
 			continue
+		}
+
+		if s.asksToQuit(choice.Label) {
+			return true
 		}
 
 		if open := s.ownCommand(choice.Label); open != nil && s.pickedCommand() != "" {

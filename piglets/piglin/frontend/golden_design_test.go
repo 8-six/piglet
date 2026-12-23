@@ -12,7 +12,7 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// TestScreens_FollowTheDesignRules checks the golden dialogs against the rules of DESIGN.md that a screen can show:
+// TestScreens_FollowTheDesignRules checks the golden dialogs against the rules of DESIGN_KIT.md that a screen can show:
 // every frame is a rectangle, a blank row sits above the hint line, and the scroll bar keeps a blank between it and
 // the text.
 func TestScreens_FollowTheDesignRules(t *testing.T) {

@@ -15,11 +15,11 @@ import (
 
 // mixUser is the user's message: "› " in the accent before the first row, the rest lined up under it, no background.
 func (c *Chat) mixUser(text string, width int) []string {
-	panel := max(1, width-mixPad-1-mixPad)
+	panel := max(1, width-2*mixPad)
 	body, code := c.typedRows(min(panel, maxText), panel, strings.TrimRight(c.chipText(text), " \n"))
 	body = c.chipLines(body)
-	prompt := strings.Repeat(" ", mixPad-1) + c.palette.Bold(style.Accent, icon.Prompt.String()) + " "
-	pad := strings.Repeat(" ", mixPad+1)
+	prompt := c.palette.Bold(style.Accent, icon.Prompt.String()) + " "
+	pad := strings.Repeat(" ", mixPad)
 
 	out := make([]string, 0, len(body))
 
@@ -90,13 +90,32 @@ func (c *Chat) typedRows(width, panel int, text string) (rows []string, code []b
 func (c *Chat) mixTurnFooter(model Model, usage *fe.TurnUsage, width int) []string {
 	p := c.palette
 	sep := p.Fg(style.FgMoreSubtle, " "+style.DetailSeparator+" ")
-	text := p.Fg(style.FgMoreSubtle, strings.Join(turnFigures(usage), " "+style.DetailSeparator+" "))
 
+	var parts []string
 	if model.Name != "" {
-		text = ModelSpec(p, model.Provider, model.Name) + sep + text
+		parts = append(parts, ModelSpec(p, model.Provider, model.Name))
 	}
 
-	return []string{ansi.Truncate(strings.Repeat(" ", mixPad)+text, width, style.Ellipsis)}
+	for _, figure := range turnFigures(usage) {
+		parts = append(parts, p.Fg(style.FgMoreSubtle, figure))
+	}
+
+	return []string{strings.Repeat(" ", mixPad) + fitParts(parts, sep, textWidth(width))}
+}
+
+// fitParts joins the parts that fit in room, which go whole; only the first is ever cut.
+func fitParts(parts []string, sep string, room int) string {
+	text := ansi.Truncate(parts[0], room, style.Ellipsis)
+
+	for _, part := range parts[1:] {
+		if ansi.StringWidth(text+sep+part) > room {
+			break
+		}
+
+		text += sep + part
+	}
+
+	return text
 }
 
 // ModelSpec is "provider/model", the provider muted.

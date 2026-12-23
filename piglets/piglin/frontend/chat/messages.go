@@ -123,22 +123,47 @@ func (c *Chat) noticeLines(n fe.Lines, width int) []string {
 		return c.mixShell(run, width)
 	}
 
-	name, content, ok := skillSource(n)
-	if !ok {
-		return n.Lines
+	if name, body, ok := skillBlock(n); ok {
+		return c.skillCard(name, body, width)
 	}
 
-	lines := c.skillLines(width, name, content)
-	if n.View.Root.Expanded {
-		return lines
+	return onColumn(trimNotice(n.Lines))
+}
+
+// trimNotice drops the blank rows and the rules around PiG's own notices: every block has one blank row above it.
+func trimNotice(lines []string) []string {
+	edge := func(line string) bool {
+		return strings.Trim(ansi.Strip(line), " "+style.SectionSeparator) == ""
 	}
 
-	kept, hidden := collapse(lines, limit(c.toolRows))
-	if hidden > 0 {
-		kept = append(kept, "  "+c.palette.Fg(style.FgMostSubtle, hiddenHint(hidden)))
+	for len(lines) > 0 && edge(lines[0]) {
+		lines = lines[1:]
 	}
 
-	return kept
+	for len(lines) > 0 && edge(lines[len(lines)-1]) {
+		lines = lines[:len(lines)-1]
+	}
+
+	return lines
+}
+
+// onColumn moves a notice that PiG drew one cell from the edge to the column of all text.
+func onColumn(lines []string) []string {
+	const drawn = mixPad - 1
+
+	for _, line := range lines {
+		text := ansi.Strip(line)
+		if strings.TrimSpace(text) != "" && len(text)-len(strings.TrimLeft(text, " ")) < drawn {
+			return lines
+		}
+	}
+
+	out := make([]string, len(lines))
+	for i, line := range lines {
+		out[i] = " " + strings.TrimSuffix(line, " ")
+	}
+
+	return out
 }
 
 // welcome is the empty-chat block: PiG, the short working directory and the first keys.

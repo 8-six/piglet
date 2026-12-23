@@ -8,6 +8,7 @@ import (
 	"strings"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/charmbracelet/x/ansi"
 )
 
 // Fg paints s in the token's colour; a token the theme leaves at the terminal's colour returns s unchanged.
@@ -212,8 +213,6 @@ func (p Palette) Color(token Token) string {
 	return p[token]
 }
 
-func (p Palette) rgb(token Token) ([3]int, bool) { return parseHex(p.Color(token)) }
-
 // parseHex reads "#rrggbb". It runs for every painted text, so it does without [fmt.Sscanf].
 func parseHex(hex string) (rgb [3]int, ok bool) {
 	const digits = len("#rrggbb")
@@ -243,7 +242,7 @@ var roles = map[Token]string{ //nolint:gochecknoglobals // the one token table
 	InfoMoreSubtle: "thinkingLow", InfoMostSubtle: "infoBg",
 	DiffAdded: "toolDiffAdded", DiffRemoved: "toolDiffRemoved", DiffContext: "toolDiffContext",
 	ToolPendingBg: "toolPendingBg", ToolSuccessBg: "toolSuccessBg", ToolErrorBg: "toolErrorBg",
-	ToolTitle: "toolTitle", ToolOutput: "toolOutput", MdHeading: "mdHeading", MdLink: "mdLink", MdLinkURL: "mdLinkUrl",
+	ToolTitle: "toolTitle", ToolOutput: "toolOutput", MdLink: "mdLink", MdLinkURL: "mdLinkUrl",
 	MdCode: "mdCode", MdCodeBlock: "mdCodeBlock", MdCodeBlockBorder: "mdCodeBlockBorder", MdQuote: "mdQuote",
 	MdQuoteBorder: "mdQuoteBorder", MdHr: "mdHr", MdListBullet: "mdListBullet",
 }
@@ -258,6 +257,49 @@ func Resolve(theme *fe.Theme) Palette {
 	}
 
 	return NewStyles(theme).Palette
+}
+
+// Reband is a row an extension painted with the theme's band for the focused row in the band of our own lists.
+func (p Palette) Reband(row string) string {
+	const off = "\x1b[49m"
+
+	rgb, ok := p.rgb(themeSelBg)
+	if !ok {
+		return row
+	}
+
+	before, rest, found := strings.Cut(row, fmt.Sprintf("\x1b[48;2;%d;%d;%dm", rgb[0], rgb[1], rgb[2]))
+	if !found {
+		return row
+	}
+
+	band, after, _ := strings.Cut(rest, off)
+
+	return before + p.Fill(SelBg, SelFg, ansi.Strip(band)) + after
+}
+
+func (p Palette) rgb(token Token) ([3]int, bool) { return parseHex(p.Color(token)) }
+
+// selectionShare is how much of the accent, in percent, the band of the focused row has over the page.
+const selectionShare = 22
+
+// tintSelection makes the focused row's band the accent over the page, so that it belongs to the accent of any theme.
+func (p Palette) tintSelection() {
+	page, okPage := p.rgb(BgBase)
+	accent, okAccent := p.rgb(Accent)
+
+	if !okPage || !okAccent {
+		return
+	}
+
+	if own, ok := p[SelBg]; ok {
+		p[themeSelBg] = own
+	}
+
+	const t = float64(selectionShare) / percent
+
+	p[SelBg] = fmt.Sprintf("#%02x%02x%02x",
+		lerp(page[0], accent[0], t), lerp(page[1], accent[1], t), lerp(page[2], accent[2], t))
 }
 
 // quiet blends subtle text share percent from the background.

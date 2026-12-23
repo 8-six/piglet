@@ -42,3 +42,39 @@ func TestGoalStatusRows_NeedsTheLabelsInOrder(t *testing.T) {
 		t.Errorf("prefixed = %q", got)
 	}
 }
+
+func TestTrimNotice_LeavesTheTextOfANotice(t *testing.T) {
+	t.Parallel()
+
+	rule := strings.Repeat(style.SectionSeparator, 9)
+	if got := trimNotice([]string{"", rule, "a", "", "b", " ", rule}); strings.Join(got, "|") != "a||b" {
+		t.Errorf("notice = %q", got)
+	}
+
+	if got := trimNotice([]string{"", rule}); len(got) != 0 {
+		t.Errorf("an empty notice = %q", got)
+	}
+}
+
+func TestOnColumn_MovesOnlyWhatPiGDrewAtTheEdge(t *testing.T) {
+	t.Parallel()
+
+	if got := onColumn([]string{" - a ", "", "   b "}); strings.Join(got, "|") != "  - a| |    b" {
+		t.Errorf("notice = %q", got)
+	}
+
+	if got := onColumn([]string{"a", " b"}); strings.Join(got, "|") != "a| b" {
+		t.Errorf("a notice of ours = %q", got)
+	}
+}
+
+func TestFitParts_DropsWholeParts(t *testing.T) {
+	t.Parallel()
+
+	parts := []string{"model", "1s", "5k in", "x"}
+	for room, want := range map[int]string{4: "mod…", 9: "model·1s", 14: "model·1s·5k in"} {
+		if got := fitParts(parts, "·", room); got != want {
+			t.Errorf("room %d = %q, want %q", room, got, want)
+		}
+	}
+}

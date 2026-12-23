@@ -77,20 +77,21 @@ func (l List) Entries(query string) []Entry {
 		}
 	}
 
+	best := map[string]int{} // the score of a provider's best match, all 0 without a query
+	for _, f := range found {
+		if at, ok := best[f.entry.Detail]; !ok || f.score > at {
+			best[f.entry.Detail] = f.score
+		}
+	}
+
 	slices.SortStableFunc(found, func(a, b scored) int {
-		if c := cmp.Compare(rank(a.entry), rank(b.entry)); c != 0 {
-			return c
-		}
-
-		if c := cmp.Compare(a.entry.Detail, b.entry.Detail); c != 0 {
-			return c
-		}
-
-		if c := cmp.Compare(b.score, a.score); c != 0 {
-			return c
-		}
-
-		return cmp.Compare(strings.ToLower(a.entry.Title), strings.ToLower(b.entry.Title))
+		return cmp.Or(
+			cmp.Compare(rank(a.entry), rank(b.entry)),
+			cmp.Compare(best[b.entry.Detail], best[a.entry.Detail]),
+			cmp.Compare(a.entry.Detail, b.entry.Detail),
+			cmp.Compare(b.score, a.score),
+			cmp.Compare(strings.ToLower(a.entry.Title), strings.ToLower(b.entry.Title)),
+		)
 	})
 
 	entries := make([]Entry, len(found))

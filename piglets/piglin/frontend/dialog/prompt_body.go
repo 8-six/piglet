@@ -67,11 +67,13 @@ func (a Ask) subjectRows(palette style.Palette, width int) []string {
 		text = "$ " + text
 	}
 
-	room := max(1, width-2) //nolint:mnd // the code padding
+	const sides = 2 // the code padding
+
+	room := max(1, width-sides)
 	lines := strings.Split(ansi.Hardwrap(text, room, true), "\n")
 
 	for i, line := range lines {
-		lines[i] = palette.Fill(style.BgLeastVisible, style.Secondary, " "+ansi.Truncate(line, room, "")+" ")
+		lines[i] = palette.Panel(style.BgLeastVisible, " "+palette.Fg(style.Text, line)+" ", room+sides)
 	}
 
 	return lines

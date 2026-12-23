@@ -70,12 +70,12 @@ func TestChooserRow_MarksPinsAndDefaults(t *testing.T) {
 	pinned := modelpicker.Entry{Title: "m", Info: "id rest", Tag: modelpicker.PinnedTag, Current: true, Default: true}
 
 	row := chooserRow(modelpicker.PickModel, pinned, "")
-	if row.InfoTag != "default" || row.Pin == 0 || row.Info == pinned.Info {
+	if row.InfoTag != "default" || row.Pin == 0 || !row.Current || row.Info != pinned.Info {
 		t.Errorf("row = %+v", row)
 	}
 
 	command := modelpicker.Entry{Detail: "d", Current: true}
-	if row = chooserRow(palettePick, command, ""); row.Info != "d" || row.Note == "" {
+	if row = chooserRow(palettePick, command, ""); row.Info != "d" || !row.Current {
 		t.Errorf("command row = %+v", row)
 	}
 }

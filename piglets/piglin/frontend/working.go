@@ -1,13 +1,16 @@
 package frontend
 
 import (
+	"regexp"
 	"strings"
 	"time"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/piglin/frontend/format"
 	"github.com/8-six/piglin/frontend/modelpicker"
+	"github.com/8-six/piglin/frontend/style"
 	"github.com/8-six/piglin/frontend/working"
 )
 
@@ -26,16 +29,41 @@ func workingNode(dock nodes) (fe.Working, bool) {
 func (s *session) workingRow() string {
 	node, ok := workingNode(s.dock)
 	if !ok {
+		s.workingSince = time.Time{}
+
 		return ""
+	}
+
+	if s.workingSince.IsZero() {
+		s.workingSince = time.Now()
 	}
 
 	label := s.live.cfg.Label()
 	if node.Kind != fe.WorkingAgent {
-		label = strings.Join(strings.Fields(ansi.Strip(node.Message)), " ")
+		label = workingLabel(node.Message)
 	}
 
-	return working.Frame(s.palette, s.live.cfg.Animation(), label, s.tick)
+	preset := s.live.cfg.Animation()
+	row := working.Frame(s.palette, preset, label, s.tick)
+
+	after := boxChipSep + "esc to cancel"
+
+	spent := time.Since(s.workingSince)
+	if spent >= time.Second && working.Animated(preset) { // a still row would show an old time
+		after = boxChipSep + format.Duration(spent) + after
+	}
+
+	return row + s.palette.Fg(style.TextSubtle, after)
 }
+
+// workingLabel is PiG's message on one row, without its own words for the key that cancels.
+func workingLabel(message string) string {
+	label := strings.Join(strings.Fields(ansi.Strip(message)), " ")
+
+	return strings.ReplaceAll(cancelHint.ReplaceAllString(label, ""), "...", style.Ellipsis)
+}
+
+var cancelHint = regexp.MustCompile(` ?\((?:escape|esc) to cancel\)`)
 
 // syncAnimation starts the frame ticker for the working indicator or model picker.
 func (s *session) syncAnimation() {

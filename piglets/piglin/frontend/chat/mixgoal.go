@@ -60,7 +60,7 @@ func usage(line, label string) (used, limit int, ok bool) {
 // mixGoal is the prompt's card: "goal  <objective>" on the rail, then the budget used.
 func (c *Chat) mixGoal(goal goalPrompt, width int) []string {
 	p := c.palette
-	f := cardFrame{p: p, state: stateRunning, width: width}
+	f := cardFrame{p: p, state: stateNote, width: width}
 	head := p.Bold(style.ToolTitle, "goal") + "  "
 	objective := ansi.Truncate(goal.objective, max(0, f.inner()-ansi.StringWidth(head)), style.Ellipsis)
 	used := strconv.Itoa(goal.turns) + "/" + strconv.Itoa(goal.maxTurns) + " turns " + style.DetailSeparator + " " +

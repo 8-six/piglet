@@ -17,7 +17,6 @@ func TestMixTarget_ByTool(t *testing.T) {
 		{fe.ToolCard{Name: toolTodo, Arguments: map[string]any{"todos": []any{}}}, "0 of 0 done", ""},
 		{fe.ToolCard{Name: toolRecall, Arguments: map[string]any{"query": "q"}}, `"q"`, ""},
 		{fe.ToolCard{Name: toolRecall, Arguments: map[string]any{"id": "7"}}, "entry 7", ""},
-		{fe.ToolCard{Name: toolAsk, Status: fe.ToolRunning}, "waiting for your answer", ""},
 		{
 			fe.ToolCard{Name: toolAsk, Status: fe.ToolDone, Arguments: map[string]any{"questions": []any{1, 2}}},
 			"2 questions", "",

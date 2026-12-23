@@ -21,10 +21,11 @@ const (
 	stateWarned // dismissed, cancelled or blocked
 	stateWaiting
 	stateDenied
+	stateNote // a message for the agent, which has no outcome
 )
 
-// railCells is the width of a rail card's left edge: a blank, the rail and a blank.
-const railCells = 3
+// railCells is the width of a rail card's left edge, the rail and a blank: a card's text starts with a message's.
+const railCells = mixPad
 
 // mixState is how the call went, read from the card and the background work it started.
 func (c *Chat) mixState(card fe.ToolCard) cardState {
@@ -91,6 +92,8 @@ func (f cardFrame) rail() style.Token {
 		return style.Error
 	case stateWaiting, stateWarned:
 		return style.Warning
+	case stateNote:
+		return style.TextSubtle
 	default: // running
 	}
 
@@ -99,5 +102,5 @@ func (f cardFrame) rail() style.Token {
 
 // row is one row of content on the card behind the rail, cut to the room it has.
 func (f cardFrame) row(content string) string {
-	return " " + f.p.Fg(f.rail(), style.FrameVertical) + " " + ansi.Truncate(content, f.inner(), style.Ellipsis)
+	return f.p.Fg(f.rail(), style.FrameVertical) + " " + ansi.Truncate(content, f.inner(), style.Ellipsis)
 }

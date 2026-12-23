@@ -93,12 +93,7 @@ func (c *Chat) rows(width int) (rows, targets []string) {
 		block := c.cached(&c.entries[i], width)
 
 		if n, ok := c.entries[i].node.(fe.Lines); ok && blankLines(n) {
-			if len(rows) > 0 { // PiG's spacer before a message: one blank row, so turns stand two rows apart
-				rows = append(rows, "")
-				targets = append(targets, "")
-			}
-
-			continue
+			continue // PiG's spacer before a message: every block has one blank row above it already
 		}
 
 		add(block, c.entries[i].id, c.entries[i].clicks)

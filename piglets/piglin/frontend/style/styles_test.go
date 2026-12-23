@@ -1,6 +1,7 @@
 package style
 
 import (
+	"fmt"
 	"os"
 	"path/filepath"
 	"regexp"
@@ -110,6 +111,10 @@ func TestResolve_PicksAppearance(t *testing.T) {
 	light := NewStyles(&fe.Theme{Dark: false}).Palette
 
 	for token, pair := range tokenDefaults {
+		if token == SelBg { // a tint of the accent, see tintSelection
+			continue
+		}
+
 		if dark[token] != pair[0] {
 			t.Errorf("dark %s = %s, want %s", token, dark[token], pair[0])
 		}
@@ -133,5 +138,38 @@ func TestPalette_SelectionBandAndBarsVisible(t *testing.T) {
 				t.Errorf("%s %s bar contrast %.2f < 1.20", name, token, got)
 			}
 		}
+	}
+}
+
+func TestTintSelection_IsReadableInBothAppearances(t *testing.T) {
+	t.Parallel()
+
+	const readable = 4.5
+
+	for _, dark := range []bool{true, false} {
+		p := NewStyles(&fe.Theme{Dark: dark}).Palette
+		if got := contrast(p[SelFg], p[SelBg]); got < readable {
+			t.Errorf("dark=%t: contrast of the selected row = %.2f", dark, got)
+		}
+
+		if p[SelBg] == p[BgBase] {
+			t.Errorf("dark=%t: the selected row has no band", dark)
+		}
+	}
+}
+
+func TestReband_ReplacesTheBandOfTheTheme(t *testing.T) {
+	t.Parallel()
+
+	p := NewStyles(&fe.Theme{Dark: true}).Palette
+	r, g, b := 0x3b, 0x37, 0x50
+	row := fmt.Sprintf(" \x1b[48;2;%d;%d;%dm\x1b[38;2;1;2;3m→ a\x1b[39m\x1b[49m ", r, g, b)
+
+	if got, want := p.Reband(row), " "+p.Fill(SelBg, SelFg, "→ a")+" "; got != want {
+		t.Errorf("Reband = %q, want %q", got, want)
+	}
+
+	if got := p.Reband("plain"); got != "plain" {
+		t.Errorf("Reband of a plain row = %q", got)
 	}
 }

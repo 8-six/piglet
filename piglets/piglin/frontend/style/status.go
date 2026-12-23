@@ -20,9 +20,9 @@ func Status(status string) StatusSpec {
 	case "cancelled", "canceled", "interrupted", "stopped", "warning", "blocked", "dismissed", "paused", "queued":
 		spec = StatusSpec{icon.Warning.String(), Warning}
 	case "running", "in_progress", "starting", "working", "loading":
-		spec = StatusSpec{icon.Running.String(), Info}
+		spec = StatusSpec{icon.Running.String(), Accent}
 	case "active", "current":
-		spec = StatusSpec{icon.Current.String(), Info}
+		spec = StatusSpec{icon.Current.String(), Accent}
 	case "inactive", "idle", "pending", "waiting", "unknown":
 		spec = StatusSpec{icon.Pending.String(), TextMuted}
 	default:

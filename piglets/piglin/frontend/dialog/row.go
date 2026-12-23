@@ -14,7 +14,7 @@ import (
 type Row struct {
 	Title, Info string
 	Modified    bool
-	// Current marks the active or current item: a ● indicator replaces the leading space, or follows ▸ when selected.
+	// Current marks the item in use with a dot before its title. On a header, one of its hidden rows is in use.
 	Current bool
 	// Header marks a section label, noninteractive unless it folds.
 	Header bool
@@ -231,13 +231,11 @@ func (r Row) taggedInfo(palette style.Palette, info string, width int, state row
 	return strings.TrimSpace(first + " " + tag + " " + rest)
 }
 
-// joinNote puts the marker before the info: a check and a space, a word and a dot.
+// joinNote puts the note before the info, a dot between them.
 func joinNote(note, info string) string {
 	switch {
 	case note == "" || info == "":
 		return note + info
-	case ansi.Strip(note) == icon.Done.String():
-		return note + " " + info
 	default:
 		return note + " " + style.DetailSeparator + " " + info
 	}
@@ -266,6 +264,10 @@ func (r Row) paintHeader(palette style.Palette, width int, state rowState) strin
 	}
 
 	info := joinNote(r.Note, r.Info)
+	if r.Current {
+		info = icon.Current.Lead() + info
+	}
+
 	if info != "" {
 		info = " " + info + " " // ends in the info column of the rows
 	}

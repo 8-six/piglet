@@ -45,6 +45,20 @@ func (s *session) quitKey(input string, ed fe.Editor) bool {
 	return true
 }
 
+// asksToQuit reports whether a /quit has to wait for a second enter, because it would stop background work.
+func (s *session) asksToQuit(name string) bool {
+	stops := s.liveWork()
+	if "/"+name != quitCommand || stops == "" || time.Since(s.quitAsked) < quitWindow {
+		return false
+	}
+
+	s.quitAsked = time.Now()
+	s.showLevelToast("enter again quits and stops "+stops, fe.ToastWarning)
+	_ = s.paint() // a failed repaint is retried by the next one
+
+	return true
+}
+
 // liveWork counts what ends with PiG, "" for nothing.
 func (s *session) liveWork() string {
 	var parts []string

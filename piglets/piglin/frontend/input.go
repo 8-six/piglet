@@ -59,7 +59,9 @@ func (s *session) HandleInput(input string) bool {
 		return true
 	}
 
-	s.typedAt = time.Now()
+	if key, _ := keys.Parse(input); key.Name != keys.Escape { // esc types nothing
+		s.typedAt = time.Now()
+	}
 
 	ed, hasEditor := editorNode(s.dock)
 

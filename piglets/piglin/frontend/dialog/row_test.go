@@ -46,7 +46,6 @@ func TestRow_StarAndNotes(t *testing.T) {
 	for want, got := range map[string]string{
 		"a":        joinNote("", "a"),
 		"n · i":    joinNote("n", "i"),
-		"✓ i":      joinNote(icon.Done.String(), "i"),
 		"\x1b[4ma": underline("a", []int{0})[:5],
 	} {
 		if got != want {

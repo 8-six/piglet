@@ -32,7 +32,7 @@ type boxGeo struct {
 }
 
 // boxWidth is the width the composer's text gets inside a chat column width cells wide.
-func boxWidth(width int) int { return max(0, width-4) } //nolint:mnd // "│ " and " │"
+func boxWidth(width int) int { return max(0, width-6) } //nolint:mnd // "│  " and "  │"
 
 // boxExtra is the rows the box adds to the editor area.
 func (s *session) boxExtra(chatW, rows int, docked bool) int { //nolint:revive // docked or floating
@@ -59,10 +59,11 @@ func (s *session) boxGeometry(geo layout.Geometry, docked bool) (layout.Geometry
 	e := geo.Editor
 	e = layout.Rect{X: e.X, Y: e.Y + 1, W: e.W, H: e.H - 1}
 	v := boxGeo{area: e, frame: true}
-	v.composer = layout.Rect{X: e.X + 2, Y: e.Y + 1, W: e.W - 4, H: e.H - 2} //nolint:mnd // "│ " and the borders
+	v.composer = layout.Rect{X: e.X + boxInset, Y: e.Y + 1, W: boxWidth(e.W), H: e.H - 2} //nolint:mnd // the borders
 
 	if s.workOpen {
-		v.card = s.workCard(v.composer.W - 1) // right-aligned figures end under the border's labels
+		s.workTitle = ""
+		v.card = s.workCard(v.composer.W)
 	}
 
 	return geo, v
@@ -76,16 +77,22 @@ func (s *session) putBox(v boxGeo, foot fe.Footer, put func(layout.Rect, []strin
 
 	e := v.area
 
-	put(layout.Rect{X: e.X, Y: e.Y, W: e.W, H: 1}, []string{s.boxHeading(foot, e.W, "")}, false)
+	title := ""
+
+	if s.workOpen && s.workTitle != "" {
+		title = s.palette.Bold(style.Primary, s.workTitle)
+	}
+
+	put(layout.Rect{X: e.X, Y: e.Y, W: e.W, H: 1}, []string{s.boxHeading(foot, e.W, title)}, false)
 	s.sides(e.Y+1, e.Bottom()-1, e, put)
 	bottom := layout.Rect{X: e.X, Y: e.Bottom() - 1, W: e.W, H: 1}
 	put(bottom, []string{s.boxControls(foot, bottom, true)}, false)
 }
 
 const (
-	boxInset     = 3 // a corner, a dash and a space before each label
+	boxInset     = 3 // a corner, a dash and a space before each label, and as much before the text
 	boxLabelRoom = 9 // two corners, four label spaces and at least three dashes
-	minModelRoom = 9 // the context's percentage and a piece of the model's name
+	minModelRoom = 4 // the context's percentage
 	boxChipSep   = " " + style.DetailSeparator + " "
 )
 
@@ -129,6 +136,11 @@ func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string
 		if ansi.StringWidth(workChipText(counts))+ansi.StringWidth(chipText(left))+workOverhead > leftRoom {
 			counts = workChips(live, form)
 		}
+	}
+
+	countRoom := leftRoom - workOverhead - ansi.StringWidth(chipText(left))
+	for len(counts) > 1 && ansi.StringWidth(workChipText(counts)) > countRoom {
+		counts = counts[:len(counts)-1] // whole counts go, as a cut one says nothing
 	}
 
 	left = append(left, s.boxWork(counts)...)
@@ -248,10 +260,22 @@ func (s *session) boxBorder(width int, open, end, left, right string) string {
 	return ansi.Truncate(edge(open+rule)+left+edge(strings.Repeat(rule, fill))+right+edge(rule+end), width, "")
 }
 
-// withoutTodoWidget drops the to-do widget's line, which the box's work card replaces. PiG sends it in one node with
-// the queued messages.
+// withoutTodoWidget drops the to-do widget, which the box's work card replaces, with the rows it wraps to on a narrow
+// screen. PiG sends it in one node with the queued messages, each of which starts with a label.
 func withoutTodoWidget(lines []string) []string {
+	inside := false
+
 	return slices.DeleteFunc(slices.Clone(lines), func(line string) bool {
-		return strings.HasPrefix(strings.TrimSpace(ansi.Strip(line)), "To-Do ")
+		text := strings.TrimSpace(ansi.Strip(line))
+
+		switch {
+		case strings.HasPrefix(text, "To-Do "):
+			inside = true
+		case text == "", strings.Contains(text, ": "), strings.HasPrefix(text, "↳"):
+			inside = false
+		default:
+		}
+
+		return inside
 	})
 }

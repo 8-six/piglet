@@ -53,8 +53,11 @@ func (c *Chat) turnErrorLines(lines []string, attempts, width int) []string {
 	}
 
 	message, next := readError(text)
-	add(style.Text, message)
-	add(style.TextMuted, next)
+	add(style.Error, message)
+
+	if c.idle { // while PiG tries again there is nothing to do
+		add(style.TextMuted, next)
+	}
 
 	return out
 }

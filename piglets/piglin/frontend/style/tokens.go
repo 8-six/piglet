@@ -17,6 +17,7 @@ const (
 	BorderFocus Token = "borderFocus"
 	Surface     Token = "surface"
 	SelBg       Token = "selBg"
+	themeSelBg  Token = "~themeSelBg" // the band of the theme itself, which extensions paint with
 	SelFg       Token = "selFg"
 	Chip        Token = "chip"
 
@@ -51,7 +52,6 @@ const (
 	ToolErrorBg       Token = "toolErrorBg"
 	ToolTitle         Token = "toolTitle"
 	ToolOutput        Token = "toolOutput"
-	MdHeading         Token = "mdHeading"
 	MdLink            Token = "mdLink"
 	MdLinkURL         Token = "mdLinkUrl"
 	MdCode            Token = "mdCode"

@@ -12,8 +12,8 @@ func TestTokens_StatusIcons(t *testing.T) {
 		"failed":    {icon.Failed.String(), Error},
 		"denied":    {icon.Failed.String(), Error},
 		"paused":    {icon.Warning.String(), Warning},
-		"running":   {icon.Running.String(), Info},
-		"active":    {icon.Current.String(), Info},
+		"running":   {icon.Running.String(), Accent},
+		"active":    {icon.Current.String(), Accent},
 		"pending":   {icon.Pending.String(), TextMuted},
 		"not known": {icon.Pending.String(), TextMuted},
 	}
