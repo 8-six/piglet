@@ -134,12 +134,18 @@ func (c *Chat) turnText(text fe.MarkdownText, width int, header string) []string
 }
 
 // turnFooter is "provider/model · in 2s · 41 tok/s · 3.1k in · 120 out · cache 80%".
-func (c *Chat) turnFooter(id string, turn fe.AssistantTurn, width int) []string {
+// It is kept in e, whose lines have just been drawn or are still good, as every frame shows the footers of all turns.
+func (c *Chat) turnFooter(e *entry, turn fe.AssistantTurn, width int) []string {
 	if turn.TurnUsage == nil {
 		return nil
 	}
 
-	return c.mixTurnFooter(c.modelOf(id, turn.MessageID), turn.TurnUsage, width)
+	model := c.modelOf(e.id, turn.MessageID)
+	if e.footer == nil || e.footerModel != model {
+		e.footer, e.footerModel = c.mixTurnFooter(model, turn.TurnUsage, width), model
+	}
+
+	return e.footer
 }
 
 // minSpeedTime is the shortest turn whose output speed means anything.

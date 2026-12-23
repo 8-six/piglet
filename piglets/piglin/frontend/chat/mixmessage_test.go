@@ -24,12 +24,12 @@ func TestMixMessages_PromptMarkerAndFooter(t *testing.T) {
 	for id, want := range map[string]string{
 		"a": "  p/m · in <1s · 3.1k in · 5 out", "stored": "  in <1s · 3.1k in · 5 out",
 	} {
-		if got := plainText(c.turnFooter(id, turn, 60)); !strings.HasPrefix(got, want) {
+		if got := plainText(c.turnFooter(&entry{id: id}, turn, 60)); !strings.HasPrefix(got, want) {
 			t.Errorf("footer = %q", got)
 		}
 	}
 
-	if c.turnFooter("", fe.AssistantTurn{}, 60) != nil {
+	if c.turnFooter(&entry{}, fe.AssistantTurn{}, 60) != nil {
 		t.Error("no usage has a footer")
 	}
 

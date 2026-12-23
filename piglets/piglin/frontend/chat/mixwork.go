@@ -8,7 +8,6 @@ import (
 	"strings"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
-	"github.com/charmbracelet/x/ansi"
 )
 
 // SetWork updates the subagents and jobs, each by ID with its status or "exit N", and redraws their cards.
@@ -35,13 +34,13 @@ func (c *Chat) SetWork(work map[string]string) {
 	}
 }
 
-// backgroundStatus is the state of the work a card started, "" if none.
+// backgroundStatus is the state of the work a card started, "" if none. Every frame of an animation asks for each card.
 func (c *Chat) backgroundStatus(card fe.ToolCard) string {
-	if card.Status != fe.ToolDone {
+	if card.Status != fe.ToolDone || len(c.work) == 0 {
 		return ""
 	}
 
-	output := strings.TrimSpace(ansi.Strip(card.Output))
+	output := strings.TrimSpace(card.Output)
 
 	for _, started := range []*regexp.Regexp{startedAgent, startedJob} {
 		if m := started.FindStringSubmatch(output); m != nil {

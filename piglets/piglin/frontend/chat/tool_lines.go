@@ -25,13 +25,6 @@ const (
 	agentTitle      = "Agent"
 )
 
-// toolLines draws a header, its arguments in full mode, and the output on a faint block.
-func (c *Chat) toolLines(id string, card fe.ToolCard, width int) []string {
-	c.bodyBg = statusBg(card)
-
-	return c.mixTool(id, card, width)
-}
-
 // fgFor is the painter for a card's text: shifted while the pointer is on the card.
 func (c *Chat) fgFor(id string) painter {
 	if c.hover == id {
@@ -45,17 +38,12 @@ func (c *Chat) fgFor(id string) painter {
 func clickRows(node fe.Node, lines []string) []int {
 	var rows []int
 
-	card, isCard := node.(fe.ToolCard)
-	if isCard { // the whole panel toggles a mixed-look card
+	if _, isCard := node.(fe.ToolCard); isCard { // the whole panel toggles a card
 		for i := range lines {
 			rows = append(rows, i)
 		}
 
 		return rows
-	}
-
-	if isCard && len(toolBody(card)) > 0 {
-		rows = append(rows, 0)
 	}
 
 	if _, notice := node.(fe.Lines); notice {
@@ -81,17 +69,16 @@ const askDismissed = "The user dismissed the questions without answering."
 
 // toolStatus is the call's status, warning for a dismissed ask or blocked goal.
 func toolStatus(card fe.ToolCard) string {
-	if card.Status == fe.ToolDone {
+	if card.Status == fe.ToolDone && card.Name == toolAsk {
 		body := strings.TrimSpace(ansi.Strip(strings.Join(toolBody(card), "\n")))
-
-		if card.Name == toolAsk && strings.HasPrefix(body, askDismissed) {
+		if strings.HasPrefix(body, askDismissed) {
 			return "dismissed"
 		}
+	}
 
-		if card.Name == toolGoal && (card.Arguments["action"] == "blocked" ||
-			strings.HasPrefix(strings.TrimSpace(ansi.Strip(card.Output)), "Goal paused as blocked:")) {
-			return "blocked"
-		}
+	if card.Status == fe.ToolDone && card.Name == toolGoal && (card.Arguments["action"] == "blocked" ||
+		strings.HasPrefix(strings.TrimSpace(card.Output), "Goal paused as blocked:")) {
+		return "blocked"
 	}
 
 	if name := toolStatusNames[card.Status]; name != "" {

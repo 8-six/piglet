@@ -15,11 +15,13 @@ type entry struct {
 	lines []string
 	// clicks are the rows of lines that toggle the entry when clicked.
 	clicks []int
+	// footer is the figures under a prompt's last reply, drawn for footerModel; drawing lines drops it.
+	footer      []string
+	footerModel Model
 }
 
 // Chat is the transcript. The zero value is ready. Guarded by the session's lock.
 type Chat struct {
-	bodyBg                 style.Token       // a card body's background, by the card's status
 	welcoming              bool              // the last render drew the welcome, nothing else
 	work                   map[string]string // the background work by ID, for the cards that started it
 	entries                []entry

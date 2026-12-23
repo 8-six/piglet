@@ -58,19 +58,6 @@ func (c *Chat) Render(width, height int) []string {
 	return c.withScrollbar(visible, width, top)
 }
 
-// statusBg is Pi's background for a tool result in the card's status: green when it worked, red when it failed.
-func statusBg(card fe.ToolCard) style.Token {
-	//exhaustive:ignore
-	switch style.Status(toolStatus(card)).Token {
-	case style.Success:
-		return style.SuccessMostSubtle
-	case style.Error:
-		return style.DestructiveSubtle
-	default:
-		return style.BgLessVisible
-	}
-}
-
 var imageToken = regexp.MustCompile(regexp.QuoteMeta(style.ImageIcon) + `\x{a0}image\x{a0}#\d+`)
 
 // rows is every row and the entry each one toggles.
@@ -121,7 +108,7 @@ func (c *Chat) rows(width int) (rows, targets []string) {
 		}
 
 		if turn, ok := c.entries[i].node.(fe.AssistantTurn); ok && c.endsPrompt(i) {
-			add(c.turnFooter(c.entries[i].id, turn, width), "", nil)
+			add(c.turnFooter(&c.entries[i], turn, width), "", nil)
 		}
 	}
 
@@ -196,6 +183,7 @@ func (c *Chat) cached(e *entry, width int) []string {
 	e.width = width
 	e.lines = c.draw(e.id, e.node, width)
 	e.clicks = clickRows(e.node, e.lines)
+	e.footer = nil
 
 	if e.lines == nil {
 		e.lines = []string{}
@@ -217,7 +205,7 @@ func (c *Chat) draw(id string, node fe.Node, width int) []string {
 	case fe.Thinking:
 		return c.thinkingLines(id, n, width, 0)
 	case fe.ToolCard:
-		return c.toolLines(id, n, width)
+		return c.mixTool(id, n, width)
 	case fe.AssistantTurn:
 		return c.turnLines(id, n, width)
 	case fe.Lines:

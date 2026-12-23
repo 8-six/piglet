@@ -71,7 +71,7 @@ func TestChat_CompressCardWraps(t *testing.T) {
 		Name: toolCompress, Status: frontend.ToolDone,
 		Arguments: map[string]any{"tool_call_ids": []any{"a", "b"}}, Result: result,
 	}
-	lines := c.toolLines("compress", card, 80)
+	lines := c.mixTool("compress", card, 80)
 
 	plain := ansi.Strip(strings.Join(lines, "\n"))
 	if !strings.Contains(plain, "compress  2 outputs") {
@@ -101,7 +101,7 @@ func TestChat_DismissedAskSaysSoInWarning(t *testing.T) {
 		Name: toolAsk, Status: frontend.ToolDone,
 		Output: "The user dismissed the questions without answering. Ask them in chat or continue with what you know.",
 	}
-	lines := c.toolLines(toolAsk, card, 80)
+	lines := c.mixTool(toolAsk, card, 80)
 
 	plain := ansi.Strip(strings.Join(lines, "\n"))
 	if !strings.Contains(plain, "dismissed without an answer") {
@@ -123,7 +123,7 @@ func TestChat_DeniedCardSaysSoInError(t *testing.T) {
 		Name: toolTodo, Status: frontend.ToolError,
 		Output: "The user denied this todo call. Ask them how to proceed instead of retrying.",
 	}
-	lines := c.toolLines("todo", card, 80)
+	lines := c.mixTool("todo", card, 80)
 
 	plain := ansi.Strip(strings.Join(lines, "\n"))
 	if !strings.Contains(plain, "Denied by you") {
@@ -172,7 +172,7 @@ func TestChat_BlockedGoalSaysSoInWarning(t *testing.T) {
 		Arguments: map[string]any{"action": "blocked", "reason": "waiting for review"},
 		Output:    "Goal paused as blocked: waiting for review",
 	}
-	lines := c.toolLines("goal", card, 80)
+	lines := c.mixTool("goal", card, 80)
 
 	plain := ansi.Strip(strings.Join(lines, "\n"))
 	if !strings.Contains(plain, "Goal paused as blocked: waiting for review") {

@@ -160,7 +160,7 @@ func mixTarget(card fe.ToolCard) (target, detail string) {
 //nolint:funlen,cyclop,gocognit // one branch per case it draws
 func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []string {
 	p := c.palette
-	output := strings.TrimSpace(ansi.Strip(card.Output))
+	output := strings.TrimSpace(card.Output)
 
 	if reason, denied := deniedReason(card); denied {
 		if reason == "" {
