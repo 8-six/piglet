@@ -61,6 +61,15 @@ func TestPressOutside_ClosesEveryOverlayWithoutTypedText(t *testing.T) {
 	}
 }
 
+func TestPressOutside_TellsAnExtensionsOverlay(t *testing.T) {
+	s, h := testSession(t)
+	s.overlay.apply(fe.Op{Kind: fe.Insert, ID: "o", Node: fe.Overlay{Anchor: "center"}})
+
+	if !s.pressOutside() || len(h.clicks) != 1 || h.clicks[0].Node != "o" || h.clicks[0].Row != 0 {
+		t.Errorf("clicks = %+v", h.clicks)
+	}
+}
+
 func TestOwnClick_LeavesAPlainEditorClick(t *testing.T) {
 	s, _ := testSession(t)
 

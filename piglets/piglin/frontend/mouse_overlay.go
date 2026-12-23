@@ -1,6 +1,8 @@
 package frontend
 
 import (
+	"slices"
+
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/piglin/frontend/dialog"
@@ -104,6 +106,10 @@ func (s *session) pressOutside() bool {
 		return true
 	}
 
+	if s.clickBeside() {
+		return true
+	}
+
 	id, node, ok := s.pickerNode()
 	if n, isSelector := node.(fe.Selector); !ok || s.env.Act == nil || isSelector && dialog.IsPermission(n) {
 		return false
@@ -112,6 +118,24 @@ func (s *session) pressOutside() bool {
 	s.act(fe.Action{Node: id, Kind: fe.Dismiss})
 
 	return true
+}
+
+// clickBeside tells a floating extension overlay of a press beside it, as a click on its title, which the border shows
+// and no other click reaches. The extension decides whether to close.
+func (s *session) clickBeside() bool {
+	if _, docked := s.dockedOverlay(); docked || s.env.Click == nil {
+		return false
+	}
+
+	for _, e := range slices.Backward(s.overlay) {
+		if o, ok := e.node.(fe.Overlay); ok && !o.NonCapturing {
+			s.env.Click(fe.Click{Node: e.id, Row: 0, Column: 0, Count: 1})
+
+			return true
+		}
+	}
+
+	return false
 }
 
 // typedInOverlay reports whether the open overlay has a field with text in it.
