@@ -245,7 +245,7 @@ func (a *app) changed(ctx sdk.Context) {
 	texts := advice.Account(view.Key, view.Credits, settings.Low(), model, time.Now())
 
 	if rule.ZDR == nil || !*rule.ZDR || view.ZDR != nil { // until the list is here nobody is known to break the rule
-		texts = append(advice.Routes(name, &rule, routing.Routes(&rule, view.Endpoints, view.ZDR)), texts...)
+		texts = append(advice.Routes(name, &rule, routing.Routes(model, &rule, view.Endpoints, view.ZDR)), texts...)
 	}
 
 	for _, text := range texts {

@@ -25,7 +25,7 @@ func TestRoutes_WarnsAboutWhatFails(t *testing.T) {
 		"first down": {routing.Rule{Order: []string{"a"}}, "Aa, your first choice for M, is failing"},
 		"not served": {routing.Rule{Order: []string{"z"}}, "z, which you prefer, does not serve M."},
 	} {
-		got := strings.Join(Routes("M", &tc.rule, routing.Routes(&tc.rule, list, nil)), "\n")
+		got := strings.Join(Routes("M", &tc.rule, routing.Routes("a/m", &tc.rule, list, nil)), "\n")
 		if (tc.want == "") != (got == "") || !strings.Contains(got, tc.want) {
 			t.Errorf("%s: %q, want %q", name, got, tc.want)
 		}

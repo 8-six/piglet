@@ -3,6 +3,7 @@ package routing
 import (
 	"cmp"
 	"slices"
+	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-openrouter/internal/api"
 )
@@ -13,6 +14,9 @@ type Route struct {
 
 	// ZDR reports zero data retention. It is false for every route until the list is read.
 	ZDR bool
+	// Safety reports Safety Retention: prompts may be kept to look for abuse. A rule for zero data retention lets it
+	// answer, as OpenRouter does unless the account forbids it, which its API does not say.
+	Safety bool
 	// Out is why the rule leaves the endpoint out, "" when it may answer.
 	Out string
 	// Place is its place among the preferred ones from 1, 0 for none.
@@ -52,29 +56,33 @@ const (
 	OutNotAllowed   = "not in Use only"
 	OutNotPreferred = "not preferred"
 	OutRetention    = "may keep prompts"
+	OutTier         = "not used by default"
 	OutPrice        = "over your price"
 	OutQuantization = "low precision"
 	OutTools        = "no tools"
 )
 
-// Routes says for each endpoint whether rule lets it answer, the preferred ones first and those left out last. A nil
-// zdr is a list not read yet, which leaves nothing out. Agents send tools, and OpenRouter then skips the endpoints
-// without them unless none has them.
-func Routes(rule *Rule, endpoints []api.Endpoint, zdr api.ZDR) []Route {
+// Routes says for each endpoint whether rule lets it answer for model, the preferred ones first and those left out
+// last. A nil zdr is a list not read yet, which leaves nothing out. Agents send tools, and OpenRouter then skips the
+// endpoints without them unless none has them.
+func Routes(model string, rule *Rule, endpoints []api.Endpoint, zdr api.ZDR) []Route {
 	tools := slices.ContainsFunc(endpoints, func(e api.Endpoint) bool { return e.Tools() })
 	out := make([]Route, 0, len(endpoints))
 
 	for _, e := range endpoints {
-		r := Route{Endpoint: e, ZDR: zdr.Has(&e), Place: Place(rule.Order, e.Tag) + 1}
+		r := Route{Endpoint: e, Place: Place(rule.Order, e.Tag) + 1}
+		r.ZDR, r.Safety = zdr.Of(&e)
 
-		if r.Out = rule.leavesOut(&e); r.Out == "" {
-			switch {
-			case rule.ZDR != nil && *rule.ZDR && zdr != nil && !r.ZDR:
-				r.Out = OutRetention
-			case tools && !e.Tools():
-				r.Out = OutTools
-			default:
-			}
+		switch why := rule.leavesOut(&e); {
+		case why != "":
+			r.Out = why
+		case e.OptIn && !rule.optsIn(model, &e):
+			r.Out = OutTier
+		case zdr != nil && rule.retains(&r):
+			r.Out = OutRetention
+		case tools && !e.Tools():
+			r.Out = OutTools
+		default:
 		}
 
 		out = append(out, r)
@@ -118,6 +126,27 @@ func (r *Rule) takes(q string) bool {
 	default:
 		return slices.Contains(r.Quantizations, q)
 	}
+}
+
+// retains reports whether r may keep prompts that the rule wants kept nowhere.
+func (r *Rule) retains(route *Route) bool {
+	return r.ZDR != nil && *r.ZDR && !route.ZDR && !route.Safety
+}
+
+// optsIn reports whether a request for model asks for the tier of e: by its full tag in the rule, as the provider's
+// name alone does not, or by a routing variant, which an order turns off.
+func (r *Rule) optsIn(model string, e *api.Endpoint) bool {
+	if hasTag(r.Order, e.Tag) || hasTag(r.Only, e.Tag) {
+		return true
+	}
+
+	return len(r.Order) == 0 && (e.Tier == api.TierPriority && strings.HasSuffix(model, ":nitro") ||
+		e.Tier == api.TierFlex && strings.HasSuffix(model, ":floor"))
+}
+
+// hasTag reports whether list has the full tag.
+func hasTag(list []string, tag string) bool {
+	return slices.ContainsFunc(list, func(name string) bool { return slugOf(name) == slugOf(tag) })
 }
 
 // orderOnly reports that nobody but the preferred providers may answer.

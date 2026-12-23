@@ -267,7 +267,7 @@ func (p *Page) routes() []routing.Route {
 	view, rule := p.View(), p.rule()
 
 	if p.Model != "" {
-		return routing.Routes(&rule, view.Endpoints, view.ZDR)
+		return routing.Routes(p.Model, &rule, view.Endpoints, view.ZDR)
 	}
 
 	endpoints := make([]api.Endpoint, len(view.Providers))
@@ -275,7 +275,7 @@ func (p *Page) routes() []routing.Route {
 		endpoints[i] = api.Endpoint{Provider: provider.Name, Tag: provider.Slug}
 	}
 
-	return routing.Routes(&rule, endpoints, nil)
+	return routing.Routes("", &rule, endpoints, nil)
 }
 
 // rule is the rule in force for the model, the account's own demand for zero data retention included.

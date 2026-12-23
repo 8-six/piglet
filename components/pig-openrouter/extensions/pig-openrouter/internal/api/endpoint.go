@@ -32,7 +32,18 @@ type Endpoint struct {
 	Throughput *Percentiles `json:"throughput_last_30m"`
 	// ImplicitCache reports a prompt cache that needs no markers in the request.
 	ImplicitCache bool `json:"supports_implicit_caching"`
+	// Tier is the service tier: flex, priority or ultrafast, "" for the standard one.
+	Tier string `json:"service_tier"`
+	// OptIn reports that OpenRouter leaves the endpoint alone unless its tier is asked for.
+	OptIn bool `json:"-"`
 }
+
+// The service tiers that have a price and a queue of their own.
+const (
+	TierFlex      = "flex"
+	TierPriority  = "priority"
+	TierUltrafast = "ultrafast"
+)
 
 // Percentiles are figures over the last 30 minutes.
 type Percentiles struct {
@@ -85,11 +96,14 @@ func (c Client) Endpoints(ctx context.Context, model string) ([]Endpoint, error)
 	}
 
 	author, slug, _ := strings.Cut(BaseModel(model), "/")
+	id := url.PathEscape(author) + "/" + url.PathEscape(slug)
 
-	err := c.get(ctx, "/models/"+url.PathEscape(author)+"/"+url.PathEscape(slug)+"/endpoints", &out)
+	err := c.get(ctx, "/models/"+id+"/endpoints", &out)
 	if err != nil {
 		return nil, err
 	}
+
+	c.markOptIn(ctx, id, out.Endpoints)
 
 	seen := map[string]bool{}
 
@@ -101,22 +115,63 @@ func (c Client) Endpoints(ctx context.Context, model string) ([]Endpoint, error)
 	}), nil
 }
 
+// markOptIn finds the tiers that have to be asked for: ultrafast always, the others unless several providers serve the
+// model and its weights are open. That is asked only when it decides, and without an answer nothing is marked.
+func (c Client) markOptIn(ctx context.Context, id string, endpoints []Endpoint) {
+	var (
+		others    bool
+		providers = map[string]bool{}
+	)
+
+	for i := range endpoints {
+		e := &endpoints[i]
+		providers[e.Slug()] = true
+		e.OptIn = e.Tier == TierUltrafast
+		others = others || e.Tier == TierFlex || e.Tier == TierPriority
+	}
+
+	if !others {
+		return
+	}
+
+	if len(providers) > 1 {
+		var model struct {
+			Open *bool `json:"is_open_weight"` //nolint:tagliatelle // OpenRouter's name
+		}
+
+		err := c.get(ctx, "/model/"+id, &model)
+		if err != nil || model.Open == nil || *model.Open {
+			return
+		}
+	}
+
+	for i := range endpoints {
+		endpoints[i].OptIn = endpoints[i].Tier != ""
+	}
+}
+
 // BaseModel is the model id without a routing variant, which PiG adds and OpenRouter's lists do not have.
 func BaseModel(id string) string {
 	return strings.TrimSuffix(strings.TrimSuffix(id, ":nitro"), ":floor")
 }
 
-// ZDR is the set of endpoints with zero data retention.
+// ZDR is the endpoints that a request for zero data retention may reach. The value is false for one with Safety
+// Retention, which may keep prompts to look for abuse and is reached unless the account forbids it.
 type ZDR map[string]bool
 
-// Has reports whether e is in the set.
-func (z ZDR) Has(e *Endpoint) bool { return z[zdrKey(e.ModelID, e.Tag)] }
+// Of reports whether e has zero data retention, or else Safety Retention.
+func (z ZDR) Of(e *Endpoint) (zero, safety bool) {
+	zero, listed := z[zdrKey(e.ModelID, e.Tag)]
 
-// ZDR reads the endpoints with zero data retention, of every model: about 1 MiB.
+	return zero, listed && !zero
+}
+
+// ZDR reads the endpoints that a request for zero data retention may reach, of every model: about 1 MiB.
 func (c Client) ZDR(ctx context.Context) (ZDR, error) {
 	var list []struct {
 		ModelID string `json:"model_id"` //nolint:tagliatelle // OpenRouter's name
 		Tag     string `json:"tag"`
+		Safety  bool   `json:"safety_retention"` //nolint:tagliatelle // OpenRouter's name
 	}
 
 	err := c.get(ctx, "/endpoints/zdr", &list)
@@ -126,7 +181,7 @@ func (c Client) ZDR(ctx context.Context) (ZDR, error) {
 
 	out := make(ZDR, len(list))
 	for _, e := range list {
-		out[zdrKey(e.ModelID, e.Tag)] = true
+		out[zdrKey(e.ModelID, e.Tag)] = !e.Safety
 	}
 
 	return out, nil

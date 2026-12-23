@@ -182,8 +182,18 @@ func Names(list []string, tag string) bool { return Place(list, tag) >= 0 }
 // Place is the index of the first name of list that matches the endpoint's tag, -1 for none.
 func Place(list []string, tag string) int {
 	return slices.IndexFunc(list, func(name string) bool {
-		name, tag := strings.ToLower(name), strings.ToLower(tag)
+		name, tag := slugOf(name), slugOf(tag)
 
 		return tag == name || strings.HasPrefix(tag, name+"/")
 	})
+}
+
+// slugOf is a name of an endpoint in one spelling: OpenRouter takes /priority and /fast for the same tier.
+func slugOf(name string) string {
+	name = strings.ToLower(name)
+	if provider, fast := strings.CutSuffix(name, "/priority"); fast {
+		return provider + "/fast"
+	}
+
+	return name
 }
