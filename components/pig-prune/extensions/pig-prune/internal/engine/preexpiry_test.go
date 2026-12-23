@@ -36,7 +36,7 @@ func TestSchedulePreExpiry_NeedsThresholdAndIdle(t *testing.T) {
 		t.Fatalf("pre = %+v %v", pre, ok)
 	}
 
-	if !s.PreExpiryPending() {
+	if !s.preExpiry.active {
 		t.Fatal("should be pending")
 	}
 
@@ -95,7 +95,7 @@ func TestPreExpiry_CancelAndBegin(t *testing.T) {
 
 	s.CancelPreExpiry()
 
-	if s.PreExpiryPending() {
+	if s.preExpiry.active {
 		t.Fatal("cancel should clear pending")
 	}
 
@@ -126,7 +126,7 @@ func TestPreExpiry_CancelAndBegin(t *testing.T) {
 		t.Fatalf("start = %+v %v", start, ok)
 	}
 
-	if s.PreExpiryPending() {
+	if s.preExpiry.active {
 		t.Fatal("started schedule should no longer be pending")
 	}
 

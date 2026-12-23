@@ -147,10 +147,3 @@ func nudgeText(contextTokens int, ranges []nudgeRange) string {
 
 	return strings.TrimRight(b.String(), "\n")
 }
-
-func (s *State) nudgesCopy() []Nudge {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return slices.Clone(s.nudges)
-}

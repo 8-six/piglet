@@ -94,7 +94,7 @@ func TestProtectedTools_AreRegisteredInTheSession(t *testing.T) {
 		"ls": true, "ask": true, "todo": true, "agent": true, "goal": true, CompressTool: true,
 	}
 
-	names := ProtectedTools()
+	names := protectedTools
 	if missing := MissingProtectedTools(names, registered); len(missing) != 0 {
 		t.Fatalf("protected tools not registered in the session: %v", missing)
 	}
@@ -116,7 +116,7 @@ func TestProtectedTools_AreRegisteredInTheSession(t *testing.T) {
 }
 
 func TestProtectedTools_AndPathsAreNeverPruned(t *testing.T) {
-	names := ProtectedTools()
+	names := protectedTools
 
 	for _, name := range names {
 		s := testSettings(func(s *Settings) {

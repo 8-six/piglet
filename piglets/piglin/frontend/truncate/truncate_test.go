@@ -25,10 +25,6 @@ func TestTruncate_Helpers(t *testing.T) {
 		t.Fatalf("home Path = %q", got)
 	}
 
-	if got := ID("0123456789abcdef"); got != "0123456…" {
-		t.Fatalf("ID = %q", got)
-	}
-
 	styled := style.Palette{style.Text: "#112233"}.Fg(style.Text, "hello world")
 	got := End(styled, 8)
 

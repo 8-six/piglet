@@ -53,8 +53,8 @@ func TestRun_ElapsedAndModeRoles(t *testing.T) {
 	}
 }
 
-func TestTexts_PluralTokensAndModel(t *testing.T) {
-	if Plural(1, "run") != "1 run" || Plural(2, "run") != "2 runs" || Tokens(0) != "" || Tokens(1500) == "" {
+func TestTexts_PluralAndModel(t *testing.T) {
+	if Plural(1, "run") != "1 run" || Plural(2, "run") != "2 runs" {
 		t.Error("counts are wrong")
 	}
 

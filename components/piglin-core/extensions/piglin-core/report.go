@@ -6,11 +6,6 @@ import (
 	"github.com/8-six/piglin/extensions/piglin-core/internal/stats"
 )
 
-const (
-	perMillion = 1e6 // prices are per million tokens
-	percentOf  = 100
-)
-
 // report is what the live file's context and cost objects are built from.
 type report struct {
 	Model string
@@ -28,28 +23,6 @@ type report struct {
 // rates are the model's prices in dollars per million tokens; all zero for a model billed by plan.
 type rates struct {
 	Input, Output, CacheRead, CacheWrite float64
-}
-
-// priced reports whether the session has a per-token price: the model has one, or an extension recorded a cost.
-func (r report) priced() bool { return r.Rates != rates{} || r.extraCost() > 0 }
-
-// cost is the spend in dollars, extensions' recorded usage included.
-func (r report) cost() float64 {
-	t, k := r.Totals, r.Rates
-
-	return (float64(t.Input)*k.Input+float64(t.Output)*k.Output+
-		float64(t.CacheRead)*k.CacheRead+float64(t.CacheWrite)*k.CacheWrite)/perMillion + r.extraCost()
-}
-
-// extraCost is the dollars of the model usage extensions recorded.
-func (r report) extraCost() float64 {
-	var sum float64
-
-	for _, e := range r.Extra {
-		sum += e.Cost
-	}
-
-	return sum
 }
 
 // modelRates reads the current model's prices per million tokens; all zero when PiG has none.

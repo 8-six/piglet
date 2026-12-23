@@ -28,19 +28,6 @@ type tool struct {
 	Summary      string // the start of its description
 }
 
-// mcpServers is how many MCP servers give the session a tool.
-func (p prompt) mcpServers() int {
-	servers := map[string]bool{}
-
-	for _, t := range p.tools {
-		if t.MCP {
-			servers[mcpServer(t.Name, t.Source)] = true
-		}
-	}
-
-	return len(servers)
-}
-
 // readPrompt gathers the prompt parts from PiG; whatever PiG cannot give stays empty.
 func readPrompt(ctx sdk.Context) prompt {
 	var p prompt
@@ -85,16 +72,4 @@ func estimate(text string) int {
 // isMCP reports whether a tool comes from an MCP server, by its name or its source.
 func isMCP(name, source string) bool {
 	return strings.HasPrefix(name, "mcp__") || strings.Contains(strings.ToLower(source), "mcp")
-}
-
-// mcpServer is the server of a tool named "mcp__server__tool", else the tool's source.
-func mcpServer(name, source string) string {
-	rest, ok := strings.CutPrefix(name, "mcp__")
-	if !ok {
-		return source
-	}
-
-	server, _, _ := strings.Cut(rest, "__")
-
-	return server
 }

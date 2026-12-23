@@ -14,14 +14,6 @@ func TestShort_Formats(t *testing.T) {
 		}
 	}
 
-	bytes := map[int64]string{306: "306 B", 1536: "1.5 KiB", 5300: "5.2 KiB", 1572864: "1.5 MiB"}
-
-	for n, want := range bytes {
-		if got := Bytes(n); got != want {
-			t.Errorf("Bytes(%d) = %q, want %q", n, got, want)
-		}
-	}
-
 	durations := map[time.Duration]string{
 		0: "<1s", 400 * time.Millisecond: "<1s", 3 * time.Second: "3s",
 		80 * time.Second: "1m 20s", 2 * time.Hour: "2h", 2*time.Hour + 5*time.Minute: "2h 5m",

@@ -49,7 +49,7 @@ func TestFromNode_MatchesJSONPatternSemantics(t *testing.T) {
 
 	for _, tc := range cases {
 		modeDecision := modePolicy.Evaluate("", tc.tool, tc.input)
-		baseDecision := base.Evaluate("", tc.tool, tc.input)
+		baseDecision := base.BasePolicy().Evaluate("", tc.tool, tc.input)
 
 		if modeDecision.Action != tc.want || baseDecision.Action != tc.want {
 			t.Fatalf("%s: mode=%+v base=%+v; want %s", tc.tool, modeDecision, baseDecision, tc.want)

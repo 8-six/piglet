@@ -4,16 +4,18 @@ import (
 	"testing"
 )
 
-func TestPrompt_McpServersCountsEachOnce(t *testing.T) {
+func TestIsMCP_ReadsTheNameAndTheSource(t *testing.T) {
 	t.Parallel()
 
-	p := prompt{tools: []tool{
-		{Name: "mcp__a__x", MCP: true},
-		{Name: "mcp__a__y", MCP: true},
-		{Name: "z", Source: "mcp-b", MCP: true},
-		{Name: "read"},
-	}}
-	if p.mcpServers() != 2 || !isMCP("z", "MCP-b") || isMCP("read", "builtin") || estimate("abcde") != 2 {
-		t.Errorf("servers = %d", p.mcpServers())
+	if !isMCP("mcp__a__x", "") || !isMCP("z", "MCP-b") || isMCP("read", "builtin") {
+		t.Error("wrong tools come from an MCP server")
+	}
+}
+
+func TestEstimate_RoundsUp(t *testing.T) {
+	t.Parallel()
+
+	if got := estimate("abcde"); got != 2 {
+		t.Errorf("tokens = %d", got)
 	}
 }

@@ -11,15 +11,8 @@ import (
 // maxNesting bounds how deep "bash -c" scripts are unwrapped.
 const maxNesting = 4
 
-// Commands are the simple commands of a shell line, each with its words joined by one space, so "a && b | c" is three.
-// A command with an output redirect also carries it: "echo a > f".
-func Commands(line string) []string {
-	commands, _ := parseLine(line)
-
-	return commands
-}
-
-// parseLine returns the commands of a line and the files it redirects output to.
+// parseLine returns the simple commands of a shell line, each with its words joined by one space, so "a && b | c" is
+// three, and the files the line redirects output to. A command with an output redirect also carries it: "echo a > f".
 func parseLine(line string) (commands, writes []string) {
 	p := &parsed{}
 	p.split(line, 0)

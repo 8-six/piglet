@@ -131,11 +131,3 @@ func (s *State) BeginPreExpiry(
 
 	return PreExpiryStart{Tokens: contextTokens, TTL: p.ttl}, true
 }
-
-// PreExpiryPending reports whether a pre-expiry compaction is scheduled.
-func (s *State) PreExpiryPending() bool {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-
-	return s.preExpiry.active
-}

@@ -71,12 +71,6 @@ func (s *State) UseSettings(agentDir, cwd string) { s.cfg.use(settingsPaths(agen
 // SettingsFailure is why the settings files could not be read; nil when they could.
 func (s *State) SettingsFailure() error { return s.cfg.failure() }
 
-// SettingsErrors lists the per-field validation errors and unknown keys from the last settings read.
-func (s *State) SettingsErrors() []string { return s.cfg.errors() }
-
-// SettingsUnknownKeys lists the unknown keys found in the pruning settings files.
-func (s *State) SettingsUnknownKeys() []string { return s.cfg.unknownKeys() }
-
 // ReloadSettings rereads the pruning settings files, returning their validation errors.
 func (s *State) ReloadSettings() error { return s.cfg.reload() }
 

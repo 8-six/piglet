@@ -10,7 +10,7 @@ const (
 	rmX  = "rm x"
 )
 
-func TestCommands_SplitAndStripWrappers(t *testing.T) {
+func TestParseLine_SplitsAndStripsWrappers(t *testing.T) {
 	cases := []struct {
 		name string
 		line string
@@ -36,8 +36,8 @@ func TestCommands_SplitAndStripWrappers(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			if got := Commands(tc.line); !slices.Equal(got, tc.want) {
-				t.Fatalf("Commands(%q) = %q; want %q", tc.line, got, tc.want)
+			if got, _ := parseLine(tc.line); !slices.Equal(got, tc.want) {
+				t.Fatalf("parseLine(%q) = %q; want %q", tc.line, got, tc.want)
 			}
 		})
 	}

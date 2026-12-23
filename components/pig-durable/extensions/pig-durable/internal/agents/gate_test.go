@@ -103,3 +103,21 @@ func TestDenyReason_NamesTheRule(t *testing.T) {
 		t.Error("defaults are wrong")
 	}
 }
+
+func TestMainDecision_YoloTurnsAskIntoAllowButKeepsDeny(t *testing.T) {
+	base := permission.Config{Enabled: true, Yolo: true, Policy: permission.Policy{Rules: []permission.Rule{
+		{Tool: "bash", Action: permission.Ask}, {Tool: "write", Action: permission.Deny},
+	}}}
+
+	for tool, want := range map[string]permission.Action{"bash": permission.Allow, "write": permission.Deny} {
+		if got := mainDecision(base, nil, "", tool, nil).Action; got != want {
+			t.Errorf("yolo %s = %s, want %s", tool, got, want)
+		}
+	}
+
+	base.Yolo = false
+
+	if got := mainDecision(base, nil, "", "bash", nil).Action; got != permission.Ask {
+		t.Errorf("bash = %s, want ask", got)
+	}
+}

@@ -1,17 +1,17 @@
-// Package format formats numbers, sizes, durations and percentages.
+// Package format formats numbers, durations and percentages.
 package format
 
 import (
 	"fmt"
 	"math"
 	"strconv"
+	"strings"
 	"time"
 )
 
 const (
 	thousand = 1000
 	million  = thousand * thousand
-	kibi     = 1024
 )
 
 // Tokens writes a token count with a lowercase k: 950, 12.3k, 1.2M.
@@ -26,34 +26,7 @@ func Tokens(n int) string {
 	}
 }
 
-func trimZero(s string) string { return stringsTrimSuffix(s, ".0") }
-
-func stringsTrimSuffix(s, suffix string) string {
-	if len(s) >= len(suffix) && s[len(s)-len(suffix):] == suffix {
-		return s[:len(s)-len(suffix)]
-	}
-
-	return s
-}
-
-// Bytes writes a byte count as 306 B, 1.5 KiB or 3.2 MiB.
-func Bytes(n int64) string {
-	const (
-		kib = kibi
-		mib = kibi * kibi
-		gib = kibi * kibi * kibi
-	)
-	switch {
-	case n >= gib:
-		return fmt.Sprintf("%.1f GiB", float64(n)/gib)
-	case n >= mib:
-		return fmt.Sprintf("%.1f MiB", float64(n)/mib)
-	case n >= kib:
-		return fmt.Sprintf("%.1f KiB", float64(n)/kib)
-	default:
-		return strconv.FormatInt(n, 10) + " B"
-	}
-}
+func trimZero(s string) string { return strings.TrimSuffix(s, ".0") }
 
 // Duration writes elapsed time as <1s, 3s, 1m 20s or 2h. Negative durations read <1s.
 func Duration(d time.Duration) string {

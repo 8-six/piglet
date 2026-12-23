@@ -6,7 +6,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/8-six/piglin/frontend/format"
 	"github.com/8-six/piglin/frontend/modelpicker"
 	"github.com/8-six/piglin/frontend/style"
 )
@@ -130,15 +129,6 @@ func Plural(n int, noun string) string {
 	}
 
 	return strconv.Itoa(n) + " " + noun + "s"
-}
-
-// Tokens is a token count as 512, 12.3k or 1.2M; "" for none.
-func Tokens(n int) string {
-	if n <= 0 {
-		return ""
-	}
-
-	return format.Tokens(n)
 }
 
 // ModelName is the model without its provider, "default" when the run inherits it, with the thinking level after a dot.

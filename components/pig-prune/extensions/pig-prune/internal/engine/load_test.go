@@ -60,3 +60,10 @@ func TestLoad_UnknownKeysAndBrokenFiles(t *testing.T) {
 		t.Fatalf("non-object = %v", err)
 	}
 }
+
+// load reads the files at paths, with their errors joined.
+func load(paths ...string) (Settings, error) {
+	s, d := loadDetailed(paths...)
+
+	return s, d.err()
+}

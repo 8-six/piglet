@@ -169,12 +169,6 @@ func loadDetailed(paths ...string) (Settings, diagnostics) {
 	return s, d
 }
 
-func load(paths ...string) (Settings, error) {
-	s, d := loadDetailed(paths...)
-
-	return s, d.err()
-}
-
 // GlobalPath is the global settings file the /settings page edits.
 func GlobalPath(agentDir string) string { return filepath.Join(agentDir, "pig-prune", globalFile) }
 

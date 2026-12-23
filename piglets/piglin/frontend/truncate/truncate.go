@@ -11,7 +11,6 @@ import (
 
 const (
 	ellipsis = style.Ellipsis
-	idLength = 8
 	halves   = 2
 	minPath  = 2
 )
@@ -95,13 +94,4 @@ func Path(path string, width int) string {
 	}
 
 	return Middle(path, width)
-}
-
-// ID shortens a tool or job identifier to eight characters with an ellipsis when it is longer.
-func ID(id string) string {
-	if len(id) <= idLength {
-		return id
-	}
-
-	return End(id, idLength)
 }

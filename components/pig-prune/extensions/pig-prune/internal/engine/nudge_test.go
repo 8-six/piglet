@@ -53,7 +53,7 @@ func TestNudge_ThresholdsBoundaryAndLargestRanges(t *testing.T) {
 		t.Errorf("largest range should be listed first:\n%s", n.Text)
 	}
 
-	if len(s.nudgesCopy()) != 1 {
+	if len(s.nudges) != 1 {
 		t.Fatal("nudge should be stored")
 	}
 
@@ -65,8 +65,8 @@ func TestNudge_ThresholdsBoundaryAndLargestRanges(t *testing.T) {
 		t.Fatal("+75k must nudge again")
 	}
 
-	if len(s.nudgesCopy()) != 2 {
-		t.Fatalf("nudges = %d", len(s.nudgesCopy()))
+	if len(s.nudges) != 2 {
+		t.Fatalf("nudges = %d", len(s.nudges))
 	}
 }
 
@@ -123,7 +123,7 @@ func TestNudge_PersistsAcrossRestore(t *testing.T) {
 	s := NewState()
 	s.Restore([]json.RawMessage{raw})
 
-	got := s.nudgesCopy()
+	got := s.nudges
 	if len(got) != 1 || got[0] != n {
 		t.Fatalf("restored nudges = %+v", got)
 	}

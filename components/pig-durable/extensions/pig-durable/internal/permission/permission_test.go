@@ -52,7 +52,7 @@ func pathInput(path string) map[string]any {
 }
 
 func decide(cfg Config, tool string, input map[string]any) Decision {
-	return cfg.Evaluate("", tool, input)
+	return cfg.BasePolicy().Evaluate("", tool, input)
 }
 
 func TestEvaluate_RuleOrderWildcardDefaultAndReasons(t *testing.T) {
@@ -111,23 +111,6 @@ func ruleLabel(r *Rule) string {
 	}
 
 	return r.Tool + " " + r.Pattern
-}
-
-func TestAction_YoloTurnsAskIntoAllowButKeepsDeny(t *testing.T) {
-	cfg := writeConfig(t, filepath.Join(t.TempDir(), policyFile),
-		`{"enabled":true,"yoloMode":true,"permission":{"bash":"ask","write":"deny"}}`)
-
-	if d := decide(cfg, toolBash, shellInput("ls")); d.Action != Allow {
-		t.Fatalf("yolo ask = %+v; want allow", d)
-	}
-
-	if d := decide(cfg, toolWrite, pathInput(fileA)); d.Action != Deny {
-		t.Fatalf("yolo deny = %+v; want deny", d)
-	}
-
-	if d := cfg.Policy.Evaluate("", toolBash, shellInput("ls")); d.Action != Ask {
-		t.Fatalf("raw Policy.Evaluate = %+v; want ask", d)
-	}
 }
 
 func TestPolicy_MostRestrictiveAndIntersection(t *testing.T) {

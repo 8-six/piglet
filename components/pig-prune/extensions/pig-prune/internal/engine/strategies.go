@@ -11,9 +11,6 @@ var protectedTools = []string{ //nolint:gochecknoglobals // read-only list
 	"agent", CompressTool, "ask", "edit", "goal", "write", "todo",
 }
 
-// ProtectedTools returns a copy of the built-in protected tool names.
-func ProtectedTools() []string { return slices.Clone(protectedTools) }
-
 // ProtectedToolNames returns the built-in and settings-added protected names, deduplicated and sorted.
 func (s Settings) ProtectedToolNames() []string {
 	names := map[string]bool{}

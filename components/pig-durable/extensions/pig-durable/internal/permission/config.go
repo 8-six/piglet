@@ -24,16 +24,6 @@ func (c Config) BasePolicy() Policy {
 	return c.Policy
 }
 
-// Evaluate returns the decision, with ask as allow in yolo mode. A disabled file allows everything.
-func (c Config) Evaluate(cwd, tool string, input map[string]any) Decision {
-	d := c.BasePolicy().Evaluate(cwd, tool, input)
-	if c.Enabled && c.Yolo && d.Action == Ask {
-		d.Action = Allow
-	}
-
-	return d
-}
-
 // Path is the permission file under the agent directory.
 func Path(agentDir string) string { return filepath.Join(agentDir, "pig-agents", "permissions.json") }
 
