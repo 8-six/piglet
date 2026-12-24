@@ -217,12 +217,3 @@ func TestRow_KeepsTitlesInLine(t *testing.T) {
 		}
 	}
 }
-
-// TestDocked_SpansTheEditor checks that a docked overlay is framed at the editor's width, not the dialog's MaxWidth.
-func TestDocked_SpansTheEditor(t *testing.T) {
-	block := Docked(style.Palette{}, style.Adopter{}, fe.Overlay{Lines: []string{"Questions"}}, 110)
-
-	if w := ansi.StringWidth(block.Lines[0]); w != 110 {
-		t.Fatalf("docked frame is %d cells, want 110", w)
-	}
-}

@@ -205,19 +205,15 @@ func Overlay(palette style.Palette, adopter style.Adopter, o fe.Overlay, area Ar
 	return Block{Lines: lines, X: x, Y: y, Source: source}
 }
 
-// Docked puts an extension component on the overlay's background, width cells wide. A short first title is left out:
-// see [LiftedTitle].
-func Docked(palette style.Palette, adopter style.Adopter, o fe.Overlay, width int) Block {
+// Docked is an extension component width cells wide, without a frame. A short first title is left out: see
+// [LiftedTitle].
+func Docked(adopter style.Adopter, o fe.Overlay, width int) Block {
 	_, body, lifted := liftTitle(adopter.Rows(o.Lines))
-	rows, source := Fit(body, max(0, width-BorderCells))
+	rows, source := Fit(body, max(0, width))
 
 	if lifted {
 		source = liftedSource(len(rows), source)
 		rows = append([]string{""}, rows...)
-	}
-
-	for i, row := range rows {
-		rows[i] = palette.Panel(style.Overlay, " "+row, width)
 	}
 
 	return Block{Lines: rows, Source: source}

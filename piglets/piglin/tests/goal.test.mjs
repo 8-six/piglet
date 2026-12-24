@@ -380,7 +380,7 @@ describe('goal', () => {
     writeFileSync(permissionsFile(), JSON.stringify({ enabled: true, permission: { write: 'ask' } }));
     await submit('/goal Permission task');
     await until('the permission prompt', () => screen().includes('Do you want to proceed?') &&
-      screen().includes('  Write file ') && screen().includes('denied-by-goal.txt'), 30_000);
+      screen().includes('╭─ Write file ─') && screen().includes('denied-by-goal.txt'), 30_000);
     key('Escape');
     await until('the blocked goal after denial', () => goal()?.status === 'paused' &&
       goal()?.stopReason === 'blocked', 30_000);

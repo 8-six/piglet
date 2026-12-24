@@ -5,7 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, csi, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, overlayOpen, plainIcons } from './tmux.mjs';
+import {
+  binary, boxFoot, csi, enter, goCaches, has, key, overlayOpen, plainIcons, resize, rowOf, rows, screen, sleep, stop,
+  tmux, type, until, use,
+} from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -174,9 +177,8 @@ describe('model overlay', () => {
   for (const [level, label] of [['medium', 'Medium'], ['off', 'Thinking Off']]) {
     it(`shows ${label} on the box`, async () => {
       await open({ thinking: level });
-      const foot = () => rows().findLast((row) => row.trimStart().startsWith('mode ')) ?? '';
-      await until(`the ${label} label`, () => foot().includes(label));
-      assert.match(foot(), /\bfaux\b/i, screen());
+      await until(`the ${label} label`, () => boxFoot().includes(label));
+      assert.match(boxFoot(), /\bfaux\b/i, screen());
     });
   }
 

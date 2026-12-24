@@ -144,27 +144,17 @@ func (s *session) compose() []string {
 	grid := make([][]segment, s.rows)
 	s.dockArea = dockRect(geo)
 
-	put := func(r layout.Rect, lines []string, tail bool) {
-		shown := fit(r, lines)
-		if tail {
-			shown = fitTail(r, lines)
-		}
-
-		for i, line := range shown {
+	put := func(r layout.Rect, lines []string) { // lines that fit in r
+		for i, line := range lines {
 			grid[r.Y+i] = append(grid[r.Y+i], segment{column: r.X, text: line + style.Reset})
 		}
 	}
 
 	s.mouse.panes = s.mouse.panes[:0]
 
-	// putPane is put for an area the pointer can select in; text is the part that selects.
-	putPane := func(id paneID, area, text layout.Rect, lines []string, tail bool) {
-		raw := fit(area, lines)
-		if tail {
-			raw = fitTail(area, lines)
-		}
-
-		put(area, s.register(pane{id: paneID{kind: id.kind}, area: area, text: text, raw: raw}), false)
+	// putPane is put for an area the pointer can select in, with lines of any size; text is the part that selects.
+	putPane := func(id paneID, area, text layout.Rect, lines []string) {
+		put(area, s.register(pane{id: paneID{kind: id.kind}, area: area, text: text, raw: fit(area, lines)}))
 	}
 
 	s.hot.Reset()
@@ -175,14 +165,16 @@ func (s *session) compose() []string {
 
 	scrollable := scrollableArea(geo)
 
-	putPane(paneID{kind: paneChat}, scrollable, geo.Chat, s.chat.Render(geo.Chat.W, geo.Chat.H), false)
+	putPane(paneID{kind: paneChat}, scrollable, geo.Chat, s.chat.Render(geo.Chat.W, geo.Chat.H))
+
+	composer := s.vgeo.composer
 
 	switch {
 	case !s.vgeo.shown: // a docked dialog draws there
 	case s.vgeo.card != nil:
-		putPane(paneID{kind: paneWork}, s.vgeo.composer, s.vgeo.composer, s.onSurface(s.vgeo.card, s.vgeo.composer), false)
+		putPane(paneID{kind: paneWork}, composer, composer, s.boxFilled(s.vgeo.card, composer))
 	default:
-		putPane(paneID{kind: paneEditor}, s.vgeo.composer, s.vgeo.composer, dockRows, true)
+		putPane(paneID{kind: paneEditor}, composer, composer, s.boxFilled(fitTail(composer, dockRows), composer))
 	}
 
 	s.putBox(s.vgeo, foot, put)

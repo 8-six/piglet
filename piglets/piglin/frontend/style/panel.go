@@ -12,8 +12,13 @@ var sgrSeq = regexp.MustCompile(`\x1b\[[0-9;:]*m`)
 // Panel fills row to width on the background token. The styles inside the row keep their own backgrounds, and where one
 // ends the panel's goes on, so the panel has no holes.
 func (p Palette) Panel(token Token, row string, width int) string {
-	row = ansi.Truncate(row, width, "")
-	fill := strings.Repeat(" ", max(0, width-ansi.StringWidth(row)))
+	cells := ansi.StringWidth(row)
+	if cells > width {
+		row = ansi.Truncate(row, width, "")
+		cells = ansi.StringWidth(row) // a wide character at the edge leaves a cell free
+	}
+
+	fill := strings.Repeat(" ", max(0, width-cells))
 
 	rgb, ok := p.rgb(token)
 	if !ok {

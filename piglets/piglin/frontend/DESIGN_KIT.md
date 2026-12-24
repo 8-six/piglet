@@ -11,11 +11,11 @@ what piglin adds to it or does in another way, why, and where the code is. For w
 | `ctrl+c` always quits                 | it clears the text, and quits on the second press               | a draft or a running turn must not be lost to one key        |
 | `esc` closes or goes back             | with nothing open it also cancels the turn                      | stopping the agent needs the nearest key                     |
 | palette on `ctrl+k` or `:`            | `ctrl+p`, and `/` in an empty composer                          | PiG's keys; `ctrl+k` deletes to the end of the line          |
-| composer on a `surface` strip, 1 to 8 | no fill, `>` and `:::` before the rows, 3 to 15 rows            | Crush's composer                                             |
-| the accent bar marks the focused text | the `>` turns into `:::` and grey when a dialog has the keys    | same                                                         |
+| composer on a `surface` strip, 1 to 8 | the frame and fill of an overlay, 3 to 15 rows                  | the composer and what opens in its place look like dialogs   |
+| the accent bar marks the focused text | the frame is `accent` in a mode, `warning` in shell mode        | it tells where enter sends the text                          |
 | one modal, the screen behind dimmed   | a question or permission stands in the composer's place, no dim | the answer is in the chat above it, which must stay readable |
 | buttons in a permission               | a list of answers with numbers                                  | an answer is a sentence, and `1` to `9` press it             |
-| status bar on `surface`               | plain text under the composer                                   | the composer has no fill either                              |
+| status bar on `surface`               | plain text under the composer                                   | the composer already has a fill                              |
 | tool call as a collapsible            | glyph, name and target; the end of the output stays in view     | the last rows say whether it worked                          |
 | timestamps beside messages            | one line of figures under a reply                               | time, tokens and cost of a turn say more than the hour       |
 | tone of warning toasts: 8 s           | twice the time that Settings gives a notice                     | the user can set the time                                    |
@@ -33,8 +33,9 @@ Two marks are added to the glyph set: `⋯` for work in progress where nothing m
 | 40 to 59    | 1      | marks at 0, text at 2, the body of a tool call at 4        |
 | 60 and more | 2      | the same; messages wrap at 80, output and diffs use it all |
 
-- From top to bottom: chat, location and Git, composer, status row (`mode`, work, model, context).
-- Under 20 rows the composer has one row and a dialog takes the terminal. Under 40x10 only the size message shows.
+- From top to bottom: chat, composer, status row (location and Git, work, statuses of extensions, context).
+- Under 20 rows the composer has one row of text and its border also shows the work and the context, and a dialog takes
+  the terminal. Under 40x10 only the size message shows.
 - 210x56 is the size to design for, 80x24 and 40x24 the limits to check.
 - The list of `/` and `@` is at most 100 cells wide.
 - A floating dialog is at most 76 cells wide, as extensions draw for that width (`dialog.MaxWidth`).
@@ -49,10 +50,10 @@ Two marks are added to the glyph set: `⋯` for work in progress where nothing m
 | Its states           | `⋯` running, `✓` done, `✗` failed, exit code or denied, `▲` waiting or cancelled; always with a word | `chat/mixcard.go`                      |
 | Thinking             | `│` in `border`, muted text, `Thought for 4s` over it                                                | `chat/thinking.go`                     |
 | Diff                 | full width bands, line numbers subtle                                                                | `chat/mixdiff.go`                      |
-| Composer             | `>` on the first row and `:::` on the others; `!` in shell mode; queued messages above it            | `editor/prompt.go`, `box.go`           |
-| Mode                 | `mode default` muted, any other as a badge in the info tone                                          | `box.go`                               |
+| Composer             | `╭╮╰╯` across the chat column; mode and model on its lower border, queued messages over the text     | `box.go`                               |
+| Mode                 | `mode default` muted, any other name in `accent`; `bash` in `warning`                                | `box.go`                               |
 | Subagents, jobs      | counts on the status row, their page in the composer's place                                         | `work.go`, `agents/`                   |
-| Permission, question | in the composer's place: title and keys on one row, `overlay` fill under it                          | `dialog/permission.go`, `pig-question` |
+| Permission, question | in the composer's frame, with the title and the keys on its upper border                             | `dialog/permission.go`, `pig-question` |
 | Notices              | toasts at the top right; an answer to a command stays in the chat                                    | `toast.go`, `chat/passing.go`          |
 | Extension's dialog   | the same frame; its rows are recoloured                                                              | `dialog.Overlay`, `style.Adopter`      |
 

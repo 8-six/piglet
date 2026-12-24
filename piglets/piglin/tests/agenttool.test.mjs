@@ -31,7 +31,7 @@ function start(width, height) {
 
 const open = async () => {
   start(160, 45);
-  await until('the editor', () => rows().some((row) => /> Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+  await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
   await sleep(1500);
 };
 
@@ -81,10 +81,10 @@ describe('agent tool and /agent', () => {
     await open();
     assert.ok(!screen().includes('shortcut conflict'), screen());
     type('abc');
-    await until('the typed text', hasRow(/> abc/));
+    await until('the typed text', hasRow(/│ abc/));
     tmux('send-keys', '-t', session, 'C-b');
     type('X');
-    await until('the cursor moved left', hasRow(/> abXc/), 5_000);
+    await until('the cursor moved left', hasRow(/│ abXc/), 5_000);
     assert.ok(!screen().includes('No subagent is running'), screen());
   });
 

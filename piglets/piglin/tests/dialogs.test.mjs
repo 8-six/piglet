@@ -46,7 +46,7 @@ describe('dialogs', () => {
 
   it('draws the model selector in a rounded frame in the strong border colour', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('> Ready'), 60_000);
+    await until('the editor', () => screen().includes('│ Ready'), 60_000);
     await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
@@ -58,7 +58,7 @@ describe('dialogs', () => {
 
   it('has its title on the border rule and a help line below the list', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('> Ready'), 60_000);
+    await until('the editor', () => screen().includes('│ Ready'), 60_000);
     await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
@@ -71,7 +71,7 @@ describe('dialogs', () => {
 
   it('paints the selected row on the selection with the focus bar', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('> Ready'), 60_000);
+    await until('the editor', () => screen().includes('│ Ready'), 60_000);
     await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
@@ -82,7 +82,7 @@ describe('dialogs', () => {
 
   it('stays usable through PiG: keys reach the selector and esc closes it', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('> Ready'), 60_000);
+    await until('the editor', () => screen().includes('│ Ready'), 60_000);
     await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
@@ -92,12 +92,12 @@ describe('dialogs', () => {
     await until('the filter to clear', has('Type to filter'), 10_000);
     key('Escape');
     await until('the dialog to close', () => !overlayOpen(), 10_000);
-    assert.ok(screen().includes('> Ready'), screen());
+    assert.ok(screen().includes('│ Ready'), screen());
   });
 
   it('keeps Commands, Model and Settings inside the terminal and above the box, which stays as it was', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('> Ready'), 60_000);
+    await until('the editor', () => screen().includes('│ Ready'), 60_000);
     await modelsListed();
     await until('the name of the model', has('test-faux/faux-1'));
     const baseline = rows();
@@ -138,7 +138,7 @@ describe('dialogs', () => {
 
   it('keeps the dialog inside a small terminal', async () => {
     start(60, 16);
-    await until('the editor', () => screen().includes('> Ready'), 60_000);
+    await until('the editor', () => screen().includes('│ Ready'), 60_000);
     await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);

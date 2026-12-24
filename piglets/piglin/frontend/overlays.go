@@ -157,8 +157,8 @@ func (s *session) putBlocks(grid [][]segment, blocks []dialog.Block) {
 	}
 }
 
-// floatAt is the row a dialog over grid starts at: the composer stays in view when the dialog fits above it. On a short
-// terminal the dialog takes the screen, and nothing of the page stays around it.
+// floatAt is the row a dialog over grid starts at: the composer stays in view when the dialog fits above it, and goes
+// when it does not. On a short terminal the dialog takes the screen, and nothing of the page stays around it.
 func (s *session) floatAt(grid [][]segment, block dialog.Block) int {
 	if s.rows < fullRows {
 		clear(grid)
@@ -166,7 +166,12 @@ func (s *session) floatAt(grid [][]segment, block dialog.Block) int {
 		return block.Y
 	}
 
-	return max(1, min(block.Y, s.vgeo.area.Y-len(block.Lines)))
+	y := max(1, min(block.Y, s.vgeo.area.Y-len(block.Lines)))
+	if top := s.vgeo.area.Y; y+len(block.Lines) > top && top < len(grid) {
+		clear(grid[max(0, top):]) // half of its frame would show around the dialog
+	}
+
+	return y
 }
 
 // hotBlock registers the clickable rows and tabs of a dialog drawn in area.

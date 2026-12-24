@@ -30,7 +30,8 @@ func TestPaneAt_ADialogCoversTheChat(t *testing.T) {
 		t.Fatal("the chat was not found")
 	}
 
-	block := blockPane(0, dialog.Block{X: 2, Y: 2, Lines: []string{style.FrameTopLeft + "--", "|a|", "---"}}, 80)
+	lines := []string{style.FrameTopLeft + "--", "|a|", style.FrameBottomLeft + "--"}
+	block := blockPane(0, dialog.Block{X: 2, Y: 2, Lines: lines}, 80)
 	s.register(block)
 
 	if _, ok := s.paneAt(mousePoint{}); ok {

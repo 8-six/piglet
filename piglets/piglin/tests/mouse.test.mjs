@@ -78,7 +78,7 @@ describe('mouse', () => {
     assert.equal(highlightedText(), 'hello-top');
     const frame = rows();
     assert.ok(!frame.some((line) => line.includes('Copied to clipboard')), screen());
-    assert.equal(composerBottom(frame), 39, screen());
+    assert.equal(composerBottom(frame), 38, screen());
   });
 
   it('highlights a word on double click', async () => {
@@ -125,14 +125,15 @@ describe('mouse', () => {
   });
 
   it('shifts the colour of the mode, model and context figures on hover', async () => {
-    const row = composerBottom() + 1;
-    const line = rows()[row - 1];
-    // Ignore counts that can be refreshed between motion reports.
-    const paint = () => colored()[row - 1].replace(/\d+%|\d+(?:\.\d+)?k?(?=\/128k)/g, '');
-    const before = paint();
+    const border = composerBottom() + 1;
 
-    for (const [label, pattern] of [['mode', /mode default/], ['model', /test-faux\//], ['context', /\d+% \S+\/\S+/]]) {
-      const column = line.search(pattern);
+    for (const [label, pattern, row] of [
+      ['mode', /mode default/, border], ['model', /test-faux\//, border], ['context', /\d+% \S+\/\S+/, border + 1],
+    ]) {
+      // Ignore counts that can be refreshed between motion reports.
+      const paint = () => colored()[row - 1].replace(/\d+%|\d+(?:\.\d+)?k?(?=\/128k)/g, '');
+      const before = paint();
+      const column = rows()[row - 1].search(pattern);
       assert.ok(column > 0, `${label} missing\n${screen()}`);
       sgr(35, column + 2, row);
       await until(`the ${label} hover colour`, () => paint() !== before);

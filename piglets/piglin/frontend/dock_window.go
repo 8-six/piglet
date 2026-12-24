@@ -13,10 +13,11 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// dockWindow cuts a docked component's block to height rows: it keeps the rows of the composer, scrolls the
+// dockWindow cuts a docked component's block to height rows: it keeps the borders and the status row, scrolls the
 // ones between them to the one with the cursor, and counts the hidden ones on the last row.
 func (s *session) dockWindow(block dialog.Block, height int) dialog.Block {
-	const around = 3 // the rows of the composer and the blank one
+	tail := 1 + s.statusRows()
+	around := tail + 2 //nolint:mnd // the top border and the blank row
 
 	hidden := len(block.Lines) - height
 	if hidden <= 0 || height <= around {
@@ -26,7 +27,7 @@ func (s *session) dockWindow(block dialog.Block, height int) dialog.Block {
 		return block
 	}
 
-	rows := block.Lines[1 : len(block.Lines)-2]
+	rows := block.Lines[1 : len(block.Lines)-tail-1]
 	room := height - around
 
 	top := 0
@@ -49,7 +50,8 @@ func (s *session) dockWindow(block dialog.Block, height int) dialog.Block {
 	lines := make([]string, 0, height)
 	lines = append(lines, block.Lines[0])
 	lines = append(lines, rows[top:top+room]...)
-	lines = append(lines, s.hiddenRow(top, hidden-top, ansi.StringWidth(block.Lines[0])), block.Lines[len(block.Lines)-1])
+	lines = append(lines, s.hiddenRow(top, hidden-top, ansi.StringWidth(block.Lines[0])))
+	lines = append(lines, block.Lines[len(block.Lines)-tail:]...)
 	block.Lines, block.Source = lines, source[min(top, len(source)):]
 
 	return block
@@ -57,7 +59,7 @@ func (s *session) dockWindow(block dialog.Block, height int) dialog.Block {
 
 // hasCursor reports a docked row whose text starts with the list cursor.
 func hasCursor(row string) bool {
-	text := strings.TrimLeft(ansi.Strip(row), " ")
+	text := strings.TrimLeft(ansi.Strip(row), style.FrameVertical+" ")
 
 	return strings.HasPrefix(text, icon.Cursor.String()) || strings.HasPrefix(text, style.PiCursor)
 }
@@ -74,7 +76,7 @@ func (s *session) hiddenRow(above, below, width int) string {
 		counts = append(counts, style.ArrowDown+" "+strconv.Itoa(below)+" more")
 	}
 
-	return s.raised.Panel(style.Overlay, "  "+s.raised.Fg(style.TextSubtle, strings.Join(counts, "  ")), width)
+	return s.boxed(" "+s.raised.Fg(style.TextSubtle, strings.Join(counts, "  ")), width)
 }
 
 // dockKey scrolls a docked component that does not fit with pgup and pgdn; every other key is the component's.

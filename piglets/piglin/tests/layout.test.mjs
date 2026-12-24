@@ -55,7 +55,7 @@ describe('layout', () => {
   it('centres a dialog at 210x56 above the composer', async () => {
     resize(210, 56);
     await until('the wide box', () => box().width >= 204 && rows().length >= 55);
-    await until('the end of the turn', has('> Ready'), 30_000);
+    await until('the end of the turn', has('│ Ready'), 30_000);
     key('C-l');
     await until('the dialog', overlayOpen);
     const lines = rows();

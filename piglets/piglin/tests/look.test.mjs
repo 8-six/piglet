@@ -29,13 +29,13 @@ function start(width, height) {
 describe('default look', () => {
   before(async () => {
     start(100, 40);
-    await until('the composer', () => screen().includes('> Ready'), 90_000);
+    await until('the composer', () => screen().includes('│ Ready'), 90_000);
   });
   after(stop);
 
-  it('draws the composer with the model on its last row', async () => {
+  it('draws the composer in one frame with the model on its lower border', async () => {
     await until('the model on the border', () => rows().some((row) => row.includes('mode default') && /\bfaux\b/i.test(row)));
-    assert.ok(!/[╭╰]/.test(screen()), `the composer has no frame\n${screen()}`);
+    assert.equal(screen().match(/[╭╮╰╯]/g).length, 4, screen());
     assert.ok(!/CONTEXT/.test(screen()), `no sidebar expected:\n${screen()}`);
   });
 

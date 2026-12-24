@@ -1,12 +1,11 @@
 // Lists of models read on demand, and a Claude login found after the start.
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { enter, has, key, rows, screen, sleep, startMock, stop, type, until } from './tmux.mjs';
+import { boxFoot, enter, has, key, rows, screen, sleep, startMock, stop, type, until } from './tmux.mjs';
 
 const loggedIn = `sleep 2; echo '{"loggedIn":true,"authMethod":"claude.ai","subscriptionType":"max"}'`;
 
 const twoModels = ['mock-1', 'mock-2'];
-const boxFoot = () => rows().findLast((row) => row.trimStart().startsWith('mode ')) ?? '';
 
 describe('the list of models', () => {
   let mock;
@@ -17,7 +16,7 @@ describe('the list of models', () => {
 
   it('is read when the overlay opens, with the current model selected', async () => {
     ({ mock } = await startMock({ models: twoModels }));
-    await until('the editor', has('> Ready'), 60_000);
+    await until('the editor', has('│ Ready'), 60_000);
 
     key('C-l');
     await until('the overlay', has('Select model'));

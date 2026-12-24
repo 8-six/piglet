@@ -5,12 +5,12 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, accent, until, goCaches, stop, overlayOpen, composerBottom, plainIcons } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, until, goCaches, stop, overlayOpen, composerBottom, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
-// isTitle finds the title of the question, on the row that has the location while the composer shows.
-const isTitle = (row) => /^ {4}Questions?(?: · .*)? {2,}/.test(row);
+// isTitle finds the title of the question, on the border of the composer's box.
+const isTitle = (row) => /^ *╭─ Questions?(?: · .*)? ─/.test(row);
 const asking = () => rows().some(isTitle);
 // The dialog's rows only: the chat repeats the tool call's arguments, preview included.
 const dialogText = () => {
@@ -91,7 +91,7 @@ describe('ask', () => {
       assert.ok(text.includes(want), `missing ${want}\n${text}`);
     }
     const title = colored().split('\n').find((row) => isTitle(row.replace(/\x1b\[[0-9;:]*m/g, '')));
-    assert.ok(title.includes(`38;2;${accent}m`), `the title is not in the accent\n${JSON.stringify(title)}`);
+    assert.match(title, /\x1b\[(?:[0-9;]*;)?1(?:;[0-9;]*)?m.*Question/, `the title is not bold\n${JSON.stringify(title)}`);
     const focused = colored().split('\n').findLast((row) => row.includes('Postgres (Recommended)'));
     assert.match(focused, /48;2;[0-9;]+m.*Postgres/, 'the focused row has no band');
   });
@@ -207,7 +207,7 @@ describe('ask', () => {
     const top = lines.findIndex((row) => isTitle(row));
     const bottom = composerBottom(lines);
     const body = lines.slice(top + 1, bottom);
-    const text = body.map((row) => row.trim()).join(' ');
+    const text = body.map((row) => row.replace(/^ *│(.*)│ *$/, '$1').trim()).join(' ');
     assert.ok(text.includes(words), `the question lost words\n${screen()}`);
     assert.ok(body.every((row) => [...row].length < 119), `a row touches the right edge\n${screen()}`);
     const row = lines.findIndex((line, i) => i > top && line.includes('2. SQLite'));
@@ -224,10 +224,10 @@ describe('ask', () => {
     const top = lines.findIndex((row) => isTitle(row));
     const help = lines.findIndex((row) => row.includes('esc cancel'));
     assert.ok(help >= 0 && help === top, `the keys are not beside the title\n${screen()}`);
-    assert.ok(!lines.some((row) => row.includes('> Ready')), `the composer still shows\n${screen()}`);
+    assert.ok(!lines.some((row) => row.includes('│ Ready')), `the composer still shows\n${screen()}`);
     assert.ok(lines.slice(0, top).some((row) => row.includes('Ask') || row.includes('ask')), `the chat is gone\n${screen()}`);
     key('Escape');
     await until('the dialog to close', () => !asking());
-    await until('the composer back', has('> Ready'));
+    await until('the composer back', has('│ Ready'));
   });
 });

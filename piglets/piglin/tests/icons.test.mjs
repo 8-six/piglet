@@ -1,7 +1,7 @@
 // The three icon sets: the default one, the ones of the settings file and a switch while piglin runs.
 import assert from 'node:assert/strict';
 import { afterEach, describe, it } from 'node:test';
-import { composerTop, enter, has, key, rows, screen, sleep, startMock, stop, type, until } from './tmux.mjs';
+import { composerBottom, enter, has, key, rows, screen, sleep, startMock, stop, type, until } from './tmux.mjs';
 
 const nerdFont = /[\u{e000}-\u{f8ff}\u{f0000}-\u{fffff}]/u;
 const folder = '\u{f07b}';
@@ -21,7 +21,7 @@ describe('icon sets', () => {
 
   it('draws Nerd Fonts icons when the settings name them', async () => {
     await start('nerd');
-    assert.match(rows()[composerTop()], new RegExp(`^ +${folder} `, 'u'));
+    assert.match(rows()[composerBottom() + 1], new RegExp(`^ +${folder} `, 'u'));
   });
 
   it('draws no picture with ascii, and its marks are ASCII', async () => {
@@ -34,7 +34,7 @@ describe('icon sets', () => {
 
   it('draws no picture and leaves no hole with none', async () => {
     await start('none');
-    assert.match(rows()[composerTop()], /^ +[/~]/u);
+    assert.match(rows()[composerBottom() + 1], /^ +[/~]/u);
     assert.doesNotMatch(screen(), nerdFont);
   });
 

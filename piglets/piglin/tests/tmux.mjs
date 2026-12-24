@@ -30,13 +30,15 @@ export const resize = (x, y) => tmux('resize-window', '-t', session, '-x', Strin
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export const has = (text) => () => screen().includes(text);
 export const rowOf = (text) => rows().findIndex((row) => row.includes(text)) + 1;
-// composerBottom is the status row, and composerTop the row with the location, over the text.
-export const composerBottom = (lines = rows()) => lines.findLastIndex((row) => /^ *(mode |bash)/.test(row));
-export const composerTop = (lines = rows()) => {
-  const prompt = lines.slice(0, Math.max(0, composerBottom(lines))).findLastIndex((row) => /^ *(> | ! |::: )/.test(row));
-  let top = prompt;
-  while (top > 0 && /^ *::: /.test(lines[top])) top--;
-  return top - 1;
+// composerTop and composerBottom are the borders of the composer. The status row is under the lower one.
+export const composerBottom = (lines = rows()) => lines.findLastIndex((row) => /^ *╰─ (mode |bash)/.test(row));
+export const composerTop = (lines = rows()) =>
+  lines.slice(0, Math.max(0, composerBottom(lines))).findLastIndex((row) => /^ *╭─/.test(row));
+
+// boxFoot is the lower border of the composer and the status row under it.
+export const boxFoot = (lines = rows()) => {
+  const bottom = composerBottom(lines);
+  return bottom < 0 ? '' : lines.slice(bottom, bottom + 2).join('\n');
 };
 
 // accent is the design kit's accent as an SGR truecolor argument.
@@ -53,9 +55,11 @@ export async function until(what, ready, ms = 20_000) {
 // selected is the background of what is focused or selected in a dialog, on a terminal that does not tell its own.
 export const selected = [0x44, 0x44, 0x61].join(';');
 
-// overlayOpen reports whether a frame has a title on its top border.
+// overlayOpen reports whether a frame other than the composer's has a title on its top border.
 export function overlayOpen() {
-  return rows().some((row) => /╭─ \S/.test(row));
+  const lines = rows();
+  const composer = composerTop(lines);
+  return lines.some((row, i) => i !== composer && /╭─ \S/.test(row));
 }
 
 // goCaches keeps Go's caches of the host, so an extension built in the pane does not rebuild the world.

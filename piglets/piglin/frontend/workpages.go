@@ -115,12 +115,11 @@ func (s *session) page() string {
 }
 
 // boxWork draws the counts, each clickable.
-func (s *session) boxWork(chips []workChip) []boxChip {
+func (s *session) boxWork(p style.Palette, chips []workChip) []boxChip {
 	if len(chips) == 0 {
 		return nil
 	}
 
-	p := s.palette
 	open := ""
 
 	if s.workOpen {

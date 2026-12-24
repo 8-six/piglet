@@ -5,7 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, accent, until, goCaches, stopSession, stop, overlayOpen, composerBottom, plainIcons } from './tmux.mjs';
+import {
+  accent, binary, boxFoot, enter, goCaches, has, key, overlayOpen, plainIcons, resize, rows, screen, sleep, stop,
+  stopSession, tmux, type, until, use,
+} from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -47,11 +50,6 @@ const plan = [
   item('Ship it', 'pending', 'Shipping it'),
 ];
 
-// boxFoot is the box's bottom border, where the to-dos are counted.
-const boxFoot = () => {
-  const lines = rows();
-  return lines[composerBottom(lines)] ?? '';
-};
 const click = (text) => {
   const row = rows().findIndex((line) => line.includes(text)) + 1;
   const column = rows()[row - 1].indexOf(text) + 1;
@@ -83,9 +81,9 @@ describe('todo', () => {
 
   it('opens the to-dos page from a click on the count and closes it with escape', async () => {
     click('1/3 to-dos');
-    await until('the page', () => /^ +To-dos .*\n[^]*Ship it/m.test(screen()), 10_000);
+    await until('the page', () => /╭─ To-dos ─.*\n[^]*Ship it/.test(screen()), 10_000);
     key('Escape');
-    await until('the composer back', () => screen().includes('> Ready'), 10_000);
+    await until('the composer back', () => screen().includes('│ Ready'), 10_000);
   });
 
   it('opens the to-dos page from ctrl+p and closes it with escape', async () => {
@@ -100,7 +98,7 @@ describe('todo', () => {
     await sleep(300);
     assert.ok(screen().includes('esc close'), 'an arrow keeps the page open');
     key('Escape');
-    await until('the composer back', () => screen().includes('> Ready'), 10_000);
+    await until('the composer back', () => screen().includes('│ Ready'), 10_000);
   });
 
   it('rejects two items in progress and keeps the list', async () => {
@@ -129,7 +127,7 @@ describe('todo', () => {
     key('End');
     await until('the end of the list', () => screen().includes('↑ 12 more') && screen().includes('Step 20.'), 10_000);
     key('Escape');
-    await until('the composer back', () => screen().includes('> Ready'), 10_000);
+    await until('the composer back', () => screen().includes('│ Ready'), 10_000);
   });
 
   it('clears the list', async () => {

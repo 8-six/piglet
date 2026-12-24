@@ -6,12 +6,9 @@ import (
 	"slices"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/keys"
-	"github.com/8-six/piglin/frontend/layout"
-	"github.com/8-six/piglin/frontend/style"
 )
 
 // waitingEntry is the dock's permission selector, when the box layout draws it in the composer's place.
@@ -75,7 +72,7 @@ func (s *session) waiting(width int) (dialog.Waiting, bool) {
 	return dialog.Waiting{}, false
 }
 
-// askChrome is the rows around a question's own: the gap and the rows of the composer, and the margin.
+// askChrome is the rows around a question's own: the gap, the borders and the margin.
 const askChrome = 4
 
 // askPad is the blank rows above and below the question's rows: none on a short terminal, where the call needs them.
@@ -89,7 +86,7 @@ func (s *session) askPad() int {
 
 // askView is the room a question has, and how far its call is scrolled.
 func (s *session) askView(width int) dialog.View {
-	rows := s.rows - askChrome - s.askPad()*2 //nolint:mnd // above and below
+	rows := s.rows - askChrome - s.statusRows() - s.askPad()*2 //nolint:mnd // above and below
 
 	return dialog.View{Width: width, Rows: rows, Top: s.askBody.Top, Hover: s.modal.Hover}
 }
@@ -134,28 +131,16 @@ func (s *session) waitingNow() bool {
 	return ok
 }
 
-// waitingBlock draws the question between the rows of the composer, with its title and keys in the upper one.
+// waitingBlock draws the question in the composer's box, with its title and keys on the border.
 func (s *session) waitingBlock(w dialog.Waiting, width int) dialog.Block {
-	p := s.palette
-	foot := s.currentFooter()
-	inner := max(0, width-waitingFrame)
-	row := func(text string) string {
-		return s.raised.Panel(style.Overlay, "  "+ansi.Truncate(text, inner, ""), width)
-	}
-
-	lines := make([]string, 0, len(w.Rows)+4) //nolint:mnd // the two rows and the blank ones
-	lines = append(lines, s.boxHeading(foot, width, p.Bold(style.AccentText, w.Title)))
-	pad := slices.Repeat([]string{row("")}, s.askPad())
-	lines = append(lines, pad...)
+	pad := make([]string, s.askPad())
+	rows := slices.Clone(pad)
 
 	for _, text := range w.Rows {
-		lines = append(lines, row(text))
+		rows = append(rows, " "+text)
 	}
 
-	lines = append(lines, pad...)
-	lines = append(lines, s.boxControls(foot, layout.Rect{W: width}, false))
-
-	block := dialog.Block{Lines: lines, Docked: true}
+	block := dialog.Block{Lines: s.boxAround(append(rows, pad...), w.Title, width), Docked: true}
 
 	if w.List != nil {
 		hit := *w.List

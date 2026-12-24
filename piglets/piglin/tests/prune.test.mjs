@@ -39,7 +39,7 @@ function start(width, height, flags = '') {
 
 const compress = (ids, summary) => `Run: ext tool compress ${JSON.stringify({ tool_call_ids: ids, summary })}`;
 // composer joins the editor's wrapped rows, so a prompt reads whole wherever it wraps.
-const composer = () => rows().map((row) => row.replace(/^\s*(?:>|:::) ?/, '').trimEnd()).join('');
+const composer = () => rows().map((row) => row.replace(/^\s*│ (.*) │\s*$/, '$1').trimEnd()).join('');
 const readFile = (path) => `Run: ext tool read ${JSON.stringify({ path })}`;
 const projectFile = () => join(dir, 'work', '.pi', 'pig-prune.json');
 
@@ -67,7 +67,7 @@ const command = async (text) => {
 describe('prune', () => {
   before(async () => {
     start(140, 50);
-    await until('the editor', () => rows().some((row) => /> Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
     await sleep(1500);
   });
   after(stop);

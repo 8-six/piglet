@@ -37,7 +37,7 @@ async function startServer() {
 
 const row = (pattern) => rows().find((line) => pattern.test(line));
 const say = async (text) => { type(text); await sleep(200); enter(); };
-const ready = () => until('the empty editor', () => /> Ready/.test(screen()), 60_000);
+const ready = () => until('the empty editor', () => /│ Ready/.test(screen()), 60_000);
 
 describe('replies', () => {
   let mock;

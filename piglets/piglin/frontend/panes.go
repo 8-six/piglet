@@ -137,14 +137,17 @@ func (s *session) paneAt(p mousePoint) (pane, bool) {
 	return pane{}, false
 }
 
-// blockPane is the pane of dialog block i. The text of a framed one is inside its border, and the text of a docked one
-// between the rows of the composer.
+// blockPane is the pane of dialog block i. The text of a framed one is inside its border.
 func blockPane(i int, block dialog.Block, columns int) pane {
 	area := layout.Rect{X: block.X, Y: block.Y, W: min(blockWidth(block), max(0, columns-block.X)), H: len(block.Lines)}
 	text := area
 
-	if block.Docked || len(block.Lines) > 0 && strings.HasPrefix(ansi.Strip(block.Lines[0]), style.FrameTopLeft) {
+	if len(block.Lines) > 0 && strings.HasPrefix(ansi.Strip(block.Lines[0]), style.FrameTopLeft) {
 		text = layout.Rect{X: area.X + 1, Y: area.Y + 1, W: max(0, area.W-borderCells), H: max(0, area.H-borderCells)}
+
+		if last := len(block.Lines) - 1; !strings.HasPrefix(ansi.Strip(block.Lines[last]), style.FrameBottomLeft) {
+			text.H = max(0, text.H-1) // the status row
+		}
 	}
 
 	return pane{id: paneID{kind: paneModal, index: i}, area: area, text: text, raw: fit(area, block.Lines)}

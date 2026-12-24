@@ -1,7 +1,6 @@
 package frontend
 
-// The composer: the location above it, the status row below, and between them the text after
-// its prompt, or the work card on a surface.
+// The composer: a frame like that of an overlay with the text or a work card in it, and the status row under it.
 
 import (
 	"slices"
@@ -11,6 +10,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/corestate"
+	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/editor"
 	"github.com/8-six/piglin/frontend/layout"
 	"github.com/8-six/piglin/frontend/style"
@@ -33,11 +33,18 @@ type boxGeo struct {
 	card     []string    // the work card that shows in the composer's place
 }
 
-// boxWidth is the width the composer's text gets inside a chat column width cells wide.
-func boxWidth(width int) int { return max(0, width-editor.PromptCells-boxInset) }
+const (
+	boxInset     = 2 // before all text of the chat: in the box, the border and a space
+	boxBorders   = 2 // rows or cells, one on each side
+	boxLabelCol  = 3 // a corner, a dash and a space before a label on the border
+	boxLabelRoom = 9 // two corners, four label spaces and at least three dashes
+	statusGap    = 2 // the least cells between the two ends of the status row
+	minModelRoom = 4 // the context's percentage
+	boxChipSep   = " " + style.DetailSeparator + " "
+)
 
-// cardWidth is boxWidth for the work card, which has no prompt.
-func cardWidth(width int) int { return max(0, width-2*boxInset) }
+// boxWidth is the width the text or the work card gets inside a chat column width cells wide.
+func boxWidth(width int) int { return max(0, width-2*boxInset) }
 
 // boxExtra is the rows the box adds to the editor area.
 func (s *session) boxExtra(chatW, rows int, docked bool) int { //nolint:revive // docked or floating
@@ -45,18 +52,16 @@ func (s *session) boxExtra(chatW, rows int, docked bool) int { //nolint:revive /
 		return 0
 	}
 
-	const around = 3 // the gap above, the location and the status row
-
-	extra := around + s.boxGap()
+	extra := 1 + boxBorders + s.statusRows() // the gap above
 	if s.workOpen {
-		extra += max(0, len(s.workCard(cardWidth(chatW)))+1-rows-s.boxGap()) // a blank row under the card
+		extra += max(0, len(s.workCard(boxWidth(chatW)))+1-rows) // a blank row under the card
 	}
 
 	return extra
 }
 
-// boxGap is the blank row between the text and the status row, which a short terminal does without.
-func (s *session) boxGap() int {
+// statusRows is the row under the box, which a short terminal does without.
+func (s *session) statusRows() int {
 	if s.rows < layout.Short {
 		return 0
 	}
@@ -87,12 +92,9 @@ func (s *session) boxGeometry(geo layout.Geometry, docked bool) (layout.Geometry
 	e := geo.Editor
 	e = layout.Rect{X: e.X, Y: e.Y + 1, W: e.W, H: e.H - 1}
 	v := boxGeo{area: e, shown: true}
-	v.composer = layout.Rect{
-		X: e.X + editor.PromptCells, Y: e.Y + 1, W: boxWidth(e.W), H: e.H - 2 - s.boxGap(),
-	}
+	v.composer = layout.Rect{X: e.X + boxInset, Y: e.Y + 1, W: boxWidth(e.W), H: e.H - boxBorders - s.statusRows()}
 
 	if s.workOpen {
-		v.composer = layout.Rect{X: e.X + boxInset, Y: e.Y + 1, W: cardWidth(e.W), H: e.H - 2} //nolint:mnd // as above
 		s.workTitle = ""
 		v.card = s.workCard(v.composer.W)
 	}
@@ -100,66 +102,50 @@ func (s *session) boxGeometry(geo layout.Geometry, docked bool) (layout.Geometry
 	return geo, v
 }
 
-// putBox draws the rows and the surface around the composer's text.
-func (s *session) putBox(v boxGeo, foot fe.Footer, put func(layout.Rect, []string, bool)) {
+// putBox draws the frame around the composer and the row under it.
+func (s *session) putBox(v boxGeo, foot fe.Footer, put func(layout.Rect, []string)) {
 	if !v.shown { // a docked dialog has the editor's place
 		return
 	}
 
-	e := v.area
-
 	title := ""
-
-	if s.workOpen && s.workTitle != "" {
-		title = s.palette.Bold(style.AccentText, s.workTitle)
-	}
-
-	put(layout.Rect{X: e.X, Y: e.Y, W: e.W, H: 1}, []string{s.boxHeading(foot, e.W, title)}, false)
-
 	if s.workOpen {
-		s.sides(v, put)
-	} else {
-		s.prompts(v, put)
+		title = s.workTitle
 	}
 
-	bottom := layout.Rect{X: e.X, Y: e.Bottom() - 1, W: e.W, H: 1}
-	put(bottom, []string{s.boxControls(foot, bottom, true)}, false)
-}
+	row := layout.Rect{X: v.area.X, Y: v.area.Y, W: v.area.W, H: 1}
+	put(row, []string{s.boxTop(row.W, title)})
 
-// prompts draws the column before the text. The queued messages above the text have none, nor has a form of PiG, such
-// as the one of /bug, that stands in the editor's place.
-func (s *session) prompts(v boxGeo, put func(layout.Rect, []string, bool)) {
-	ed, ok := editorNode(s.dock)
-	if !ok && len(s.dock) > 0 && !s.floatingOpen() { // a dialog of an extension takes the editor away too
-		return
+	left, right := s.boxSides()
+	for row.Y = v.composer.Y; row.Y < v.composer.Bottom(); row.Y++ {
+		put(layout.Rect{X: row.X, Y: row.Y, W: boxInset, H: 1}, []string{left})
+		put(layout.Rect{X: v.composer.Right(), Y: row.Y, W: boxInset, H: 1}, []string{right})
 	}
 
-	prompt := editor.Prompt{Shell: s.shellText() != "", Focused: !s.floatingOpen()}
-	first := s.editorRow
+	put(row, []string{s.boxControls(foot, row, true)})
 
-	opt := editor.Options{Blocks: s.live.cfg.ImageChips(), Rows: s.maxTextRows()}
-	if v.composer.H-first >= opt.Rows && editor.Scrolled(ed.Text, ed.Cursor, v.composer.W, opt) {
-		first = -1
-	}
-
-	for i := s.editorRow; i < v.composer.H; i++ {
-		at := layout.Rect{X: v.area.X, Y: v.composer.Y + i, W: editor.PromptCells, H: 1}
-		put(at, []string{prompt.Row(s.palette, i == first)}, false)
+	if s.statusRows() > 0 {
+		row.Y++
+		put(row, []string{s.boxStatus(foot, row, true)})
 	}
 }
 
-// sides draws the cells of the work card's surface beside its text.
-func (s *session) sides(v boxGeo, put func(layout.Rect, []string, bool)) {
-	side := s.palette.Panel(style.Surface, "", boxInset)
+// boxSides are the cells of the box before and after its text.
+func (s *session) boxSides() (left, right string) {
+	edge := s.raised.Fg(s.edgeToken(), style.FrameVertical)
 
-	for y := v.composer.Y; y < v.composer.Bottom(); y++ {
-		put(layout.Rect{X: v.area.X, Y: y, W: boxInset, H: 1}, []string{side}, false)
-		put(layout.Rect{X: v.composer.Right(), Y: y, W: boxInset, H: 1}, []string{side}, false)
-	}
+	return s.raised.Panel(style.Overlay, edge+" ", boxInset), s.raised.Panel(style.Overlay, " "+edge, boxInset)
 }
 
-// onSurface paints the rows of the work card, and the empty rows under them, on the surface.
-func (s *session) onSurface(rows []string, r layout.Rect) []string {
+// boxed is a row of a docked component between the sides of the box.
+func (s *session) boxed(row string, width int) string {
+	edge := s.raised.Fg(s.edgeToken(), style.FrameVertical)
+
+	return s.raised.Panel(style.Overlay, edge+dialog.PadTo(row, max(0, width-boxBorders))+edge, width)
+}
+
+// boxFilled paints rows, and the empty rows under them, in the box's fill.
+func (s *session) boxFilled(rows []string, r layout.Rect) []string {
 	out := make([]string, max(0, r.H))
 	for i := range out {
 		row := ""
@@ -167,29 +153,68 @@ func (s *session) onSurface(rows []string, r layout.Rect) []string {
 			row = rows[i]
 		}
 
-		out[i] = s.palette.Panel(style.Surface, row, r.W)
+		out[i] = s.raised.Panel(style.Overlay, row, r.W)
 	}
 
 	return out
 }
 
-const (
-	boxInset     = 2 // before all text of the chat
-	boxLabelRoom = 6 // the insets and the least gap between the two ends of a row
-	minModelRoom = 4 // the context's percentage
-	boxChipSep   = " " + style.DetailSeparator + " "
-)
+// edgeToken is the colour of the box: that of an overlay until enter does something else than send to the agent's
+// default mode.
+func (s *session) edgeToken() style.Token {
+	switch {
+	case s.shellText() != "":
+		return style.Warning
+	case corestate.Mode(s.live.view()) != corestate.DefaultMode:
+		return style.Accent
+	default:
+		return style.BorderStrong
+	}
+}
+
+// boxBorder is "╭─ left ──────── right ─╮". Callers budget the labels.
+func (s *session) boxBorder(width int, open, end, left, right string) string {
+	edge := func(text string) string { return s.raised.Fg(s.edgeToken(), text) }
+	rule := style.FrameHorizontal
+
+	if right != "" {
+		right = " " + right + " "
+	}
+
+	if left != "" {
+		left = " " + left + " "
+	}
+
+	fill := max(0, width-2*(boxLabelCol-1)-ansi.StringWidth(left)-ansi.StringWidth(right))
+	row := edge(open+rule) + left + edge(strings.Repeat(rule, fill)) + right + edge(rule+end)
+
+	return s.raised.Panel(style.Overlay, row, width)
+}
+
+// boxTop is the upper border: the title of what is open in the composer's place and its keys.
+func (s *session) boxTop(width int, title string) string {
+	room := max(0, width-boxLabelRoom)
+
+	if title != "" {
+		title = s.raised.Bold(style.Text, ansi.Truncate(title, room, style.Ellipsis))
+	}
+
+	return s.boxBorder(width, style.FrameTopLeft, style.FrameTopRight, title,
+		s.boxKeys(max(0, room-ansi.StringWidth(title))))
+}
 
 type boxChip struct{ id, text, gap string }
 
-// boxControls fits the mode and work counts on the left and the model controls on the right.
+// boxControls is the lower border: the mode, and the model with its effort. Without a status row it has the counts and
+// the context too.
 func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string {
-	p := s.palette
+	p := s.raised
 	live := s.live.view()
+	alone := s.statusRows() == 0
 	mode := boxChip{id: modePick, text: p.Fg(style.TextMuted, "mode "+corestate.DefaultMode)}
 
-	if name := corestate.Mode(live); name != corestate.DefaultMode { // a badge, as it changes what the agent may do
-		mode.text = p.Fg(style.TextMuted, "mode") + style.Strong(p.Fill(style.InfoBg, style.Info, " "+name+" "))
+	if name := corestate.Mode(live); name != corestate.DefaultMode {
+		mode.text = p.Fg(style.TextMuted, "mode ") + p.Bold(style.AccentText, name)
 	}
 
 	if s.hot.Hovered(modePick) {
@@ -197,47 +222,92 @@ func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string
 	}
 
 	if text := s.shellText(); text != "" {
-		mode = boxChip{text: p.Fg(style.AccentText, text)}
+		mode = boxChip{text: p.Bold(style.Warning, text)}
 	}
-
-	const workOverhead = 3 // the separator
 
 	room := max(0, e.W-boxLabelRoom)
-	rightRoom := max(0, min(room*2/3, room-ansi.StringWidth(mode.text))) //nolint:mnd // the mode is never cut
+	rightRoom := max(0, room-ansi.StringWidth(mode.text)) // the mode is never cut
 
-	if least := workChips(live, chipsLeast); len(least) > 0 { // the counts matter more than the model's name
-		work := workOverhead + ansi.StringWidth(workChipText(least))
-		rightRoom = max(min(rightRoom, minModelRoom), min(rightRoom, room-ansi.StringWidth(mode.text)-work))
+	if least := workChips(live, chipsLeast); alone && len(least) > 0 { // the counts matter more than the model's name
+		work := ansi.StringWidth(boxChipSep + workChipText(least))
+		rightRoom = max(min(rightRoom, minModelRoom), rightRoom-work)
 	}
 
-	right := s.boxModel(foot, rightRoom)
+	right := s.boxModel(p, foot, rightRoom, alone)
 	rightWidth := min(ansi.StringWidth(chipText(right)), rightRoom)
 	leftRoom := room - rightWidth
+	left := []boxChip{mode}
 
-	const leftCapacity = 4 // mode and up to three work counts
+	if alone {
+		left = append(left, s.boxWork(p, fitCounts(live, leftRoom-ansi.StringWidth(mode.text+boxChipSep)))...)
+	}
 
-	left := make([]boxChip, 0, leftCapacity)
-	left = append(left, mode)
+	start := e.X + boxLabelCol
+	end := e.Right() - boxLabelCol
 
-	counts := workChips(live, chipsWhole)
-	for form := chipsShort; form <= chipsLeast; form++ {
-		if ansi.StringWidth(workChipText(counts))+ansi.StringWidth(chipText(left))+workOverhead > leftRoom {
-			counts = workChips(live, form)
+	return s.boxBorder(e.W, style.FrameBottomLeft, style.FrameBottomRight,
+		s.fitBoxChips(left, e.Y, start, start+leftRoom, false, active),
+		s.fitBoxChips(right, e.Y, end-rightWidth, end, true, active))
+}
+
+// boxStatus is the row under the box: the location and the work counts, then the extensions' statuses and the context.
+func (s *session) boxStatus(foot fe.Footer, e layout.Rect, active bool) string {
+	p := s.palette
+	live := s.live.view()
+	start := e.X + boxInset
+	end := e.Right() - boxInset
+	room := max(0, end-start-statusGap)
+
+	right := s.contextChips(p, foot, true)
+	if ansi.StringWidth(chipText(right)) > room/2 { // the location keeps half
+		right = s.contextChips(p, foot, false)
+	}
+
+	room -= ansi.StringWidth(chipText(right))
+	counts := fitCounts(live, room-minWhere-ansi.StringWidth(boxChipSep))
+
+	if len(counts) < len(workChips(live, chipsLeast)) { // the counts matter more than the location
+		counts = fitCounts(live, room)
+	}
+
+	work := s.boxWork(p, counts)
+	whereRoom := room - ansi.StringWidth(chipText(work))
+
+	left := work
+	if where := corestate.Where(p, foot, live, max(0, whereRoom)); where != "" && whereRoom >= minWhere {
+		left = append([]boxChip{{text: where}}, work...)
+	} else if len(left) > 0 {
+		left[0].gap = ""
+	}
+
+	leftWidth := ansi.StringWidth(chipText(left))
+
+	if s.live.cfg.ShowStatuses() {
+		status := editor.StatusRow(p, room-leftWidth-ansi.StringWidth(boxChipSep), mixStatuses(foot.ExtensionStatuses))
+		if status != "" {
+			right = joinChips([]boxChip{{text: status}}, right)
 		}
 	}
 
-	countRoom := leftRoom - workOverhead - ansi.StringWidth(chipText(left))
-	for len(counts) > 1 && ansi.StringWidth(workChipText(counts)) > countRoom {
+	rightWidth := ansi.StringWidth(chipText(right))
+	gap := strings.Repeat(" ", max(0, end-start-leftWidth-rightWidth))
+
+	return strings.Repeat(" ", boxInset) + s.fitBoxChips(left, e.Y, start, start+leftWidth, false, active) + gap +
+		s.fitBoxChips(right, e.Y, end-rightWidth, end, true, active)
+}
+
+// fitCounts are the work counts in the longest form that fits in room, without the last ones when none does.
+func fitCounts(live corestate.Live, room int) []workChip {
+	counts := workChips(live, chipsWhole)
+	for form := chipsShort; form <= chipsLeast && ansi.StringWidth(workChipText(counts)) > room; form++ {
+		counts = workChips(live, form)
+	}
+
+	for len(counts) > 1 && ansi.StringWidth(workChipText(counts)) > room {
 		counts = counts[:len(counts)-1] // whole counts go, as a cut one says nothing
 	}
 
-	left = append(left, s.boxWork(counts)...)
-	start := e.X + boxInset
-	end := e.Right() - boxInset
-
-	return boxRow(e.W,
-		s.fitBoxChips(left, e.Y, start, start+leftRoom, false, active),
-		s.fitBoxChips(right, e.Y, end-rightWidth, end, true, active))
+	return counts
 }
 
 // shellText says that the composer's text goes to the shell, "" for a message. After "!!" the agent does not see the
@@ -316,14 +386,6 @@ func fitRightChips(chips []boxChip, room int) []boxChip {
 	}
 
 	return chips
-}
-
-// boxRow is a row with left at the text's column and right at the other end. Callers budget the labels.
-func boxRow(width int, left, right string) string {
-	inset := strings.Repeat(" ", boxInset)
-	gap := max(0, width-2*boxInset-ansi.StringWidth(left)-ansi.StringWidth(right))
-
-	return ansi.Truncate(inset+left+strings.Repeat(" ", gap)+right, width, "")
 }
 
 // withoutTodoWidget drops the to-do widget, which the box's work card replaces, with the rows it wraps to on a narrow

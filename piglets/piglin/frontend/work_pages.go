@@ -20,12 +20,12 @@ import (
 func (s *session) pageHead(title, sub string, width int) []string {
 	s.workTitle = title
 
-	return []string{"", ansi.Truncate(s.palette.Fg(style.TextMuted, sub), width, style.Ellipsis), ""}
+	return []string{"", ansi.Truncate(s.raised.Fg(style.TextMuted, sub), width, style.Ellipsis), ""}
 }
 
 // pickRows is a scrolled list with "↑ n more" markers.
 func (s *session) pickRows(rows []string, plain []string, sel, width int) []string {
-	p := s.palette
+	p := s.raised
 	room := s.workRoom()
 	from := max(0, min(sel-room/2, len(rows)-room))
 	to := min(len(rows), from+room)
@@ -57,7 +57,7 @@ type workRow struct{ status, name, text, facts string }
 
 // listPage lists the items under their heading, the cursor's row filled.
 func (s *session) listPage(title string, running int, items []workRow, width int) []string {
-	p := s.palette
+	p := s.raised
 	count := strconv.Itoa(running) + " running"
 
 	if ended := len(items) - running; ended > 0 {
@@ -140,7 +140,7 @@ func jobOutcome(j jobs.Job) string {
 
 // todoPage is the to-do checklist, with the boxes the chat card draws.
 func (s *session) todoPage(tasks []corestate.Task, width int) []string {
-	p := s.palette
+	p := s.raised
 	out := s.pageHead("To-dos", s.todoDone(corestate.Live{Tasks: tasks})+" done", width)
 
 	rows := make([]string, len(tasks))

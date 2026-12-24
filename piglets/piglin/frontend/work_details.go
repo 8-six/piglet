@@ -21,7 +21,7 @@ import (
 
 // field is one "Label    value" row of a details page.
 func (s *session) field(label, value string, width int) string {
-	p := s.palette
+	p := s.raised
 	lead := p.Fg(style.TextMuted, label+strings.Repeat(" ", max(1, fieldCells-ansi.StringWidth(label))))
 
 	return lead + ansi.Truncate(value, max(0, width-fieldCells), style.Ellipsis)
@@ -29,7 +29,7 @@ func (s *session) field(label, value string, width int) string {
 
 // agentDetails is one subagent's page.
 func (s *session) agentDetails(r agents.Run, now time.Time, width int) []string {
-	p := s.palette
+	p := s.raised
 	out := s.pageHead("Subagent · "+r.Mode, r.Description, width)
 	spec := style.Status(r.Status)
 	text := func(v string) string { return p.Fg(style.Text, v) }
@@ -89,7 +89,7 @@ func (s *session) agentDetails(r agents.Run, now time.Time, width int) []string 
 
 // jobDetails is one background job's page: how it goes, its log, the end of its output and its whole command.
 func (s *session) jobDetails(j jobs.Job, now time.Time, width int) []string {
-	p := s.palette
+	p := s.raised
 	out := s.pageHead("Background job", j.Line(), width)
 	spec := style.Status(j.Status())
 	status := spec.Glyph + " " + jobOutcome(j) + " · " + format.Duration(j.Elapsed(now))
@@ -126,7 +126,7 @@ const jobHeadRows = 4
 func (s *session) section(text string, token style.Token, width int) []string {
 	room := max(1, width-2) //nolint:mnd // indent
 
-	return prefixRows(dialog.Wrap(s.palette, token, termtext.Plain(text), room), "  ")
+	return prefixRows(dialog.Wrap(s.raised, token, termtext.Plain(text), room), "  ")
 }
 
 func prefixRows(rows []string, prefix string) []string {

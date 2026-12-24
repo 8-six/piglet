@@ -5,7 +5,10 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, overlayOpen, plainIcons } from './tmux.mjs';
+import {
+  binary, boxFoot, enter, goCaches, has, key, overlayOpen, plainIcons, resize, rowOf, rows, screen, sleep, stop, tmux,
+  type, until, use,
+} from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -57,7 +60,6 @@ const command = async (text) => {
 };
 
 // boxFoot is the box's bottom border, where the model and the context figures sit.
-const boxFoot = () => rows().findLast((row) => row.trimStart().startsWith('mode ')) ?? '';
 
 describe('piglin-core extension', () => {
   before(async () => {

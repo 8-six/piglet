@@ -4,7 +4,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, dialogText, until, goCaches, stop, plainIcons } from './tmux.mjs';
+import {
+  binary, boxFoot, dialogText, enter, goCaches, has, key, plainIcons, resize, rowOf, rows, screen, sleep, stop, tmux,
+  type, until, use,
+} from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -61,7 +64,7 @@ const fixture = {
 
 // openQuota waits for the composer and the live file, then opens the overlay with /quota.
 const openQuota = async () => {
-  await until('the editor', () => screen().includes('> Ready'), 60_000);
+  await until('the editor', () => screen().includes('│ Ready'), 60_000);
   await sleep(1500); // the live file is read every 500 ms
   type('/quota');
   await sleep(300);
@@ -88,7 +91,7 @@ describe('quota (live file fixture)', () => {
 
   it('opens from ctrl+p, drills into a window with enter and goes back with esc', async () => {
     start(140, 50, fixture);
-    await until('the editor', () => screen().includes('> Ready'), 60_000);
+    await until('the editor', () => screen().includes('│ Ready'), 60_000);
     await sleep(1500); // the live file is read every 500 ms
     key('C-p');
     await until('the commands', () => screen().includes('Switch model'));
@@ -129,7 +132,7 @@ describe('quota (live file fixture)', () => {
 
   it('does not show another provider\'s quota block without data', async () => {
     start(140, 50, { updatedAt: 1 });
-    await until('the editor', () => screen().includes('> Ready'), 60_000);
+    await until('the editor', () => screen().includes('│ Ready'), 60_000);
     assert.ok(!screen().includes('Plan usage'), screen());
     key('C-p');
     await until('the commands', () => screen().includes('Switch model'));
@@ -145,9 +148,8 @@ describe('quota (live file fixture)', () => {
     const live = (streaming) => writeFileSync(join(dir, 'live.json'),
       JSON.stringify({ updatedAt: Date.now(), streaming }));
     start(140, 50, { updatedAt: 1, streaming: { out: 500, guess: true } });
-    const foot = () => rows().findLast((row) => row.trimStart().startsWith('mode ')) ?? '';
-    await until('the predicted figures', () => foot().includes('~500/128k'), 60_000);
+    await until('the predicted figures', () => boxFoot().includes('~500/128k'), 60_000);
     live({ out: 500 });
-    await until('the corrected figures', () => foot().includes(' 500/128k') && !foot().includes('~'));
+    await until('the corrected figures', () => boxFoot().includes(' 500/128k') && !boxFoot().includes('~'));
   });
 });

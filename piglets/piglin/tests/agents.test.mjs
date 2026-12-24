@@ -6,7 +6,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, sleep, has, rowOf, until, goCaches, stop, overlayOpen, plainIcons } from './tmux.mjs';
+import {
+  binary, boxFoot, enter, goCaches, has, key, overlayOpen, plainIcons, rowOf, rows, screen, sleep, stop, tmux, type,
+  until, use,
+} from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -63,8 +66,6 @@ const openAgents = async () => {
 const agentsFile = () => join(dir, 'agents.json');
 const stored = () => JSON.parse(readFileSync(agentsFile(), 'utf8'));
 const ago = (ms) => Date.now() - ms;
-const foot = () => rows().findLast((row) => row.trimStart().startsWith('mode ')) ?? '';
-
 const live = (at, extra = 0) => ({
   updatedAt: 1,
   agents: {
@@ -100,7 +101,7 @@ describe('agents (live file fixture)', () => {
   it('shows the running subagent count and current mode on the bottom border', async () => {
     start(140, 50, { makeLive: live });
     await until('the count', () => screen().includes('· 1 subagent running'), 60_000);
-    assert.ok(foot().includes('mode plan'), screen());
+    assert.ok(boxFoot().includes('mode plan'), screen());
   });
 
   it('opens the subagents page from a click on the count, and the overlay from ctrl+p; escape closes each', async () => {
@@ -191,29 +192,29 @@ describe('agents (the extension)', () => {
 
   it('shows default at startup on the box and switches to plan on alt+a', async () => {
     start(140, 50);
-    await until('the editor', () => rows().some((row) => /> Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
-    await until('default mode at startup', () => foot().includes('mode default'), 30_000);
+    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+    await until('default mode at startup', () => boxFoot().includes('mode default'), 30_000);
     tmux('send-keys', '-t', session, '-l', '\x1b[97;3u'); // alt+a in the kitty form
-    await until('the mode on the box', () => foot().includes('mode plan'), 30_000);
+    await until('the mode on the box', () => boxFoot().includes('mode plan'), 30_000);
     assert.ok(!overlayOpen(), `nothing opened\n${screen()}`);
   });
 
   it('switches to the next mode on shift+tab and keeps the draft', async () => {
     start(140, 50);
-    await until('the editor', () => rows().some((row) => /> Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
-    await until('default mode at startup', () => foot().includes('mode default'), 60_000);
+    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+    await until('default mode at startup', () => boxFoot().includes('mode default'), 60_000);
     tmux('send-keys', '-t', session, '-l', 'draft');
     tmux('send-keys', '-t', session, 'BTab');
-    await until('plan', () => foot().includes('mode plan'), 30_000);
+    await until('plan', () => boxFoot().includes('mode plan'), 30_000);
     tmux('send-keys', '-t', session, '-l', '\x1b[9;2u'); // shift+tab in the kitty form
-    await until('explore', () => foot().includes('mode explore'), 30_000);
-    assert.ok(rows().some((row) => row.includes('> draft')), `the draft is kept\n${screen()}`);
+    await until('explore', () => boxFoot().includes('mode explore'), 30_000);
+    assert.ok(rows().some((row) => row.includes('│ draft')), `the draft is kept\n${screen()}`);
   });
 
   it('opens the mode picker from the bottom border and switches to the chosen primary mode', async () => {
     start(140, 50);
-    await until('the editor', () => rows().some((row) => /> Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
-    await until('the bottom border', () => foot().includes('mode default'));
+    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+    await until('the bottom border', () => boxFoot().includes('mode default'));
     click('mode default');
     await until('the picker', has('Switch mode'));
     assert.match(screen(), /▌ ● default/);
@@ -221,6 +222,6 @@ describe('agents (the extension)', () => {
     type('plan');
     await until('the filtered plan choice', () => rows().some((row) => /▌\s+plan/.test(row)));
     key('Enter');
-    await until('the selected mode', () => foot().includes('mode plan') && !overlayOpen(), 30_000);
+    await until('the selected mode', () => boxFoot().includes('mode plan') && !overlayOpen(), 30_000);
   });
 });

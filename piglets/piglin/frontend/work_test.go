@@ -36,7 +36,7 @@ func TestBoxModel_ModelAndThinking(t *testing.T) {
 	s, _ := testSession(t)
 	foot := fe.Footer{Model: "p/m", ThinkingLevel: "low"}
 
-	chips := s.boxModel(foot, 80)
+	chips := s.boxModel(s.palette, foot, 80, false)
 	if len(chips) < 2 || ansi.Strip(chips[0].text) != "p/m" || ansi.Strip(chips[1].text) != "Low" {
 		t.Errorf("chips = %+v", chips)
 	}
@@ -63,8 +63,14 @@ func TestBoxDockLines_PutsTheBoxAroundIt(t *testing.T) {
 	block := s.boxDockLines(fe.Overlay{Lines: []string{"body"}}, 60)
 	text := ansi.Strip(strings.Join(block.Lines, "\n"))
 
-	if !strings.Contains(text, "body") || boxDockGap() != 1 {
+	if !strings.Contains(text, "│body ") || boxDockGap() != 1 {
 		t.Errorf("box =\n%s", text)
+	}
+
+	for _, line := range block.Lines[:len(block.Lines)-1] {
+		if ansi.StringWidth(line) != 60 {
+			t.Errorf("%q is not as wide as the box", ansi.Strip(line))
+		}
 	}
 
 	s.localSettings = true

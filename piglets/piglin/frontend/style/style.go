@@ -72,9 +72,6 @@ const PiCursor = "→"
 // Glyphs of the frontend's typography, the same in every icon set. What a set changes is in pig-kit/icon.
 const (
 	FocusMarker    = "›"
-	PromptMark     = ">"   // before the first row of the composer
-	PromptDots     = ":::" // before its other rows
-	PromptShell    = "!"
 	PreviousMarker = "‹"
 
 	Times = "×" // the multiplication sign in the cost report

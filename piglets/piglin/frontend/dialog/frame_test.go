@@ -6,7 +6,6 @@ import (
 	"testing"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
 )
@@ -56,8 +55,8 @@ func TestOverlay_FramesWhatCapturesInput(t *testing.T) {
 		t.Errorf("framed = %v\n%s", framed.Source, got)
 	}
 
-	docked := Docked(style.Palette{}, style.Adopter{}, fe.Overlay{Lines: []string{"x"}}, 30)
-	if ansi.StringWidth(docked.Lines[0]) != 30 {
+	docked := Docked(style.Adopter{}, fe.Overlay{Lines: lines}, 30)
+	if len(docked.Lines) != len(docked.Source) || strings.Contains(strings.Join(docked.Lines, ""), "Title") {
 		t.Errorf("docked = %q", docked.Lines)
 	}
 }

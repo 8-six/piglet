@@ -3,7 +3,7 @@ import assert from 'node:assert/strict';
 import { after, before, describe, it } from 'node:test';
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { type, enter, screen, rows, sleep, until, startMock, stop, workDir } from './tmux.mjs';
+import { boxFoot, enter, rows, screen, sleep, startMock, stop, type, until, workDir } from './tmux.mjs';
 
 let provider;
 
@@ -34,7 +34,7 @@ function writeFixture(id, name, modified, text) {
 describe('session transitions', () => {
   before(async () => {
     ({ mock: provider } = await startMock());
-    await until('the editor', () => rows().some((row) => /> Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
+    await until('the editor', () => rows().some((row) => /│ Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
       60_000);
     await sleep(1500);
   });
@@ -47,7 +47,7 @@ describe('session transitions', () => {
   it('clears the old chat and figures at 0.5 s after /new, and shows the new session after a switch', async () => {
     const now = Date.now();
     writeFixture('alpha-id', 'Alpha plan', now - 5 * 60_000, 'Alpha plan prompt');
-    const foot = (text) => text.split('\n').findLast((row) => row.trimStart().startsWith('mode ')) ?? '';
+    const foot = (text) => boxFoot(text.split('\n'));
 
     type('hello');
     await sleep(150);

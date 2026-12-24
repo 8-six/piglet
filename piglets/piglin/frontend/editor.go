@@ -101,7 +101,7 @@ func (s *session) dockView(width int) (rows []string) {
 				From: from, To: to, Blocks: s.live.cfg.ImageChips(), Hover: s.mouse.hoverBlock - 1,
 				Starting: !n.Sendable && n.Text == "",
 			}
-			rows = append(rows, editor.ViewWith(s.palette, n, width, s.pick, state, opt)...)
+			rows = append(rows, editor.ViewWith(s.raised, n, width, s.pick, state, opt)...)
 			shown = len(rows) - s.editorRow
 		case fe.Lines:
 			if capturing {

@@ -97,5 +97,5 @@ func (s *session) detailRows(rows []string) []string {
 
 // moreRow is the marker of the rows out of view.
 func (s *session) moreRow(arrow string, n int) string {
-	return s.palette.Fg(style.TextSubtle, "  "+arrow+" "+strconv.Itoa(n)+" more")
+	return s.raised.Fg(style.TextSubtle, "  "+arrow+" "+strconv.Itoa(n)+" more")
 }

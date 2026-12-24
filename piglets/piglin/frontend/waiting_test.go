@@ -71,7 +71,7 @@ func TestWaitingBlock_HasNoBlankRowsOnAShortTerminal(t *testing.T) {
 	w := dialog.Waiting{Title: "T", Rows: []string{"a", "b"}, List: &dialog.ListHit{Top: 1}}
 
 	s.rows = 30
-	if b := s.waitingBlock(w, 40); len(b.Lines) != 6 || b.List.Top != 3 {
+	if b := s.waitingBlock(w, 40); len(b.Lines) != 7 || b.List.Top != 3 {
 		t.Errorf("tall: %d lines, the list at %d", len(b.Lines), b.List.Top)
 	}
 

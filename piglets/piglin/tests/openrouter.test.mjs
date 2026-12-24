@@ -12,7 +12,7 @@ let mock;
 async function start({ compaction, ...options } = {}, size = { width: 120, height: 44 }) {
   mock = await startMockProvider({ get: openRouter(options) });
   await startMock({ mock, provider: 'openrouter', model, compaction, ...size });
-  await until('the composer', has('> Ready'), 60_000);
+  await until('the composer', has('│ Ready'), 60_000);
 }
 
 const send = async (text) => { type(text); await sleep(200); enter(); };
@@ -100,7 +100,7 @@ describe('openrouter', () => {
     writeFileSync(file(), '{"routing": {"zdr": true}');
     await send('hello');
     await until('the reason', () => screen().includes('are blocked until its rules can be read'));
-    await until('the end of the turn', has('> Ready'));
+    await until('the end of the turn', has('│ Ready'));
     assert.deepEqual(chats(), [], 'a prompt was sent without the rules');
 
     writeFileSync(file(), '{"routing": {"zdr": true}}');
@@ -222,7 +222,7 @@ describe('openrouter', () => {
       models: [{ id: model, name: 'Large', contextWindow: 128000, maxTokens: 4096 }],
     } };
     await startMock({ mock, providers, width: 120, height: 44 });
-    await until('the composer', has('> Ready'), 60_000);
+    await until('the composer', has('│ Ready'), 60_000);
     await send('/openrouter account');
     await until('the key', () => mock.requests.some((r) => r.url === '/v1/key'));
   });

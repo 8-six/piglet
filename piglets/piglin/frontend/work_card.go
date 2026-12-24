@@ -197,7 +197,7 @@ func (s *session) fitHints(list []dialog.Hint, room int, drops ...string) string
 	whole := 1 << 10 //nolint:mnd // wide enough to keep every hint
 
 	for _, drop := range drops {
-		row := strings.TrimPrefix(dialog.HelpLine(s.palette, list, whole), " ")
+		row := dialog.HintRow(s.raised, list, whole)
 		if ansi.StringWidth(row) <= room {
 			return row
 		}
@@ -205,7 +205,7 @@ func (s *session) fitHints(list []dialog.Hint, room int, drops ...string) string
 		list = slices.DeleteFunc(slices.Clone(list), func(h dialog.Hint) bool { return h.Desc == drop })
 	}
 
-	return strings.TrimPrefix(dialog.HelpLine(s.palette, list, room), " ")
+	return dialog.HintRow(s.raised, list, room)
 }
 
 // workCard is the page the box shows in the composer's place.
@@ -229,6 +229,6 @@ func (s *session) workCard(width int) []string {
 	case pageTodos:
 		return s.todoPage(live.Tasks, width)
 	default:
-		return []string{s.palette.Fg(style.TextMuted, "Nothing is running, and there are no to-dos.")}
+		return []string{s.raised.Fg(style.TextMuted, "Nothing is running, and there are no to-dos.")}
 	}
 }

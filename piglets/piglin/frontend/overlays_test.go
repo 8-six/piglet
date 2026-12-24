@@ -87,3 +87,18 @@ func TestSettings_ListSeveralRowsAt60x15(t *testing.T) {
 		t.Errorf("%d options:\n%s", len(block.List.Rows), ansi.Strip(strings.Join(block.Lines, "\n")))
 	}
 }
+
+func TestFloatAt_AComposerThatWouldBeHalfCoveredGoes(t *testing.T) {
+	s, _ := testSession(t)
+	s.rows = 24
+	s.vgeo.area.Y = 17
+
+	for lines, kept := range map[int]bool{16: true, 20: false} {
+		grid := make([][]segment, 24)
+		grid[18] = []segment{{text: "composer"}}
+
+		if y := s.floatAt(grid, dialog.Block{Y: 3, Lines: make([]string, lines)}); y != 1 || (grid[18] != nil) != kept {
+			t.Errorf("%d lines start at %d, the composer shows: %t", lines, y, grid[18] != nil)
+		}
+	}
+}

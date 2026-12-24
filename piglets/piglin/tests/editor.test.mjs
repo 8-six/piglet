@@ -28,12 +28,12 @@ function start(width, height) {
     `env ${exports} '${binary}' --model test-faux/faux-1`);
 }
 
-// box is the composer: the rows over and under the text, and the text after the prompts.
+// box is the composer: its borders, and the text between them.
 const box = () => {
   const lines = rows();
   const bottom = composerBottom(lines);
   const top = composerTop(lines);
-  const inner = lines.slice(top + 1, bottom - 1).map((row) => row.slice(6).trimEnd());
+  const inner = lines.slice(top + 1, bottom).map((row) => row.slice(4, -4).trimEnd());
   return { top, bottom, inner };
 };
 const editorTop = () => box().top + 1;
@@ -51,12 +51,12 @@ describe('editor', () => {
     assert.match(box().inner[0] ?? '', /Ready!|Ready\.\.\.|Ready\?|Ready for instructions/, screen());
   });
 
-  it('has three text rows, with the path on top and the mode on the last terminal row', () => {
+  it('has three text rows, with the mode on its border and the path on the last terminal row', () => {
     const { top, bottom } = box();
-    assert.equal(bottom - top - 2, 3, screen());
-    assert.ok(rows()[top].includes(join(dir, 'work')), screen());
+    assert.equal(bottom - top - 1, 3, screen());
+    assert.ok(rows()[bottom + 1].includes(join(dir, 'work')), screen());
     assert.match(rows()[bottom], /mode default/, screen());
-    assert.equal(bottom, 39, screen());
+    assert.equal(bottom, 38, screen());
   });
 
   it('omits shortcut hints and the refresh icon from the composer', () => {

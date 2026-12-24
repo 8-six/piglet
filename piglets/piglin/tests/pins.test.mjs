@@ -4,7 +4,10 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, plainIcons } from './tmux.mjs';
+import {
+  binary, boxFoot, enter, goCaches, has, key, plainIcons, resize, rowOf, rows, screen, sleep, stop, tmux, type, until,
+  use,
+} from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -150,7 +153,7 @@ describe('context on the box', () => {
   afterEach(stop);
 
   const usage = { updatedAt: 1, context: { categories: [] } };
-  const figure = () => (rows().findLast((row) => row.trimStart().startsWith('mode ')) ?? '').match(/\d+% \S+\/\S+/)?.[0];
+  const figure = () => boxFoot().match(/\d+% \S+\/\S+/)?.[0];
 
   it('opens the Context overlay from the figures on the box and lists it in ctrl+p', async () => {
     start(100, 28, usage);

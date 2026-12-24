@@ -53,7 +53,7 @@ func TestCompose_DrawsChatEditorAndPopup(t *testing.T) {
 	withCompletion(s, "/mo", 0, fe.SelectorItem{ID: "0", Label: "model"})
 
 	screen := ansi.Strip(strings.Join(s.compose(), "\n"))
-	for _, want := range []string{"/mo", "model", style.PromptMark + " "} {
+	for _, want := range []string{"/mo", "model", style.FrameTopLeft, "mode default"} {
 		if !strings.Contains(screen, want) {
 			t.Errorf("screen lacks %q", want)
 		}
