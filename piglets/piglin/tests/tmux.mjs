@@ -117,7 +117,7 @@ export function plainIcons(agent) {
   const file = join(agent, 'piglin', 'settings.json');
   mkdirSync(dirname(file), { recursive: true });
   const settings = existsSync(file) ? JSON.parse(readFileSync(file, 'utf8')) : {};
-  writeFileSync(file, JSON.stringify({ icons: 'none', ...settings }));
+  writeFileSync(file, JSON.stringify({ icons: 'unicode', ...settings }));
 }
 
 // startMock launches piglin in a fresh temp HOME against an OpenAI-compatible mock provider (see

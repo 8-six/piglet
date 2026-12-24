@@ -49,11 +49,10 @@ const (
 	Unicode = "unicode" // plain typography, which any font has
 	Nerd    = "nerd"    // Unicode with pictures of Nerd Fonts, which the terminal's font must have
 	ASCII   = "ascii"   // for a terminal without Unicode
-	None    = "none"    // no pictures; the same marks as Unicode
 )
 
 // Sets are the names of the sets, the default first.
-func Sets() []string { return []string{Unicode, Nerd, ASCII, None} }
+func Sets() []string { return []string{Unicode, Nerd, ASCII} }
 
 // glyphs is one icon in every set. A mark has no glyph of its own in Nerd Fonts.
 type glyphs struct{ unicode, ascii, nerd string }

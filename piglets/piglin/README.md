@@ -130,7 +130,7 @@ The Piglin tab is `<agent dir>/piglin/settings.json`, reread every half second. 
 | `theme`            | `auto`    | `derived`, `high-contrast`, `ansi`, `mono` or `pig` (PiG's theme)      |
 | `accent`           | none      | the one accent colour, as `#rrggbb`                                    |
 | `reduceMotion`     | `false`   | still signs in place of the moving ones                                |
-| `icons`            | `unicode` | `unicode`; `nerd`: needs a Nerd Font in the terminal; `ascii`; `none`  |
+| `icons`            | `unicode` | `unicode`; `nerd`: needs a Nerd Font in the terminal; `ascii`          |
 | `imageBlocks`      | `true`    | pasted images show as `image #1`                                       |
 | `toolBlocks`       | `compact` | `compact`: one row per call; `full`: card with body                    |
 | `contextGrid`      | `blocks`  | `blocks`, `compact` or `off`                                           |

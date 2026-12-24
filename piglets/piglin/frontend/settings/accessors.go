@@ -38,7 +38,7 @@ type Settings struct {
 	Accent string `json:"accent,omitempty"`
 	// ReduceMotion stops the animations.
 	ReduceMotion bool `json:"reduceMotion,omitempty"`
-	// Icons is the icon set of pig-kit/icon: "unicode" (also ""), "nerd", "ascii" or "none".
+	// Icons is the icon set of pig-kit/icon: "unicode" (also ""), "nerd" or "ascii".
 	Icons string `json:"icons,omitempty"`
 	// ToolBlocks is "compact" (also "") or "full".
 	ToolBlocks string `json:"toolBlocks,omitempty"`

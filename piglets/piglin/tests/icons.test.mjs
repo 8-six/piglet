@@ -32,7 +32,7 @@ describe('icon sets', () => {
     assert.doesNotMatch(screen(), /[✓●◦▸▾✦✧]/u);
   });
 
-  it('draws no picture and leaves no hole with none', async () => {
+  it('draws no picture and leaves no hole with the old name none', async () => {
     await start('none');
     assert.match(rows()[composerBottom() + 1], /^ +[/~]/u);
     assert.doesNotMatch(screen(), nerdFont);
@@ -44,9 +44,7 @@ describe('icon sets', () => {
     enter();
     await until('the settings', has('Type to filter'));
     type('icons');
-    await until('the setting', () => /▌ Icons .*none/.test(screen()));
-    enter();
-    await until('the default', () => /▌ Icons .*unicode/.test(screen()));
+    await until('the default, as none is no set anymore', () => /▌ Icons .*unicode/.test(screen()));
     enter();
     await until('the Nerd Fonts icons', () => rows().some((row) => row.includes(folder)));
     enter();

@@ -38,11 +38,11 @@ func TestString_KeepsThePromiseOfItsSet(t *testing.T) {
 		}
 	}
 
-	Use(None)
+	Use(Unicode)
 
 	for _, i := range []Icon{Folder, Branch} {
 		if glyph := i.String(); glyph != "" {
-			t.Errorf("none: icon %d = %q; want no picture", i, glyph)
+			t.Errorf("unicode: icon %d = %q; want no picture", i, glyph)
 		}
 	}
 }
