@@ -59,15 +59,17 @@ func (m *Modal) Selector(palette style.Palette, id string, sel fe.Selector, area
 	numbered := Numbered(sel)
 
 	for i, item := range sel.Items {
-		label := item.Label
+		before := strings.Repeat("  ", item.Depth)
 		if numbered {
-			label = strconv.Itoa(i+1) + ". " + label
+			before += strconv.Itoa(i+1) + ". "
 		}
 
-		list = append(list, Row{
-			Title: strings.Repeat("  ", item.Depth) + label, Info: providerLast(item.Detail),
-			Match: Matches(item.Label, sel.Query),
-		})
+		match := Matches(item.Label, sel.Query)
+		for j := range match {
+			match[j] += len(before) // all of it is ASCII, a byte a rune
+		}
+
+		list = append(list, Row{Title: before + item.Label, Info: providerLast(item.Detail), Match: match})
 		ids = append(ids, item.ID)
 	}
 

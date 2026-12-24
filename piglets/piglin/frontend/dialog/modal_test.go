@@ -1,6 +1,7 @@
 package dialog
 
 import (
+	"regexp"
 	"strings"
 	"testing"
 
@@ -45,5 +46,27 @@ func TestModal_SettingsPromptAndTabsDraw(t *testing.T) {
 		if !strings.Contains(screen(block), name) {
 			t.Errorf("no %q in:\n%s", name, screen(block))
 		}
+	}
+}
+
+func TestModal_SelectorMarksTheMatchOfAnIndentedItem(t *testing.T) {
+	t.Parallel()
+
+	var m Modal
+
+	block := m.Selector(style.Palette{style.Warning: "#010203"}, "s", fe.Selector{
+		Title: "Session tree", Searchable: true, Query: "fix",
+		Items: []fe.SelectorItem{{ID: "a", Label: "fix the parser", Depth: 2}},
+	}, Area{W: 60, Rows: 20})
+
+	marked := regexp.MustCompile(`38;2;1;2;3m([^\x1b]+)`).FindAllStringSubmatch(strings.Join(block.Lines, "\n"), -1)
+
+	letters := make([]string, 0, len(marked))
+	for _, match := range marked {
+		letters = append(letters, match[1])
+	}
+
+	if got := strings.Join(letters, ""); got != "fix" {
+		t.Errorf("the filter marks %q, want fix", got)
 	}
 }
