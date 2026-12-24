@@ -11,7 +11,7 @@ func TestRender_WelcomesThenScrolls(t *testing.T) {
 	c := Chat{}
 
 	got := c.Render(60, 10)
-	if len(got) != 8 || !strings.Contains(plainText(got), "Piglin") || c.Render(0, 10) != nil {
+	if len(got) != 8 || !strings.Contains(plainText(got), "piglin") || c.Render(0, 10) != nil {
 		t.Fatalf("welcome = %q", got)
 	}
 

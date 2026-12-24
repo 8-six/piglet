@@ -225,7 +225,7 @@ const (
 	TabGeneral = "General"
 	TabDisplay = "Display"
 	TabImages  = "Images"
-	TabPiglin  = "Piglin"
+	TabPiglin  = "piglin"
 )
 
 //nolint:gochecknoglobals // PiG 0.9.5's setting ids by tab; an id that is not listed is General

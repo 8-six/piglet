@@ -148,7 +148,7 @@ func (c *Chat) mixWelcome(width int) []string {
 	const heading = 3 // the name, the sentence and a blank row
 
 	out := make([]string, 0, heading+len(steps))
-	out = append(out, center(p.Bold(style.Text, "Piglin"), len("Piglin")),
+	out = append(out, center(p.Bold(style.Text, "piglin"), len("piglin")),
 		center(p.Fg(style.TextMuted, sentence), len(sentence)), "")
 
 	for _, step := range steps {

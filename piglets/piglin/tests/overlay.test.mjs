@@ -89,9 +89,9 @@ describe('settings dialog', () => {
   afterEach(stop);
 
   it('shows tabs and switches them with tab', async () => {
-    await until('tab labels', () => ['General', 'Piglin'].every((label) => screen().includes(label)));
+    await until('tab labels', () => ['General', 'piglin'].every((label) => screen().includes(label)));
     for (let i = 0; i < 3; i += 1) key('Tab');
-    await until('the Piglin tab', () => screen().includes('Tool card lines'), 5_000);
+    await until('the piglin tab', () => screen().includes('Tool card lines'), 5_000);
   });
 
   it('cycles a bool, marks a modified value and resets it', async () => {
@@ -141,7 +141,7 @@ describe('settings dialog', () => {
 
     const tabs = [
       ['General', 'Auto-compact'], ['Display', 'Show hardware cursor'], ['Images', 'Auto-resize images'],
-      ['Piglin', 'Tool card lines'], ['Pruning', 'Repeated calls'], ['Permissions', 'Permission rules'],
+      ['piglin', 'Tool card lines'], ['Pruning', 'Repeated calls'], ['Permissions', 'Permission rules'],
       ['Agents', 'Start in mode'], ['Tasks', 'Objective length'],
       ['Claude Code', 'Metered 1M context'], ['Quota', 'OpenKodo'],
     ];
