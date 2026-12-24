@@ -126,9 +126,14 @@ func (s *session) putBox(v boxGeo, foot fe.Footer, put func(layout.Rect, []strin
 	put(bottom, []string{s.boxControls(foot, bottom, true)}, false)
 }
 
-// prompts draws the column before the text. The queued messages above the text have none.
+// prompts draws the column before the text. The queued messages above the text have none, nor has a form of PiG, such
+// as the one of /bug, that stands in the editor's place.
 func (s *session) prompts(v boxGeo, put func(layout.Rect, []string, bool)) {
-	ed, _ := editorNode(s.dock)
+	ed, ok := editorNode(s.dock)
+	if !ok && len(s.dock) > 0 {
+		return
+	}
+
 	prompt := editor.Prompt{Shell: s.shellText() != "", Focused: !s.floatingOpen()}
 	first := s.editorRow
 
@@ -184,7 +189,7 @@ func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string
 	mode := boxChip{id: modePick, text: p.Fg(style.TextMuted, "mode "+corestate.DefaultMode)}
 
 	if name := corestate.Mode(live); name != corestate.DefaultMode { // a badge, as it changes what the agent may do
-		mode.text = p.Fg(style.TextMuted, "mode") + style.Strong(p.Fill(style.Accent, style.OnAccent, " "+name+" "))
+		mode.text = p.Fg(style.TextMuted, "mode") + style.Strong(p.Fill(style.InfoBg, style.Info, " "+name+" "))
 	}
 
 	if s.hot.Hovered(modePick) {

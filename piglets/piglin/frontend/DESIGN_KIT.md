@@ -21,6 +21,7 @@ what piglin adds to it or does in another way, why, and where the code is. For w
 | tone of warning toasts: 8 s           | twice the time that Settings gives a notice                     | the user can set the time                                    |
 | code colours from the kit's tokens    | five syntax tokens of our own                                   | the kit names none                                           |
 | `?` in the status bar                 | on the first screen and in Settings                             | the row holds mode, work, model and context                  |
+| the form of `/bug`, the changelog     | as PiG draws them, in our colours and margins                   | they are text PiG lays out; a patch would only change looks  |
 
 Two marks are added to the glyph set: `⋯` for work in progress where nothing moves, and `✦` `✧` for a pinned model.
 `Icons` can also be `none`, for no pictures; it has the marks of `unicode`.
@@ -49,7 +50,7 @@ Two marks are added to the glyph set: `⋯` for work in progress where nothing m
 | Thinking             | `│` in `border`, muted text, `Thought for 4s` over it                                                | `chat/thinking.go`                     |
 | Diff                 | full width bands, line numbers subtle                                                                | `chat/mixdiff.go`                      |
 | Composer             | `>` on the first row and `:::` on the others; `!` in shell mode; queued messages above it            | `editor/prompt.go`, `box.go`           |
-| Mode                 | `mode default` muted, any other as an accent badge                                                   | `box.go`                               |
+| Mode                 | `mode default` muted, any other as a badge in the info tone                                          | `box.go`                               |
 | Subagents, jobs      | counts on the status row, their page in the composer's place                                         | `work.go`, `agents/`                   |
 | Permission, question | in the composer's place: title and keys on one row, `overlay` fill under it                          | `dialog/permission.go`, `pig-question` |
 | Notices              | toasts at the top right; an answer to a command stays in the chat                                    | `toast.go`, `chat/passing.go`          |

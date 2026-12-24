@@ -134,3 +134,16 @@ func TestShellText_NamesWhereTheTextGoes(t *testing.T) {
 		}
 	}
 }
+
+func TestPrompts_LeaveAFormOfPiGAlone(t *testing.T) {
+	s, _ := testSession(t)
+	s.dock.apply(fe.Op{Kind: fe.Insert, ID: "form", Node: fe.Lines{Lines: []string{"Report a bug"}}})
+
+	drawn := 0
+
+	s.prompts(boxGeo{composer: layout.Rect{W: 40, H: 3}}, func(layout.Rect, []string, bool) { drawn++ })
+
+	if drawn != 0 {
+		t.Errorf("%d rows have a prompt beside the form", drawn)
+	}
+}

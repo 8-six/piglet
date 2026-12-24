@@ -47,6 +47,7 @@ func TestLayer_ReachesTheTargetsOnAnyBackground(t *testing.T) {
 						{OnAccent, Accent, 4.5},
 						{Danger, DangerBg, theme.want.status},
 						{Success, SuccessBg, theme.want.status},
+						{Info, InfoBg, theme.want.status},
 						{Selected, Base, theme.want.selected},
 						{BorderStrong, Base, theme.want.borderStrong},
 						{Text, Selected, 4.5},
