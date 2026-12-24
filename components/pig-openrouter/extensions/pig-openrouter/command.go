@@ -174,12 +174,12 @@ func (a *app) save(model string, edit func(*routing.Rule)) (routing.Settings, er
 }
 
 // band paints the focused row in the theme's band.
-func band(ctx sdk.Context) func(string) string {
+func band(ctx sdk.Context) func(token, text string) string {
 	if !ctx.HasUI() {
 		return nil
 	}
 
 	theme := ctx.UITheme()
 
-	return func(text string) string { return theme.Bg("selectedBg", text) }
+	return theme.Bg
 }

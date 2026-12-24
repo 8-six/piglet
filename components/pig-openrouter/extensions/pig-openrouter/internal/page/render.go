@@ -174,10 +174,12 @@ func (p *Page) drawProviders(out []string, width int) (rows []string, note strin
 
 // filterField is the filter with its cursor, or what may be typed there.
 func (p *Page) filterField(width int) string {
-	prompt, room := p.Paint.Do(rowtext.TokenAccent, icon.Prompt.Lead()), width-cursorCells-1
+	const pads = 2 // on both sides of the field
+
+	prompt, room := " "+p.Paint.Do(rowtext.TokenAccent, icon.Prompt.Lead()), width-cursorCells-pads
 
 	if p.filter != "" {
-		return prompt + p.field(rowtext.Cut(p.filter, room))
+		return p.band(bandField, prompt+p.field(rowtext.Cut(p.filter, room)), width)
 	}
 
 	placeholder := "Type to filter: a name, zdr, cache, fp8, us, <0.5"
@@ -189,7 +191,7 @@ func (p *Page) filterField(width int) string {
 		placeholder = "Type to filter"
 	}
 
-	return prompt + p.field("") + p.Paint.Do(rowtext.TokenDim, placeholder)
+	return p.band(bandField, prompt+p.field("")+p.Paint.Do(rowtext.TokenDim, placeholder), width)
 }
 
 // summary says what the list is about and how many providers may answer.

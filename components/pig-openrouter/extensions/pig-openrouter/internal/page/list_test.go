@@ -48,7 +48,7 @@ func TestDrawLine_KeepsTheCursorOfAField(t *testing.T) {
 
 	p := &Page{
 		Paint: func(_, text string) string { return text },
-		Band:  func(string) string { return "band" },
+		Band:  func(string, string) string { return "band" },
 	}
 
 	got := p.drawLine([]piece{{tokenField, "$1"}}, true, true, testWidth)

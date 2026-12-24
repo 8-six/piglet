@@ -64,7 +64,7 @@ func (p *Page) drawLine(line []piece, first, focus bool, width int) string {
 	}
 
 	if focus && !typing {
-		return p.band(lead+plain.String(), width)
+		return p.band(bandSelected, lead+plain.String(), width)
 	}
 
 	return p.Paint.Do(rowtext.TokenAccent, lead) + painted.String()
@@ -82,14 +82,20 @@ func (p *Page) field(text string) string {
 	return p.Paint.Do(rowtext.TokenText, text) + "\x1b[7m \x1b[27m"
 }
 
-// band draws the focused row across width.
-func (p *Page) band(text string, width int) string {
+// The backgrounds of PiG's theme that the screen uses.
+const (
+	bandSelected = "selectedBg"    // the focused row
+	bandField    = "toolPendingBg" // a text field
+)
+
+// band draws text across width on a background.
+func (p *Page) band(token, text string, width int) string {
 	text += strings.Repeat(" ", max(width-rowtext.Visible(text), 0))
 	if p.Band == nil {
 		return text
 	}
 
-	return p.Band(text)
+	return p.Band(token, text)
 }
 
 // scrollbar puts the bar beside rows, which start at from of total lines.

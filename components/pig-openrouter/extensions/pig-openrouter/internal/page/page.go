@@ -14,9 +14,9 @@ import (
 
 // Page is the state of the screen. It is not safe for concurrent use.
 type Page struct {
-	// Paint colours text, and Band draws the focused row. Both may be nil.
+	// Paint colours text, and Band puts it on a background of PiG's theme. Both may be nil.
 	Paint rowtext.Paint
-	Band  func(text string) string
+	Band  func(token, text string) string
 	// Model is the OpenRouter id the screen is about. Without a model it is about every provider.
 	Model string
 	// Settings are the rules, and Save edits the saved rule of a model, or of all for "", and returns them as saved.
