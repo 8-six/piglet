@@ -43,12 +43,13 @@ func (v *View) Render(palette style.Palette, area dialog.Area, bindings []Bindin
 }
 
 const (
-	minKeyWidth = 6
-	keyGap      = 2
-	maxKeyFrac  = 2 // the key column is at most 1/2 of the width
+	minKeyWidth  = 6
+	keyGap       = 2
+	minDescWidth = 24 // with less room beside the keys, the description goes under them
+	stackIndent  = "  "
 )
 
-// Lines lays the bindings out as a table.
+// Lines lays the bindings out as a table, and on a narrow screen as each key with its description under it.
 func Lines(palette style.Palette, bindings []Binding, width int) []string {
 	keyWidth := minKeyWidth
 
@@ -56,25 +57,45 @@ func Lines(palette style.Palette, bindings []Binding, width int) []string {
 		keyWidth = max(keyWidth, ansi.StringWidth(b.Keys))
 	}
 
-	keyWidth = min(keyWidth, max(minKeyWidth, width/maxKeyFrac))
-
 	var out []string
 
 	for _, g := range groupByCategory(bindings) {
 		out = append(out, dialog.PadTo(dialog.SectionHeader(palette, g.name, width), width))
 
 		for _, b := range g.bindings {
-			key := ansi.Truncate(b.Keys, keyWidth, style.Ellipsis)
-			pad := strings.Repeat(" ", keyWidth-ansi.StringWidth(key)+keyGap)
-			desc := ansi.Truncate(b.Desc, max(0, width-keyWidth-keyGap), style.Ellipsis)
-
-			out = append(out, dialog.PadTo(palette.Bold(style.AccentText, key)+pad+palette.Fg(style.TextMuted, desc), width))
+			for _, row := range bindingRows(palette, b, keyWidth, width) {
+				out = append(out, dialog.PadTo(row, width))
+			}
 		}
 
 		out = append(out, dialog.PadTo("", width))
 	}
 
 	return out
+}
+
+// bindingRows are the rows of one binding in width cells. A description that does not fit wraps.
+func bindingRows(palette style.Palette, b Binding, keyWidth, width int) []string {
+	if width-keyWidth-keyGap < minDescWidth {
+		rows := dialog.Wrap(palette, style.AccentText, b.Keys, width)
+		rows[0] = style.Strong(rows[0])
+
+		for _, desc := range dialog.Wrap(palette, style.TextMuted, b.Desc, width-len(stackIndent)) {
+			rows = append(rows, stackIndent+desc)
+		}
+
+		return rows
+	}
+
+	rows := dialog.Wrap(palette, style.TextMuted, b.Desc, width-keyWidth-keyGap)
+	lead := palette.Bold(style.AccentText, b.Keys) + strings.Repeat(" ", keyWidth-ansi.StringWidth(b.Keys)+keyGap)
+
+	for i := range rows {
+		rows[i] = lead + rows[i]
+		lead = strings.Repeat(" ", keyWidth+keyGap)
+	}
+
+	return rows
 }
 
 type group struct {

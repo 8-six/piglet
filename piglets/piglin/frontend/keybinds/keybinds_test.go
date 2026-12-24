@@ -78,3 +78,14 @@ func TestView_EveryDescriptionFitsAWideScreen(t *testing.T) {
 		}
 	}
 }
+
+func TestLines_ANarrowScreenCutsNothing(t *testing.T) {
+	for _, width := range []int{32, 52} {
+		lines := Lines(style.Palette{}, Shown(false), width)
+		for _, line := range lines {
+			if strings.Contains(line, style.Ellipsis) || ansi.StringWidth(line) > width {
+				t.Errorf("width %d: %q", width, ansi.Strip(line))
+			}
+		}
+	}
+}
