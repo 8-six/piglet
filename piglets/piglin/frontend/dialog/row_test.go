@@ -76,3 +76,13 @@ func TestRow_HeaderShowsItsFoldAndCount(t *testing.T) {
 		t.Errorf("selected = %q", got)
 	}
 }
+
+func TestSplit_GivesInfoTheCellsAShortTitleLeaves(t *testing.T) {
+	if _, info, _ := split("model", "switch model", 26, 0); info != "switch model" {
+		t.Errorf("info = %q", info)
+	}
+
+	if _, info, _ := split("", "switch model", 26, 0); info == "switch model" {
+		t.Errorf("an edit row must keep room for its input: %q", info)
+	}
+}

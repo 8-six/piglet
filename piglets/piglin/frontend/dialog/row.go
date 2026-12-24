@@ -85,7 +85,12 @@ func split(title, info string, room, slide int) (cutTitle, cutInfo string, gap i
 		return cutTitle, "", max(0, room-ansi.StringWidth(cutTitle))
 	}
 
-	if limit := max(0, room/halves-apart); ansi.StringWidth(info) > limit {
+	limit := max(0, room/halves-apart)
+	if title != "" { // a short title leaves its cells to info
+		limit = max(limit, room-ansi.StringWidth(title)-apart)
+	}
+
+	if ansi.StringWidth(info) > limit {
 		info = slideText(info, limit, slide)
 	}
 
