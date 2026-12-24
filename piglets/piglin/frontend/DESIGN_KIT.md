@@ -35,6 +35,7 @@ Two marks are added to the glyph set: `⋯` for work in progress where nothing m
 - From top to bottom: chat, location and Git, composer, status row (`mode`, work, model, context).
 - Under 20 rows the composer has one row and a dialog takes the terminal. Under 40x10 only the size message shows.
 - 210x56 is the size to design for, 80x24 and 40x24 the limits to check.
+- The list of `/` and `@` is at most 100 cells wide.
 - A floating dialog is at most 76 cells wide, as extensions draw for that width (`dialog.MaxWidth`).
 
 ## Parts of a harness

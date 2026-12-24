@@ -145,3 +145,16 @@ func TestCommandWords_MatchTheCommandsOfPiG(t *testing.T) {
 		}
 	}
 }
+
+func TestCompletion_StaysNarrowOnAWideTerminal(t *testing.T) {
+	s, _ := testSession(t)
+	s.columns = 210
+	withEditor(s, "/")
+	withCompletion(s, "/", 0, commandItems(3)...)
+
+	for _, row := range popupRows(s) {
+		if width := ansi.StringWidth(row); width > maxCompletion+2 { // the margin
+			t.Errorf("the row is %d cells wide: %q", width, row)
+		}
+	}
+}

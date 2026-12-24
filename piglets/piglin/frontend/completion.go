@@ -77,9 +77,10 @@ func (n completion) window(rows int) (from, to int, counted bool) {
 }
 
 const (
-	completionGutter = 1 // the focus bar; with the border, the names start where the composer's text does
-	completionGap    = 2 // cells between a name and its description
-	completionShare  = 2 // names take at most one part in this many of the width
+	completionGutter = 1   // the focus bar; with the border, the names start where the composer's text does
+	maxCompletion    = 100 // the widest list, as a description is a phrase
+	completionGap    = 2   // cells between a name and its description
+	completionShare  = 2   // names take at most one part in this many of the width
 )
 
 // putCompletion draws the completion list above the editor.
@@ -94,6 +95,7 @@ func (s *session) putCompletion(grid [][]segment, geo layout.Geometry) {
 		return
 	}
 
+	area.W = min(area.W, maxCompletion)
 	list := layout.Rect{X: area.X + 1, Y: area.Y + 1, W: area.W - dialog.BorderCells, H: area.H - dialog.BorderCells}
 	from, to, counted := n.window(list.H)
 	names := 0

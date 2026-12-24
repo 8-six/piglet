@@ -9,7 +9,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/format"
-	"github.com/8-six/piglin/frontend/states"
 	"github.com/8-six/piglin/frontend/style"
 )
 
@@ -21,7 +20,7 @@ func (c *Chat) toastLines(n fe.Toast, width int) []string {
 	}
 
 	if message, failed := strings.CutPrefix(n.Text, compactionFailed); failed || n.Level == fe.ToastError {
-		return states.Error(c.palette, "Error", message, textWidth(width))
+		return c.errorLines(message, width)
 	}
 
 	lines := strings.Split(ansi.Wrap(n.Text, inner, ""), "\n")

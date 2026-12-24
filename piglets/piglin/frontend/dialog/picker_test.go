@@ -69,3 +69,16 @@ func TestNotes_WrapWithAMargin(t *testing.T) {
 		t.Errorf("notes = %q", got)
 	}
 }
+
+func TestPicker_SaysWhatEscDoes(t *testing.T) {
+	var m Modal
+
+	area := Area{W: 60, Rows: 20}
+
+	for query, want := range map[string]string{"": "esc close", "x": "esc clear filter"} {
+		p := picker{searchable: true, query: query, hints: []Hint{HintChoose, HintClose}}
+		if got := screen(m.picker(style.Palette{}, "p", p, area)); !strings.Contains(got, want) {
+			t.Errorf("no %q in:\n%s", want, got)
+		}
+	}
+}

@@ -102,15 +102,22 @@ func (s *session) rowKey(id string, st *settingsUI, row setRow, key keys.Key) bo
 
 // settingsEscape clears the filter first, then closes the dialog.
 func (s *session) settingsEscape(id string) {
-	if s.picker.filter.String() != "" {
-		s.picker.filter = editor.NewField("")
-		s.picker.typed = time.Now()
-		s.scheduleFilter(id)
+	if !s.clearFilter(id) {
+		s.act(fe.Action{Node: id, Kind: fe.Dismiss})
+	}
+}
 
-		return
+// clearFilter empties the filter of a dialog of PiG and reports whether it had text.
+func (s *session) clearFilter(id string) bool {
+	if s.picker.filter.String() == "" {
+		return false
 	}
 
-	s.act(fe.Action{Node: id, Kind: fe.Dismiss})
+	s.picker.filter = editor.NewField("")
+	s.picker.typed = time.Now()
+	s.scheduleFilter(id)
+
+	return true
 }
 
 // stepTab shows the tab delta places from the current one, wrapping around.

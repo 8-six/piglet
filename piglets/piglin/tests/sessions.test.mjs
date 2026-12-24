@@ -103,6 +103,8 @@ describe('own session list', () => {
       !screen().includes('Beta fix') && !screen().includes('New session'), 10_000);
     assert.ok(!screen().includes('● (empty session)'), screen());
     key('Escape');
+    await until('the filter to clear', () => screen().includes('Type to filter') && screen().includes('Beta fix'), 10_000);
+    key('Escape');
     await until('the list to close', closed, 10_000);
   });
 

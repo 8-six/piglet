@@ -8,7 +8,6 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/dialog"
-	"github.com/8-six/piglin/frontend/states"
 	"github.com/8-six/piglin/frontend/style"
 	"github.com/8-six/piglin/frontend/truncate"
 )
@@ -86,7 +85,6 @@ const (
 	statusInterrupted = "interrupted"
 	welcomeCwdMin     = 8
 	welcomeCwdMax     = 32
-	errorPad          = 2
 	minErrorPath      = 12
 	errorPathGap      = 2
 )
@@ -113,9 +111,7 @@ func (c *Chat) assistantBody(text string, width int) []string {
 // noticeLines draws PiG's notices: errors, skill sources or plain lines.
 func (c *Chat) noticeLines(n fe.Lines, width int) []string {
 	if message, ok := extensionErrorMessage(n.Lines); ok {
-		inner := max(1, textWidth(width))
-
-		return states.Error(c.palette, "Error", shortenErrorPath(message, max(1, inner-errorPad)), inner)
+		return c.errorLines(shortenErrorPath(message, cardFrame{width: width}.text()), width)
 	}
 
 	run, isShell := parseShellRun(n.Lines)

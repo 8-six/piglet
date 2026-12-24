@@ -70,3 +70,13 @@ func TestSessionsInput_RenameStartsFromTheName(t *testing.T) {
 		t.Errorf("rename = %+v", r)
 	}
 }
+
+func TestSessionsInput_EscClearsTheFilterFirst(t *testing.T) {
+	s, _ := testSession(t)
+	twoSessions(s)
+	s.sessionsInput("r")
+
+	if !s.sessionsInput("\x1b") || s.sessions.filter.String() != "" || s.viewer != viewerSessions {
+		t.Errorf("filter = %q, viewer = %v", s.sessions.filter.String(), s.viewer)
+	}
+}

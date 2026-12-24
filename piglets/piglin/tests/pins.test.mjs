@@ -88,6 +88,8 @@ describe('pinned models', () => {
     type('zeta');
     await until('a match in a closed provider', has('big '));
     press('Escape');
+    await until('the filter to clear', has('Type to filter'));
+    press('Escape');
     await until('the overlay to close', () => !screen().includes('Select model'));
     press('C-l');
     await until('still closed', () => screen().includes('▸ zeta') && screen().includes('▸ test-faux'));

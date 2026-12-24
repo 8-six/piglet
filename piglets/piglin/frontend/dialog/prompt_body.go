@@ -84,21 +84,26 @@ func (a Ask) previewRows(palette style.Palette, width int) []string {
 	var rows []string
 
 	for line := range strings.SplitSeq(a.Preview, "\n") {
-		token := style.Text
+		token, band := style.Text, style.Token("")
 
 		if a.Tool != "write" {
 			switch {
 			case strings.HasPrefix(line, "- "):
-				token = style.Danger
+				token, band = style.Danger, style.DangerBg
 			case strings.HasPrefix(line, "+ "):
-				token = style.Success
+				token, band = style.Success, style.SuccessBg
 			default:
 				token = style.TextMuted
 			}
 		}
 
 		for row := range strings.SplitSeq(ansi.Hardwrap(line, max(1, width-1), true), "\n") {
-			rows = append(rows, " "+palette.Fg(token, row))
+			row = " " + palette.Fg(token, row)
+			if band != "" {
+				row = palette.Panel(band, row, width)
+			}
+
+			rows = append(rows, row)
 		}
 	}
 

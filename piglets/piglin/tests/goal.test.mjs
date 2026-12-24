@@ -316,8 +316,11 @@ describe('goal', () => {
     await until('the commands', () => screen().includes('Switch model'));
     type('goal');
     await until('no Goal palette row', () => !screen().includes('Switch model') && screen().includes('No matches'));
+    assert.ok(screen().includes('esc clear filter'), screen());
     key('Escape');
-    await until('the commands to close', () => !screen().includes('No matches'));
+    await until('the filter to clear', () => screen().includes('Switch model'));
+    key('Escape');
+    await until('the commands to close', () => !screen().includes('Switch model'));
 
     type('?');
     await until('the keybinds', () => screen().includes('Keybinds'));

@@ -125,6 +125,10 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 		m.id, m.scroll, m.tallest = id, Scroll{}, 0
 	}
 
+	if last := len(p.hints) - 1; p.query != "" && last >= 0 { // esc clears the filter before it closes
+		p.hints = append(slices.Clone(p.hints[:last]), HintClear)
+	}
+
 	width := frameWidth(area)
 	inner := max(0, width-BorderCells)
 

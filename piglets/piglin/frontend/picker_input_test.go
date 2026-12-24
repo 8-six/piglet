@@ -5,6 +5,8 @@ import (
 	"testing"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+
+	"github.com/8-six/piglin/frontend/editor"
 )
 
 func TestFilterKeys_TurnOneQueryIntoAnother(t *testing.T) {
@@ -93,5 +95,15 @@ func TestPickerInput_ReadingKeysMoveAListWithoutAFilter(t *testing.T) {
 
 	if len(h.acts) != 2 || h.acts[0].Kind != fe.Highlight || h.acts[1].Kind != fe.Dismiss {
 		t.Errorf("acts = %+v", h.acts)
+	}
+}
+
+func TestPickerInput_EscClearsTheFilterFirst(t *testing.T) {
+	s, h := testSession(t)
+	s.dock.apply(fe.Op{Kind: fe.Insert, ID: "n", Node: selector()})
+	s.picker.node, s.picker.filter = "n/selector", editor.NewField("abc")
+
+	if !s.pickerInput("\x1b") || s.picker.filter.String() != "" || len(h.acts) != 0 {
+		t.Errorf("filter = %q, acts = %+v", s.picker.filter.String(), h.acts)
 	}
 }

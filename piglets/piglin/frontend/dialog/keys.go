@@ -41,6 +41,7 @@ var (
 	HintScroll = Hint{KeyArrows, descScroll}
 	HintPages  = Hint{KeyPages, "page"}
 	HintClose  = Hint{keyEsc, descClose}
+	HintClear  = Hint{keyEsc, "clear filter"}
 	HintBack   = Hint{keyEsc, "back"}
 	HintFold   = Hint{KeySides, "fold"}
 	HintPin    = Hint{"p", "pin"}

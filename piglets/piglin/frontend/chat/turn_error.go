@@ -1,6 +1,7 @@
 package chat
 
 import (
+	"cmp"
 	"encoding/json"
 	"regexp"
 	"strconv"
@@ -47,7 +48,7 @@ func (c *Chat) turnErrorLines(lines []string, attempts, width int) []string {
 
 	out := []string{f.head(head)}
 	add := func(token style.Token, text string) {
-		for row := range strings.SplitSeq(ansi.Wrap(text, min(f.body(), maxText), ""), "\n") {
+		for row := range strings.SplitSeq(ansi.Wrap(text, f.text(), ""), "\n") {
 			out = append(out, f.row(p.Fg(token, row)))
 		}
 	}
@@ -57,6 +58,19 @@ func (c *Chat) turnErrorLines(lines []string, attempts, width int) []string {
 
 	if c.idle { // while PiG tries again there is nothing to do
 		add(style.TextMuted, next)
+	}
+
+	return out
+}
+
+// errorLines is the notice of something that failed outside a turn, drawn as the error of a turn.
+func (c *Chat) errorLines(message string, width int) []string {
+	f := cardFrame{p: c.palette, state: stateFailed, width: width}
+	out := []string{f.head(c.palette.Bold(style.Danger, "Error"))}
+	text := cmp.Or(states.CleanError(message), "Something went wrong.")
+
+	for row := range strings.SplitSeq(ansi.Wrap(text, f.text(), ""), "\n") {
+		out = append(out, f.row(c.palette.Fg(style.Text, row)))
 	}
 
 	return out

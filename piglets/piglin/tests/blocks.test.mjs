@@ -189,6 +189,8 @@ describe('model overlay', () => {
     type('zeta');
     await until('the filter', () => !screen().includes('▾ test-faux') && screen().includes('big'));
     csi('\x1b[27;1:1u');
+    await until('esc clears the filter', has('▾ test-faux'), 5_000);
+    csi('\x1b[27;1:1u');
     await until('esc closes', () => !screen().includes('Select model'), 5_000);
   });
 

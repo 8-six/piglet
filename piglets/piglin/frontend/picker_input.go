@@ -95,7 +95,16 @@ func (s *session) flushFilter() {
 // pickerInput handles keys for a selector: PiG misses some kitty key forms.
 func (s *session) pickerInput(input string) bool {
 	id, node, ok := s.pickerNode()
-	if !ok || s.env.Act == nil || s.isFed(input, node) {
+	if !ok || s.env.Act == nil {
+		return false
+	}
+
+	// PiG feeds this key to close a dialog, which nothing asks for while its filter has text.
+	if input == "\x1b" && s.clearFilter(id) {
+		return true
+	}
+
+	if s.isFed(input, node) {
 		return false
 	}
 
@@ -195,7 +204,7 @@ func (s *session) selectorCommand(id string, n fe.Selector, key keys.Key) bool {
 
 	switch cmd { //nolint:exhaustive // the other commands are filter text or nothing
 	case dialog.CmdClose:
-		s.act(fe.Action{Node: id, Kind: fe.Dismiss})
+		s.settingsEscape(id)
 	case dialog.CmdSelect:
 		s.act(fe.Action{Node: id, Kind: fe.Choose, Item: current})
 	case dialog.CmdNextTab, dialog.CmdPrevTab:

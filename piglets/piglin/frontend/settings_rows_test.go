@@ -76,3 +76,12 @@ func TestRowModified_AgainstTheDefault(t *testing.T) {
 		t.Errorf("row = %+v", row)
 	}
 }
+
+func TestSpaced_PartsTheGroups(t *testing.T) {
+	t.Parallel()
+
+	got := spaced([]setRow{{id: "a", header: true}, {id: "1"}, {id: "b", header: true}, {id: "2"}})
+	if len(got) != 5 || !got[2].header || got[2].label != "" || got[3].id != "b" {
+		t.Errorf("spaced = %+v", got)
+	}
+}

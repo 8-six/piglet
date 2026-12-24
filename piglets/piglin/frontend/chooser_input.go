@@ -7,6 +7,7 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 
 	"github.com/8-six/piglin/frontend/dialog"
+	"github.com/8-six/piglin/frontend/editor"
 	"github.com/8-six/piglin/frontend/keys"
 	"github.com/8-six/piglin/frontend/modelpicker"
 	"github.com/8-six/piglin/frontend/settings"
@@ -27,14 +28,7 @@ func (s *session) chooserInput(input string) bool {
 
 	switch cmd := dialog.Bind(key); cmd { //nolint:exhaustive // the other commands are filter text or nothing
 	case dialog.CmdClose:
-		if s.choose.nested {
-			s.turnChooser(modelpicker.PickModel)
-
-			break
-		}
-
-		s.dismissNative()
-		s.choose = chooser{}
+		s.leaveChooser()
 	case dialog.CmdSelect:
 		s.applyChoice(entries)
 	case dialog.CmdUp, dialog.CmdDown, dialog.CmdPageUp, dialog.CmdPageDown, dialog.CmdTop, dialog.CmdBottom:
@@ -59,6 +53,20 @@ func (s *session) chooserInput(input string) bool {
 	_ = s.paint() // a failed repaint is retried by the next one
 
 	return true
+}
+
+// leaveChooser clears the filter first, then goes back to the overlay before this one or closes.
+func (s *session) leaveChooser() {
+	switch {
+	case s.choose.filter.String() != "":
+		s.choose.filter = editor.NewField("")
+		s.choose.selected = firstChoice(s.entries())
+	case s.choose.nested:
+		s.turnChooser(modelpicker.PickModel)
+	default:
+		s.dismissNative()
+		s.choose = chooser{}
+	}
 }
 
 // pinKey: "p" while the filter is empty, alt+p always.

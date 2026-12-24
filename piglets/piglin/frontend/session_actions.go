@@ -83,8 +83,13 @@ func (s *session) sessionModalKey(key keys.Key) bool {
 	}
 }
 
-// sessionActionKey runs ctrl+r rename or ctrl+d delete on the highlighted session row and reports whether key was one.
+// sessionActionKey clears the filter for esc, or runs ctrl+r rename or ctrl+d delete on the highlighted session row. It
+// reports whether key was one of them.
 func (s *session) sessionActionKey(key keys.Key, entries []sessionEntry) bool {
+	if s.clearsSessions(key) {
+		return true
+	}
+
 	if key.Name == keys.Tab {
 		s.turnSessions()
 
@@ -183,6 +188,17 @@ func (s *session) submitSessionRename() {
 // sessionsFilter edits the filter field with a key and reports whether the field took it.
 func (s *session) sessionsFilter(key keys.Key) bool {
 	return s.sessions.filter.Press(key)
+}
+
+// clearsSessions empties the filter for an esc and reports whether it had text.
+func (s *session) clearsSessions(key keys.Key) bool {
+	if dialog.Bind(key) != dialog.CmdClose || s.sessions.filter.String() == "" {
+		return false
+	}
+
+	s.sessions.filter, s.sessions.selected = editor.NewField(""), 0
+
+	return true
 }
 
 // sessionsMove moves the highlight over total entries.

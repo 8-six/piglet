@@ -59,3 +59,18 @@ func TestChooserClick_TwiceApplies(t *testing.T) {
 		t.Error("an empty list has a choice")
 	}
 }
+
+func TestChooserInput_EscClearsTheFilterFirst(t *testing.T) {
+	s, _ := testSession(t)
+	withModels(s)
+	s.openChooser(modelpicker.PickModel)
+	s.chooserInput("a")
+
+	if s.chooserInput("\x1b"); !s.choose.open || s.choose.filter.String() != "" {
+		t.Errorf("open = %v, filter = %q", s.choose.open, s.choose.filter.String())
+	}
+
+	if s.chooserInput("\x1b"); s.choose.open {
+		t.Error("the second esc did not close")
+	}
+}

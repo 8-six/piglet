@@ -183,7 +183,26 @@ func (s *session) pageTabs(query string) []setTab {
 		tabs[at].rows = append(tabs[at].rows, rows...)
 	}
 
+	for i := range tabs {
+		tabs[i].rows = spaced(tabs[i].rows)
+	}
+
 	return tabs
+}
+
+// spaced is rows with a blank one before each group but the first.
+func spaced(rows []setRow) []setRow {
+	out := make([]setRow, 0, len(rows))
+
+	for i, row := range rows {
+		if row.header && i > 0 {
+			out = append(out, setRow{id: row.id + "/gap", header: true})
+		}
+
+		out = append(out, row)
+	}
+
+	return out
 }
 
 // pageRows are the rows of one page: each group's title, while there is no query, then its fields that match it.

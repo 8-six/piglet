@@ -126,7 +126,7 @@ func (s *session) settingsHints(st *settingsUI, tab setTab, at int) []dialog.Hin
 
 	switch {
 	case filtering:
-		hints = append(hints, dialog.Hint{Key: keyEsc, Desc: "clear filter"})
+		hints = append(hints, dialog.HintClear)
 	case st.single:
 		hints = append(hints, dialog.HintBack)
 	default:

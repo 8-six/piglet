@@ -87,6 +87,9 @@ func (f cardFrame) inner() int { return max(1, f.width-2*mixPad) }
 // body is the cells a row of the body gets.
 func (f cardFrame) body() int { return max(1, f.width-bodyIndent-mixPad) }
 
+// text is the cells prose in the body wraps at.
+func (f cardFrame) text() int { return min(f.body(), maxText) }
+
 // mark is the glyph and the colour of the call's status.
 func (f cardFrame) mark() (glyph string, token style.Token) {
 	//exhaustive:ignore

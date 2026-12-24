@@ -89,6 +89,8 @@ describe('dialogs', () => {
     type('faux');
     await until('the typed filter in the input row', () => rows().some((row) => row.includes('│') && row.includes('› faux')), 10_000);
     key('Escape');
+    await until('the filter to clear', has('Type to filter'), 10_000);
+    key('Escape');
     await until('the dialog to close', () => !overlayOpen(), 10_000);
     assert.ok(screen().includes('> Ready'), screen());
   });
