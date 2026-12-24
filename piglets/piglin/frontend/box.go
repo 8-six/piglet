@@ -130,7 +130,7 @@ func (s *session) putBox(v boxGeo, foot fe.Footer, put func(layout.Rect, []strin
 // as the one of /bug, that stands in the editor's place.
 func (s *session) prompts(v boxGeo, put func(layout.Rect, []string, bool)) {
 	ed, ok := editorNode(s.dock)
-	if !ok && len(s.dock) > 0 {
+	if !ok && len(s.dock) > 0 && !s.floatingOpen() { // a dialog of an extension takes the editor away too
 		return
 	}
 

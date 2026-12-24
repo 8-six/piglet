@@ -146,4 +146,11 @@ func TestPrompts_LeaveAFormOfPiGAlone(t *testing.T) {
 	if drawn != 0 {
 		t.Errorf("%d rows have a prompt beside the form", drawn)
 	}
+
+	s.overlay.apply(fe.Op{Kind: fe.Insert, ID: "o", Node: fe.Overlay{Lines: []string{"x"}}})
+	s.prompts(boxGeo{composer: layout.Rect{W: 40, H: 3}}, func(layout.Rect, []string, bool) { drawn++ })
+
+	if drawn != 3 {
+		t.Errorf("%d rows have a prompt under a dialog, want 3", drawn)
+	}
 }
