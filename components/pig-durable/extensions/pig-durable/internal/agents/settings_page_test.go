@@ -29,3 +29,13 @@ func TestSettingsPages_HaveUniqueKeys(t *testing.T) {
 		t.Errorf("cycle key default = %v", got)
 	}
 }
+
+func TestSettingsPage_CountsSubagentsNotJobs(t *testing.T) {
+	for _, group := range settingsPage("/a").Groups {
+		for _, field := range group.Fields {
+			if field.Unit == "jobs" {
+				t.Errorf("%s counts jobs, which are background commands", field.Label)
+			}
+		}
+	}
+}

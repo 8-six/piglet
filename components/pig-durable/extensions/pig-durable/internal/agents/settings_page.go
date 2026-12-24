@@ -103,7 +103,7 @@ func settingsPage(file string) Tab {
 			{Title: "Subagents", Fields: []TabField{
 				{
 					Key: "subagents.maxConcurrent", Label: "Running at once", Type: typeInt, Min: 1, Max: maxConcurrentLimit,
-					Unit: "jobs", Default: d.Subagents.MaxConcurrent, Help: "Runs that go at once; more wait in a queue.",
+					Unit: "subagents", Default: d.Subagents.MaxConcurrent, Help: "Runs that go at once; more wait in a queue.",
 				},
 				{
 					Key: "subagents.maxDepth", Label: "Nesting depth", Type: typeInt, Max: maxDepthLimit, Unit: "levels",
