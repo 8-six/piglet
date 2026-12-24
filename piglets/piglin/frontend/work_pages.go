@@ -151,3 +151,16 @@ func (s *session) todoPage(tasks []corestate.Task, width int) []string {
 
 	return append(out, s.scrollRows(rows, s.workRoom())...)
 }
+
+// todoDone is "1 of 4".
+func (s *session) todoDone(live corestate.Live) string {
+	done := 0
+
+	for _, t := range live.Tasks {
+		if t.Status == todoCompleted || t.Status == todoDone {
+			done++
+		}
+	}
+
+	return strconv.Itoa(done) + " of " + strconv.Itoa(len(live.Tasks))
+}

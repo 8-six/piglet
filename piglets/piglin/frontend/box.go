@@ -1,6 +1,6 @@
 package frontend
 
-// The composer: a frame like that of an overlay with the text or a work card in it, and the status row under it.
+// The composer: a frame like that of an overlay with the text or a work card in it.
 
 import (
 	"slices"
@@ -38,7 +38,6 @@ const (
 	boxBorders   = 2 // rows or cells, one on each side
 	boxLabelCol  = 3 // a corner, a dash and a space before a label on the border
 	boxLabelRoom = 9 // two corners, four label spaces and at least three dashes
-	statusGap    = 2 // the least cells between the two ends of the status row
 	minModelRoom = 4 // the context's percentage
 	boxChipSep   = " " + style.DetailSeparator + " "
 )
@@ -203,6 +202,22 @@ func (s *session) boxTop(width int, title string) string {
 		s.boxKeys(max(0, room-ansi.StringWidth(title))))
 }
 
+// boxKeys is the keys of what is open in the composer's place.
+func (s *session) boxKeys(room int) string {
+	switch {
+	case s.floatingOpen(): // the dialog has its own key row; one row of keys at a time
+		return ""
+	case len(s.waitHints) > 0:
+		return s.fitHints(s.waitHints, room, "choose", "select")
+	case len(s.dockHints) > 0:
+		return s.fitHints(s.dockHints, room, "choose", "toggle", "tabs")
+	case s.workOpen:
+		return s.workHintRow(room)
+	default:
+		return ""
+	}
+}
+
 type boxChip struct{ id, text, gap string }
 
 // boxControls is the lower border: the mode, and the model with its effort. Without a status row it has the counts and
@@ -250,52 +265,6 @@ func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string
 		s.fitBoxChips(right, e.Y, end-rightWidth, end, true, active))
 }
 
-// boxStatus is the row under the box: the location and the work counts, then the extensions' statuses and the context.
-func (s *session) boxStatus(foot fe.Footer, e layout.Rect, active bool) string {
-	p := s.palette
-	live := s.live.view()
-	start := e.X + boxInset
-	end := e.Right() - boxInset
-	room := max(0, end-start-statusGap)
-
-	right := s.contextChips(p, foot, true)
-	if ansi.StringWidth(chipText(right)) > room/2 { // the location keeps half
-		right = s.contextChips(p, foot, false)
-	}
-
-	room -= ansi.StringWidth(chipText(right))
-	counts := fitCounts(live, room-minWhere-ansi.StringWidth(boxChipSep))
-
-	if len(counts) < len(workChips(live, chipsLeast)) { // the counts matter more than the location
-		counts = fitCounts(live, room)
-	}
-
-	work := s.boxWork(p, counts)
-	whereRoom := room - ansi.StringWidth(chipText(work))
-
-	left := work
-	if where := corestate.Where(p, foot, live, max(0, whereRoom)); where != "" && whereRoom >= minWhere {
-		left = append([]boxChip{{text: where}}, work...)
-	} else if len(left) > 0 {
-		left[0].gap = ""
-	}
-
-	leftWidth := ansi.StringWidth(chipText(left))
-
-	if s.live.cfg.ShowStatuses() {
-		status := editor.StatusRow(p, room-leftWidth-ansi.StringWidth(boxChipSep), mixStatuses(foot.ExtensionStatuses))
-		if status != "" {
-			right = joinChips([]boxChip{{text: status}}, right)
-		}
-	}
-
-	rightWidth := ansi.StringWidth(chipText(right))
-	gap := strings.Repeat(" ", max(0, end-start-leftWidth-rightWidth))
-
-	return strings.Repeat(" ", boxInset) + s.fitBoxChips(left, e.Y, start, start+leftWidth, false, active) + gap +
-		s.fitBoxChips(right, e.Y, end-rightWidth, end, true, active)
-}
-
 // fitCounts are the work counts in the longest form that fits in room, without the last ones when none does.
 func fitCounts(live corestate.Live, room int) []workChip {
 	counts := workChips(live, chipsWhole)
@@ -335,6 +304,15 @@ func chipText(chips []boxChip) string {
 	}
 
 	return out.String()
+}
+
+// joinChips puts right after left, with a separator between them.
+func joinChips(left, right []boxChip) []boxChip {
+	if len(left) > 0 && len(right) > 0 {
+		right[0].gap = boxChipSep
+	}
+
+	return append(left, right...)
 }
 
 // fitBoxChips clips only the exposed edge of the group and registers the cells that remain on screen.

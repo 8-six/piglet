@@ -12,6 +12,8 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
+const kindWork = "work" // the counts on the box's bottom border
+
 // The work pages, in the order of their counts on the border.
 const (
 	pageAgents = "agents"

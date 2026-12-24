@@ -54,7 +54,7 @@ Two marks are added to the glyph set: `⋯` for work in progress where nothing m
 | Diff                 | full width bands, line numbers subtle                                                                | `chat/mixdiff.go`                      |
 | Composer             | `╭╮╰╯` across the chat column; mode and model on its lower border, queued messages over the text     | `box.go`                               |
 | Mode                 | `mode default` muted, any other name in `accent`; `bash` in `warning`                                | `box.go`                               |
-| Subagents, jobs      | counts on the status row, their page in the composer's place                                         | `work.go`, `agents/`                   |
+| Subagents, jobs      | counts on the status row, their page in the composer's place                                         | `work_pages.go`, `agents/`             |
 | Permission, question | in the composer's frame, with the title and the keys on its upper border                             | `dialog/permission.go`, `pig-question` |
 | Notices              | toasts at the top right; an answer to a command stays in the chat                                    | `toast.go`, `chat/passing.go`          |
 | Extension's dialog   | the same frame; its rows are recoloured                                                              | `dialog.Overlay`, `style.Adopter`      |
