@@ -34,7 +34,7 @@ func popupRows(s *session) []string {
 	var rows []string
 
 	for _, row := range s.compose() {
-		if plain := ansi.Strip(row); strings.Contains(plain, "command") {
+		if plain := ansi.Strip(row); strings.Contains(plain, "command") && !strings.Contains(plain, "/       commands") {
 			rows = append(rows, strings.TrimRight(plain, " "))
 		}
 	}

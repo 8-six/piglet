@@ -22,8 +22,8 @@ func (c *Chat) mixUser(text string, width int) []string {
 	out := make([]string, 0, len(body))
 
 	for i, row := range body {
-		if code[i] {
-			row = c.codeRow(row, panel)
+		if code[i] > 0 {
+			row = c.codeRow(row, code[i])
 		}
 
 		out = append(out, bar+c.palette.Fg(style.Text, row))
@@ -41,8 +41,8 @@ func (c *Chat) mixAssistant(text string, width int) []string {
 	out := make([]string, 0, len(rows))
 
 	for i, row := range rows {
-		if code[i] {
-			row = c.codeRow(row, inner)
+		if code[i] > 0 {
+			row = c.codeRow(row, code[i])
 		}
 
 		out = append(out, pad+row)
@@ -52,14 +52,14 @@ func (c *Chat) mixAssistant(text string, width int) []string {
 }
 
 // typedRows is what the user typed, with its line breaks and indents. Only fenced code is Markdown.
-func (c *Chat) typedRows(width, panel int, text string) (rows []string, code []bool) {
-	add := func(isCode bool, more ...string) {
-		if len(code) > 0 && code[len(code)-1] != isCode && rows[len(rows)-1] != "" && more[0] != "" {
-			rows, code = append(rows, ""), append(code, false)
+func (c *Chat) typedRows(width, panel int, text string) (rows []string, code []int) {
+	add := func(cells int, more ...string) {
+		if len(code) > 0 && code[len(code)-1] != cells && rows[len(rows)-1] != "" && more[0] != "" {
+			rows, code = append(rows, ""), append(code, 0)
 		}
 
 		for _, row := range more {
-			rows, code = append(rows, row), append(code, isCode)
+			rows, code = append(rows, row), append(code, cells)
 		}
 	}
 
@@ -70,9 +70,10 @@ func (c *Chat) typedRows(width, panel int, text string) (rows []string, code []b
 
 		at, err := strconv.Atoi(mark)
 		if found && err == nil && at < len(blocks) {
-			add(true, c.codeLines(blocks[at], panel)...)
+			lines, cells := c.codeLines(blocks[at], panel)
+			add(cells, lines...)
 		} else if fenceLine.FindString(line) == "" {
-			add(false, strings.Split(ansi.Wrap(strings.ReplaceAll(line, "\t", codeTab), width, ""), "\n")...)
+			add(0, strings.Split(ansi.Wrap(strings.ReplaceAll(line, "\t", codeTab), width, ""), "\n")...)
 		}
 	}
 

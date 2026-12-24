@@ -121,24 +121,46 @@ func shortID(id string) string {
 	return id
 }
 
-// mixWelcome is the empty chat: name and keys, or how to get a model.
+// mixWelcome is the empty chat, centered: the name, a sentence and the first keys, or how to get a model.
 func (c *Chat) mixWelcome(width int) []string {
 	p := c.palette
-	pad := strings.Repeat(" ", messagePad)
-	room := max(1, width-messagePad)
-	dot := p.Fg(style.TextSubtle, " · ")
-	key := func(k, desc string) string { return p.Bold(style.Text, k) + " " + p.Fg(style.TextMuted, desc) }
+	sentence := "Ready when you are."
+	steps := [][2]string{{"/", "commands"}, {"ctrl+p", "palette"}, {"?", "keys"}}
 
-	hint := fitParts([]string{key("/", "commands"), key("ctrl+p", "palette"), key("?", "keys")}, dot, room)
 	if c.noModel {
-		hint = p.Fg(style.TextMuted, "No model yet.") + " " + key("/provider login", "connects a provider")
+		sentence, steps = "No model yet.", [][2]string{{"/provider login", "connects a provider"}}
 	}
 
-	return []string{
-		pad + p.Bold(style.Text, "Piglin") + p.Fg(style.TextMuted, "  ready when you are"),
-		pad + ansi.Truncate(hint, room, style.Ellipsis),
+	keyCells, stepCells := 0, 0
+
+	for _, step := range steps {
+		keyCells = max(keyCells, len(step[0]))
 	}
+
+	for _, step := range steps {
+		stepCells = max(stepCells, keyCells+len(stepGap)+len(step[1]))
+	}
+
+	center := func(text string, cells int) string {
+		return ansi.Truncate(strings.Repeat(" ", max(0, width-cells)/2)+text, width, style.Ellipsis) //nolint:mnd // a half
+	}
+
+	const heading = 3 // the name, the sentence and a blank row
+
+	out := make([]string, 0, heading+len(steps))
+	out = append(out, center(p.Bold(style.Text, "Piglin"), len("Piglin")),
+		center(p.Fg(style.TextMuted, sentence), len(sentence)), "")
+
+	for _, step := range steps {
+		key := p.Bold(style.Text, step[0]) + strings.Repeat(" ", keyCells-len(step[0])) + stepGap
+		out = append(out, center(key+p.Fg(style.TextMuted, step[1]), stepCells))
+	}
+
+	return out
 }
+
+// stepGap parts a key of the welcome from what it does.
+const stepGap = "  "
 
 // trimExitLine drops "Command exited with code N" from the output.
 func trimExitLine(body []string) []string {

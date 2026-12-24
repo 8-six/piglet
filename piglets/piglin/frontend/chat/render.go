@@ -43,8 +43,8 @@ func (c *Chat) Render(width, height int) []string {
 	visible := all[top:min(len(all), top+height)]
 
 	if c.total <= height {
-		if c.welcoming { // the welcome sits on the composer, one blank row above it
-			pad := make([]string, max(0, height-len(visible)-1), height)
+		if c.welcoming { // in the middle of the chat
+			pad := make([]string, (height-len(visible))/2, height) //nolint:mnd // as much above as below
 
 			return append(pad, visible...)
 		}

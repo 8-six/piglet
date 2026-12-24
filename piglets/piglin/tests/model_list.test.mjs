@@ -33,7 +33,7 @@ describe('the list of models', () => {
     await until('the box', has('mode default'), 60_000);
     type('x');
     await sleep(2000);
-    assert.match(screen(), /ready when you are/);
+    assert.match(screen(), /Ready when you are/);
     assert.doesNotMatch(screen(), /explain its own features/);
   });
 

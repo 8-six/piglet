@@ -82,9 +82,9 @@ func trimIndent(line string, n int) string {
 	return line[min(n, len(line)-len(strings.TrimLeft(line, " "))):]
 }
 
-// mixMarkdown is markdown with the rows of each code block marked: rows, and code[i] true for a code row. Text wraps at
-// width and code at panel, the width of its panel.
-func (c *Chat) mixMarkdown(width, panel int, src string) (rows []string, code []bool) {
+// mixMarkdown is markdown with the rows of each code block marked: code[i] is the width of the panel of rows[i], 0 for
+// text. Text wraps at width and code at panel, the most cells its panel takes.
+func (c *Chat) mixMarkdown(width, panel int, src string) (rows []string, code []int) {
 	text, blocks := cutCode(src)
 
 	for _, row := range c.markdown(width, text) {
@@ -92,30 +92,37 @@ func (c *Chat) mixMarkdown(width, panel int, src string) (rows []string, code []
 
 		at, err := strconv.Atoi(mark)
 		if !found || err != nil || at < 0 || at >= len(blocks) {
-			rows, code = append(rows, row), append(code, false)
+			rows, code = append(rows, row), append(code, 0)
 
 			continue
 		}
 
-		for _, line := range c.codeLines(blocks[at], panel) {
-			rows, code = append(rows, line), append(code, true)
+		lines, cells := c.codeLines(blocks[at], panel)
+		for _, line := range lines {
+			rows, code = append(rows, line), append(code, cells)
 		}
 	}
 
 	return c.stretchRules(rows, width), code
 }
 
-// codeLines are the panel rows of a block: its language, and the code wrapped to the panel.
-func (c *Chat) codeLines(b codeBlock, width int) []string {
-	var rows []string
-
+// codeLines are the panel rows of a block, its language and the code, and the panel's width: as wide as text gets, or
+// as the longest line needs, up to most cells, where the code wraps.
+func (c *Chat) codeLines(b codeBlock, most int) (rows []string, width int) {
 	if b.lang != "" {
 		rows = append(rows, c.palette.Fg(style.TextSubtle, b.lang))
 	}
 
-	room := max(1, width-2*len(codePad))
+	const pads = 2 * len(codePad)
 
-	return append(rows, style.Hardwrap(c.md.Code(c.palette, b.lang, b.source), room)...)
+	rows = append(rows, style.Hardwrap(c.md.Code(c.palette, b.lang, b.source), max(1, most-pads))...)
+	width = maxText
+
+	for _, row := range rows {
+		width = max(width, ansi.StringWidth(row)+pads)
+	}
+
+	return rows, min(width, most)
 }
 
 // stretchRules draws each horizontal rule across the text's width.
