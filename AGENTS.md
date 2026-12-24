@@ -41,8 +41,8 @@ The layout is [pigpen](https://github.com/Pi-in-Go/pigpen)'s:
   units in `providers/<name>`.
 - Icons are in `components/pig-kit/icon`, other glyphs are tokens in `piglets/piglin/frontend/style/style.go` and
   colours are theme tokens; no literal glyph or colour lives elsewhere.
-- Every screen follows the [`tui-design-kit`](.agents/skills/tui-design-kit/SKILL.md) skill: read it before a change that
-  shows. `piglets/piglin/frontend/DESIGN_KIT.md` adapts it to piglin and wins where the two differ.
+- Every screen follows the [`tui-design-kit`](.agents/skills/tui-design-kit/SKILL.md) skill: read it before a change
+  that shows. `piglets/piglin/frontend/DESIGN_KIT.md` adapts it to piglin and wins where the two differ.
 
 ## Files
 
