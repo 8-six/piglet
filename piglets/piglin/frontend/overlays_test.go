@@ -115,3 +115,19 @@ func TestCover_KeepsWideTextInItsCells(t *testing.T) {
 		}
 	}
 }
+
+func TestFloatAt_APassiveOverlayLeavesThePage(t *testing.T) {
+	s, _ := testSession(t)
+	s.rows = 15
+	s.vgeo.area.Y = 9
+
+	grid := make([][]segment, 15)
+	grid[10] = []segment{{text: "composer"}}
+
+	block := dialog.Overlay(s.raised, s.colors.raised, fe.Overlay{Lines: []string{"hint"}, NonCapturing: true},
+		s.dialogArea())
+
+	if s.floatAt(grid, block); grid[10] == nil {
+		t.Error("the composer is gone")
+	}
+}

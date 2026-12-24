@@ -123,6 +123,8 @@ type Block struct {
 	Source []int
 	// Docked marks a block that takes the editor's place rather than floating over the chat.
 	Docked bool
+	// Passive marks an overlay that takes no keys, such as a hint in a corner: it covers only its own cells.
+	Passive bool
 }
 
 // ListHit tells where a dialog's rows are and which item each one is.
@@ -197,7 +199,7 @@ func Overlay(palette style.Palette, adopter style.Adopter, o fe.Overlay, area Ar
 	if o.NonCapturing {
 		x, y := Place(o.Anchor, area, o.Width, len(o.Lines))
 
-		return Block{Lines: o.Lines, X: x, Y: y}
+		return Block{Lines: o.Lines, X: x, Y: y, Passive: true}
 	}
 
 	width := min(frameWidth(area), max(o.Width, widest(o.Lines))+BorderCells)

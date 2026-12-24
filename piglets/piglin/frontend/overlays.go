@@ -158,16 +158,19 @@ func (s *session) putBlocks(grid [][]segment, blocks []dialog.Block) {
 }
 
 // floatAt is the row a dialog over grid starts at: the composer stays in view when the dialog fits above it, and goes
-// when it does not. On a short terminal the dialog takes the screen, and nothing of the page stays around it.
+// when it does not. On a short terminal the dialog takes the screen, and nothing of the page stays around it. A passive
+// overlay clears nothing.
 func (s *session) floatAt(grid [][]segment, block dialog.Block) int {
 	if s.rows < fullRows {
-		clear(grid)
+		if !block.Passive {
+			clear(grid)
+		}
 
 		return block.Y
 	}
 
 	y := max(1, min(block.Y, s.vgeo.area.Y-len(block.Lines)))
-	if top := s.vgeo.area.Y; y+len(block.Lines) > top && top < len(grid) {
+	if top := s.vgeo.area.Y; !block.Passive && y+len(block.Lines) > top && top < len(grid) {
 		clear(grid[max(0, top):]) // half of its frame would show around the dialog
 	}
 
