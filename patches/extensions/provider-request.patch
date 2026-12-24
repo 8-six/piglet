@@ -1,25 +1,63 @@
 From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
 From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
 Date: Wed, 23 Dec 2026 23:19:49 +0000
-Subject: [PATCH] extensions: send before_provider_request for summaries, with
- the provider
+Subject: [PATCH] extensions: send before_provider_request for every model
+ request, with the provider
 
-A compaction and a branch summary send the conversation to the provider without the event, so an extension that
-restricts who may see a prompt had no say. The event names the provider: the same model id can exist at two.
+A compaction, a branch summary and the chat, image and classifier requests of extensions and scripts were sent without the
+event, so an extension that restricts who may see a prompt had no say. The event names the provider: the same model id can
+exist at two.
 
 Patch: extensions/provider-request.patch
 ---
- coding/extension/events.go                    |  2 +
- coding/extension/host/inproc/runner.go        | 10 ++-
- coding/session_cache_warming.go               |  1 +
- coding/session_extension_hooks.go             |  4 +-
- coding/session_request_payload.go             | 23 +++++++
- coding/session_request_payload_test.go        | 63 +++++++++++++++++++
- .../runner_method_parity_test.go              |  2 +
- 7 files changed, 101 insertions(+), 4 deletions(-)
+ coding/cli/interactive_build.go               |   4 +-
+ coding/cli/main.go                            |   4 +-
+ coding/extension/events.go                    |   2 +
+ coding/extension/host/inproc/runner.go        |  10 +-
+ coding/model.go                               |   6 +-
+ coding/model_runtime_classify.go              |   4 +-
+ coding/services.go                            |   2 +
+ coding/session.go                             |   6 +-
+ coding/session_cache_warming.go               |   1 +
+ coding/session_extension_hooks.go             |   8 +-
+ coding/session_extension_host.go              |   2 +-
+ coding/session_request_payload.go             |  99 +++++++++++++
+ coding/session_request_payload_test.go        | 132 ++++++++++++++++++
+ .../runner_method_parity_test.go              |   2 +
+ 14 files changed, 265 insertions(+), 17 deletions(-)
  create mode 100644 coding/session_request_payload.go
  create mode 100644 coding/session_request_payload_test.go
 
+diff --git a/coding/cli/interactive_build.go b/coding/cli/interactive_build.go
+index 2910566c9b1579afa1b2e94deda59e61ffcc1f4f..ee6c4356e29d46c6ee3a941e117f80de2d0447a9 100644
+--- a/coding/cli/interactive_build.go
++++ b/coding/cli/interactive_build.go
+@@ -179,8 +179,8 @@ func (b *cliRuntimeBuilder) interactiveReplacement(build *cliBuild, session *cod
+ 		ModelBinder:             session.ModelRuntime().BindModelObject,
+ 		ModelLookup:             session.ModelRuntime().GetModel,
+ 		ModelCatalog:            session.ModelRuntime().GetModels,
+-		ModelClassify:           session.ModelRuntime().Classify,
+-		ModelGenerateImages:     session.ModelRuntime().GenerateImages,
++		ModelClassify:           session.ModelRegistry().Classify,
++		ModelGenerateImages:     session.ModelRegistry().GenerateImages,
+ 		RequestAuthRuntime:      requestAuth,
+ 	}
+ 	// A typed nil pointer would make these interfaces non-nil.
+diff --git a/coding/cli/main.go b/coding/cli/main.go
+index 737481fe8e3d147df31b7c677ddd5fcc9ba8398f..9de2df42499ff1e18370a45d85ceff7f7943ce5a 100644
+--- a/coding/cli/main.go
++++ b/coding/cli/main.go
+@@ -1670,8 +1670,8 @@ func Main(cliArgs []string, options *MainOptions) {
+ 		ModelBinder:             codingSess.ModelRuntime().BindModelObject,
+ 		ModelLookup:             codingSess.ModelRuntime().GetModel,
+ 		ModelCatalog:            codingSess.ModelRuntime().GetModels,
+-		ModelClassify:           codingSess.ModelRuntime().Classify,
+-		ModelGenerateImages:     codingSess.ModelRuntime().GenerateImages,
++		ModelClassify:           codingSess.ModelRegistry().Classify,
++		ModelGenerateImages:     codingSess.ModelRegistry().GenerateImages,
+ 		RequestAuthRuntime:      requestAuthRuntime,
+ 		ModelRegistry:           services.Registry().ModelRegistry,
+ 		ExtensionRunner:         codingSess.ExtensionRunner(),
 diff --git a/coding/extension/events.go b/coding/extension/events.go
 index 4b0027b4c6ad7b80026eac3ff49909221fc21eba..7767f1d8e570bada9697b7eb671e1bd920e2fc80 100644
 --- a/coding/extension/events.go
@@ -61,6 +99,93 @@ index bc8e9d2ba357a4cd34be0518a7deff327f8cb566..ef7aa3183fe5013360d56760823c943a
  			}
  			handlerResult, err := callHandler(handler, event, dispatchCtx)
  			if err != nil {
+diff --git a/coding/model.go b/coding/model.go
+index 0ead853a0c6e8ed14450b9073f1e9ef4f0e5f3b3..ed4b480dd1c134b2c451f083cb33f3ae46f553da 100644
+--- a/coding/model.go
++++ b/coding/model.go
+@@ -601,17 +601,17 @@ var _ = icodingagent.ModelEntry{}
+ 
+ // Stream delegates to the Services-owned ModelRuntime.
+ func (registry *ModelRegistry) Stream(ctx context.Context, model *ai.Model, request ai.Context, options ai.StreamOptions) *ai.AssistantMessageEventStream {
+-	return registry.runtime.Stream(ctx, model, request, options)
++	return registry.runtime.Stream(ctx, model, request, registry.hook.chat(options))
+ }
+ 
+ // StreamSimple delegates to the same runtime preparation and streaming path.
+ func (registry *ModelRegistry) StreamSimple(ctx context.Context, model *ai.Model, request ai.Context, options ai.StreamOptions) *ai.AssistantMessageEventStream {
+-	return registry.runtime.StreamSimple(ctx, model, request, options)
++	return registry.runtime.StreamSimple(ctx, model, request, registry.hook.chat(options))
+ }
+ 
+ // Complete delegates to ModelRuntime.Complete and returns its terminal pointer.
+ func (registry *ModelRegistry) Complete(ctx context.Context, model *ai.Model, request ai.Context, options ai.StreamOptions) *ai.AssistantMessage {
+-	return registry.runtime.Complete(ctx, model, request, options)
++	return registry.runtime.Complete(ctx, model, request, registry.hook.chat(options))
+ }
+ 
+ // requestOptionsProvider wraps a built provider with the request preparation ModelRuntime applies to a registry-built provider.
+diff --git a/coding/model_runtime_classify.go b/coding/model_runtime_classify.go
+index 9605b2fcc04fbb5df4b0ea3ca9b7d82f0348b830..785cc9c3f5591be8c92a6809a857351cdada3e18 100644
+--- a/coding/model_runtime_classify.go
++++ b/coding/model_runtime_classify.go
+@@ -78,10 +78,10 @@ func (runtime *ModelRuntime) classify(ctx context.Context, model *ai.ClassifierM
+ 
+ // Classify classifies structured state with request-time authentication. It never fails: failures are error or aborted results (model-registry.ts classify).
+ func (registry *ModelRegistry) Classify(ctx context.Context, model *ai.ClassifierModel, request ai.ClassifierContext, options ...ai.ModelsClassifierOptions) ai.ClassifierResult {
+-	return registry.runtime.Classify(ctx, model, request, options...)
++	return registry.runtime.Classify(ctx, model, request, registry.hook.classifier(options)...)
+ }
+ 
+ // GenerateImages generates images with request-time authentication. It never fails: failures are error or aborted results (model-registry.ts generateImages).
+ func (registry *ModelRegistry) GenerateImages(ctx context.Context, model *ai.ImageModel, request ai.ImagesContext, options ...ai.ModelsImagesOptions) ai.AssistantImages {
+-	return registry.runtime.GenerateImages(ctx, model, request, options...)
++	return registry.runtime.GenerateImages(ctx, model, request, registry.hook.images(options)...)
+ }
+diff --git a/coding/services.go b/coding/services.go
+index bc29585badf2eeb2aeb0b14d5e9a3929013a5081..fe3a85c5392559de19b4b043cf8cb363913bfb52 100644
+--- a/coding/services.go
++++ b/coding/services.go
+@@ -68,6 +68,8 @@ type SettingsManager = icodingagent.SettingsManager
+ type ModelRegistry struct {
+ 	*icodingagent.ModelRegistry
+ 	runtime *ModelRuntime
++	// hook sees the payload of each request before it is sent; nil outside a Session.
++	hook payloadHook
+ }
+ 
+ // Services is the lowest-level dependency container: auth storage,
+diff --git a/coding/session.go b/coding/session.go
+index e885340b7c61493395479684d813d24878246bbc..ddddbf0f1f7c4274de514d7bf5f91c257ab1004b 100644
+--- a/coding/session.go
++++ b/coding/session.go
+@@ -771,7 +771,6 @@ func NewSession(svcs *AgentSessionServices, opts SessionOptions) (*Session, erro
+ 		tools:                   registry.tools(),
+ 		toolRegistry:            registry,
+ 		modelRuntime:            svcs.ModelRuntime(),
+-		modelRegistry:           svcs.Registry(),
+ 		sessionDir:              opts.SessionDir,
+ 		runner:                  opts.Runner,
+ 		extensionHost:           opts.extensionHost,
+@@ -788,6 +787,7 @@ func NewSession(svcs *AgentSessionServices, opts SessionOptions) (*Session, erro
+ 			transport:       opts.Transport,
+ 		},
+ 	}
++	sess.modelRegistry = sess.sessionModelRegistry(svcs.Registry())
+ 	sess.inner.Store(inner)
+ 	sess.noSession.Store(opts.NoSession)
+ 	sess.resourceLoader.Store(resourceLoader)
+@@ -1286,9 +1286,9 @@ func (s *Session) ModelRegistry() *ModelRegistry { return s.modelRegistry }
+ // StreamModel starts a mode-independent model operation through this Session's runtime.
+ func (s *Session) StreamModel(ctx context.Context, model *ai.Model, request ai.Context, options ai.StreamOptions) *ai.AssistantMessageEventStream {
+ 	if extension.ProviderStreamSimpleSelected(ctx) {
+-		return s.modelRuntime.StreamSimple(ctx, model, request, options)
++		return s.modelRegistry.StreamSimple(ctx, model, request, options)
+ 	}
+-	return s.modelRuntime.Stream(ctx, model, request, options)
++	return s.modelRegistry.Stream(ctx, model, request, options)
+ }
+ 
+ // ModelMutationOptions controls whether a Session mutation also saves a global default.
 diff --git a/coding/session_cache_warming.go b/coding/session_cache_warming.go
 index 7b14a2a53d05bf00121e3b9cf949966aa87321fc..f4c1f73e74ccc99579a84a9340adb226c9b06c85 100644
 --- a/coding/session_cache_warming.go
@@ -74,30 +199,47 @@ index 7b14a2a53d05bf00121e3b9cf949966aa87321fc..f4c1f73e74ccc99579a84a9340adb226
  }
  
 diff --git a/coding/session_extension_hooks.go b/coding/session_extension_hooks.go
-index 43910a2c35d8254c9833629898bd39781ecca711..57d775c2a40214db93dbf5703deb4116d47070ea 100644
+index 43910a2c35d8254c9833629898bd39781ecca711..2487a42d08b136b4b2eb8aa4df14b30ead1c87d8 100644
 --- a/coding/session_extension_hooks.go
 +++ b/coding/session_extension_hooks.go
-@@ -259,12 +259,12 @@ func sameContextMessages(returned, visible []extension.AgentMessage) bool {
+@@ -259,12 +259,16 @@ func sameContextMessages(returned, visible []extension.AgentMessage) bool {
  
  // extensionProviderRequestHook emits before_provider_request with the
  // provider's final wire payload; a handler may return a replacement.
 -func (s *Session) extensionProviderRequestHook(payload any, _ *ai.Model) (any, error) {
 +func (s *Session) extensionProviderRequestHook(payload any, model *ai.Model) (any, error) {
++	return s.emitProviderRequest(requestProviderID(model), payload)
++}
++
++func (s *Session) emitProviderRequest(provider string, payload any) (any, error) {
  	runner := s.currentRunner()
  	if runner == nil || !runner.HasHandlers(icodingagent.EventBeforeProviderRequest) {
  		return payload, nil
  	}
 -	result, err := runner.EmitBeforeProviderRequest(context.Background(), payload)
-+	result, err := runner.EmitBeforeProviderRequestTo(context.Background(), requestProviderID(model), payload)
++	result, err := runner.EmitBeforeProviderRequestTo(context.Background(), provider, payload)
  	if err != nil {
  		return nil, err
  	}
+diff --git a/coding/session_extension_host.go b/coding/session_extension_host.go
+index aa58e59c6edbdbd673537758169fb34ab87fd332..219104093892e1bd133ca9edbc8178057105a333 100644
+--- a/coding/session_extension_host.go
++++ b/coding/session_extension_host.go
+@@ -490,7 +490,7 @@ func BindSessionModelOperations(bridge *subprocess.UIBridge, session *Session, s
+ 	}
+ 	runtime := session.ModelRuntime()
+ 	return icodingagent.WireModelOperations(bridge, icodingagent.ModelOperationBindings{
+-		CurrentModel: session.Model, ModelLookup: runtime.GetModel, ModelCatalog: runtime.GetModels, Classify: runtime.Classify, GenerateImages: runtime.GenerateImages,
++		CurrentModel: session.Model, ModelLookup: runtime.GetModel, ModelCatalog: runtime.GetModels, Classify: session.ModelRegistry().Classify, GenerateImages: session.ModelRegistry().GenerateImages,
+ 		Registry: services.Registry().ModelRegistry, ModelBuilder: func(spec string) (*ai.Model, error) { return BuildModel(spec, services) },
+ 		SessionHandle: session,
+ 	})
 diff --git a/coding/session_request_payload.go b/coding/session_request_payload.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..69fb8bcb1a6d0fa37a0602ca881449a1ef083a33
+index 0000000000000000000000000000000000000000..a34dc5dc02c94fc02af177e5786f40d77dfedf46
 --- /dev/null
 +++ b/coding/session_request_payload.go
-@@ -0,0 +1,23 @@
+@@ -0,0 +1,99 @@
 +package coding
 +
 +import "github.com/Pi-in-Go/PiG/ai"
@@ -121,17 +263,97 @@ index 0000000000000000000000000000000000000000..69fb8bcb1a6d0fa37a0602ca881449a1
 +	}
 +	return model.ProviderMeta.ProviderID
 +}
++
++// payloadHook sees the payload of a request to provider and returns the one to send, or an error that keeps it from being sent. The nil hook
++// leaves requests alone.
++type payloadHook func(provider string, payload any) (any, error)
++
++// sessionModelRegistry is registry with before_provider_request on every request made through it: those of extensions and scripts, which Pi
++// sends without the event. The runtime below is shared with child sessions, each with extensions of its own, so the hook cannot be there.
++func (s *Session) sessionModelRegistry(registry *ModelRegistry) *ModelRegistry {
++	if registry == nil {
++		return nil
++	}
++	own := *registry
++	own.hook = s.emitProviderRequest
++	return &own
++}
++
++func (hook payloadHook) chat(options ai.StreamOptions) ai.StreamOptions {
++	if hook == nil {
++		return options
++	}
++	callers := options.OnPayload
++	options.OnPayload = func(payload any, model *ai.Model) (any, error) {
++		if callers != nil {
++			next, err := callers(payload, model)
++			if err != nil {
++				return nil, err
++			}
++			if next != nil {
++				payload = next
++			}
++		}
++		return hook(requestProviderID(model), payload)
++	}
++	return options
++}
++
++func (hook payloadHook) images(options []ai.ModelsImagesOptions) []ai.ModelsImagesOptions {
++	if hook == nil {
++		return options
++	}
++	var own ai.ModelsImagesOptions
++	if len(options) > 0 {
++		own = options[0]
++	}
++	own.OnPayload = typedPayload(hook, own.OnPayload, func(model ai.ImageModel) string { return model.Provider })
++	return []ai.ModelsImagesOptions{own}
++}
++
++func (hook payloadHook) classifier(options []ai.ModelsClassifierOptions) []ai.ModelsClassifierOptions {
++	if hook == nil {
++		return options
++	}
++	var own ai.ModelsClassifierOptions
++	if len(options) > 0 {
++		own = options[0]
++	}
++	own.OnPayload = typedPayload(hook, own.OnPayload, func(model ai.ClassifierModel) string { return model.Provider })
++	return []ai.ModelsClassifierOptions{own}
++}
++
++// typedPayload runs the caller's own payload callback, if any, then hook.
++func typedPayload[M any](hook payloadHook, callers func(any, M) (any, bool, error), provider func(M) string) func(any, M) (any, bool, error) {
++	return func(payload any, model M) (any, bool, error) {
++		if callers != nil {
++			next, replace, err := callers(payload, model)
++			if err != nil {
++				return nil, false, err
++			}
++			if replace {
++				payload = next
++			}
++		}
++		next, err := hook(provider(model), payload)
++		return next, err == nil, err
++	}
++}
 diff --git a/coding/session_request_payload_test.go b/coding/session_request_payload_test.go
 new file mode 100644
-index 0000000000000000000000000000000000000000..fa1f616882c5935cf7d9002097cb9b5d3b5927b0
+index 0000000000000000000000000000000000000000..72d0314ff9e7490484d040dbf747d66ee367724f
 --- /dev/null
 +++ b/coding/session_request_payload_test.go
-@@ -0,0 +1,63 @@
+@@ -0,0 +1,132 @@
 +package coding
 +
 +import (
 +	"context"
++	"encoding/json"
++	"net/http"
++	"net/http/httptest"
 +	"slices"
++	"strings"
 +	"testing"
 +
 +	"github.com/Pi-in-Go/PiG/ai"
@@ -188,6 +410,71 @@ index 0000000000000000000000000000000000000000..fa1f616882c5935cf7d9002097cb9b5d
 +				}
 +			}
 +		})
++	}
++}
++
++// The requests that an extension or a script makes through the Session's model registry send before_provider_request too, and a handler can
++// block them.
++func TestRegistryRequestsSendBeforeProviderRequest(t *testing.T) {
++	var sent []map[string]any
++	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
++		var body map[string]any
++		_ = json.NewDecoder(r.Body).Decode(&body)
++		sent = append(sent, body)
++		http.Error(w, "{}", http.StatusBadRequest)
++	}))
++	t.Cleanup(server.Close)
++
++	block := false
++	var providers []string
++	handlers := map[string][]extension.HandlerFn{"before_provider_request": {func(args ...any) (any, error) {
++		event := args[0].(extension.BeforeProviderRequestEvent)
++		providers = append(providers, event.Provider)
++		if block {
++			return map[string]any{"block": true, "reason": "no rules"}, nil
++		}
++		return map[string]any{"rule": true}, nil
++	}}}
++	runner := inproc.NewRunner([]extension.Extension{{Path: "/ext/payload", Handlers: handlers}}, t.TempDir())
++	probe := &hookProbeProvider{}
++	chat := &ai.Model{ID: "faux-1", DisplayName: "faux-1", Provider: newRequestOptionsProvider(probe, "openrouter", nil), Capabilities: ai.ModelCapabilities{ContextWindow: 128_000}}
++	sess, err := NewSession(newTestServicesSmallKeep(t), SessionOptions{Model: chat, SkipBuiltinTools: true, Runner: runner})
++	if err != nil {
++		t.Fatal(err)
++	}
++	t.Cleanup(func() { _ = sess.Close() })
++	drainSessionEvents(t, sess)
++
++	text := []ai.ContentBlock{ai.TextContent{Text: "a cat"}}
++	requests := map[string]func() string{
++		"images": func() string {
++			model := &ai.ImageModel{ID: "a/b", API: ai.ImageAPI("openrouter-images"), Provider: "openrouter", BaseURL: server.URL}
++			options := ai.ModelsImagesOptions{ImagesOptions: ai.ImagesOptions{APIKey: "key"}}
++			return sess.ModelRegistry().GenerateImages(context.Background(), model, ai.ImagesContext{Input: text}, options).ErrorMessage
++		},
++		"classifier": func() string {
++			model := &ai.ClassifierModel{ID: "a/b", API: ai.ClassifierAPI("typesafe-system-one"), Provider: "openrouter", BaseURL: server.URL}
++			options := ai.ModelsClassifierOptions{ClassifierOptions: ai.ClassifierOptions{APIKey: "key"}}
++			return sess.ModelRegistry().Classify(context.Background(), model, ai.ClassifierContext{State: ai.JsonObject{}}, options).ErrorMessage
++		},
++		"chat": func() string {
++			before := len(probe.payloads)
++			message := sess.StreamModel(context.Background(), chat, ai.Context{Messages: []ai.Message{ai.UserMessage{Content: ai.UserText("a cat")}}}, ai.StreamOptions{}).Result()
++			for _, payload := range probe.payloads[before:] {
++				sent = append(sent, payload.(map[string]any))
++			}
++			return message.ErrorMessage
++		},
++	}
++	for name, run := range requests {
++		block, sent, providers = false, nil, nil
++		if run(); len(sent) != 1 || sent[0]["rule"] != true || len(providers) != 1 || (providers[0] == "faux") != (name == "chat") {
++			t.Errorf("%s: sent %v, providers %q", name, sent, providers)
++		}
++		block, sent = true, nil
++		if message := run(); len(sent) != 0 || !strings.Contains(message, "no rules") {
++			t.Errorf("%s blocked: sent %v, message %q", name, sent, message)
++		}
 +	}
 +}
 diff --git a/test/upstream-parity/runner_method_parity_test.go b/test/upstream-parity/runner_method_parity_test.go

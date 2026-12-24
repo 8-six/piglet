@@ -27,9 +27,10 @@ Needs [`pig-kit`](../pig-kit/README.md) beside it, as in a checkout, and OpenRou
   models or from your account.
 - **Account** has the icon of a warning after its name while the balance, a limit or the key needs a look.
 - A rule is for one model or for all. The one for the model goes over the other, and a provider blocked in either is
-  blocked. The rules go in the `provider` object of each request to OpenRouter, over the one in `models.json`. Plain PiG
-  gives an extension no say in the summary of a compaction or a branch, so there the rules do not reach it; in piglin
-  they do.
+  blocked. The rules go in the `provider` object of each request to OpenRouter, over the one in `models.json`: of the
+  chat, its summaries and subagents, and of extensions and scripts that ask for text, an image or a classification.
+  OpenRouter's Images API knows no rule on price, precision, parameters or speed, so an image request goes without
+  those; with `tee` it is not sent. Plain PiG gives an extension a say in the requests of the chat only.
 - While the settings file cannot be read, the last rules stay. Without any, requests to OpenRouter are blocked until the
   file is fixed, without a restart. Plain PiG cannot block one: it sends OpenRouter a request without the prompt, which
   fails, and a summary goes as it is.

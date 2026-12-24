@@ -4,7 +4,9 @@ package routing
 import (
 	"cmp"
 	"encoding/json"
+	"errors"
 	"fmt"
+	"maps"
 	"slices"
 	"strconv"
 	"strings"
@@ -136,6 +138,25 @@ func (r *Rule) Fields() map[string]any {
 	_ = json.Unmarshal(data, &out) // the object just encoded
 
 	return out
+}
+
+// ErrImages is a rule on who may see a prompt that the Images API does not know.
+var ErrImages = errors.New("OpenRouter's Images API has no rule for a trusted execution environment (tee)")
+
+// ImageFields are the members the Images API knows. The others, on price, precision, parameters and speed, stay out.
+func (r *Rule) ImageFields() (map[string]any, error) {
+	if r.TEE != nil && *r.TEE {
+		return nil, ErrImages
+	}
+
+	out := r.Fields()
+	maps.DeleteFunc(out, func(name string, _ any) bool {
+		return !slices.Contains([]string{
+			"order", "only", "ignore", "sort", "allow_fallbacks", "data_collection", "zdr", "options",
+		}, name)
+	})
+
+	return out, nil
 }
 
 // Over is the rule with top, the one of a model, over it: what top says wins, and what either blocks is blocked.

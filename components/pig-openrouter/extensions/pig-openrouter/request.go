@@ -1,11 +1,13 @@
 package pigopenrouter
 
 import (
+	"errors"
 	"maps"
 
 	"github.com/Pi-in-Go/PiG/extensions/sdk"
 
 	"github.com/8-six/piglin/extensions/pig-openrouter/internal/advice"
+	"github.com/8-six/piglin/extensions/pig-openrouter/internal/routing"
 )
 
 // route puts the user's rules into a request to OpenRouter. They go over what models.json says.
@@ -13,7 +15,7 @@ func (a *app) route(ctx sdk.Context, data map[string]any) (any, error) {
 	payload, _ := data["payload"].(map[string]any)
 	model, _ := payload["model"].(string)
 
-	if model == "" || !toOpenRouter(ctx, data["provider"], model) {
+	if !toOpenRouter(ctx, data["provider"], model) {
 		return nil, nil //nolint:nilnil // nil leaves the request as it is
 	}
 
@@ -21,12 +23,16 @@ func (a *app) route(ctx sdk.Context, data map[string]any) (any, error) {
 
 	err := a.blocked()
 	if err != nil {
-		return block(data["provider"], err), nil
+		return block(data["provider"], blockedText(err)), nil
 	}
 
 	settings := a.config()
 	rule := settings.For(model)
-	fields := rule.Fields()
+
+	fields, err := fieldsFor(payload, &rule)
+	if err != nil {
+		return block(data["provider"], "The request was not sent: "+err.Error()+"."), nil //nolint:nilerr // it is the answer
+	}
 
 	if len(fields) == 0 {
 		return nil, nil //nolint:nilnil // nil leaves the request as it is
@@ -37,13 +43,29 @@ func (a *app) route(ctx sdk.Context, data map[string]any) (any, error) {
 	return payload, nil
 }
 
+var errNoObject = errors.New("it has no place for the OpenRouter rules")
+
+// fieldsFor are the members of rule that the API of payload knows. Only the Images API takes a prompt.
+func fieldsFor(payload map[string]any, rule *routing.Rule) (map[string]any, error) {
+	if _, images := payload["prompt"]; images {
+		return rule.ImageFields() //nolint:wrapcheck // its text is what the user reads
+	}
+
+	fields := rule.Fields()
+	if payload == nil && len(fields) > 0 {
+		return nil, errNoObject
+	}
+
+	return fields, nil
+}
+
 // block is the answer that keeps a request from being sent. Plain PiG, which names no provider in the event, does not
-// know it and sends the answer itself in place of the prompt: OpenRouter refuses it, so the reason, which has a path of
-// this machine, stays out.
-func block(provider any, err error) map[string]any {
+// know it and sends the answer itself in place of the prompt: OpenRouter refuses it, so the reason, which can have a
+// path of this machine, stays out.
+func block(provider any, reason string) map[string]any {
 	answer := map[string]any{"block": true}
 	if name, _ := provider.(string); name != "" {
-		answer["reason"] = blockedText(err)
+		answer["reason"] = reason
 	}
 
 	return answer
@@ -68,6 +90,10 @@ func merged(set any, fields map[string]any) map[string]any {
 func toOpenRouter(ctx sdk.Context, provider any, model string) bool {
 	if name, _ := provider.(string); name != "" {
 		return name == providerID
+	}
+
+	if model == "" {
+		return false
 	}
 
 	if ctx.Model() == model {
