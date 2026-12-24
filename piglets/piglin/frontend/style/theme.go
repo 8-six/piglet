@@ -128,14 +128,17 @@ func monoPalette() Palette {
 	return Palette{TextMuted: faint, TextSubtle: faint, TextDisabled: faint}
 }
 
-// The colours xterm gives to the ANSI colours in use. [Screen] writes them as the terminal's own.
+// Colours that [Screen] writes as the terminal's own. The two greys are not the ones of xterm: colorprofile takes those
+// for a lighter colour.
 const (
 	ansiRed         = "#800000"
 	ansiGreen       = "#008000"
 	ansiYellow      = "#808000"
 	ansiBlue        = "#000080"
 	ansiCyan        = "#008080"
-	ansiBrightBlack = "#808080"
+	ansiMagenta     = "#800080"
+	ansiWhite       = "#949494"
+	ansiBrightBlack = "#666666"
 )
 
 // ansiPalette has the terminal's own colours and paints no surface, so [Palette.Fill] reverses.
@@ -149,7 +152,7 @@ func ansiPalette() Palette {
 		SyntaxString: ansiGreen, SyntaxNumber: ansiYellow,
 	}
 
-	hues := []string{ansiBlue, ansiCyan, ansiGreen, ansiYellow, ansiRed, "#800080", ansiBrightBlack, "#c0c0c0"}
+	hues := []string{ansiBlue, ansiCyan, ansiGreen, ansiYellow, ansiRed, ansiMagenta, ansiBrightBlack, ansiWhite}
 	for i, token := range Series() {
 		p[token] = hues[i]
 	}

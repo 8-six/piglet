@@ -1,6 +1,7 @@
 package style
 
 import (
+	"strings"
 	"testing"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
@@ -85,5 +86,26 @@ func BenchmarkResolve(b *testing.B) {
 
 	for b.Loop() {
 		Resolve(r)
+	}
+}
+
+func TestAnsiPalette_ReachesTheTerminalAsItsOwnColours(t *testing.T) {
+	for color, want := range map[string]string{
+		ansiRed: "31", ansiGreen: "32", ansiYellow: "33", ansiBlue: "34", ansiMagenta: "35", ansiCyan: "36",
+		ansiWhite: "37", ansiBrightBlack: "90",
+	} {
+		var out strings.Builder
+
+		screen := NewScreen(&out, func(string) string { return "" })
+		screen.Limit(colorprofile.ANSI)
+
+		_, err := screen.Write([]byte(Palette{Text: color}.Fg(Text, "x")))
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		if !strings.HasPrefix(out.String(), "\x1b["+want+"m") {
+			t.Errorf("%s is written as %q, want %s", color, out.String(), want)
+		}
 	}
 }
