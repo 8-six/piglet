@@ -92,6 +92,11 @@ func (c *Chat) mixMarkdown(width, panel int, src string) (rows []string, code []
 
 		at, err := strconv.Atoi(mark)
 		if !found || err != nil || at < 0 || at >= len(blocks) {
+			// A list that ends in a sublist comes out with two blank rows under it.
+			if blankText(row) && len(rows) > 0 && code[len(code)-1] == 0 && blankText(rows[len(rows)-1]) {
+				continue
+			}
+
 			rows, code = append(rows, row), append(code, 0)
 
 			continue
@@ -105,6 +110,8 @@ func (c *Chat) mixMarkdown(width, panel int, src string) (rows []string, code []
 
 	return c.stretchRules(rows, width), code
 }
+
+func blankText(row string) bool { return strings.TrimSpace(ansi.Strip(row)) == "" }
 
 // codeLines are the panel rows of a block, its language and the code, and the panel's width: as wide as text gets, or
 // as the longest line needs, up to most cells, where the code wraps.

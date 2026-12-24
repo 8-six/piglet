@@ -40,6 +40,23 @@ func TestMixMarkdown_FlagsCodeRows(t *testing.T) {
 	}
 }
 
+func TestMixMarkdown_LeavesOneBlankRowBetweenBlocks(t *testing.T) {
+	c := Chat{}
+
+	rows, _ := c.mixMarkdown(40, 40, "- a\n    - b\n\ntext\n\n```\nx\n\n\ny\n```")
+
+	got := make([]string, 0, len(rows))
+
+	for _, row := range rows {
+		got = append(got, strings.TrimSpace(ansi.Strip(row)))
+	}
+
+	// the two blank lines of the code stay
+	if want := []string{"• a", "• b", "", "text", "", "x", "", "", "y"}; !slices.Equal(got, want) {
+		t.Errorf("rows = %q, want %q", got, want)
+	}
+}
+
 func TestMixMarkdown_KeepsEveryCharacterOfWrappedCode(t *testing.T) {
 	c := Chat{}
 
