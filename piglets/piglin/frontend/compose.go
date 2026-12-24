@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"io"
 	"slices"
+	"strconv"
 	"strings"
 
 	"github.com/8-six/piglin/extensions/pig-kit/icon"
@@ -258,14 +259,17 @@ func joinRows(grid [][]segment) []string {
 	rows := make([]string, len(grid))
 	ascii := icon.Set() == icon.ASCII
 
+	var row []byte // reused, as this runs for every row of every frame
+
 	for i, segments := range grid {
-		parts := []string{"\x1b[2K"}
+		row = append(row[:0], "\x1b[2K"...)
 
 		for _, seg := range segments {
-			parts = append(parts, fmt.Sprintf("\x1b[%dG%s", seg.column+1, termtext.Styled(seg.text)))
+			row = strconv.AppendInt(append(row, "\x1b["...), int64(seg.column+1), 10) //nolint:mnd // decimal
+			row = append(append(row, 'G'), termtext.Styled(seg.text)...)
 		}
 
-		rows[i] = strings.Join(parts, "")
+		rows[i] = string(row)
 
 		if ascii {
 			rows[i] = style.ASCII(rows[i])

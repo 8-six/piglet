@@ -184,10 +184,14 @@ func (s *session) boxBorder(width int, open, end, left, right string) string {
 		left = " " + left + " "
 	}
 
-	fill := max(0, width-2*(boxLabelCol-1)-ansi.StringWidth(left)-ansi.StringWidth(right))
-	row := edge(open+rule) + left + edge(strings.Repeat(rule, fill)) + right + edge(rule+end)
+	fill := width - 2*(boxLabelCol-1) - ansi.StringWidth(left) - ansi.StringWidth(right)
+	row := edge(open+rule) + left + edge(strings.Repeat(rule, max(0, fill))) + right + edge(rule+end)
 
-	return s.raised.Panel(style.Overlay, row, width)
+	if fill < 0 {
+		return s.raised.Panel(style.Overlay, row, width)
+	}
+
+	return s.raised.Band(style.Overlay, row) // as wide as the box, and a long rule is slow to measure
 }
 
 // boxTop is the upper border: the title of what is open in the composer's place and its keys.

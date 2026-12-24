@@ -18,44 +18,75 @@ func (p Palette) Panel(token Token, row string, width int) string {
 		cells = ansi.StringWidth(row) // a wide character at the edge leaves a cell free
 	}
 
-	fill := strings.Repeat(" ", max(0, width-cells))
+	return p.Band(token, row+strings.Repeat(" ", max(0, width-cells)))
+}
 
+// Band is Panel for a row that is as wide as the panel already. It does not measure the row, which costs more than
+// painting it.
+func (p Palette) Band(token Token, row string) string {
 	rgb, ok := p.rgb(token)
 	if !ok {
-		return row + fill
+		return row
 	}
 
-	on := string(appendColor(nil, true, rgb))
-	row = sgrSeq.ReplaceAllStringFunc(row, func(seq string) string {
-		if endsBackground(seq) {
-			return seq + on
+	var buf [len("\x1b[48;2;255;255;255m")]byte
+
+	on := appendColor(buf[:0], true, rgb)
+	out := make([]byte, 0, len(on)+len(row)+len(on)+len(bandOff))
+	out = append(out, on...)
+	done := 0 // the bytes of row written
+
+	for _, at := range endings(row) {
+		out = append(append(out, row[done:at]...), on...)
+		done = at
+	}
+
+	return string(append(append(out, row[done:]...), bandOff...))
+}
+
+// endings are the offsets after each SGR sequence of row that leaves the text without a background.
+func endings(row string) []int {
+	var found []int
+
+	for at := 0; ; {
+		start := strings.Index(row[at:], "\x1b[")
+		if start < 0 {
+			return found
 		}
 
-		return seq
-	})
+		start += at
+		at = start + len("\x1b[")
 
-	return on + row + fill + bandOff
+		for at < len(row) && (row[at] >= '0' && row[at] <= '9' || row[at] == ';' || row[at] == ':') {
+			at++
+		}
+
+		if at < len(row) && row[at] == 'm' && endsBackground(row[start:at+1]) {
+			found = append(found, at+1)
+		}
+	}
 }
 
 // endsBackground reports whether an SGR sequence leaves the text without a background.
 func endsBackground(seq string) bool {
 	ends := false
 
-	for params := strings.Split(seq[2:len(seq)-1], ";"); len(params) > 0; {
-		used := 1
+	// an extended colour is its opener, a kind (kind is true when that comes next) and skip more parameters
+	skip, kind := 0, false
 
-		switch params[0] {
-		case "", "0", "49":
+	for param := range strings.SplitSeq(seq[2:len(seq)-1], ";") {
+		switch {
+		case kind:
+			kind, skip = false, extendedColor(param)-1
+		case skip > 0:
+			skip--
+		case param == "" || param == "0" || param == "49":
 			ends = true
-		case "38", "48", "58":
-			ends = ends && params[0] != "48"
-			if len(params) > 1 {
-				used += extendedColor(params[1])
-			}
+		case param == "38" || param == "48" || param == "58":
+			ends = ends && param != "48"
+			kind = true
 		default:
 		}
-
-		params = params[min(used, len(params)):]
 	}
 
 	return ends
