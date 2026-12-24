@@ -112,24 +112,36 @@ func permissionChoices(ask Ask, label string, width int) string {
 			what = "this " + strings.ToLower(strings.TrimSuffix(permissionKind(ask.Tool), " call"))
 		}
 
-		named := "Yes, and don't ask again for " + ask.Subject + " this session"
-		if ask.Subject != "" && ansi.StringWidth(ask.Subject) <= maxNamed && ansi.StringWidth(named) <= width-choiceLead {
-			return named
-		}
-
 		general := "Yes, and don't ask again for " + what + " this session"
-		if ansi.StringWidth(general) <= width-choiceLead {
-			return general
+		if ask.Subject == "" || ansi.StringWidth(ask.Subject) > maxNamed {
+			return firstFit(width, general, shortAllow, shorterAllow)
 		}
 
-		return "Yes, and don't ask again this session"
+		return firstFit(width, "Yes, and don't ask again for "+ask.Subject+" this session", general, shortAllow, shorterAllow)
 	case "Deny":
 		return "No"
 	case "Deny with a reason":
-		return "No, and tell the agent what to do instead"
+		return firstFit(width, "No, and tell the agent what to do instead", "No, and tell the agent why")
 	default:
 		return label
 	}
+}
+
+// The choice to allow a call for the session, where there is no room to name the call.
+const (
+	shortAllow   = "Yes, and don't ask again this session"
+	shorterAllow = "Yes, for this session"
+)
+
+// firstFit is the first of texts that a choice of width cells shows whole, else the last.
+func firstFit(width int, texts ...string) string {
+	for _, text := range texts {
+		if ansi.StringWidth(text) <= width-choiceLead-1 {
+			return text
+		}
+	}
+
+	return texts[len(texts)-1]
 }
 
 // maxNamed is the widest subject the second choice names.

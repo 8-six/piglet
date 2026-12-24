@@ -51,7 +51,8 @@ func TestPermission_Choices(t *testing.T) {
 	}{
 		{name: "room for the command", width: 80, want: "Yes, and don't ask again for git push origin main this session"},
 		{name: "narrow", width: 60, want: "Yes, and don't ask again for this command this session"},
-		{name: "narrowest", width: 40, want: "Yes, and don't ask again this session"},
+		{name: "narrower", width: 43, want: "Yes, and don't ask again this session"},
+		{name: "narrowest", width: 42, want: "Yes, for this session"},
 	}
 
 	for _, tt := range tests {
@@ -91,5 +92,22 @@ func TestPermission_PromptRows(t *testing.T) {
 
 	if w.Title != "Bash command" || w.List == nil || w.List.Top != 3 || len(w.List.Rows) != 4 {
 		t.Errorf("prompt = %q with list %+v, want Bash command and 4 rows from row 3", w.Title, w.List)
+	}
+}
+
+func TestPermissionChoices_StayWholeOnANarrowTerminal(t *testing.T) {
+	t.Parallel()
+
+	ask := Ask{Tool: "bash", Subject: "rm -rf build && go build ./... && ./deploy.sh"}
+
+	const narrow = 34
+
+	for label, want := range map[string]string{
+		"Allow for this session": "Yes, for this session",
+		"Deny with a reason":     "No, and tell the agent why",
+	} {
+		if got := permissionChoices(ask, label, narrow); got != want {
+			t.Errorf("%s = %q, want %q", label, got, want)
+		}
 	}
 }

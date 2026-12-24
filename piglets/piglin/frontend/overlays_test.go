@@ -38,7 +38,7 @@ func TestDialogArea_StaysAboveTheBox(t *testing.T) {
 		t.Errorf("rows = %d", got)
 	}
 
-	s.vgeo.composer.Y = 5
+	s.vgeo.composer.Y = 17 // 24 rows with the composer at its least height
 
 	if got := s.dialogArea().Rows; got != s.rows {
 		t.Errorf("small screen rows = %d", got)

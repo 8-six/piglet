@@ -35,7 +35,7 @@ func (s *session) dialogArea() dialog.Area {
 }
 
 // minDialogRows is the fewest rows above the box a dialog may be limited to; with less room it covers the box.
-const minDialogRows = 12
+const minDialogRows = 20
 
 // fullRows is the height under which a dialog takes the whole terminal.
 const fullRows = 20
