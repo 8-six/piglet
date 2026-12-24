@@ -102,3 +102,16 @@ func TestFloatAt_AComposerThatWouldBeHalfCoveredGoes(t *testing.T) {
 		}
 	}
 }
+
+func TestCover_KeepsWideTextInItsCells(t *testing.T) {
+	text := strings.Repeat("🎉", 8)
+
+	for column := range 12 {
+		for _, seg := range cover([]segment{{text: text}}, column, "[dlg]", 40) {
+			if end := seg.column + ansi.StringWidth(seg.text); seg.column < column && end > column ||
+				seg.column > column && end > ansi.StringWidth(text) {
+				t.Errorf("at %d: %q covers %d to %d", column, ansi.Strip(seg.text), seg.column, end)
+			}
+		}
+	}
+}

@@ -222,7 +222,14 @@ func cover(segments []segment, column int, text string, columns int) []segment {
 		}
 
 		if end > column+width {
-			out = append(out, segment{column: column + width, text: ansi.Cut(seg.text, column+width-seg.column, segWidth)})
+			at, skip := column+width, column+width-seg.column
+
+			rest := ansi.Cut(seg.text, skip, segWidth)
+			if ansi.StringWidth(rest) > segWidth-skip { // the edge splits a wide character, which ansi.Cut keeps
+				at, rest = at+1, ansi.Cut(seg.text, skip+1, segWidth)
+			}
+
+			out = append(out, segment{column: at, text: rest})
 		}
 	}
 
