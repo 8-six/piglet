@@ -1,6 +1,6 @@
 package frontend
 
-// The composer: a frame like that of an overlay with the text or a work card in it.
+// The composer: a frame with the text in it, or with what opens in its place on the fill of an overlay.
 
 import (
 	"slices"
@@ -129,22 +129,36 @@ func (s *session) putBox(v boxGeo, foot fe.Footer, put func(layout.Rect, []strin
 	}
 }
 
+// boxFace is what the box is painted with. The composer has no fill; a work card, a question or a docked component in
+// its place has that of an overlay.
+func (s *session) boxFace() (style.Palette, style.Token) {
+	if _, docked := s.dockedOverlay(); docked || s.workOpen || len(s.waitHints) > 0 {
+		return s.raised, style.Overlay
+	}
+
+	return s.palette, ""
+}
+
 // boxSides are the cells of the box before and after its text.
 func (s *session) boxSides() (left, right string) {
-	edge := s.raised.Fg(s.edgeToken(), style.FrameVertical)
+	p, fill := s.boxFace()
+	edge := p.Fg(s.edgeToken(), style.FrameVertical)
 
-	return s.raised.Panel(style.Overlay, edge+" ", boxInset), s.raised.Panel(style.Overlay, " "+edge, boxInset)
+	return p.Panel(fill, edge+" ", boxInset), p.Panel(fill, " "+edge, boxInset)
 }
 
 // boxed is a row of a docked component between the sides of the box.
 func (s *session) boxed(row string, width int) string {
-	edge := s.raised.Fg(s.edgeToken(), style.FrameVertical)
+	p, fill := s.boxFace()
+	edge := p.Fg(s.edgeToken(), style.FrameVertical)
 
-	return s.raised.Panel(style.Overlay, edge+dialog.PadTo(row, max(0, width-boxBorders))+edge, width)
+	return p.Panel(fill, edge+dialog.PadTo(row, max(0, width-boxBorders))+edge, width)
 }
 
-// boxFilled paints rows, and the empty rows under them, in the box's fill.
+// boxFilled paints rows, and the empty rows under them, on the box's fill.
 func (s *session) boxFilled(rows []string, r layout.Rect) []string {
+	p, fill := s.boxFace()
+
 	out := make([]string, max(0, r.H))
 	for i := range out {
 		row := ""
@@ -152,7 +166,7 @@ func (s *session) boxFilled(rows []string, r layout.Rect) []string {
 			row = rows[i]
 		}
 
-		out[i] = s.raised.Panel(style.Overlay, row, r.W)
+		out[i] = p.Panel(fill, row, r.W)
 	}
 
 	return out
@@ -173,7 +187,8 @@ func (s *session) edgeToken() style.Token {
 
 // boxBorder is "╭─ left ──────── right ─╮". Callers budget the labels.
 func (s *session) boxBorder(width int, open, end, left, right string) string {
-	edge := func(text string) string { return s.raised.Fg(s.edgeToken(), text) }
+	p, back := s.boxFace()
+	edge := func(text string) string { return p.Fg(s.edgeToken(), text) }
 	rule := style.FrameHorizontal
 
 	if right != "" {
@@ -188,10 +203,10 @@ func (s *session) boxBorder(width int, open, end, left, right string) string {
 	row := edge(open+rule) + left + edge(strings.Repeat(rule, max(0, fill))) + right + edge(rule+end)
 
 	if fill < 0 {
-		return s.raised.Panel(style.Overlay, row, width)
+		return p.Panel(back, row, width)
 	}
 
-	return s.raised.Band(style.Overlay, row) // as wide as the box, and a long rule is slow to measure
+	return p.Band(back, row) // as wide as the box, and a long rule is slow to measure
 }
 
 // boxTop is the upper border: the title of what is open in the composer's place and its keys.
@@ -227,7 +242,7 @@ type boxChip struct{ id, text, gap string }
 // boxControls is the lower border: the mode, and the model with its effort. Without a status row it has the counts and
 // the context too.
 func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string {
-	p := s.raised
+	p, _ := s.boxFace()
 	live := s.live.view()
 	alone := s.statusRows() == 0
 	mode := boxChip{id: modePick, text: p.Fg(style.TextMuted, "mode "+corestate.DefaultMode)}

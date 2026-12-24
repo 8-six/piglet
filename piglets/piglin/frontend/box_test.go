@@ -130,3 +130,22 @@ func TestShellText_NamesWhereTheTextGoes(t *testing.T) {
 		}
 	}
 }
+
+func TestBox_OnlyWhatOpensInTheComposersPlaceIsFilled(t *testing.T) {
+	const fill = "\x1b[48;2;"
+
+	s := &session{raised: style.Palette{style.Overlay: "#101010"}}
+	s.palette = s.raised
+
+	left, right := s.boxSides()
+
+	rows := left + right + s.boxTop(60, "") + s.boxFilled(nil, layout.Rect{W: 40, H: 1})[0]
+	if strings.Contains(rows, fill) {
+		t.Errorf("the composer is filled: %q", rows)
+	}
+
+	s.workOpen = true
+	if row := s.boxed("jobs", 60); !strings.Contains(row, fill) {
+		t.Errorf("the work card has no fill: %q", row)
+	}
+}

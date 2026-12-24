@@ -11,11 +11,11 @@ what piglin adds to it or does in another way, why, and where the code is. For w
 | `ctrl+c` always quits                 | it clears the text, and quits on the second press               | a draft or a running turn must not be lost to one key        |
 | `esc` closes or goes back             | with nothing open it also cancels the turn                      | stopping the agent needs the nearest key                     |
 | palette on `ctrl+k` or `:`            | `ctrl+p`, and `/` in an empty composer                          | PiG's keys; `ctrl+k` deletes to the end of the line          |
-| composer on a `surface` strip, 1 to 8 | the frame and fill of an overlay, 3 to 15 rows                  | the composer and what opens in its place look like dialogs   |
+| composer on a `surface` strip, 1 to 8 | the frame of an overlay without its fill, 3 to 15 rows          | the frame marks the field; what opens in its place is filled |
 | the accent bar marks the focused text | the frame is `accent` in a mode, `warning` in shell mode        | it tells where enter sends the text                          |
 | one modal, the screen behind dimmed   | a question or permission stands in the composer's place, no dim | the answer is in the chat above it, which must stay readable |
 | buttons in a permission               | a list of answers with numbers                                  | an answer is a sentence, and `1` to `9` press it             |
-| status bar on `surface`               | plain text under the composer                                   | the composer already has a fill                              |
+| status bar on `surface`               | plain text under the composer                                   | the composer already has a frame                             |
 | tool call as a collapsible            | glyph, name and target; the end of the output stays in view     | the last rows say whether it worked                          |
 | timestamps beside messages            | one line of figures under a reply                               | time, tokens and cost of a turn say more than the hour       |
 | tone of warning toasts: 8 s           | twice the time that Settings gives a notice                     | the user can set the time                                    |
