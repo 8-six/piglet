@@ -104,6 +104,24 @@ describe('openrouter', () => {
     assert.equal(chats().slice(before).filter(child).length, 0, 'a subagent without rules sent its prompt');
   });
 
+  it('sends no summary of a compaction while the rules cannot be read', async () => {
+    await start({ compaction: { keepRecentTokens: 10, reserveTokens: 1000 } });
+    for (const text of [`first ${'word '.repeat(60)}`, 'second']) {
+      const before = chats().length;
+      await send(text);
+      await until('the request', () => chats().length > before);
+      await sleep(1000);
+    }
+
+    mkdirSync(dirname(file()), { recursive: true });
+    writeFileSync(file(), '{"routing":');
+    const before = chats().length;
+    await send('/compact');
+    await until('the reason', has('are blocked until its rules can be read'));
+    await sleep(1000);
+    assert.equal(chats().length, before, 'the summary was sent without the rules');
+  });
+
   it('turns rules in the Routing tab and warns when no provider is left', async () => {
     await start();
     await send('/openrouter routing');

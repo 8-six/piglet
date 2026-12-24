@@ -20,6 +20,8 @@ func Extension() *sdk.Extension {
 	e.OnSessionShutdown(a.stopped)
 	e.OnEvent(sdk.EventModelSelect, a.used)
 	e.OnEvent(sdk.EventAgentStart, a.used)
+	e.OnEvent(sdk.EventSessionBeforeCompact, a.reread)
+	e.OnEvent(sdk.EventSessionBeforeTree, a.reread)
 	e.OnEvent(sdk.EventMessageEnd, a.replied)
 	e.OnEvent(sdk.EventAgentEnd, a.ended)
 

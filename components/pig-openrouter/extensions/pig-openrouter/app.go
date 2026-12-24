@@ -81,6 +81,13 @@ func (a *app) stopped(sdk.Context, map[string]any) (any, error) {
 	return nil, nil //nolint:nilnil // PiG's handler signature
 }
 
+// reread runs before a compaction and before a branch is summarized, which no turn comes before.
+func (a *app) reread(ctx sdk.Context, _ map[string]any) (any, error) {
+	a.load(ctx)
+
+	return nil, nil //nolint:nilnil // PiG's handler signature
+}
+
 // used runs when a model is chosen and when a turn starts. A subagent, which nobody watches, reads nothing.
 func (a *app) used(ctx sdk.Context, _ map[string]any) (any, error) {
 	a.load(ctx)
