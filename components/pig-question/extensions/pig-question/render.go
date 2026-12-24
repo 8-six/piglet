@@ -91,7 +91,7 @@ func (m *model) view(p paint, width int) []string {
 	m.hits, m.tabSpans = map[int]hit{}, nil
 
 	tabs, spans := m.tabLine(p, inner)
-	rows := []string{title(p, "Questions"), "", tabs, ""}
+	rows := []string{title(p, "Questions"), "", tabs, tabTrack(p, spans[m.tab], inner), ""}
 	m.tabSpans = spans
 
 	if len(m.questions) == 1 { // one question needs no tab: its header only repeats the question
@@ -171,15 +171,6 @@ func pad(rows []string) []string {
 	}
 
 	return rows
-}
-
-// underline paints text underlined.
-func (p paint) underline(text string) string {
-	if p == nil || text == "" {
-		return text
-	}
-
-	return "\x1b[4m" + text + "\x1b[24m"
 }
 
 // band is the focused row, on the colour of a selected row across width.

@@ -81,6 +81,7 @@ func Plural(n int, word string) string {
 const (
 	GlyphSeparator = "·" // between parts of one line, and footer hints
 	GlyphRule      = "─" // a section rule
+	GlyphOpenTab   = "━" // under the open tab, on a rule
 	GlyphEllipsis  = "…" // text cut short
 	GlyphTimes     = "×" // a multiplication in the cost report
 	GlyphDiagonal  = "╱" // a dialog title's fill

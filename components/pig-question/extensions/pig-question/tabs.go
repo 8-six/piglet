@@ -60,7 +60,7 @@ func (m *model) tabLine(p paint, width int) (string, [][2]int) { //nolint:funlen
 		// The label carries no padding of its own, so the first tab's text lines up with the title and the question.
 		label := tui.TruncateToWidth(name, max(0, width-column-reserve), rowtext.GlyphEllipsis, false)
 		if i == current {
-			label = p.underline(p.bold(tokenAccent, label))
+			label = p.bold(tokenAccent, label)
 		} else {
 			label = p.fg(tokenMuted, label)
 		}
@@ -138,4 +138,11 @@ func tabWindow(names []string, width, current int) (start, end int) {
 	}
 
 	return start, end
+}
+
+// tabTrack is the row under the tabs: a track, with the open tab's part of it in the accent.
+func tabTrack(p paint, open [2]int, width int) string {
+	return p.fg(tokenBorder, strings.Repeat(rowtext.GlyphRule, open[0])) +
+		p.fg(tokenAccent, strings.Repeat(rowtext.GlyphOpenTab, open[1]-open[0])) +
+		p.fg(tokenBorder, strings.Repeat(rowtext.GlyphRule, max(0, width-open[1])))
 }

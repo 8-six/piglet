@@ -31,3 +31,11 @@ func TestModel_TabLineEndsInSubmit(t *testing.T) {
 		t.Errorf("line = %q, spans %v", line, spans)
 	}
 }
+
+func TestTabTrack_MarksTheOpenTab(t *testing.T) {
+	t.Parallel()
+
+	if got := tabTrack(nil, [2]int{2, 5}, 8); got != "──━━━───" {
+		t.Errorf("track = %q", got)
+	}
+}
