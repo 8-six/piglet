@@ -6,7 +6,7 @@ Subject: [PATCH] editor: keep the text that ctrl+c clears in the prompt
 
 A long draft was gone for good; Up now brings it back.
 
-Patch: editor/keep-discarded-draft.patch
+Patch: editor-keep-discarded-draft.patch
 ---
  internal/codingagent/discarded_draft_test.go | 23 ++++++++++++++++++++
  internal/codingagent/interactive_input.go    |  1 +

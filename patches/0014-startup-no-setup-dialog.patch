@@ -6,7 +6,7 @@ Subject: [PATCH] startup: open a Piglet without PiG's setup dialog
 The dialog welcomes to PiG, picks the pig of a header the Piglet does not show, and asks to share usage data that PiG
 never sends. Nothing is shared without it, as when it is skipped.
 
-Patch: startup/no-setup-dialog.patch
+Patch: startup-no-setup-dialog.patch
 ---
  coding/cli/first_time_setup_piglet.go      | 12 ++++++++++++
  coding/cli/first_time_setup_piglet_test.go | 20 ++++++++++++++++++++

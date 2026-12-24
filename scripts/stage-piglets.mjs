@@ -1,6 +1,6 @@
 // Stage the Piglets for a build, as Pigpen does: PiG refuses a local: Package that leaves its Piglet's folder, so each
 // Piglet is copied to dist/staged/piglets/<name>/ with the shared components/ beside its piglet.yaml. The Go modules of
-// patches/modules are copied to its third_party/ with their patches, and its frontend uses those copies.
+// patches/upstream.json are copied to its third_party/ with their patches, and its frontend uses those copies.
 //
 // Usage: node scripts/stage-piglets.mjs [repository-root]
 import { execFileSync } from 'node:child_process';
@@ -8,7 +8,7 @@ import { appendFileSync, cpSync, existsSync, mkdirSync, readdirSync, readFileSyn
 import { basename, dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { download, writable } from './pig-source.mjs';
+import { download, patchFiles, upstream, writable } from './pig-source.mjs';
 
 const skipped = new Set(['.git', 'node_modules', 'dist']);
 const copy = (from, to) => cpSync(from, to, { recursive: true, filter: (path) => !skipped.has(basename(path)) });
@@ -18,18 +18,16 @@ const rewrite = (path, from, to) => {
   if (existsSync(path)) writeFileSync(path, readFileSync(path, 'utf8').replaceAll(from, to));
 };
 
-// patchModules puts each module of patches/modules, patched, under destination and points the frontend's go.mod at it.
+// patchModules puts each module of upstream.json, patched, under destination and points the frontend's go.mod at it.
 function patchModules(root, destination, fetch) {
-  const patches = join(root, 'patches', 'modules');
-  if (!existsSync(patches)) return;
-  for (const name of readdirSync(patches)) {
-    const release = JSON.parse(readFileSync(join(patches, name, 'upstream.json'), 'utf8'));
+  if (!existsSync(join(root, 'patches', 'upstream.json'))) return;
+  for (const [name, release] of Object.entries(upstream(root).modules ?? {})) {
     const copied = join(destination, 'third_party', name);
     cpSync(fetch(release), copied, { recursive: true });
     writable(copied);
-    for (const file of readdirSync(join(patches, name)).filter((entry) => entry.endsWith('.patch')).sort()) {
+    for (const { file } of patchFiles(root).filter((patch) => patch.area === name)) {
       // Outside a repository, git apply takes the paths as they are instead of skipping the ignored dist/.
-      execFileSync('git', ['apply', join(patches, name, file)], {
+      execFileSync('git', ['apply', join(root, 'patches', file)], {
         cwd: copied, env: { ...process.env, GIT_CEILING_DIRECTORIES: dirname(copied) },
       });
     }

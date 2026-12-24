@@ -24,18 +24,19 @@ test('stage puts the shared components inside each Piglet and repoints its paths
   assert.equal(read('components/a/file'), 'a');
 });
 
-test('stage patches the modules of patches/modules and repoints the frontend to them', (t) => {
+test('stage patches the modules of patches/upstream.json and repoints the frontend to them', (t) => {
   const root = mkdtempSync(join(tmpdir(), 'stage-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
-  for (const dir of ['components', 'piglets/p/frontend', 'patches/modules/m', 'release']) {
+  for (const dir of ['components', 'piglets/p/frontend', 'patches', 'release']) {
     mkdirSync(join(root, dir), { recursive: true });
   }
   writeFileSync(join(root, 'LICENSE'), 'license');
   writeFileSync(join(root, 'piglets/p/piglet.yaml'), '');
   writeFileSync(join(root, 'piglets/p/frontend/go.mod'), 'module p\n');
   writeFileSync(join(root, 'release/file'), 'old\n');
-  writeFileSync(join(root, 'patches/modules/m/upstream.json'), '{"module": "example.com/m"}');
-  writeFileSync(join(root, 'patches/modules/m/new.patch'), '--- a/file\n+++ b/file\n@@ -1 +1 @@\n-old\n+new\n');
+  writeFileSync(join(root, 'patches/upstream.json'), '{"modules": {"m": {"module": "example.com/m"}}}');
+  writeFileSync(join(root, 'patches/0001-other-not-m.patch'), 'not applied to m');
+  writeFileSync(join(root, 'patches/9001-m-new.patch'), '--- a/file\n+++ b/file\n@@ -1 +1 @@\n-old\n+new\n');
 
   stage(root, () => join(root, 'release'));
 

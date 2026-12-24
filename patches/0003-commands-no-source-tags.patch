@@ -5,7 +5,7 @@ Subject: [PATCH] commands: drop the [t] source tag from command descriptions
 
 The tag says where a command was loaded from, which nobody needs while picking one.
 
-Patch: commands/no-source-tags.patch
+Patch: commands-no-source-tags.patch
 ---
  internal/codingagent/autocomplete_source_tag.go | 14 ++------------
  1 file changed, 2 insertions(+), 12 deletions(-)

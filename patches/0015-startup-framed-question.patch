@@ -7,7 +7,7 @@ Subject: [PATCH] startup: ask before the frontend runs in piglin's frame and
 The question whether to trust a project, and the one for a session whose directory is gone, say piglin and look like the
 dialogs that follow.
 
-Patch: startup/framed-question.patch
+Patch: startup-framed-question.patch
 ---
  coding/cli/project_trust.go                 |  2 +-
  internal/codingagent/startup_dialog.go      | 78 +++++++++++++++++++++

@@ -7,7 +7,7 @@ Subject: [PATCH] commands: run a command whose argument is already complete on
 Enter on an open list accepted the argument that was already typed, and only a second Enter ran the command. A completion
 that ends in a space now lists what may follow it.
 
-Patch: commands/submit-complete-argument.patch
+Patch: commands-submit-complete-argument.patch
 ---
  tui/editor.go                       |  2 ++
  tui/editor_async_provider.go        |  3 ++-

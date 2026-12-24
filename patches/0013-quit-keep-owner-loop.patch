@@ -7,7 +7,7 @@ A signal's shutdown waits for the owner loop to settle the run. A closed termina
 error of a terminal that could not be started again, so PiG waited for its 5 second limit and ended by force. The loop
 now goes on until the shutdown is done. The limit stays.
 
-Patch: quit/keep-owner-loop.patch
+Patch: quit-keep-owner-loop.patch
 ---
  internal/codingagent/interactive_frontend.go  |  2 +-
  internal/codingagent/interactive_input.go     |  3 +

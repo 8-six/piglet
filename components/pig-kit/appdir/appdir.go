@@ -36,7 +36,7 @@ func in(agentDir, name, variable, fallback string) string {
 }
 
 // base is piglin's directory in an XDG base directory, "" without a home directory. PiG's patch
-// patches/paths/xdg-directories.patch has the same rule, and both ignore a relative value, as the specification says.
+// paths-xdg-directories has the same rule, and both ignore a relative value, as the specification says.
 func base(variable, fallback string) string {
 	if dir := os.Getenv(variable); filepath.IsAbs(dir) {
 		return filepath.Join(dir, "piglin")

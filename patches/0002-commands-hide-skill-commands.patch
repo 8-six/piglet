@@ -6,7 +6,7 @@ Subject: [PATCH] commands: leave /skill:name out of the command list by
 
 "@" lists the skills. A typed /skill:name still runs, and the "Skill commands" setting brings the entries back.
 
-Patch: commands/hide-skill-commands.patch
+Patch: commands-hide-skill-commands.patch
 ---
  internal/codingagent/settings.go | 4 ++--
  1 file changed, 2 insertions(+), 2 deletions(-)

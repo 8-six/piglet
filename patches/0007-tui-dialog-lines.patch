@@ -6,7 +6,7 @@ Subject: [PATCH] tui: report a dialog in the editor's place without its rules
 
 The login and bug report dialogs reached a frontend as one block of the whole dock: rules, status line and footer included.
 
-Patch: tui/dialog-lines.patch
+Patch: tui-dialog-lines.patch
 ---
  tui/tui_surface.go             |  5 +++
  tui/tui_surface_dialog.go      | 59 ++++++++++++++++++++++++++++++++++

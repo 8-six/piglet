@@ -5,7 +5,7 @@ Subject: [PATCH] bug: link /bug to the issues of piglin
 
 What a user reports is mostly the frontend or an extension of piglin, which PiG's maintainers cannot fix.
 
-Patch: commands/bug-report-link.patch
+Patch: commands-bug-report-link.patch
 ---
  internal/codingagent/bug_report.go            | 10 +++----
  .../codingagent/bug_report_piglin_test.go     | 29 +++++++++++++++++++

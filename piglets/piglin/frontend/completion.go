@@ -20,7 +20,7 @@ import (
 // its own, so nothing takes it for a dialog.
 type completion struct{ fe.Selector }
 
-// completionID is the list's node in the dock, from patches/tui/completion-node.patch.
+// completionID is the list's node in the dock, from piglin's patch of PiG tui-completion-node.
 const completionID = "completion"
 
 // asCompletion gives the completion list its own type.

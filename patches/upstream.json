@@ -1,5 +1,12 @@
 {
   "module": "github.com/Pi-in-Go/PiG",
   "version": "v0.9.5",
-  "sum": "h1:PNQ+7MEhW3+Tx5Txwvip086KIQJMfl4Fc4IFYnbKzAI="
+  "sum": "h1:PNQ+7MEhW3+Tx5Txwvip086KIQJMfl4Fc4IFYnbKzAI=",
+  "modules": {
+    "chroma": {
+      "module": "github.com/alecthomas/chroma/v2",
+      "version": "v2.27.0",
+      "sum": "h1:FodwmyOBgJULFYmDqibcp9pvfDLWdtPRh9v/r5BXYZs="
+    }
+  }
 }

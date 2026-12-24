@@ -1,5 +1,5 @@
-// The PiG source that piglin is built from: the release in patches/upstream.json with the patches of patches/series
-// applied in order, one commit each.
+// The PiG source that piglin is built from: the release in patches/upstream.json with its patches of patches/ applied in
+// the order of their numbers, one commit each. A patch of one of the modules of upstream.json is not one of them.
 //
 // Usage: node scripts/pig-source.mjs apply    # write .pig/source, unless it is current
 //        node scripts/pig-source.mjs export   # write the commits of .pig/source back to patches/
@@ -28,10 +28,22 @@ const git = (dir, ...args) =>
     cwd: dir, env, encoding: 'utf8', maxBuffer: 1 << 28, stdio: ['ignore', 'pipe', 'pipe'],
   });
 
-// series lists the patch files, relative to patches/, in the order they apply.
-export const series = (root) =>
-  readFileSync(join(root, 'patches', 'series'), 'utf8').split('\n')
-    .map((line) => line.replace(/#.*/, '').trim()).filter(Boolean);
+export const upstream = (root) => JSON.parse(readFileSync(join(root, 'patches', 'upstream.json'), 'utf8'));
+
+// patchFiles lists the files of patches/, <number>-<area>-<topic>.patch, in the order they apply. The area of a patch of
+// a dependency is the name that upstream.json gives the module.
+export const patchFiles = (root) =>
+  readdirSync(join(root, 'patches')).filter((file) => file.endsWith('.patch')).sort().map((file) => {
+    const area = /^\d{4}-([a-z]+)-[a-z0-9-]+\.patch$/.exec(file)?.[1];
+    if (!area) throw new Error(`patches/${file} is not named <number>-<area>-<topic>.patch`);
+    return { file, area };
+  });
+
+// series lists the patches of PiG.
+export const series = (root) => {
+  const { modules = {} } = upstream(root);
+  return patchFiles(root).filter(({ area }) => !Object.hasOwn(modules, area)).map(({ file }) => file);
+};
 
 // digest changes with the release, the order and the content of the patches.
 export const digest = (root) => {
@@ -77,7 +89,7 @@ export function apply(root, fetch = download) {
 
   rmSync(dir, { recursive: true, force: true });
   mkdirSync(dir, { recursive: true });
-  cpSync(fetch(JSON.parse(readFileSync(join(root, 'patches', 'upstream.json'), 'utf8'))), dir, { recursive: true });
+  cpSync(fetch(upstream(root)), dir, { recursive: true });
   writable(dir);
   // The release's workspace names modules that its module zip leaves out.
   for (const name of ['go.work', 'go.work.sum']) rmSync(join(dir, name), { force: true });
@@ -97,34 +109,37 @@ export function apply(root, fetch = download) {
   return dir;
 }
 
-// exportPatches writes each commit after the release to the file its "Patch:" line names, and the series.
+// exportPatches writes each commit after the release to patches/, numbered in order, under the name of its "Patch:" line.
 export function exportPatches(root) {
   const dir = join(root, '.pig', 'source');
   if (existsSync(join(dir, '.git', 'rebase-apply'))) throw new Error(`finish git am in ${dir} first`);
   if (git(dir, 'status', '--porcelain')) throw new Error(`commit the changes in ${dir} first`);
 
   const patches = join(root, 'patches');
+  const { modules = {} } = upstream(root);
+  const old = series(root);
   const names = [];
   const scratch = mkdtempSync(join(tmpdir(), 'patches-'));
-  const kept = readFileSync(join(patches, 'series'), 'utf8').split('\n').filter((line) => line.startsWith('#'));
   try {
+    const written = new Map(); // nothing changes in patches/ unless every commit has a name
     for (const commit of git(dir, 'rev-list', '--reverse', `${base}..HEAD`).split('\n').filter(Boolean)) {
-      const name = /^Patch: (\S+\.patch)$/m.exec(git(dir, 'show', '--no-patch', '--format=%B', commit))?.[1];
-      if (!name || name.startsWith('/') || name.includes('..')) {
-        throw new Error(`commit ${commit} needs a last line "Patch: <area>/<topic>.patch"`);
+      const message = git(dir, 'show', '--no-patch', '--format=%B', commit);
+      const [, name, area] = /^Patch: (([a-z]+)-[a-z0-9-]+\.patch)$/m.exec(message) ?? [];
+      if (!name || Object.hasOwn(modules, area)) {
+        throw new Error(`commit ${commit} needs a last line "Patch: <area>-<topic>.patch"`);
       }
-      if (names.includes(name)) throw new Error(`two commits write ${name}`);
-      const file = git(dir, 'format-patch', '-1', '--zero-commit', '--no-signature', '--no-numbered', '--full-index',
-        '--output-directory', scratch, commit).trim();
-      mkdirSync(dirname(join(patches, name)), { recursive: true });
-      cpSync(file, join(patches, name));
-      names.push(name);
+      if (written.has(name)) throw new Error(`two commits write ${name}`);
+      written.set(name, git(dir, 'format-patch', '-1', '--zero-commit', '--no-signature', '--no-numbered',
+        '--full-index', '--output-directory', join(scratch, commit), commit).trim());
+    }
+    for (const file of old) rmSync(join(patches, file));
+    for (const [name, file] of written) {
+      names.push(`${String(names.length + 1).padStart(4, '0')}-${name}`);
+      cpSync(file, join(patches, names.at(-1)));
     }
   } finally {
     rmSync(scratch, { recursive: true, force: true });
   }
-  for (const old of series(root)) if (!names.includes(old)) rmSync(join(patches, old), { force: true });
-  writeFileSync(join(patches, 'series'), [...kept, ...names, ''].join('\n'));
   mark(root, dir);
   return names;
 }

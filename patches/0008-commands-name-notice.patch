@@ -5,7 +5,7 @@ Subject: [PATCH] commands: announce a new session name as a notice
 
 The transcript kept "Session name set" as a line of its own; the other commands confirm with a notice.
 
-Patch: commands/name-notice.patch
+Patch: commands-name-notice.patch
 ---
  internal/codingagent/slash_session_handlers.go | 2 +-
  1 file changed, 1 insertion(+), 1 deletion(-)

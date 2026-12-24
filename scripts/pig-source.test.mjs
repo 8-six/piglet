@@ -15,8 +15,7 @@ function repository(t) {
   for (const dir of ['patches', 'release']) mkdirSync(join(root, dir));
   writeFileSync(join(release, 'a.txt'), 'one\ntwo\nthree\n');
   writeFileSync(join(release, 'go.work'), 'use ./missing\n');
-  writeFileSync(join(root, 'patches/upstream.json'), '{}');
-  writeFileSync(join(root, 'patches/series'), '# order\n');
+  writeFileSync(join(root, 'patches/upstream.json'), '{"modules":{"dep":{}}}');
   return { root, source: join(root, '.pig/source'), fetch: () => release };
 }
 
@@ -35,10 +34,11 @@ test('an exported commit applies again and gives the same source', (t) => {
   apply(root, fetch);
   assert.ok(!existsSync(join(source, 'go.work')));
 
-  commit(source, 'one\n2\nthree\n', 'area/two.patch');
-  assert.deepEqual(exportPatches(root), ['area/two.patch']);
-  assert.deepEqual(series(root), ['area/two.patch']);
-  assert.match(readFileSync(join(root, 'patches/series'), 'utf8'), /^# order\n/);
+  writeFileSync(join(root, 'patches/9001-dep-other.patch'), 'a patch of a module');
+  commit(source, 'one\n2\nthree\n', 'area-two.patch');
+  assert.deepEqual(exportPatches(root), ['0001-area-two.patch']);
+  assert.deepEqual(series(root), ['0001-area-two.patch']);
+  assert.ok(existsSync(join(root, 'patches/9001-dep-other.patch')));
 
   const heads = [0, 1].map(() => {
     rmSync(source, { recursive: true });
@@ -55,8 +55,8 @@ test('apply keeps a current source and refuses to drop work', (t) => {
   writeFileSync(join(source, 'a.txt'), 'edited');
   apply(root, () => assert.fail('a current source is not fetched again'));
 
-  writeFileSync(join(root, 'patches/series'), '# changed\n');
-  apply(root, fetch); // a comment changes nothing
+  writeFileSync(join(root, 'patches/9001-dep-other.patch'), 'a patch of a module');
+  apply(root, fetch); // a patch of a module changes nothing
   writeFileSync(join(root, 'patches/upstream.json'), '{"version":"next"}');
   assert.throws(() => apply(root, fetch), /has changes that are not in patches/);
 });
@@ -64,7 +64,7 @@ test('apply keeps a current source and refuses to drop work', (t) => {
 test('a patch that no longer applies stops with the way to resolve it', (t) => {
   const { root, source, fetch } = repository(t);
   apply(root, fetch);
-  commit(source, 'one\n2\nthree\n', 'two.patch');
+  commit(source, 'one\n2\nthree\n', 'area-two.patch');
   exportPatches(root);
   rmSync(source, { recursive: true });
   writeFileSync(join(fetch(), 'a.txt'), 'other\n');
@@ -79,4 +79,20 @@ test('a commit without a Patch line is refused', (t) => {
   writeFileSync(join(source, 'a.txt'), 'x');
   git(source, 'commit', '--quiet', '--all', '--message', 'no name');
   assert.throws(() => exportPatches(root), /needs a last line/);
+});
+
+test('a new commit takes its number from its place in the history', (t) => {
+  const { root, source, fetch } = repository(t);
+  apply(root, fetch);
+  commit(source, 'one\n2\nthree\n', 'area-two.patch');
+  exportPatches(root);
+  commit(source, 'one\n2\n3\n', 'area-three.patch');
+  assert.deepEqual(exportPatches(root), ['0001-area-two.patch', '0002-area-three.patch']);
+  assert.deepEqual(series(root), ['0001-area-two.patch', '0002-area-three.patch']);
+});
+
+test('a patch without a number is refused', (t) => {
+  const { root, fetch } = repository(t);
+  writeFileSync(join(root, 'patches/loose.patch'), '');
+  assert.throws(() => apply(root, fetch), /is not named/);
 });

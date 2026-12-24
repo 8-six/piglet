@@ -8,7 +8,7 @@ A compaction, a branch summary and the chat, image and classifier requests of ex
 event, so an extension that restricts who may see a prompt had no say. The event names the provider: the same model id can
 exist at two.
 
-Patch: extensions/provider-request.patch
+Patch: extensions-provider-request.patch
 ---
  coding/cli/interactive_build.go               |   4 +-
  coding/cli/main.go                            |   4 +-

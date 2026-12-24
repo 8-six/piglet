@@ -30,8 +30,9 @@ The layout is [pigpen](https://github.com/Pi-in-Go/pigpen)'s:
   member holds only what an extension cannot do (layout, painting, mouse input, editor keys), one package per screen
   area. Its `tests/` are end-to-end `node --test` files that drive the built binary in tmux, using the helpers in
   `tests/tmux.mjs`.
-- `patches/`: the changes to PiG that piglin is built with, one per file, in the order of `series`. A patch is the last
-  resort, for what an extension and the frontend API cannot do, and never touches the SDK. See `patches/README.md`.
+- `patches/`: the changes to PiG that piglin is built with, one per file, flat and numbered in the order they apply. A
+  patch is the last resort, for what an extension and the frontend API cannot do, and never touches the SDK. See
+  `patches/README.md`.
 - `scripts/`: repository tooling, each script with its `*.test.mjs`. `stage-piglets.mjs` copies the shared components
   into each Piglet under `dist/staged/`, as PiG builds no `local:` package from outside the Piglet's folder.
 - `docs/`: working docs, git-ignored (see "Working docs").

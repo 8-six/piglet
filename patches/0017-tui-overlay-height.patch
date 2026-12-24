@@ -7,7 +7,7 @@ Subject: [PATCH] tui: draw an extension's component again when only the height
 An extension is told of a new height but, unlike with a new width, does not draw for it, so its open screen kept the
 rows of the height before until the next key. The host now invalidates the open ones after it sends the height.
 
-Patch: tui/overlay-height.patch
+Patch: tui-overlay-height.patch
 ---
  internal/codingagent/ext_ui_context.go      |  3 ++
  internal/codingagent/interactive.go         |  2 +

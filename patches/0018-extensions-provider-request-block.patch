@@ -6,7 +6,7 @@ Subject: [PATCH] extensions: let before_provider_request block a request
 A handler that answers {block: true, reason} keeps the prompt from being sent. An error does not: PiG reports it and
 sends the request as it was.
 
-Patch: extensions/provider-request-block.patch
+Patch: extensions-provider-request-block.patch
 ---
  coding/extension/host/inproc/request_block.go | 38 +++++++++++++++++
  .../host/inproc/request_block_test.go         | 42 +++++++++++++++++++

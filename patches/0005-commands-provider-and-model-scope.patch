@@ -7,7 +7,7 @@ Subject: [PATCH] commands: replace /login, /logout and /scoped-models by
 /provider login [provider] and /provider logout [provider] manage the providers, /model scope the model list, each with
 completions. The messages that named the old commands name the new ones.
 
-Patch: commands/provider-and-model-scope.patch
+Patch: commands-provider-and-model-scope.patch
 ---
  ai/google_interactions_errors.go             |  2 +-
  ai/oauth_google_ai_ultra.go                  |  2 +-

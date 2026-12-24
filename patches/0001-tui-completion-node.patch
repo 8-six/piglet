@@ -6,7 +6,7 @@ Subject: [PATCH] tui: report the completion list to a frontend as a selector
 A frontend got the "/" and "@" list as lines drawn at PiG's width, which it could neither click nor scroll. The dock now
 holds a Selector node "completion" after the editor while the list is open, and Env.Act drives it.
 
-Patch: tui/completion-node.patch
+Patch: tui-completion-node.patch
 ---
  tui/tui_surface.go                 | 13 +++++--
  tui/tui_surface_completion.go      | 48 ++++++++++++++++++++++++++

@@ -6,7 +6,7 @@ Subject: [PATCH] paths: use the XDG base directories, named piglin
 Settings, data, state and cache go to piglin's directory in XDG_CONFIG_HOME, XDG_DATA_HOME, XDG_STATE_HOME and
 XDG_CACHE_HOME. PIG_HOME still keeps everything in one directory, and ~/.pig is never created.
 
-Patch: paths/xdg-directories.patch
+Patch: paths-xdg-directories.patch
 ---
  coding/cli/args.go                            |   3 +-
  coding/cli/auth_command.go                    |   2 +-

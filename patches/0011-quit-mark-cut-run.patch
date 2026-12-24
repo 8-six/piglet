@@ -6,7 +6,7 @@ Subject: [PATCH] quit: say in agent_settled that a quit cut the run
 A signal or a closed terminal aborts the run before session_shutdown, so an extension took it for a turn that the user
 had stopped with Escape and did not offer it at the next start.
 
-Patch: quit/mark-cut-run.patch
+Patch: quit-mark-cut-run.patch
 ---
  coding/extension/events.go                   |  2 +
  internal/codingagent/interactive.go          |  1 +

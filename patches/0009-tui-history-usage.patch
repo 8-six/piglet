@@ -5,7 +5,7 @@ Subject: [PATCH] transcript: give the turns of a restored session their usage
 
 Only a live turn carried TurnUsage, so a resumed or reloaded session lost the time and tokens under its replies.
 
-Patch: tui/history-usage.patch
+Patch: tui-history-usage.patch
 ---
  internal/codingagent/interactive_events.go    | 10 +------
  .../codingagent/interactive_transcript.go     |  1 +
