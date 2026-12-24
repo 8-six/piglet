@@ -70,7 +70,11 @@ func (n completion) window(rows int) (from, to int, counted bool) {
 		return 0, len(n.Items), false
 	}
 
-	rows = max(1, rows-1)
+	if rows == 1 { // no room for the counter under the one row
+		return n.at(), n.at() + 1, false
+	}
+
+	rows--
 	from = min(max(0, n.at()-rows/2), len(n.Items)-rows) // the highlighted row stays in the middle
 
 	return from, from + rows, true

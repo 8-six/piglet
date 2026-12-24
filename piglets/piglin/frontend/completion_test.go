@@ -11,6 +11,7 @@ import (
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/piglin/frontend/layout"
 	"github.com/8-six/piglin/frontend/style"
 )
 
@@ -156,5 +157,21 @@ func TestCompletion_StaysNarrowOnAWideTerminal(t *testing.T) {
 		if width := ansi.StringWidth(row); width > maxCompletion+2 { // the margin
 			t.Errorf("the row is %d cells wide: %q", width, row)
 		}
+	}
+}
+
+func TestCompletion_StaysInTheRowsAboveTheEditor(t *testing.T) {
+	s, _ := testSession(t)
+	withCompletion(s, "/", 0, commandItems(5)...)
+
+	const top = 4 // one row of the list between its borders
+
+	grid := make([][]segment, s.rows)
+	s.putCompletion(grid, layout.Geometry{
+		Chat: layout.Rect{Y: 1, W: 40, H: top - 1}, Editor: layout.Rect{Y: top, W: 40, H: 5},
+	})
+
+	if grid[top-1] == nil || grid[top] != nil {
+		t.Errorf("the list leaves the chat: %d segments on the editor's first row", len(grid[top]))
 	}
 }
