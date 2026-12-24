@@ -180,9 +180,9 @@ describe('commands overlay', () => {
     type('G');
     await until('the end of the table', has('suspend'));
     const body = `${top}\n${screen()}`; // the table is a little longer than the screen
-    for (const text of ['clear the editor', 'quit (empty editor)', 'suspend', 'chat top / bottom']) {
+    for (const text of ['restores it', 'quit (empty editor)', 'suspend', 'chat top / bottom']) {
       assert.ok(body.includes(text), `${text} missing\n${body}`);
     }
-    assert.match(body, /│ {2}ctrl\+c\s+clear the editor, ↑ undoes that; twice, q/);
+    assert.match(body, /│ {2}ctrl\+c\s+clear \(↑ restores it\); twice, quit/);
   });
 });

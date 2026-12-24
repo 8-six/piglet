@@ -54,7 +54,7 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 		Kitty: true, Slash: "/settings",
 	},
 	{Category: CategoryOverlays, Keys: "shift+tab or alt+a", Desc: "next agent mode"},
-	{Category: CategoryOverlays, Keys: "ctrl+b", Desc: "send the running subagent to the background"},
+	{Category: CategoryOverlays, Keys: "ctrl+b", Desc: "send the subagent to the background"},
 	{
 		Category: CategoryOverlays, Keys: "ctrl+shift+j", Desc: "sessions", ID: BindSessions,
 		Kitty: true, Slash: "/sessions",
@@ -136,10 +136,10 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	{Category: CategoryDialogs, Keys: "p or alt+p", Desc: "pin the model (alt+p while filtering)"},
 	{
 		Category: CategoryDialogs, Keys: style.ArrowLeft + "/" + style.Arrow,
-		Desc: "close / open a provider's models, while there is no filter",
+		Desc: "fold / unfold a provider (no filter)",
 	},
 	{Category: CategoryDialogs, Keys: "ctrl+n", Desc: "connect or disconnect a provider (models)"},
-	{Category: CategoryDialogs, Keys: "ctrl+o", Desc: "providers and routing of an OpenRouter model (models)"},
+	{Category: CategoryDialogs, Keys: "ctrl+o", Desc: "OpenRouter providers of a model (models)"},
 	{Category: CategoryDialogs, Keys: "type", Desc: "filter the list"},
 	{Category: CategoryDialogs, Keys: dialog.KeyEnter, Desc: "select", Name: keys.Enter},
 	{Category: CategoryDialogs, Keys: "esc or ctrl+c", Desc: "close; q too, where there is no filter", Name: keys.Escape},
@@ -158,7 +158,7 @@ var Bindings = []Binding{ //nolint:gochecknoglobals // keybinding table
 	{Category: CategorySession, Keys: dialog.KeyEnter, Desc: "send"},
 	{Category: CategorySession, Keys: "esc", Desc: "cancel the agent"},
 	{
-		Category: CategorySession, Keys: "ctrl+c", Desc: "clear the editor, " + style.ArrowUp + " undoes that; twice, quit",
+		Category: CategorySession, Keys: "ctrl+c", Desc: "clear (" + style.ArrowUp + " restores it); twice, quit",
 	},
 	{Category: CategorySession, Keys: "ctrl+d", Desc: "quit (empty editor)"},
 	{Category: CategorySession, Keys: "ctrl+z", Desc: "suspend", Legacy: true},

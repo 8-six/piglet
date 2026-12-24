@@ -64,3 +64,17 @@ func TestView_RendersTheTitleAndScrollsBack(t *testing.T) {
 		t.Errorf("block has %d lines", len(block.Lines))
 	}
 }
+
+func TestView_EveryDescriptionFitsAWideScreen(t *testing.T) {
+	for _, kitty := range []bool{false, true} {
+		v := &View{}
+		v.Open()
+
+		block := v.Render(style.Palette{}, dialog.Area{W: 206, Rows: 200}, Shown(kitty))
+		for _, line := range block.Lines {
+			if strings.Contains(line, style.Ellipsis) {
+				t.Errorf("kitty %v, cut: %q", kitty, ansi.Strip(line))
+			}
+		}
+	}
+}
