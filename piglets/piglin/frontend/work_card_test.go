@@ -86,8 +86,8 @@ func TestOpenTodos_WithoutAListSaysSo(t *testing.T) {
 	s, _ := testSession(t)
 	s.openTodos()
 
-	if s.workOpen || !strings.Contains(s.mouse.toast, "No list yet") {
-		t.Errorf("open = %v, notice = %q", s.workOpen, s.mouse.toast)
+	if s.workOpen || !strings.Contains(lastToast(s).text, "No list yet") {
+		t.Errorf("open = %v, notice = %q", s.workOpen, lastToast(s).text)
 	}
 
 	writeLive(t, `{"todos":[{"content":"a"}]}`)

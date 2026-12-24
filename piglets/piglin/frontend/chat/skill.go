@@ -48,11 +48,11 @@ func skillBlock(n fe.Lines) (name string, body []string, ok bool) {
 func (c *Chat) skillCard(name string, body []string, width int) []string {
 	p := c.palette
 	f := cardFrame{p: p, state: stateDone, width: width}
-	head := p.Fg(style.TextMuted, icon.Skill.Lead()) + p.Bold(style.ToolTitle, "skill") + "  " + p.Fg(style.Text, name)
-	out := append(make([]string, 0, 1+len(body)), f.row(head))
+	head := p.Fg(style.TextMuted, icon.Skill.Lead()) + p.Bold(style.Text, "skill") + "  " + p.Fg(style.Text, name)
+	out := append(make([]string, 0, 1+len(body)), f.head(head))
 
 	for _, row := range body {
-		out = append(out, f.row(p.Fg(style.ToolOutput, strings.TrimPrefix(row, " ")))) // PiG's box has one cell of padding
+		out = append(out, f.row(p.Fg(style.TextMuted, strings.TrimPrefix(row, " ")))) // PiG's box has one cell of padding
 	}
 
 	return out

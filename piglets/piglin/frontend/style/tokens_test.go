@@ -1,11 +1,26 @@
 package style
 
-import "testing"
+import (
+	"testing"
 
-func TestToken_AliasesPointAtRealRoles(t *testing.T) {
-	for _, token := range []Token{Primary, Secondary, FgBase, FgSubtle, FgMoreSubtle, BgLeastVisible} {
-		if roles[token] == "" {
-			t.Errorf("token %q has no theme role", token)
+	"github.com/charmbracelet/colorprofile"
+)
+
+func TestTokens_EveryOneHasAColour(t *testing.T) {
+	t.Parallel()
+
+	set := Resolve(Request{Profile: colorprofile.TrueColor})
+
+	series := Series()
+	tokens := append([]Token{
+		Base, Surface, Hover, Overlay, Border, BorderStrong, Text, TextMuted, TextSubtle, TextDisabled, Accent, AccentText,
+		OnAccent, Selected, Success, Warning, Danger, Info, SuccessBg, WarningBg, DangerBg, InfoBg, SyntaxKeyword,
+		SyntaxFunction, SyntaxType, SyntaxString, SyntaxNumber,
+	}, series[:]...)
+
+	for _, token := range tokens {
+		if set.Page.Color(token) == "" || set.Raised.Color(token) == "" {
+			t.Errorf("%s has no colour", token)
 		}
 	}
 }

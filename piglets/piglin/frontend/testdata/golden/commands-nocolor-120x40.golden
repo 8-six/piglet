@@ -1,9 +1,9 @@
 ╭─[1m Commands [22m───────────────────────────────────────────────────────────────╮
 │                                                                          │
-│ > [7m [27mType to filter                                                        │
+│   › [7m [27m[2mType to filter[22m                                                      │
 │                                                                          │
-│   model                                                  switch model    │
-│[7m → settings                                              open settings  [27m  │
+│  model                                                   [2mswitch model[22m    │
+│▌[7m settings                                               open settings  [27m  │
 │                                                                          │
-│ [1m↑/↓[m choose • [1mesc[m close                                                   │
+│  [1m↑/↓[22m [2mchoose[22m [2m·[22m [1mesc[22m [2mclose[22m                                                  │
 ╰──────────────────────────────────────────────────────────────────────────╯

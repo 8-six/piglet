@@ -6,7 +6,6 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -78,8 +77,9 @@ func (n completion) window(rows int) (from, to int, counted bool) {
 }
 
 const (
-	completionGap   = 2 // cells between a name and its description
-	completionShare = 2 // names take at most one part in this many of the width
+	completionGutter = 1 // the focus bar; with the border, the names start where the composer's text does
+	completionGap    = 2 // cells between a name and its description
+	completionShare  = 2 // names take at most one part in this many of the width
 )
 
 // putCompletion draws the completion list above the editor.
@@ -94,34 +94,31 @@ func (s *session) putCompletion(grid [][]segment, geo layout.Geometry) {
 		return
 	}
 
-	from, to, counted := n.window(area.H)
+	list := layout.Rect{X: area.X + 1, Y: area.Y + 1, W: area.W - dialog.BorderCells, H: area.H - dialog.BorderCells}
+	from, to, counted := n.window(list.H)
 	names := 0
 
 	for _, item := range n.Items[from:to] {
 		names = max(names, ansi.StringWidth(item.Label))
 	}
 
-	names = min(names, area.W/completionShare)
-	lines := make([]string, 0, area.H)
+	names = min(names, list.W/completionShare)
+	lines := make([]string, 0, list.H)
 
 	for i, item := range n.Items[from:to] {
 		id := hotID(kindCompletion, item.ID)
-		s.hot.Add(hotTarget{ID: id, Row: area.Y + i, From: area.X, To: area.X + area.W})
-		lines = append(lines, s.completionRow(n, item, names, area.W))
+		s.hot.Add(hotTarget{ID: id, Row: list.Y + i, From: list.X, To: list.X + list.W})
+		lines = append(lines, s.completionRow(n, item, names, list.W))
 	}
 
 	if counted {
-		counter := strconv.Itoa(n.at()+1) + "/" + strconv.Itoa(len(n.Items)) + " "
-		lines = append(lines, padLeft(s.palette.Fg(style.TextMuted, counter), area.W))
+		counter := strconv.Itoa(n.at()+1) + " of " + strconv.Itoa(len(n.Items)) + " "
+		lines = append(lines, padLeft(s.raised.Fg(style.TextSubtle, counter), list.W))
 	}
 
 	s.mouse.panes = append(s.mouse.panes, pane{id: paneID{kind: paneCompletion}, area: area})
 
-	if above := area.Y - 1; above >= 0 {
-		grid[above] = nil // a blank row parts the list from the chat
-	}
-
-	for i, line := range lines {
+	for i, line := range dialog.Render(s.raised, area.W, dialog.Frame{Parts: lines}) {
 		grid[area.Y+i] = cover(grid[area.Y+i], area.X, line+style.Reset, s.columns)
 	}
 }
@@ -143,25 +140,23 @@ var commandWords = map[string]string{ //nolint:gochecknoglobals // read-only map
 
 // completionRow is one item of n: its name in a column of names cells, then its description.
 func (s *session) completionRow(n completion, item fe.SelectorItem, names, width int) string {
-	marker := strings.Repeat(" ", dialog.RowGutter) // the names start where the composer's text does
-	if item.ID == n.Selected {
-		marker = " " + icon.Cursor.Lead()
-	}
-
-	name := marker + pad(truncate.End(item.Label, names), names)
+	name := pad(truncate.End(item.Label, names), names)
 	hint := argumentHint.ReplaceAllString(item.Detail, "")
 	words := strings.Fields(cmp.Or(commandWords[hint], hint))
-	detail := strings.Repeat(" ", completionGap) + strings.Join(words, " ")
-	detail = pad(truncate.End(detail, max(0, width-ansi.StringWidth(name)-1)), width-ansi.StringWidth(name))
+	room := max(0, width-completionGutter-names-completionGap-1)
+	detail := strings.Repeat(" ", completionGap) + truncate.End(strings.Join(words, " "), room)
+	p := s.raised
 
-	switch {
-	case item.ID == n.Selected:
-		return s.palette.Fill(style.SelBg, style.SelFg, name+detail)
-	case s.hot.Hovered(hotID(kindCompletion, item.ID)):
-		return s.palette.FgHover(style.Text, name) + s.palette.FgHover(style.TextMuted, detail)
-	default:
-		return s.palette.Fg(style.Text, name) + s.palette.Fg(style.TextMuted, detail)
+	if item.ID == n.Selected {
+		return p.FocusRow(p.Bold(style.Text, name)+p.Fg(style.Text, detail), width)
 	}
+
+	row := strings.Repeat(" ", completionGutter) + p.Fg(style.Text, name) + p.Fg(style.TextMuted, detail)
+	if s.hot.Hovered(hotID(kindCompletion, item.ID)) {
+		return p.HoverRow(row, width)
+	}
+
+	return row
 }
 
 // pad fills text to width cells.

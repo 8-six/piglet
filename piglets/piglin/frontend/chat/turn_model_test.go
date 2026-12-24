@@ -28,7 +28,7 @@ func TestChat_TurnsKeepTheirModel(t *testing.T) {
 	c.Apply(fe.Op{Kind: fe.Insert, ID: "old", Index: len(c.entries), Node: ended("resumed")})
 
 	text := plainText(c.Render(80, 40))
-	for _, name := range []string{"p / first", "p / second"} {
+	for _, name := range []string{"p/first", "p/second"} {
 		if strings.Count(text, name) != 1 {
 			t.Errorf("%s is not in the footers once:\n%s", name, text)
 		}

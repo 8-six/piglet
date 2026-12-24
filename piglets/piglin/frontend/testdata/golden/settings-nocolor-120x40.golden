@@ -1,13 +1,14 @@
 ╭─[1m Settings [22m───────────────────────────────────────────────────────────────╮
 │                                                                          │
-│  [4m[1mDisplay[22m[24m   Pruning                                                       │
+│ [1m Display [22m [2m Pruning [22m                                                      │
+│  ━━━━━━━───────────────────────────────────────────────────────────────  │
 │                                                                          │
-│[7m → Theme                                                          dark  [27m  │
-│   Toast                                                           3 s    │
-│ ──────────────────────────────────────────────────────────────────────── │
-│ Theme picks dark, light or automatic.                                    │
+│▌[7m Theme                                                           dark  [27m  │
+│  Toast                                                            [2m3 s[22m    │
+│                                                                          │
+│  [2mTheme picks dark, light or automatic.[22m                                   │
 │                                                                          │
 │                                                                          │
 │                                                                          │
-│ [1m↑/↓[m choose • [1mtab/shift+tab[m tabs • [1m←/→[m change • [1mesc[m close                 │
+│  [1m↑/↓[22m [2mchoose[22m [2m·[22m [1mtab/shift+tab[22m [2mtabs[22m [2m·[22m [1m←/→[22m [2mchange[22m [2m·[22m [1mesc[22m [2mclose[22m                │
 ╰──────────────────────────────────────────────────────────────────────────╯

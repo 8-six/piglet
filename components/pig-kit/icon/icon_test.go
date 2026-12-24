@@ -9,16 +9,21 @@ import (
 func pick(t *testing.T, set string) {
 	t.Helper()
 	Use(set)
-	t.Cleanup(func() { Use(None) })
+	t.Cleanup(func() { Use(Unicode) })
 }
 
-func TestString_IsOneCellInEverySet(t *testing.T) {
+func TestString_HasTheSameWidthInEverySet(t *testing.T) {
 	for _, set := range Sets() {
 		pick(t, set)
 
 		for i := range count {
-			if n := utf8.RuneCountInString(i.String()); n > 1 || n == 0 && i <= Prompt {
-				t.Errorf("%s: icon %d = %q; want one cell", set, i, i)
+			want := 1
+			if set == ASCII && (i == Checked || i == Unchecked) {
+				want = 3
+			}
+
+			if n := utf8.RuneCountInString(i.String()); n > want || n == 0 && i <= Prompt {
+				t.Errorf("%s: icon %d = %q; want %d cells", set, i, i, want)
 			}
 		}
 	}
@@ -35,17 +40,17 @@ func TestString_KeepsThePromiseOfItsSet(t *testing.T) {
 
 	Use(None)
 
-	for i := Prompt + 1; i < count; i++ {
+	for _, i := range []Icon{Folder, Branch} {
 		if glyph := i.String(); glyph != "" {
 			t.Errorf("none: icon %d = %q; want no picture", i, glyph)
 		}
 	}
 }
 
-func TestUse_AnUnknownSetHasNoPictures(t *testing.T) {
+func TestUse_AnUnknownSetIsUnicode(t *testing.T) {
 	pick(t, "emoji")
 
-	if Set() != None || Folder.Lead() != "" || Done.Lead() != "✓ " {
+	if Set() != Unicode || Folder.Lead() != "" || Done.Lead() != "✓ " {
 		t.Errorf("set = %q, folder = %q, done = %q", Set(), Folder.Lead(), Done.Lead())
 	}
 }

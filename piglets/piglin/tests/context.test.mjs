@@ -57,9 +57,9 @@ const fixture = {
 
 // openContext waits for the composer and the live file, then clicks the context figures on the box's bottom border.
 const openContext = async () => {
-  await until('the editor', () => screen().includes('│  Ready'), 60_000);
+  await until('the editor', () => screen().includes('> Ready'), 60_000);
   await sleep(1500); // the live file is read every 500 ms
-  const foot = rows().findLast((row) => row.trimStart().startsWith('╰─ mode ')) ?? '';
+  const foot = rows().findLast((row) => row.trimStart().startsWith('mode ')) ?? '';
   click(foot.match(/\d+% \S+\/\S+/)[0]);
 };
 
@@ -79,7 +79,7 @@ describe('context overlay (live file fixture)', () => {
       assert.ok(!shown.includes(old), `${old} unexpectedly present\n${shown}`);
     }
     assert.match(shown, /System prompt[\s·]+12k\s+4%/);
-    assert.ok(shown.includes('↑/↓ choose • enter preview'), shown);
+    assert.ok(shown.includes('↑/↓ choose · enter preview'), shown);
     key('Down');
     key('Enter');
     await until('the preview', () => screen().includes('Largest items') && screen().includes('Rules of the repo'));
@@ -206,7 +206,7 @@ describe('context overlay (real extension data)', () => {
 
   it('lists System prompt and built-in tools from the extension', async () => {
     start(140, 50);
-    await until('the box', () => /╰─ mode \w/.test(screen()), 60_000); // piglin-core names the mode
+    await until('the box', () => /^ *mode \w/m.test(screen()), 60_000); // piglin-core names the mode
     await sleep(1000);
     await openContext();
     await until('the overlay', () => screen().includes('System prompt'));
@@ -218,7 +218,7 @@ describe('context overlay (real extension data)', () => {
 
   it('shows the path and context figures once while /context and /prompts are open', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     await sleep(1500);
     const workDir = join(dir, 'work');
     const once = (label) => {
@@ -244,7 +244,7 @@ describe('context overlay (real extension data)', () => {
 
   it('draws /tools, /cost and /prompts in the shared frame with padding and hints', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     await sleep(1500);
     for (const [command, title] of [['/tools', 'Tools'], ['/cost', 'Cost'], ['/prompts', 'Prompts']]) {
       type(command);
@@ -262,11 +262,11 @@ describe('context overlay (real extension data)', () => {
       });
       assert.ok(body, `${title} has no body row\n${screen()}`);
       const inner = body.trimStart().slice(1, body.trimStart().lastIndexOf('│'));
-      assert.ok(inner.startsWith(' ') && !inner.startsWith('  '),
+      assert.ok(inner.startsWith('  '),
         `${title} body touches the border: ${JSON.stringify(inner)}\n${screen()}`);
-      assert.ok(screen().includes('↑/↓ scroll • pgup/pgdn page • esc close'), `${title} shared hints missing\n${screen()}`);
+      assert.ok(screen().includes('↑/↓ scroll · pgup/pgdn page · esc close'), `${title} shared hints missing\n${screen()}`);
       const hint = tmux('capture-pane', '-p', '-e', '-t', session).split('\n')
-        .find((row) => row.replaceAll(/\x1b\[[0-9;]*m/g, '').includes('↑/↓ scroll • pgup/pgdn page • esc close'));
+        .find((row) => row.replaceAll(/\x1b\[[0-9;]*m/g, '').includes('↑/↓ scroll · pgup/pgdn page · esc close'));
       assert.ok(hint && /\x1b\[1m/.test(hint), `${title} hints are not bold keys\n${JSON.stringify(hint)}`);
       key('Escape');
       await until('the overlay closes', () => !overlayOpen(), 10_000);
@@ -276,7 +276,7 @@ describe('context overlay (real extension data)', () => {
 
   it('closes the report underneath when the Context overlay is closed with the mouse', async () => {
     start(140, 50);
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     await sleep(1500);
     type('/context');
     await sleep(500);
@@ -289,7 +289,7 @@ describe('context overlay (real extension data)', () => {
 
   it('shows the Context overlay for a typed /context, and esc closes it and gives the editor back', async () => {
     start(140, 50);
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     await sleep(1500);
     type('/context');
     await sleep(500);

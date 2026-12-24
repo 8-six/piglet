@@ -14,8 +14,8 @@ func TestSendCommand_WaitsForTheReportScreenToClose(t *testing.T) {
 	s.sendCommand("/sessions rename id name")
 	s.sendHeld()
 
-	if len(h.sent) != 0 || s.mouse.toast != "" {
-		t.Fatalf("sent = %q, toast = %q", h.sent, s.mouse.toast)
+	if len(h.sent) != 0 || lastToast(s).text != "" {
+		t.Fatalf("sent = %q, toast = %q", h.sent, lastToast(s).text)
 	}
 
 	withEditor(s, "")
@@ -32,7 +32,7 @@ func TestSendHeld_SaysSoWhenPiGNeverTakesInput(t *testing.T) {
 	s.held = heldCommand{text: "/new", until: time.Now().Add(-time.Second)}
 	s.sendHeld()
 
-	if len(h.sent) != 0 || s.held.text != "" || s.mouse.toastLevel != fe.ToastError {
+	if len(h.sent) != 0 || s.held.text != "" || lastToast(s).level != fe.ToastError {
 		t.Errorf("sent = %q, held = %q", h.sent, s.held.text)
 	}
 }

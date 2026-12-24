@@ -65,11 +65,11 @@ describe('pinned models', () => {
     await until('the overlay', has('Select model'));
     assert.ok(!screen().includes('✦') && screen().includes('p pin'), screen());
     press('Down');
-    await until('the second row is selected', () => rowText('Zeta Big').includes('✧'));
+    await until('the second row is selected', () => rowText('big ').includes('✧'));
     type('p');
-    await until('the star is filled', () => rowText('Zeta Big').includes('✦'));
+    await until('the star is filled', () => rowText('big ').includes('✦'));
     assert.deepEqual(JSON.parse(readFileSync(settingsFile(), 'utf8')).pinnedModels, ['zeta/big']);
-    await until('pinned rows come first', () => rowOf('Zeta Big') < rowOf('faux-1'));
+    await until('pinned rows come first', () => rowOf('big ') < rowOf('faux-1'));
     type('p');
     await until('the pin is gone', () => !screen().includes('✦'));
     assert.ok(!JSON.parse(readFileSync(settingsFile(), 'utf8')).pinnedModels?.length);
@@ -79,14 +79,14 @@ describe('pinned models', () => {
     start(140, 40, models);
     await until('the model on the box', has('faux-1'), 60_000);
     click('faux-1');
-    await until('the providers', () => /▾ test-faux ─+ 1 /.test(screen()) && /▾ zeta ─+ 1 /.test(screen()));
+    await until('the providers', () => /▾ test-faux +1 /.test(screen()) && /▾ zeta +1 /.test(screen()));
     press('Left');
     await until('the closed provider', () => /▸ test-faux\s+● 1 /.test(screen()));
     click('▾ zeta');
-    await until('both closed', () => screen().includes('▸ zeta') && !screen().includes('Zeta Big'));
+    await until('both closed', () => screen().includes('▸ zeta') && !screen().includes('big '));
     assert.deepEqual(JSON.parse(readFileSync(settingsFile(), 'utf8')).closedProviders, ['test-faux', 'zeta']);
     type('zeta');
-    await until('a match in a closed provider', has('Zeta Big'));
+    await until('a match in a closed provider', has('big '));
     press('Escape');
     await until('the overlay to close', () => !screen().includes('Select model'));
     press('C-l');
@@ -131,14 +131,14 @@ describe('pinned models', () => {
     await sleep(1200);
     click('faux-1');
     await until('the overlay', has('Select model'));
-    await until('the pinned model on top', () => rowOf('Zeta Big') < rowOf('faux-1') && rowText('Zeta Big').includes('✦'));
-    const row = rowOf('Zeta Big');
+    await until('the pinned model on top', () => rowOf('big ') < rowOf('faux-1') && rowText('big ').includes('✦'));
+    const row = rowOf('big ');
     const column = rows()[row - 1].indexOf('✦') + 1;
     type(`\x1b[<0;${column};${row}M`);
     type(`\x1b[<0;${column};${row}m`);
     await until('the click unpins', () => !screen().includes('✦'));
     type('z');
-    await until('a typed p filters once text is there', () => screen().includes('Zeta Big') && !screen().includes('test-faux ─'));
+    await until('a typed p filters once text is there', () => screen().includes('big ') && !screen().includes('▾ test-faux'));
     type('p');
     assert.ok(!JSON.parse(readFileSync(settingsFile(), 'utf8')).pinnedModels?.length, 'p after text is filter text');
   });
@@ -148,7 +148,7 @@ describe('context on the box', () => {
   afterEach(stop);
 
   const usage = { updatedAt: 1, context: { categories: [] } };
-  const figure = () => (rows().findLast((row) => row.trimStart().startsWith('╰─ mode ')) ?? '').match(/\d+% \S+\/\S+/)?.[0];
+  const figure = () => (rows().findLast((row) => row.trimStart().startsWith('mode ')) ?? '').match(/\d+% \S+\/\S+/)?.[0];
 
   it('opens the Context overlay from the figures on the box and lists it in ctrl+p', async () => {
     start(100, 28, usage);

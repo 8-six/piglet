@@ -98,7 +98,7 @@ func Progress(s Snapshot, now time.Time) string {
 	}, " "+rowtext.GlyphSeparator+" ")
 
 	if s.CurrentTool != "" {
-		text += "\n" + icon.Cursor.Lead() + s.CurrentTool
+		text += "\n" + icon.Running.Lead() + s.CurrentTool
 	}
 
 	return text

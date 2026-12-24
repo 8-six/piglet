@@ -32,9 +32,12 @@ type Tabs struct {
 	Tallest int
 }
 
-// TabStrip is the tab component. It returns the line and each tab's cells.
-func TabStrip( //nolint:cyclop,funlen,gocognit // window selection and painting must share the same cell positions
-	palette style.Palette, names []string, current int, done map[int]bool, _ bool, width int, hover string,
+// TabStrip is the tab component. It returns the line and each tab's cells. While the keys are on it,
+// focused, it has the focus bar.
+//
+//nolint:cyclop,funlen,gocognit,revive // window selection and painting must share the same cell positions
+func TabStrip(
+	palette style.Palette, names []string, current int, done map[int]bool, focused bool, width int, hover string,
 ) (string, [][2]int) {
 	spans := make([][2]int, len(names))
 	if len(names) == 0 || width <= 0 {
@@ -80,7 +83,12 @@ func TabStrip( //nolint:cyclop,funlen,gocognit // window selection and painting 
 
 	column := 0
 	write := func(text string) { _, _ = out.WriteString(text); column += ansi.StringWidth(text) }
-	write(" ")
+
+	if focused {
+		write(palette.Fg(style.Accent, icon.Cursor.String()))
+	} else {
+		write(" ")
+	}
 
 	control := func(label string, index int) {
 		if column+2 > width {
@@ -89,14 +97,11 @@ func TabStrip( //nolint:cyclop,funlen,gocognit // window selection and painting 
 
 		begin := column
 
-		text := label
 		if hover == strconv.Itoa(index) {
-			text = palette.FgHover(style.FgSubtle, text)
+			write(palette.Hovered(style.TextMuted, label))
 		} else {
-			text = palette.Fg(style.FgSubtle, text)
+			write(palette.Fg(style.TextMuted, label))
 		}
-
-		write(text)
 
 		spans[index] = [2]int{begin, column}
 
@@ -124,11 +129,9 @@ func TabStrip( //nolint:cyclop,funlen,gocognit // window selection and painting 
 
 		switch {
 		case i == current:
-			word := strings.TrimSpace(label)
-			lead, tail, _ := strings.Cut(label, word)
-			label = lead + style.Underline(palette.Bold(style.Accent, word)) + tail
+			label = palette.Bold(style.AccentText, label)
 		case hover == strconv.Itoa(i):
-			label = palette.FgHover(style.Text, label)
+			label = palette.Hovered(style.Text, label)
 		default:
 			label = palette.Fg(style.TextMuted, label)
 		}
@@ -148,16 +151,28 @@ func TabStrip( //nolint:cyclop,funlen,gocognit // window selection and painting 
 	return out.String(), spans
 }
 
+// TabTrack is the row under a [TabStrip]: a track, with the open tab's part of it in the accent.
+func TabTrack(palette style.Palette, open [2]int, width int) string {
+	line := func(token style.Token, glyph string, cells int) string {
+		return palette.Fg(token, strings.Repeat(glyph, max(0, cells)))
+	}
+
+	from, to := open[0]+1, open[1]-1 // the label without its blanks
+
+	return "  " + line(style.Border, style.SectionSeparator, from-Side) +
+		line(style.Accent, style.TabUnderline, to-from) + line(style.Border, style.SectionSeparator, width-Side-to)
+}
+
 // DescriptionLines is the least height of a settings description area.
 const DescriptionLines = 3
 
-// descriptionBox is the description under a settings list, wrapped whole under a rule.
+// descriptionBox is the description under a settings list, wrapped whole after a blank row.
 func descriptionBox(palette style.Palette, text string, width int, token style.Token) []string {
 	inner := max(width-padCells, 1)
 	rows := wrapDescription(palette, token, text, inner)
 
 	out := make([]string, 0, DescriptionLines+1)
-	out = append(out, " "+palette.Fg(style.Separator, strings.Repeat(style.SectionSeparator, max(width-padCells, 0))))
+	out = append(out, "")
 
 	for i := range max(DescriptionLines, len(rows)) {
 		line := ""
@@ -165,7 +180,7 @@ func descriptionBox(palette style.Palette, text string, width int, token style.T
 			line = rows[i]
 		}
 
-		out = append(out, " "+PadTo(line, inner))
+		out = append(out, side+PadTo(line, inner))
 	}
 
 	return out

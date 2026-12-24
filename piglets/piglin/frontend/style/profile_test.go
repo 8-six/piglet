@@ -40,11 +40,23 @@ func TestScreen_ConvertsColours(t *testing.T) {
 	} {
 		var out strings.Builder
 
-		screen, colored := Screen(&out, environment(map[string]string{"TERM": term}))
+		screen := NewScreen(&out, environment(map[string]string{"TERM": term}))
 
 		n, err := screen.Write([]byte(text))
-		if err != nil || n != len(text) || colored != (term != "dumb") || !strings.Contains(out.String(), want) {
-			t.Errorf("%s: %q, colored %v, %v", term, out.String(), colored, err)
+		if err != nil || n != len(text) || !strings.Contains(out.String(), want) {
+			t.Errorf("%s: %q, %v", term, out.String(), err)
 		}
+	}
+}
+
+func TestScreen_LimitsTheColours(t *testing.T) {
+	var out strings.Builder
+
+	screen := NewScreen(&out, environment(map[string]string{"COLORTERM": "truecolor"}))
+	screen.Limit(colorprofile.ASCII)
+
+	_, err := screen.Write([]byte("\x1b[1;38;2;1;2;3mx"))
+	if err != nil || out.String() != "\x1b[1mx" || screen.Profile() != colorprofile.TrueColor {
+		t.Errorf("wrote %q, %v", out.String(), err)
 	}
 }

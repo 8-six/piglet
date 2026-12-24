@@ -45,31 +45,31 @@ func (s *session) viewerOf(kind viewerKind) (viewer, bool) {
 	switch kind { //nolint:exhaustive // viewerNone and viewerWork, the default, have no viewer
 	case viewerKeys:
 		return viewer{Scroll: &s.keysView, Render: func() dialog.Block {
-			return s.keysView.Render(s.palette, s.dialogArea(), keybinds.Shown(s.kitty))
+			return s.keysView.Render(s.raised, s.dialogArea(), keybinds.Shown(s.kitty))
 		}}, true
 	case viewerContext:
 		return viewer{Keys: s.contextInput, Scroll: &s.ctx, Click: s.contextClick, Render: func() dialog.Block {
 			s.syncContext()
 
-			return s.ctx.Render(s.palette, s.dialogArea(), hot())
+			return s.ctx.Render(s.raised, s.dialogArea(), hot())
 		}}, true
 	case viewerQuota:
 		return viewer{Keys: s.quotaInput, Scroll: &s.quota, Click: s.quotaClick, Render: func() dialog.Block {
 			s.syncQuota()
 
-			return s.quota.Render(s.palette, s.dialogArea(), hot())
+			return s.quota.Render(s.raised, s.dialogArea(), hot())
 		}}, true
 	case viewerAgents:
 		return viewer{Keys: s.agentsInput, Scroll: &s.agents, Click: s.agentsClick, Render: func() dialog.Block {
 			s.syncAgents()
 
-			return s.agents.Render(s.palette, s.dialogArea(), hot())
+			return s.agents.Render(s.raised, s.dialogArea(), hot())
 		}}, true
 	case viewerPruned:
 		return viewer{Keys: s.prunedInput, Scroll: &s.pruned, Click: s.prunedClick, Render: func() dialog.Block {
 			s.syncPruned()
 
-			return s.pruned.Render(s.palette, s.dialogArea(), hot())
+			return s.pruned.Render(s.raised, s.dialogArea(), hot())
 		}}, true
 	case viewerSessions:
 		return s.sessionsViewer(), true
@@ -77,7 +77,7 @@ func (s *session) viewerOf(kind viewerKind) (viewer, bool) {
 		return viewer{Keys: s.reportInput, Scroll: &s.reportView, Render: func() dialog.Block {
 			s.syncReport()
 
-			return s.reportView.Render(s.palette, s.dialogArea())
+			return s.reportView.Render(s.raised, s.dialogArea())
 		}}, true
 	default:
 		return viewer{}, false

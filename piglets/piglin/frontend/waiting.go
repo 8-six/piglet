@@ -55,7 +55,7 @@ func (s *session) waiting(width int) (dialog.Waiting, bool) {
 			s.askNode, s.askBody = id, dialog.Body{}
 		}
 
-		w := dialog.PermissionPrompt(s.palette, id, n, s.askView(width))
+		w := dialog.PermissionPrompt(s.raised, id, n, s.askView(width))
 		s.askBody = w.Body
 
 		return w, true
@@ -69,13 +69,13 @@ func (s *session) waiting(width int) (dialog.Waiting, bool) {
 
 		n := len([]rune(text))
 
-		return dialog.ReasonPrompt(s.palette, ask, dialog.Input{Text: text, Cursor: n, Anchor: n}, s.askView(width)), true
+		return dialog.ReasonPrompt(s.raised, ask, dialog.Input{Text: text, Cursor: n, Anchor: n}, s.askView(width)), true
 	}
 
 	return dialog.Waiting{}, false
 }
 
-// askChrome is the rows around a question's own: the top row, the gap and the borders.
+// askChrome is the rows around a question's own: the gap and the rows of the composer, and the margin.
 const askChrome = 4
 
 // askPad is the blank rows above and below the question's rows: none on a short terminal, where the call needs them.
@@ -134,18 +134,17 @@ func (s *session) waitingNow() bool {
 	return ok
 }
 
-// waitingBlock draws the question with its title and keys on the top border.
+// waitingBlock draws the question between the rows of the composer, with its title and keys in the upper one.
 func (s *session) waitingBlock(w dialog.Waiting, width int) dialog.Block {
 	p := s.palette
 	foot := s.currentFooter()
-	edge := p.Fg(style.Separator, style.BorderThin)
-	inner := max(0, width-waitingFrame) // the text column, inside "│  " and "  │" as on the work pages
+	inner := max(0, width-waitingFrame)
 	row := func(text string) string {
-		return edge + "  " + dialog.PadTo(ansi.Truncate(text, inner, ""), inner) + "  " + edge
+		return s.raised.Panel(style.Overlay, "  "+ansi.Truncate(text, inner, ""), width)
 	}
 
-	lines := make([]string, 0, len(w.Rows)+4) //nolint:mnd // the borders and the blank rows
-	lines = append(lines, s.boxHeading(foot, width, p.Bold(style.Primary, w.Title)))
+	lines := make([]string, 0, len(w.Rows)+4) //nolint:mnd // the two rows and the blank ones
+	lines = append(lines, s.boxHeading(foot, width, p.Bold(style.AccentText, w.Title)))
 	pad := slices.Repeat([]string{row("")}, s.askPad())
 	lines = append(lines, pad...)
 
@@ -167,8 +166,8 @@ func (s *session) waitingBlock(w dialog.Waiting, width int) dialog.Block {
 	return block
 }
 
-// waitingFrame is the cells the box spends around the question's rows: the sides and two blank cells inside each.
-const waitingFrame = 6
+// waitingFrame is the blank cells on both sides of the question's rows.
+const waitingFrame = 2 * boxInset
 
 // waitingTool is the tool whose call the question in the composer's place asks about, "" when none waits.
 func (s *session) waitingTool() string {

@@ -151,12 +151,12 @@ func (v *View) readingLines(palette style.Palette, text int) pageLayout {
 
 	layout := pageLayout{lines: []string{
 		dialog.SectionHeader(palette, strings.ReplaceAll(r.item.Title, "\n", " "), text),
-		palette.Fg(style.FgSubtle, style.Short(r.item.Tokens)+" tokens"), "",
+		palette.Fg(style.TextMuted, style.Short(r.item.Tokens)+" tokens"), "",
 	}}
 
 	for line := range strings.SplitSeq(strings.TrimRight(r.text, "\n"), "\n") {
 		for _, piece := range wrapRunes(strings.TrimRight(line, " \t\r"), text) {
-			layout.lines = append(layout.lines, palette.Fg(style.FgBase, piece))
+			layout.lines = append(layout.lines, palette.Fg(style.Text, piece))
 		}
 	}
 

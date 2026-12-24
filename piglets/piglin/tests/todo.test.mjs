@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, primary, until, goCaches, stopSession, stop, overlayOpen, composerBottom, plainIcons } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, accent, until, goCaches, stopSession, stop, overlayOpen, composerBottom, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -37,7 +37,6 @@ const submit = async (text) => {
   enter();
 };
 
-// The dark theme's accent: dark.json colors.accent = violet, as "r;g;b" for capture-pane -e.
 
 const todos = (...items) => `Run: ext tool todo ${JSON.stringify({ todos: items })}`;
 const item = (content, status, activeForm) => ({ content, status, activeForm });
@@ -75,19 +74,18 @@ describe('todo', () => {
   it('counts the list on the box and draws the call as a card with its boxes', async () => {
     await submit(todos(...plan));
     await until('the count and the card', () => boxFoot().includes('· 1/3 to-dos') &&
-      screen().includes('│ to-do  1 of 3 done'), 30_000);
+      screen().includes('✓ to-do  1 of 3 done'), 30_000);
     assert.ok(!screen().includes('todos=['), 'the raw argument line is gone');
-    for (const want of ['│ ✓ Plan the work', '│ ⋯ Writing the tests', '│ ◦ Ship it']) {
+    for (const want of ['✓ Plan the work', '⋯ Writing the tests', '○ Ship it']) {
       assert.ok(screen().includes(want), `${want}\n${screen()}`);
     }
   });
 
   it('opens the to-dos page from a click on the count and closes it with escape', async () => {
     click('1/3 to-dos');
-    await until('the page', () => rows().slice(rows().findLastIndex((row) => row.trimStart().startsWith('╭─')))
-      .some((row) => row.includes('Ship it')), 10_000);
+    await until('the page', () => /^ +To-dos .*\n[^]*Ship it/m.test(screen()), 10_000);
     key('Escape');
-    await until('the composer back', () => screen().includes('│  Ready'), 10_000);
+    await until('the composer back', () => screen().includes('> Ready'), 10_000);
   });
 
   it('opens the to-dos page from ctrl+p and closes it with escape', async () => {
@@ -102,7 +100,7 @@ describe('todo', () => {
     await sleep(300);
     assert.ok(screen().includes('esc close'), 'an arrow keeps the page open');
     key('Escape');
-    await until('the composer back', () => screen().includes('│  Ready'), 10_000);
+    await until('the composer back', () => screen().includes('> Ready'), 10_000);
   });
 
   it('rejects two items in progress and keeps the list', async () => {
@@ -120,7 +118,7 @@ describe('todo', () => {
   it('checks every item once everything is done', async () => {
     await sleep(1000);
     await submit(todos(...plan.map((todo) => ({ ...todo, status: 'completed' }))));
-    await until('all checked', () => screen().includes('│ to-do  3 of 3 done') && screen().includes('│ ✓ Ship it'), 30_000);
+    await until('all checked', () => screen().includes('✓ to-do  3 of 3 done') && screen().includes('✓ Ship it'), 30_000);
   });
 
   it('scrolls a long list from /todo', async () => {
@@ -131,7 +129,7 @@ describe('todo', () => {
     key('End');
     await until('the end of the list', () => screen().includes('↑ 12 more') && screen().includes('Step 20.'), 10_000);
     key('Escape');
-    await until('the composer back', () => screen().includes('│  Ready'), 10_000);
+    await until('the composer back', () => screen().includes('> Ready'), 10_000);
   });
 
   it('clears the list', async () => {

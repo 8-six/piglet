@@ -24,20 +24,11 @@ type picker struct {
 	selected    int
 	loading     bool
 	hints       []Hint
-	dim         bool // the rows recede: the keys are elsewhere
+	away        bool // the keys are elsewhere, so the cursor rests
 	settings    bool
 	below       []string
 	tallest     int  // the rows of the longest settings tab, so the dialog keeps its height
 	steady      bool // the list is as tall as it can be from the start: its rows are still being read
-}
-
-// rowPalette is the palette the rows are painted in: receded while the keys are elsewhere.
-func (p picker) rowPalette(palette style.Palette) style.Palette {
-	if p.dim {
-		return palette.Recede()
-	}
-
-	return palette
 }
 
 // hit describes the drawn rows for clicks; listTop is the first row among the parts, -1 when no list shows.
@@ -73,7 +64,7 @@ func providerLast(detail string) string {
 	return strings.Join(slices.Concat(parts[1:], parts[:1]), detailSep)
 }
 
-// notes are the lines between the title and the list, wrapped to width with a blank cell on each side: the description,
+// notes are the lines between the title and the list, wrapped to width with the padding on each side: the description,
 // the status, and an open confirm question.
 func notes(palette style.Palette, sel fe.Selector, width int) []string {
 	var out []string
@@ -81,13 +72,13 @@ func notes(palette style.Palette, sel fe.Selector, width int) []string {
 	add := func(token style.Token, text string) {
 		for line := range strings.Lines(text) {
 			for _, row := range Wrap(palette, token, line, width-padCells) {
-				out = append(out, " "+row)
+				out = append(out, side+row)
 			}
 		}
 	}
 
-	add(style.FgSubtle, sel.Description)
-	add(style.FgSubtle, sel.Status)
+	add(style.TextMuted, sel.Description)
+	add(style.TextMuted, sel.Status)
 
 	if sel.Confirm != "" {
 		add(style.Warning, sel.Confirm+" (y/n)")
@@ -106,7 +97,7 @@ func scopes(palette style.Palette, tabs []fe.SelectorTab, current string) string
 
 	for _, tab := range tabs {
 		if tab.ID == current {
-			parts = append(parts, style.Underline(palette.Bold(style.Accent, tab.Label)))
+			parts = append(parts, style.Underline(palette.Bold(style.AccentText, tab.Label)))
 		} else {
 			parts = append(parts, palette.Fg(style.TextMuted, tab.Label))
 		}
@@ -199,17 +190,17 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 
 	switch {
 	case p.loading && len(p.rows) == 0:
-		parts = append(parts, " "+states.Loading(palette, icon.Running.String(), "Loading"))
+		parts = append(parts, side+states.Loading(palette, icon.Running.String(), "Loading"))
 		parts = append(parts, blankRows(max(height, m.tallest)-1)...)
 	case len(p.rows) == 0:
-		parts = append(parts, palette.Fg(style.FgMostSubtle, " No matches."))
+		parts = append(parts, side+palette.Bold(style.Text, "No matches"))
 		if p.settings || p.searchable {
 			parts = append(parts, blankRows(max(height, m.tallest)-1)...)
 		}
 	default:
 		listTop = len(parts)
 
-		list := list(p.rowPalette(palette), p.rows, p.selected, offset, height, inner, p.settings || p.searchable)
+		list := list(palette, p.rows, cursor{at: p.selected, away: p.away}, offset, height, inner, p.settings || p.searchable)
 		if p.settings || p.searchable {
 			list = append(list, blankRows(max(height, m.tallest)-len(list))...)
 		}
@@ -224,7 +215,7 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 	}
 
 	lines := Render(palette, width, Frame{
-		Title: p.title, TitleInfo: p.info, Parts: []string{strings.Join(parts, "\n")},
+		Title: p.title, Meta: p.info, Parts: []string{strings.Join(parts, "\n")},
 		Help: HelpLine(palette, p.hints, inner),
 	})
 
@@ -255,14 +246,20 @@ func topGap(area Area) int {
 
 // List paints the rows in a window of height rows at offset, with a scrollbar column when they overflow.
 func List(palette style.Palette, rows []Row, selected, offset, height, width int) []string {
-	return list(palette, rows, selected, offset, height, width, false)
+	return list(palette, rows, cursor{at: selected}, offset, height, width, false)
+}
+
+// cursor is the selected row of a list, and whether the keys are elsewhere.
+type cursor struct {
+	at   int
+	away bool
 }
 
 // list is List; reserved keeps the scrollbar's column when all rows show, for a tab or a filter that changes how many.
 //
 //nolint:revive // reserved is part of the layout
-func list(palette style.Palette, rows []Row, selected, offset, height, width int, reserved bool) []string {
-	bar := style.Scrollbar{Total: len(rows), View: height, Offset: offset}.Cells(palette, false)
+func list(palette style.Palette, rows []Row, sel cursor, offset, height, width int, reserved bool) []string {
+	bar := style.Scrollbar{Total: len(rows), View: height, Offset: offset}.Cells(palette)
 	rowWidth := width
 
 	if bar != nil || reserved {
@@ -275,8 +272,13 @@ func list(palette style.Palette, rows []Row, selected, offset, height, width int
 
 	for i := offset; i < end; i++ {
 		state := blurred
-		if i == selected {
+
+		switch {
+		case i == sel.at && sel.away:
+			state = resting
+		case i == sel.at:
 			state = focused
+		default:
 		}
 
 		row := rows[i]
@@ -295,20 +297,27 @@ func list(palette style.Palette, rows []Row, selected, offset, height, width int
 	return out
 }
 
-// filter is the filter row: a prompt, the query or the placeholder, and the cursor.
+// filter is the filter field: a prompt, the query or the placeholder, and the cursor, on a surface.
 func (m *Modal) filter(palette style.Palette, query string, width int) string {
-	prompt := " " + palette.Fg(style.Primary, ">") + " "
-
 	in := Input{Text: query, Cursor: len([]rune(query)), Anchor: len([]rune(query))}
 	if m.Query != nil {
 		in = *m.Query
 	}
 
-	if in.Text == "" {
-		hint := ansi.Truncate(palette.Fg(style.FgMostSubtle, placeholder), max(0, width-promptCells-cursorCells), "")
+	return field(palette, in, placeholder, width)
+}
 
-		return prompt + style.Reverse(" ") + hint
+// field is a one-line text field across an overlay's text column.
+func field(palette style.Palette, in Input, hint string, width int) string {
+	strip := max(0, width-padCells)
+	room := max(0, strip-promptCells)
+	text := in.view(palette, room)
+
+	if in.Text == "" {
+		text = style.Reverse(" ") + ansi.Truncate(palette.Fg(style.TextSubtle, hint), max(0, room-cursorCells), "")
 	}
 
-	return prompt + in.view(palette, max(0, width-promptCells))
+	prompt := " " + palette.Fg(style.AccentText, icon.Prompt.String()) + " "
+
+	return side + palette.Panel(style.Surface, prompt+text, strip)
 }

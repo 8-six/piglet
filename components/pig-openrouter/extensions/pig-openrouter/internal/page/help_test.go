@@ -50,7 +50,8 @@ func TestHelp_KeepsEnterWhenLittleFits(t *testing.T) {
 		t.Errorf("wide: %q", row)
 	}
 
-	if row := strings.TrimSpace(p.Render(narrowWidth)[p.helpRow]); row != "enter open "+rowtext.GlyphBullet+" esc close" {
+	row := strings.TrimSpace(p.Render(narrowWidth)[p.helpRow])
+	if row != "enter open "+rowtext.GlyphSeparator+" esc close" {
 		t.Errorf("narrow: %q", row)
 	}
 }

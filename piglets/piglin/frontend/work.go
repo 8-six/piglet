@@ -3,7 +3,6 @@ package frontend
 // The work card lists subagents, jobs and to-dos in place of the composer.
 
 import (
-	"cmp"
 	"strconv"
 	"strings"
 
@@ -15,30 +14,12 @@ import (
 	"github.com/8-six/piglin/frontend/editor"
 	"github.com/8-six/piglin/frontend/layout"
 	"github.com/8-six/piglin/frontend/modelpicker"
-	"github.com/8-six/piglin/frontend/states"
 	"github.com/8-six/piglin/frontend/style"
 )
 
 const kindWork = "work" // the counts on the box's bottom border
 
-// boxChat aligns the chat with the composer.
-func boxChat(geo layout.Geometry) layout.Geometry {
-	geo.Chat.X, geo.Chat.W = geo.Editor.X+1, max(1, geo.Editor.W-2) //nolint:mnd // one column in from each border
-
-	return geo
-}
-
-// sides draws the left and right borders of r from row top to row bottom, bottom excluded.
-func (s *session) sides(top, bottom int, r layout.Rect, put func(layout.Rect, []string, bool)) {
-	edge := s.palette.Fg(s.edgeToken(), style.BorderThin)
-
-	for y := top; y < bottom; y++ {
-		put(layout.Rect{X: r.X, Y: y, W: 1, H: 1}, []string{edge}, false)
-		put(layout.Rect{X: r.Right() - 1, Y: y, W: 1, H: 1}, []string{edge}, false)
-	}
-}
-
-// boxModel paints the model, reasoning effort and context controls on the bottom border. When they do not fit in room,
+// boxModel paints the model, reasoning effort and context controls of the status row. When they do not fit in room,
 // whole parts go: the effort, the provider's name, the context's token counts, then the
 // model's name once too little of it would show.
 func (s *session) boxModel(foot fe.Footer, room int) []boxChip {
@@ -71,9 +52,9 @@ func (s *session) modelChips(foot fe.Footer, effort, named, counts bool) []boxCh
 	var parts []boxChip
 
 	if hasModel(foot) {
-		provider, label := s.boxModelNames(foot)
+		provider, label := modelID(foot, s.chooseList().Current)
 		if provider != "" && named {
-			label = provider + " / " + label
+			label = provider + "/" + label
 		}
 
 		parts = append(parts, boxChip{
@@ -96,7 +77,7 @@ func (s *session) modelChips(foot fe.Footer, effort, named, counts bool) []boxCh
 
 		id := hotID(kindContext, contextTarget)
 		if s.hot.Hovered(id) {
-			m = p.FgHover(style.TextMuted, ansi.Strip(m))
+			m = p.Hovered(style.TextMuted, ansi.Strip(m))
 		}
 
 		chip := boxChip{id: id, text: m}
@@ -112,31 +93,6 @@ func (s *session) modelChips(foot fe.Footer, effort, named, counts bool) []boxCh
 
 // hasModel reports whether PiG has a model to talk to.
 func hasModel(foot fe.Footer) bool { return foot.Model != "" && foot.Model != modelUnknown }
-
-// boxModelNames resolves display names by qualified ID so a stale report cannot name another provider's model.
-func (s *session) boxModelNames(foot fe.Footer) (provider, model string) {
-	list := s.chooseList()
-	provider, model = modelID(foot, list.Current)
-
-	for _, m := range list.Available {
-		if m.Provider == provider && m.ID == model {
-			return cmp.Or(m.ProviderName, provider), m.Title()
-		}
-	}
-
-	return provider, model
-}
-
-// modelName is the display name of the model with the ID, the ID itself while the list does not have it.
-func (s *session) modelName(id string) string {
-	for _, m := range s.chooseList().Available {
-		if m.ID == id {
-			return m.Title()
-		}
-	}
-
-	return id
-}
 
 // modelID is the provider and the model of the footer. PiG leaves the provider out while only one is connected;
 // current, the qualified ID of the model in use, then has it.
@@ -170,12 +126,12 @@ func (s *session) todoDone(live corestate.Live) string {
 	return strconv.Itoa(done) + " of " + strconv.Itoa(len(live.Tasks))
 }
 
-// boxHeading puts the location on the top border, beside any docked title, notice or contextual actions.
+// boxHeading is the row above the composer: the title of what is docked, the location, and keys or statuses.
 func (s *session) boxHeading(foot fe.Footer, width int, title string) string {
 	room := max(0, width-boxLabelRoom)
 	detailRoom := room - room/2 //nolint:mnd // reserve at least half for the location
 
-	if s.showsKeys() || s.mouse.toast != "" { // the keys of an open page and a notice matter more than the location
+	if s.showsKeys() { // the keys of an open page matter more than the location
 		detailRoom = max(0, room-ansi.StringWidth(title))
 	}
 
@@ -200,14 +156,12 @@ func (s *session) boxHeading(foot fe.Footer, width int, title string) string {
 
 	left = ansi.Truncate(left, room, style.Ellipsis)
 
-	return s.boxBorder(width, style.RoundTopLeft, style.RoundTopRight, left, right)
+	return boxRow(width, left, right)
 }
 
-// boxDetail gives notices and actions for the open page room before extension statuses.
+// boxDetail is the keys of the open page, or the extensions' statuses.
 func (s *session) boxDetail(foot fe.Footer, room int) string {
 	switch {
-	case s.mouse.toast != "":
-		return states.Toast(s.palette, s.mouse.toast, toastKind(s.mouse.toast, s.mouse.toastLevel), room)
 	case s.floatingOpen(): // the dialog has its own key row; one row of keys at a time
 		return ""
 	case len(s.waitHints) > 0:
@@ -226,12 +180,12 @@ func (s *session) boxDetail(foot fe.Footer, room int) string {
 // minWhere is the least room that says where the session is; a path cut shorter says nothing.
 const minWhere = 10
 
-// showsKeys reports that the top border shows the keys of a question, a docked component or a work page.
+// showsKeys reports that the row above the composer shows the keys of a question, a docked component or a work page.
 func (s *session) showsKeys() bool {
-	return s.mouse.toast == "" && !s.floatingOpen() && (len(s.waitHints) > 0 || len(s.dockHints) > 0 || s.workOpen)
+	return !s.floatingOpen() && (len(s.waitHints) > 0 || len(s.dockHints) > 0 || s.workOpen)
 }
 
-// liftHints moves a docked component's key rows, those after its last blank row, to the top border.
+// liftHints moves a docked component's key rows, those after its last blank row, to the row above it.
 func liftHints(lines []string) (body []string, keys []dialog.Hint) {
 	last := len(lines) - 1
 	for last >= 0 && strings.TrimSpace(ansi.Strip(lines[last])) != "" {
@@ -247,7 +201,7 @@ func liftHints(lines []string) (body []string, keys []dialog.Hint) {
 		pairs = append(pairs, strings.TrimSpace(ansi.Strip(line)))
 	}
 
-	joined := strings.Join(pairs, hintSep)
+	joined := strings.ReplaceAll(strings.Join(pairs, hintSep), " "+style.Bullet+" ", hintSep)
 	if !strings.Contains(joined, hintSep) {
 		return lines, nil
 	}
@@ -261,9 +215,9 @@ func liftHints(lines []string) (body []string, keys []dialog.Hint) {
 }
 
 // hintSep parts the keys of a component's key row.
-const hintSep = " " + style.Bullet + " "
+const hintSep = " " + style.DetailSeparator + " "
 
-// boxDocked is a docked component as the box layout draws it: its keys move to the top border.
+// boxDocked is a docked component as the box layout draws it: its keys move to the row above it.
 func (s *session) boxDocked(o fe.Overlay) fe.Overlay {
 	o.Lines, s.dockHints = liftHints(o.Lines)
 
@@ -302,31 +256,25 @@ func boxDockGap() int {
 	return 1
 }
 
-// boxDockLines frames a docked component with its title on top and a blank row above the bottom border.
+// boxDockLines is a docked component between the rows of the composer it replaces, with its title in the upper one.
 func (s *session) boxDockLines(o fe.Overlay, width int) dialog.Block {
-	block := dialog.Docked(s.palette, o, width)
-	if len(block.Lines) < 2 { //nolint:mnd // a top and a bottom border at least
-		return block
-	}
-
-	p := s.palette
+	block := dialog.Docked(s.raised, s.colors.raised, o, width)
 	foot := s.currentFooter()
 
 	left := ""
 	if t, ok := dialog.LiftedTitle(o.Lines); ok {
-		left = p.Bold(style.Primary, t)
+		left = s.palette.Bold(style.AccentText, t)
 	}
 
-	body := block.Lines[1 : len(block.Lines)-1]
-	for len(body) > 0 && strings.Trim(ansi.Strip(body[len(body)-1]), "│ ") == "" {
+	body := block.Lines
+	for len(body) > 0 && strings.TrimSpace(ansi.Strip(body[len(body)-1])) == "" {
 		body = body[:len(body)-1]
 	}
 
-	edge := p.Fg(style.Separator, style.BorderThin)
-	lines := make([]string, 0, len(body)+3) //nolint:mnd // the borders and the blank row
+	lines := make([]string, 0, len(body)+3) //nolint:mnd // the two rows and the blank one
 	lines = append(lines, s.boxHeading(foot, width, left))
 	lines = append(lines, body...)
-	lines = append(lines, edge+strings.Repeat(" ", max(0, width-2))+edge) //nolint:mnd // the two sides
+	lines = append(lines, s.raised.Panel(style.Overlay, "", width))
 	lines = append(lines, s.boxControls(foot, layout.Rect{W: width}, false))
 	block.Lines = lines
 

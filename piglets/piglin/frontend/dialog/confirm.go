@@ -2,8 +2,10 @@ package dialog
 
 import (
 	"strconv"
+	"strings"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
 )
@@ -48,41 +50,77 @@ func (m *Modal) Choose(palette style.Palette, id string, c Choice, area Area) Bl
 
 // Confirm is a dialog that asks a yes-or-no question and names what it acts on, such as the session to delete.
 type Confirm struct {
-	Title string
-	Text  string
-	Hints []Hint
+	Title string // the question
+	Text  string // what follows from a yes
+	Yes   string // the verb on the button
+	// Danger is for a yes that destroys.
+	Danger bool
+	// OnYes puts the focus on the button of Yes, else it is on Cancel.
+	OnYes bool
 }
 
-// Confirm draws c in the shared dialog frame, centred in area, wrapping Text at word boundaries inside the frame.
+// maxConfirm is the widest a question gets, border included.
+const maxConfirm = 64
+
+// Confirm draws c centred in area, wrapping Text at word boundaries inside the frame.
 func (m *Modal) Confirm(palette style.Palette, id string, c Confirm, area Area) Block {
 	if m.id != id {
 		m.id, m.scroll, m.tallest = id, Scroll{}, 0
 	}
 
-	width := frameWidth(area)
+	width := capWidth(area, maxConfirm)
 	inner := max(0, width-BorderCells)
-	text := Wrap(palette, style.FgBase, c.Text, max(1, inner-padCells))
 
-	for i := range text {
-		text[i] = " " + text[i]
+	parts := make([]string, 0, 4) //nolint:mnd // a line of text, the buttons and the blank rows
+
+	if c.Text != "" {
+		for _, row := range Wrap(palette, style.TextMuted, c.Text, max(1, inner-padCells)) {
+			parts = append(parts, side+row)
+		}
+
+		parts = append(parts, "")
 	}
 
-	parts := append([]string{""}, text...)
-	parts = append(parts, "")
-
-	confirmKey := ""
-	if len(c.Hints) > 0 {
-		confirmKey = c.Hints[0].Key
-	}
+	buttons := Button(palette, "Cancel", false, !c.OnYes) + side + Button(palette, c.Yes, c.Danger, c.OnYes)
+	parts = append(parts, strings.Repeat(" ", max(0, inner-Side-ansi.StringWidth(buttons)))+buttons)
 
 	lines := Render(palette, width, Frame{
-		Title: c.Title, TitleToken: style.Error, Parts: parts,
-		Help: helpLineWithKey(palette, c.Hints, inner, confirmKey, style.Error),
+		Title: c.Title, Parts: parts,
+		Help: HelpLine(palette, []Hint{
+			{Key: KeyEnter, Desc: "press"},
+			{Key: "tab", Desc: "switch"},
+			{Key: "y", Desc: strings.ToLower(c.Yes)},
+			{Key: keyEsc, Desc: "cancel"},
+		}, inner),
 	})
 
 	x, y := Place("", area, width, len(lines))
 
 	return Block{Lines: lines, X: x, Y: y}
+}
+
+// Button is a button's label with its padding. danger is for an action that destroys.
+func Button(p style.Palette, label string, danger, focused bool) string { //nolint:revive // the kinds of a button
+	fill, on, text := style.Accent, style.OnAccent, style.Text
+	if danger {
+		fill, on, text = style.Danger, style.Base, style.Danger
+	}
+
+	painted := p.Color(style.Surface) != ""
+
+	switch label = "  " + label + "  "; {
+	case focused && painted:
+		return style.Strong(p.Fill(fill, on, label))
+	case painted:
+		return p.Bg(style.Surface, p.Fg(text, label))
+	}
+
+	label = "[ " + strings.TrimSpace(label) + " ]"
+	if focused {
+		return style.Reverse(label)
+	}
+
+	return p.Fg(text, label)
 }
 
 // Depth is how many pages deep an overlay is: 0 on its first page, one more for each drill-down (a preview, a detail).

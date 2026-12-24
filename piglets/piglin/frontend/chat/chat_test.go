@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -24,7 +25,7 @@ const (
 
 func testPalette() style.Palette {
 	return style.Palette{
-		style.Error: testError, style.Warning: testWarning, style.Success: testSuccess, style.Info: testInfo,
+		style.Danger: testError, style.Warning: testWarning, style.Success: testSuccess, style.Info: testInfo,
 		style.Text: testText, style.TextMuted: testMuted, style.TextSubtle: testSubtle,
 		style.Surface: testSurface, style.Border: testBorder,
 	}
@@ -41,7 +42,7 @@ func TestChat_ExtensionErrorNoticeUsesShortPath(t *testing.T) {
 	got := c.noticeLines(frontend.Lines{Lines: lines}, 80)
 	plain := ansi.Strip(strings.Join(got, "\n"))
 
-	if !strings.Contains(plain, "│ Error") {
+	if !strings.Contains(plain, "✗ Error") {
 		t.Fatalf("missing error block: %q", plain)
 	}
 
@@ -112,8 +113,8 @@ func TestChat_DismissedAskSaysSoInWarning(t *testing.T) {
 		t.Fatalf("dismissed ask word is not Warning: %q", lines[0])
 	}
 
-	if !strings.Contains(lines[0], warning+style.FrameVertical) {
-		t.Fatalf("dismissed ask rail is not Warning: %q", lines[0])
+	if !strings.Contains(lines[0], warning+icon.Warning.String()) {
+		t.Fatalf("dismissed ask mark is not Warning: %q", lines[0])
 	}
 }
 
@@ -134,8 +135,8 @@ func TestChat_DeniedCardSaysSoInError(t *testing.T) {
 		t.Fatalf("denied card word is not Error: %q", lines[0])
 	}
 
-	if !strings.Contains(lines[1], failure+style.FrameVertical) {
-		t.Fatalf("denied card rail is not Error: %q", lines[1])
+	if !strings.Contains(lines[0], failure+icon.Failed.String()) {
+		t.Fatalf("denied card mark is not Error: %q", lines[0])
 	}
 }
 
@@ -183,7 +184,7 @@ func TestChat_BlockedGoalSaysSoInWarning(t *testing.T) {
 		t.Fatalf("blocked goal word is not Warning: %q", lines[0])
 	}
 
-	if !strings.Contains(lines[1], warning+style.FrameVertical) {
-		t.Fatalf("blocked goal rail is not Warning: %q", lines[1])
+	if !strings.Contains(lines[0], warning+icon.Warning.String()) {
+		t.Fatalf("blocked goal mark is not Warning: %q", lines[0])
 	}
 }

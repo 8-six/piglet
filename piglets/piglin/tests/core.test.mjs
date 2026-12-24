@@ -57,7 +57,7 @@ const command = async (text) => {
 };
 
 // boxFoot is the box's bottom border, where the model and the context figures sit.
-const boxFoot = () => rows().findLast((row) => row.trimStart().startsWith('╰─ mode ')) ?? '';
+const boxFoot = () => rows().findLast((row) => row.trimStart().startsWith('mode ')) ?? '';
 
 describe('piglin-core extension', () => {
   before(async () => {
@@ -75,7 +75,7 @@ describe('piglin-core extension', () => {
 
   it('draws a read as one row on its rail and opens to numbered lines', async () => {
     await submit('Run: read parity-read-target.txt');
-    await until('the read row', () => /│ read {2}parity-read-target\.txt {2}3 lines/.test(screen()), 30_000);
+    await until('the read row', () => / read {2}parity-read-target\.txt {2}3 lines/.test(screen()), 30_000);
     assert.ok(!/1 {2}alpha/.test(screen()), 'the body stays folded');
     clickText('read  parity-read-target');
     await until('the numbered lines', () => /1 {2}alpha/.test(screen()), 10_000);
@@ -84,9 +84,9 @@ describe('piglin-core extension', () => {
 
   it('draws an edit with its diff', async () => {
     await submit('Run: edit parity-edit-target.txt');
-    await until('the edit row', () => /│ edit {2}parity-edit-target\.txt {2}\+1 −1/.test(screen()), 30_000);
-    assert.match(screen(), /│ 1 - before REPLACE_ME after/);
-    assert.match(screen(), /│ 1 \+ before REPLACED after/);
+    await until('the edit row', () => / edit {2}parity-edit-target\.txt {2}\+1 −1/.test(screen()), 30_000);
+    assert.match(screen(), / 1 - before REPLACE_ME after/);
+    assert.match(screen(), / 1 \+ before REPLACED after/);
   });
 
   it('shows a typed /context as the Context overlay with the window split', async () => {
@@ -100,10 +100,10 @@ describe('piglin-core extension', () => {
   it('shows /tools and /cost', async () => {
     await command('/tools');
     await until('the tools screen', () => screen().includes('builtin') && screen().includes('bash'), 30_000);
-    assert.ok(rows().some((row) => row.includes('● active') && row.includes('◦ inactive')),
+    assert.ok(rows().some((row) => row.includes('● active') && row.includes('○ inactive')),
       `tools legend missing\n${screen()}`);
     key('Escape');
-    await until('the screen closed', () => !has('builtin ─')());
+    await until('the screen closed', () => !overlayOpen());
     await command('/cost');
     await until('the cost screen', has('Tokens and cost'), 30_000);
     key('Escape');

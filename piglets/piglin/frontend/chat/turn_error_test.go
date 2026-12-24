@@ -9,14 +9,14 @@ import (
 )
 
 func TestTurnErrorLines(t *testing.T) {
-	const again = "\n│ Send a message to try again, or /model to switch"
+	const again = "\n    Send a message to try again, or /model to switch"
 
 	tests := []struct{ name, text, want string }{
 		{"cancelled", "Operation aborted", "  Cancelled"},
 		{"cancelled retry", "Aborted after 2 retry attempts", "  Cancelled"},
-		{"json", `Error: 400: {"message":"went \"wrong\"","type":"x"}`, `│ Error` + "\n" + `│ went "wrong" (400)` + again},
-		{"login", `Error: 401: no key`, "│ Error\n│ 401: no key\n│ /provider login connects the provider again"},
-		{"plain", "Response was truncated.", "│ Error\n│ Response was truncated." + again},
+		{"json", `Error: 400: {"message":"went \"wrong\"","type":"x"}`, `✗ Error` + "\n" + `    went "wrong" (400)` + again},
+		{"login", `Error: 401: no key`, "✗ Error\n    401: no key\n    /provider login connects the provider again"},
+		{"plain", "Response was truncated.", "✗ Error\n    Response was truncated." + again},
 		{"none", "", ""},
 	}
 

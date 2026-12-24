@@ -44,7 +44,7 @@ func TestRuns_OnlyTheLiveOnes(t *testing.T) {
 func TestTrimBlankRows_KeepsTheEditorRow(t *testing.T) {
 	s := &session{editorRow: 2}
 
-	got := s.trimBlankRows([]string{"", "a", "ed", "", ""})
+	got := s.trimBlankRows([]string{"", "a", "ed", "", ""}, 1)
 	if !slices.Equal(got, []string{"a", "ed"}) || s.editorRow != 1 {
 		t.Errorf("rows = %q, editor at %d", got, s.editorRow)
 	}

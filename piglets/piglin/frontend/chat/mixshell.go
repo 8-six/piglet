@@ -82,19 +82,20 @@ func isRule(row string) bool {
 	return row != "" && strings.Trim(row, style.FrameHorizontal) == ""
 }
 
-// mixShell draws the run as a bash card: the command and how it went on the rail, then the end of its output.
+// mixShell draws the run as a bash card: the command and how it went, then the end of its output.
 func (c *Chat) mixShell(run shellRun, width int) []string {
 	p := c.palette
 	f := cardFrame{p: p, state: run.state, width: width}
-	head := p.Bold(style.ToolTitle, toolBash) + "  " + p.Fg(style.TextMuted, "$ ")
+	head := p.Bold(style.Text, toolBash) + "  " + p.Fg(style.TextMuted, "$ ")
 	tail := ""
+	_, token := f.mark()
 
 	if run.word != "" {
-		tail = "  " + p.Fg(f.rail(), run.word) // the word takes the rail's colour
+		tail = "  " + p.Fg(token, run.word)
 	}
 
 	room := max(0, f.inner()-ansi.StringWidth(head)-ansi.StringWidth(tail))
-	out := []string{f.row(head + p.Fg(style.Text, ansi.Truncate(run.command, room, style.Ellipsis)) + tail)}
+	out := []string{f.head(head + p.Fg(style.Text, ansi.Truncate(run.command, room, style.Ellipsis)) + tail)}
 
 	body, hidden := collapseTail(run.output, limit(c.toolRows))
 	if hidden > 0 {
@@ -102,8 +103,8 @@ func (c *Chat) mixShell(run shellRun, width int) []string {
 	}
 
 	for _, row := range body {
-		for piece := range strings.SplitSeq(ansi.Wrap(row, f.inner(), ""), "\n") {
-			out = append(out, f.row(p.Fg(style.ToolOutput, piece)))
+		for piece := range strings.SplitSeq(ansi.Wrap(row, f.body(), ""), "\n") {
+			out = append(out, f.row(p.Fg(style.TextMuted, piece)))
 		}
 	}
 

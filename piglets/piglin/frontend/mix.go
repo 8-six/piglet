@@ -5,6 +5,7 @@ package frontend
 import (
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -63,8 +64,8 @@ func mixStatuses(statuses []string) []string {
 	return out
 }
 
-// trimBlankRows drops the empty rows above and below the composer: the rules frame it, so the gaps only push it apart.
-func (s *session) trimBlankRows(rows []string) []string {
+// trimBlankRows drops the empty rows above and below the shown rows of the text.
+func (s *session) trimBlankRows(rows []string, shown int) []string {
 	blank := func(row string) bool { return strings.TrimSpace(ansi.Strip(row)) == "" }
 
 	for len(rows) > 0 && blank(rows[0]) && s.editorRow > 0 {
@@ -72,7 +73,7 @@ func (s *session) trimBlankRows(rows []string) []string {
 		s.editorRow--
 	}
 
-	for len(rows) > 0 && blank(rows[len(rows)-1]) && len(rows)-1 > s.editorRow {
+	for len(rows) > 0 && blank(rows[len(rows)-1]) && len(rows) > s.editorRow+shown {
 		rows = rows[:len(rows)-1]
 	}
 
@@ -95,21 +96,13 @@ func workStatuses(live corestate.Live) map[string]string {
 	return out
 }
 
-// spinner is the glyph of running work.
+// spinner is the painted glyph of running work.
 func (s *session) spinner() string {
-	spec := style.Status("running")
 	if !working.Animated(s.live.cfg.Animation()) {
-		return s.palette.Fg(spec.Token, spec.Glyph)
+		return s.palette.Fg(style.Accent, icon.Running.String())
 	}
 
-	const steps = 6
-
-	at := s.tick % (2 * steps) //nolint:mnd // up and back down
-	if at > steps {
-		at = 2*steps - at //nolint:mnd // the way back
-	}
-
-	return s.palette.Mix(spec.Token, style.FgSubtle, at*100/steps, spec.Glyph)
+	return s.palette.Fg(style.Accent, icon.Spinner(s.tick))
 }
 
 // groupGap adds a blank row before each section label.

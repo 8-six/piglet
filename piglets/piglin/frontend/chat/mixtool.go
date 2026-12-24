@@ -12,7 +12,7 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// mixPad is the cells before all text of the chat; a mark, such as a card's rail or the user's "›", takes the first.
+// mixPad is the cells before all text of the chat; a mark, such as a card's status or the user's "›", takes the first.
 const mixPad = 2
 
 var (
@@ -20,23 +20,26 @@ var (
 	startedJob   = regexp.MustCompile(`^Started background job (\S+?)\.? Log: (\S+)`)
 )
 
-// mixTool draws a tool card behind its rail.
+// mixTool draws a tool card.
 func (c *Chat) mixTool(id string, card fe.ToolCard, width int) []string {
-	fg := c.fgFor(id)
-	f := cardFrame{p: c.palette, state: c.mixState(card), width: width}
-	inner := f.inner()
+	f := cardFrame{p: c.palette, state: c.mixState(card), spinner: c.spinner, width: width}
+	head := f.head(c.mixHeader(card, f.inner(), f.state))
 
-	out := []string{f.row(c.mixHeader(card, inner, fg, f.state))}
+	if c.hover == id {
+		head = c.palette.HoverRow(head, width)
+	}
 
-	if diff := c.mixDiff(id, card, inner, fg); diff != nil {
+	out := []string{head}
+
+	if diff := c.mixDiff(id, card, f.body()); diff != nil {
 		for _, row := range diff {
-			out = append(out, f.row(row.paint(c.palette)))
+			out = append(out, f.row(row.paint(c.palette, f.body())))
 		}
 
 		return out
 	}
 
-	for _, row := range c.mixBody(id, card, inner, fg) {
+	for _, row := range c.mixBody(id, card, f.body()) {
 		out = append(out, f.row(row))
 	}
 
@@ -52,22 +55,22 @@ var pathTools = map[string]bool{ //nolint:gochecknoglobals // a set
 }
 
 // mixHeader is "edit  path +4 -1  running".
-func (c *Chat) mixHeader(card fe.ToolCard, width int, fg painter, state cardState) string {
+func (c *Chat) mixHeader(card fe.ToolCard, width int, state cardState) string {
 	p := c.palette
 	target, detail := mixTarget(card)
 	word, wordToken := c.stateWord(card, state)
 
-	head := p.Bold(style.ToolTitle, strings.ToLower(toolTitle(card.Name))) + "  "
+	head := p.Bold(style.Text, strings.ToLower(toolTitle(card.Name))) + "  "
 
-	tail := c.diffTail(summarize(card), fg)
+	tail := c.diffTail(summarize(card))
 
 	switch {
 	case state == stateDenied:
 	case state == stateFailed && (strings.HasPrefix(detail, "exit ") || strings.HasPrefix(detail, "failed")):
-		tail += "  " + fg(style.Error, detail)
+		tail += "  " + p.Fg(style.Danger, detail)
 		word = ""
 	case detail != "":
-		tail += "  " + fg(style.TextMuted, detail)
+		tail += "  " + p.Fg(style.TextMuted, detail)
 	default:
 	}
 
@@ -80,11 +83,11 @@ func (c *Chat) mixHeader(card fe.ToolCard, width int, fg painter, state cardStat
 
 	switch {
 	case strings.HasPrefix(target, "$ "):
-		target = fg(style.TextMuted, "$ ") + fg(style.Text, strings.TrimPrefix(target, "$ "))
+		target = p.Fg(style.TextMuted, "$ ") + p.Fg(style.Text, strings.TrimPrefix(target, "$ "))
 	case pathTools[card.Name]:
-		target = fg(style.MdLink, target)
+		target = p.Fg(style.AccentText, target)
 	default:
-		target = fg(style.Text, target)
+		target = p.Fg(style.Text, target)
 	}
 
 	return head + target + tail
@@ -156,7 +159,7 @@ func mixTarget(card fe.ToolCard) (target, detail string) {
 // mixBody is the card body, cut to the row limit until opened.
 //
 //nolint:funlen,cyclop,gocognit // one branch per case it draws
-func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []string {
+func (c *Chat) mixBody(id string, card fe.ToolCard, width int) []string {
 	p := c.palette
 	output := strings.TrimSpace(card.Output)
 
@@ -165,7 +168,7 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 			return []string{p.Fg(style.TextMuted, "Denied by you")}
 		}
 
-		return []string{p.Fg(style.TextMuted, "Denied · told the agent: ") + p.Fg(style.FgBase, reason)}
+		return []string{p.Fg(style.TextMuted, "Denied · told the agent: ") + p.Fg(style.Text, reason)}
 	}
 
 	switch {
@@ -178,11 +181,11 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 	}
 
 	if m := startedAgent.FindStringSubmatch(output); m != nil {
-		return []string{p.Fg(style.TextMuted, "background") + p.Fg(style.FgMoreSubtle, " · "+shortID(m[1]))}
+		return []string{p.Fg(style.TextMuted, "background") + p.Fg(style.TextSubtle, " · "+shortID(m[1]))}
 	}
 
 	if m := startedJob.FindStringSubmatch(output); m != nil { // the job's work page has the rest
-		return []string{p.Fg(style.TextMuted, "job") + p.Fg(style.FgMoreSubtle, " · "+shortID(m[1]))}
+		return []string{p.Fg(style.TextMuted, "job") + p.Fg(style.TextSubtle, " · "+shortID(m[1]))}
 	}
 
 	body := squeeze(toolBody(card))
@@ -223,13 +226,13 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 		body, hidden = cut(body, keep)
 	}
 
-	token := style.ToolOutput
+	token := style.TextMuted
 	if card.Status == fe.ToolError && card.Name != toolBash { // a command's output is its own; an error is ours to paint
-		token = style.Error
+		token = style.Danger
 	}
 
 	rows := make([]string, 0, len(body)+1)
-	hint := fg(style.TextSubtle, hiddenHint(hidden))
+	hint := p.Fg(style.TextSubtle, hiddenHint(hidden))
 
 	if hidden > 0 && tail {
 		rows = append(rows, hint)
@@ -237,7 +240,7 @@ func (c *Chat) mixBody(id string, card fe.ToolCard, width int, fg painter) []str
 
 	for _, row := range body {
 		for piece := range strings.SplitSeq(ansi.Wrap(row, max(1, width), ""), "\n") {
-			rows = append(rows, fg(token, piece))
+			rows = append(rows, p.Fg(token, piece))
 		}
 	}
 

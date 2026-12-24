@@ -37,7 +37,7 @@ async function startServer() {
 
 const row = (pattern) => rows().find((line) => pattern.test(line));
 const say = async (text) => { type(text); await sleep(200); enter(); };
-const ready = () => until('the empty editor', () => /│ {2}Ready/.test(screen()), 60_000);
+const ready = () => until('the empty editor', () => /> Ready/.test(screen()), 60_000);
 
 describe('replies', () => {
   let mock;
@@ -57,8 +57,8 @@ describe('replies', () => {
     await sleep(300);
     enter();
     await until('the answer', has('end of the reply'), 30_000);
-    assert.match(screen(), /› def f\(x\):\s*\n\s+return x\s*\n\s+done\s*\n/);
-    assert.equal(row(/return x/).search(/\S/), row(/done/).search(/\S/) + 4);
+    assert.match(screen(), /│ def f\(x\):\s*\n\s+│ {5}return x\s*\n\s+│ done\s*\n/);
+    assert.equal(row(/return x/).indexOf('return'), row(/done/).indexOf('done') + 4);
   });
 
   it('wraps an item under its text and keeps a table as wide as its content', async () => {
@@ -70,11 +70,11 @@ describe('replies', () => {
     await say('/model mock/mock-2');
     await sleep(1000);
     enter(); // in the selector, filtered to the model
-    await until('the second model', () => /╰─ .*Mock Model mock-2/.test(screen()));
+    await until('the second model', () => /mode default.*mock\/mock-2/.test(screen()));
     await ready();
     await say('again');
-    await until('the second footer', () => row(/mock \/ Mock Model mock-2 · /), 30_000);
-    assert.ok(row(/mock \/ Mock Model · /), screen());
+    await until('the second footer', () => row(/mock\/mock-2 · /), 30_000);
+    assert.ok(row(/mock\/mock-1 · /), screen());
   });
 
   it('says a turn the user stopped was cancelled, without an error', async () => {
@@ -83,7 +83,7 @@ describe('replies', () => {
     await sleep(300);
     key('Escape');
     await until('the word', has('Cancelled'));
-    assert.ok(!screen().includes('Operation aborted') && !/│ Error/.test(screen()), screen());
+    assert.ok(!screen().includes('Operation aborted') && !/✗ Error/.test(screen()), screen());
     await ready();
   });
 
@@ -92,7 +92,7 @@ describe('replies', () => {
     await until('the last attempt', has('attempt 4'), 60_000);
     await sleep(1500);
     assert.equal(screen().split('too many requests now').length, 2, screen());
-    assert.ok(row(/│ too many requests now \(529\)/), screen());
+    assert.ok(row(/^ +too many requests now \(529\)/), screen());
     assert.ok(has('/model to switch')(), screen());
   });
 });

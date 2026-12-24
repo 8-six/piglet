@@ -12,7 +12,7 @@ import (
 )
 
 // Interval is the time between frames.
-const Interval = 100 * time.Millisecond
+const Interval = 80 * time.Millisecond
 
 // Names of the presets. Default is the one an unknown or empty setting means.
 const (
@@ -25,12 +25,12 @@ const (
 	Pulse   = "pulse"
 	None    = "none"
 
-	Default      = Shimmer
+	Default      = Dots
 	DefaultLabel = "Working"
 )
 
 //nolint:gochecknoglobals // the preset list, in the order the settings picker steps through it
-var presets = []string{Shimmer, Waves, DNA, Cylon, Snake, Dots, Pulse, None}
+var presets = []string{Dots, Shimmer, Waves, DNA, Cylon, Snake, Pulse, None}
 
 // Presets lists the preset names.
 func Presets() []string { return append([]string(nil), presets...) }
@@ -65,16 +65,16 @@ func Frame(p style.Palette, preset, label string, tick int) string {
 	case Snake:
 		return withLabel(p, snake(p, tick), label)
 	case Dots:
-		return withLabel(p, p.Fg(style.Primary, string(dotFrames[tick%len(dotFrames)])), label)
+		return withLabel(p, p.Fg(style.Accent, icon.Spinner(tick)), label)
 	case Pulse:
 		return pulse(p, label, tick)
 	default:
-		return p.Fg(style.FgMoreSubtle, label)
+		return withLabel(p, p.Fg(style.Accent, style.Ellipsis), label)
 	}
 }
 
 func withLabel(p style.Palette, indicator, label string) string {
-	return indicator + " " + p.Fg(style.FgSubtle, label)
+	return indicator + " " + p.Fg(style.TextMuted, label)
 }
 
 // ramp is the share, in percent, of cell i of n along the primary to secondary gradient.
@@ -122,11 +122,11 @@ func shimmer(p style.Palette, label string, tick int) string {
 
 		switch distance(i, at) {
 		case 0:
-			text = p.Bold(style.FgBase, text)
+			text = p.Bold(style.Text, text)
 		case 1:
-			text = style.Strong(p.Mix(style.Primary, style.FgBase, glowShare, text))
+			text = style.Strong(p.Mix(style.Accent, style.Text, glowShare, text))
 		default:
-			text = p.Mix(style.Primary, style.Secondary, ramp(i, len(cells)), text)
+			text = p.Mix(style.Accent, style.Border, ramp(i, len(cells)), text)
 		}
 
 		_, _ = out.WriteString(text) // writes to a [strings.Builder] cannot fail
@@ -138,7 +138,6 @@ func shimmer(p style.Palette, label string, tick int) string {
 //nolint:gochecknoglobals // the glyph sets of the presets
 var (
 	barLevels = []rune(style.SpinnerBars)
-	dotFrames = []rune(style.SpinnerDots)
 	dnaFrames = []rune(style.SpinnerPulse)
 )
 
@@ -151,7 +150,7 @@ func waves(p style.Palette, tick int) string {
 	for i := range indicatorCells {
 		level := bounce(tick+i, len(barLevels)-1)
 		// Writes to a [strings.Builder] cannot fail.
-		_, _ = out.WriteString(p.Mix(style.Primary, style.Secondary, ramp(i, indicatorCells), string(barLevels[level])))
+		_, _ = out.WriteString(p.Mix(style.Accent, style.Border, ramp(i, indicatorCells), string(barLevels[level])))
 	}
 
 	return out.String()
@@ -163,7 +162,7 @@ func helix(p style.Palette, tick int) string {
 
 	for i := range indicatorCells {
 		frame := dnaFrames[(tick+i*2)%len(dnaFrames)]
-		_, _ = out.WriteString(p.Mix(style.Primary, style.Secondary, ramp(i, indicatorCells), string(frame)))
+		_, _ = out.WriteString(p.Mix(style.Accent, style.Border, ramp(i, indicatorCells), string(frame)))
 	}
 
 	return out.String()
@@ -180,15 +179,15 @@ func cylon(p style.Palette, tick int) string {
 	for i := range cylonCells {
 		switch distance(i, head) {
 		case 0:
-			_, _ = out.WriteString(p.Fg(style.Primary, style.CylonHead)) // writes to a [strings.Builder] cannot fail
+			_, _ = out.WriteString(p.Fg(style.Accent, style.CylonHead)) // writes to a [strings.Builder] cannot fail
 		case 1:
-			_, _ = out.WriteString(p.Fg(style.Secondary, "=")) // writes to a [strings.Builder] cannot fail
+			_, _ = out.WriteString(p.Fg(style.Border, "=")) // writes to a [strings.Builder] cannot fail
 		default:
 			_, _ = out.WriteString(" ") // writes to a [strings.Builder] cannot fail
 		}
 	}
 
-	return p.Fg(style.FgMoreSubtle, "[") + out.String() + p.Fg(style.FgMoreSubtle, "]")
+	return p.Fg(style.TextSubtle, "[") + out.String() + p.Fg(style.TextSubtle, "]")
 }
 
 const (
@@ -204,7 +203,14 @@ func snake(p style.Palette, tick int) string {
 		track[(tick+i)%snakeTrack] = cell
 	}
 
-	return p.Gradient(style.Primary, style.Secondary, string(track))
+	var out strings.Builder
+
+	for i, cell := range track {
+		// Writes to a [strings.Builder] cannot fail.
+		_, _ = out.WriteString(p.Mix(style.Accent, style.Border, ramp(i, snakeTrack), string(cell)))
+	}
+
+	return out.String()
 }
 
 const pulseHalf = 10 // frames from the muted to the accent colour
@@ -214,7 +220,7 @@ func pulse(p style.Palette, label string, tick int) string {
 	at := bounce(tick, pulseHalf)
 	text := icon.Current.Lead() + label
 
-	if _, ok := p[style.Primary]; !ok {
+	if _, ok := p[style.Accent]; !ok {
 		if at > pulseHalf/2 {
 			return style.Strong(text)
 		}
@@ -222,5 +228,5 @@ func pulse(p style.Palette, label string, tick int) string {
 		return text
 	}
 
-	return p.Mix(style.FgMoreSubtle, style.Primary, at*100/pulseHalf, text)
+	return p.Mix(style.TextSubtle, style.Accent, at*100/pulseHalf, text)
 }

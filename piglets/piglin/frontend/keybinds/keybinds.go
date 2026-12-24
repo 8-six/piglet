@@ -11,10 +11,6 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-const (
-	viewPad = 1 // cells between the border and the text
-)
-
 // View is the keybinds overlay: [Bindings] as a key and a description column under category headers, scrolled.
 type View struct {
 	dialog.Pane
@@ -29,13 +25,13 @@ var viewHints = []dialog.Hint{dialog.HintScroll, dialog.HintPages, dialog.HintCl
 // Render draws the overlay of bindings centred in area.
 func (v *View) Render(palette style.Palette, area dialog.Area, bindings []Binding) dialog.Block {
 	width, height := dialog.Size(area)
-	text := dialog.PaneText(width, viewPad)
+	text := dialog.PaneText(width)
 	content := Lines(palette, bindings, text)
 
 	v.Fit(len(content), height)
 	v.Scroll(0)
 
-	parts := v.Visible(palette, content, text, viewPad)
+	parts := v.Visible(palette, content, text)
 
 	lines := dialog.Render(palette, width, dialog.Frame{
 		Title: "Keybinds", Meta: dialog.ScrollInfo(palette, v.Offset(), v.Rows(), v.Total()), Parts: parts,
@@ -72,7 +68,7 @@ func Lines(palette style.Palette, bindings []Binding, width int) []string {
 			pad := strings.Repeat(" ", keyWidth-ansi.StringWidth(key)+keyGap)
 			desc := ansi.Truncate(b.Desc, max(0, width-keyWidth-keyGap), style.Ellipsis)
 
-			out = append(out, dialog.PadTo(palette.Bold(style.Accent, key)+pad+palette.Fg(style.TextMuted, desc), width))
+			out = append(out, dialog.PadTo(palette.Bold(style.AccentText, key)+pad+palette.Fg(style.TextMuted, desc), width))
 		}
 
 		out = append(out, dialog.PadTo("", width))

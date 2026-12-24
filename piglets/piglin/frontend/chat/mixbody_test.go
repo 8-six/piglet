@@ -20,7 +20,7 @@ func TestMixTodos_MarksEachState(t *testing.T) {
 		map[string]any{"content": "c"},
 	}}}))
 
-	if got != "✓ a\n⋯ doing b\n◦ c" {
+	if got != "✓ a\n⋯ doing b\n○ c" {
 		t.Errorf("todos = %q", got)
 	}
 }

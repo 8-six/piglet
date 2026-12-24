@@ -48,7 +48,7 @@ const (
 func (v *View) cellCaption(palette style.Palette, cells int) string {
 	size := v.Data.CellTokens(cells)
 
-	return palette.Fg(style.FgMostSubtle, "~"+style.Short(size)+" tokens per cell")
+	return palette.Fg(style.TextSubtle, "~"+style.Short(size)+" tokens per cell")
 }
 
 // previewLines is the preview page: the category's sub-rows, then its biggest items with the start of each.
@@ -62,11 +62,11 @@ func (v *View) previewLines(palette style.Palette, text, hover int) pageLayout {
 	cat := v.previewCategory()
 
 	layout.lines = append(layout.lines, dialog.SectionHeader(palette, cat.Label, text),
-		palette.Fg(style.FgSubtle, fmt.Sprintf("%s tokens (%s of the %s)", style.Short(cat.Tokens),
+		palette.Fg(style.TextMuted, fmt.Sprintf("%s tokens (%s of the %s)", style.Short(cat.Tokens),
 			style.Percent(v.Data.Percent(cat.Tokens, v.Basis)), v.Basis.Name())), "")
 
 	if len(cat.Preview) == 0 {
-		return pageLayout{lines: append(layout.lines, palette.Fg(style.FgMostSubtle, "Nothing to preview."))}
+		return pageLayout{lines: append(layout.lines, palette.Fg(style.TextSubtle, "Nothing to preview."))}
 	}
 
 	layout.lines = append(layout.lines, dialog.SectionHeader(palette, "Largest items", text))
@@ -87,7 +87,7 @@ func (v *View) previewLines(palette style.Palette, text, hover int) pageLayout {
 					break
 				}
 
-				layout.lines = append(layout.lines, strings.Repeat(" ", previewIndent)+palette.Fg(style.FgMostSubtle, piece))
+				layout.lines = append(layout.lines, strings.Repeat(" ", previewIndent)+palette.Fg(style.TextSubtle, piece))
 				layout.rowAt = append(layout.rowAt, id)
 				shown++
 			}
@@ -114,19 +114,22 @@ func wrapRunes(s string, width int) []string {
 // previewTitle is an item's title row on the preview page.
 func (v *View) previewTitle(palette style.Palette, item Item, text, index, hover int) string {
 	name := ansi.Truncate(strings.ReplaceAll(item.Title, "\n", " "), max(text-tokenWidth-1, 1), style.Ellipsis)
-	title := palette.Bold(style.FgBase, name)
-	size := palette.Fg(style.FgSubtle, fmt.Sprintf("%*s", tokenWidth, style.Short(item.Tokens)))
+	title := palette.Bold(style.Text, name)
+	size := palette.Fg(style.TextMuted, fmt.Sprintf("%*s", tokenWidth, style.Short(item.Tokens)))
 	gap := max(text-ansi.StringWidth(title)-ansi.StringWidth(size), 1)
 	row := title + strings.Repeat(" ", gap) + size
 
+	mark := markNone
+
 	switch index {
 	case v.item:
-		return palette.Fill(style.SelBg, style.SelFg, ansi.Strip(row))
+		mark = markFocus
 	case hover:
-		return palette.FgHover(style.FgBase, ansi.Strip(row))
+		mark = markHover
 	default:
-		return row
 	}
+
+	return v.markLine(palette, "", row, mark)
 }
 
 // addPruning ends the page with the Pruning section, after a blank line, and notes where it starts.
@@ -157,7 +160,7 @@ func (v *View) addPruning(palette style.Palette, text, hover int, layout *pageLa
 
 	layout.itemLine = append(layout.itemLine, len(layout.lines))
 	layout.rowAt = append(layout.rowAt, strconv.Itoa(at))
-	layout.lines = append(layout.lines, v.markLine(palette, header, v.markOf(at, hover)))
+	layout.lines = append(layout.lines, v.markLine(palette, "", header, v.markOf(at, hover)))
 	layout.tableTo = len(layout.lines)
 
 	if v.pruningOpen {

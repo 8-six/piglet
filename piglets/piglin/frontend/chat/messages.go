@@ -61,7 +61,7 @@ func prefixed(lines []string, prefix string) []string {
 }
 
 func (c *Chat) markdown(width int, src string) []string {
-	out, err := c.md.Render(c.theme, width, src)
+	out, err := c.md.Render(c.palette, width, src)
 	if err != nil {
 		return strings.Split(ansi.Wrap(src, width, ""), "\n")
 	}
@@ -69,7 +69,7 @@ func (c *Chat) markdown(width int, src string) []string {
 	return strings.Split(out, "\n")
 }
 
-// userLines draws the user's message: behind an accent "›", with no background.
+// userLines draws the user's message, or the goal it sets.
 func (c *Chat) userLines(text string, width int) []string {
 	goal, ok := parseGoalPrompt(text)
 	if ok {
@@ -127,7 +127,7 @@ func (c *Chat) noticeLines(n fe.Lines, width int) []string {
 		return c.skillCard(name, body, width)
 	}
 
-	return onColumn(trimNotice(n.Lines))
+	return onColumn(trimNotice(c.adopter.Rows(n.Lines)))
 }
 
 // trimNotice drops the blank rows and the rules around PiG's own notices: every block has one blank row above it.

@@ -3,37 +3,28 @@ package dialog
 import (
 	"strings"
 
-	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
 	"github.com/8-six/piglin/frontend/truncate"
 )
 
-// HighlightRow paints a selectable row using the shared list selection and hover styles.
-func HighlightRow(palette style.Palette, row string, width int, focused, hovered bool) string { //nolint:revive
-	row = PadRight(row, width)
-	if focused {
-		plain := ansi.Strip(row)
-		if plain == "" {
-			return palette.Fill(style.SelBg, style.SelFg, icon.Cursor.String())
-		}
-
-		return palette.Fill(style.SelBg, style.SelFg, icon.Cursor.String()+plain[1:])
+// HighlightRow is a row of a [Pane] that can take the focus, whose text is width cells wide. Focused or hovered, its
+// band takes the gutter too.
+func HighlightRow(palette style.Palette, row string, width int, focused, hovered bool) string {
+	switch {
+	case focused:
+		return palette.Focus(" "+ansi.Strip(row), width+Side)
+	case hovered:
+		return palette.HoverRow(side+PadRight(row, width), width+Side)
+	default:
+		return PadRight(row, width)
 	}
-
-	if hovered {
-		return palette.FgHover(style.FgBase, ansi.Strip(row))
-	}
-
-	return row
 }
 
-// SectionHeader is "Title ─────" to width.
+// SectionHeader labels a group of rows, padded to width.
 func SectionHeader(palette style.Palette, title string, width int) string {
-	rule := strings.Repeat(style.SectionSeparator, max(0, width-ansi.StringWidth(title)-1))
-
-	return palette.Bold(style.TextMuted, title+" ") + palette.Fg(style.Separator, rule)
+	return PadRight(palette.Bold(style.TextMuted, ansi.Truncate(title, max(0, width), style.Ellipsis)), width)
 }
 
 // KeyValue is a detail line: the key dim in a column of keyWidth cells, then the value.
@@ -85,8 +76,8 @@ func Fields(palette style.Palette, label, value string, labelWidth, width int, c
 }
 
 // PaneText is the text width of a [Pane] in a frame.
-func PaneText(width, gutter int) int {
+func PaneText(width int) int {
 	const scrollCells = 2 // the scroll bar and a blank column before it
 
-	return max(1, width-BorderCells-gutter*2-scrollCells)
+	return max(1, width-BorderCells-padCells-scrollCells)
 }

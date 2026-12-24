@@ -39,7 +39,7 @@ func TestDockWindow_FollowsTheCursorAt60x15(t *testing.T) {
 
 	for at := range 9 {
 		text := insert(at)
-		for _, want := range []string{"→ option " + strconv.Itoa(at) + ".", " more", "╭─ Question", "╰", "esc dismiss"} {
+		for _, want := range []string{"→ option " + strconv.Itoa(at) + ".", " more", "  Question ", "esc dismiss"} {
 			if !strings.Contains(text, want) {
 				t.Errorf("at %d the screen lacks %q:\n%s", at, want, text)
 			}

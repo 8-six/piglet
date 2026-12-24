@@ -4,7 +4,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, plainIcons } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, overlayOpen, composerTop, composerBottom, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -36,26 +36,44 @@ describe('layout', () => {
   });
   after(stop);
 
-  // box is the composer's frame: its top and bottom borders, and how wide it is.
+  // box is the composer's frame: the rows over and under the text, and how wide it is.
   const box = () => {
     const lines = rows();
-    const top = lines.findLastIndex((row) => row.trimStart().startsWith('╭') && row.trimEnd().endsWith('╮'));
-    const bottom = lines.findLastIndex((row) => row.trimStart().startsWith('╰') && row.trimEnd().endsWith('╯'));
+    const top = composerTop(lines);
+    const bottom = composerBottom(lines);
     return { top, bottom, line: lines[bottom] ?? '', width: [...(lines[bottom] ?? '').trimEnd()].length };
   };
 
-  it('frames the composer in a box across the chat column at 140x40, with no sidebar', async () => {
+  it('frames the composer across the chat column at 140x40, with no sidebar', async () => {
     await until('the box', () => box().line.includes('mode default') && /\bfaux\b/i.test(box().line));
     const { top, bottom, width } = box();
     assert.ok(top >= 0 && bottom - top >= 4, `the box is not around the editor\n${screen()}`);
-    assert.ok(width >= 136, `the box is ${width} cells wide at 140 columns\n${screen()}`);
+    assert.ok(width >= 134, `the box is ${width} cells wide at 140 columns\n${screen()}`);
     assert.ok(!screen().includes('CONTEXT'), `a sidebar is drawn\n${screen()}`);
   });
 
-  it('keeps the box across the terminal at 80x24 and 60x20, and back', async () => {
+  it('centres a dialog at 210x56 above the composer', async () => {
+    resize(210, 56);
+    await until('the wide box', () => box().width >= 204 && rows().length >= 55);
+    await until('the end of the turn', has('> Ready'), 30_000);
+    key('C-l');
+    await until('the dialog', overlayOpen);
+    const lines = rows();
+    const top = lines.findIndex((row) => row.includes('╭─ Select model'));
+    const left = lines[top].indexOf('╭');
+    const right = lines[top].indexOf('╮');
+    assert.ok(Math.abs(left - (209 - right)) <= 1, `the dialog spans ${left} to ${right}\n${screen()}`);
+    assert.ok(box().bottom > top + 10, `the box is gone\n${screen()}`);
+    key('Escape');
+    await until('the dialog closed', () => !overlayOpen());
+    resize(140, 40);
+    await until('the old size', () => box().width < 140);
+  });
+
+  it('stays across the terminal at 80x24 and 60x20, and back', async () => {
     for (const [width, height] of [[80, 24], [60, 20], [140, 40]]) {
       resize(width, height);
-      await until(`the box at ${width}x${height}`, () => box().width >= width - 4 && box().width <= width &&
+      await until(`the box at ${width}x${height}`, () => box().width >= width - 6 && box().width <= width &&
         box().line.includes('mode default'));
     }
   });

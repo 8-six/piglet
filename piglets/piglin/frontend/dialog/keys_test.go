@@ -94,7 +94,7 @@ func TestHelpRows_TakeASecondRowWhenNarrow(t *testing.T) {
 	}
 
 	got := HelpRows(style.Palette{}, list, 24)
-	if len(got) != 2 || ansi.Strip(got[1]) != " esc close" || !strings.Contains(ansi.Strip(got[0]), "copy") {
+	if len(got) != 2 || ansi.Strip(got[1]) != "  esc close" || !strings.Contains(ansi.Strip(got[0]), "copy") {
 		t.Errorf("narrow = %q", got)
 	}
 }

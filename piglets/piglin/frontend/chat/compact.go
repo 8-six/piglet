@@ -23,8 +23,8 @@ func (c *Chat) isCompact(card fe.ToolCard) bool {
 }
 
 const (
-	messagePad = 2   // Crush's MessageLeftPaddingTotal
-	maxText    = 120 // widest message text, for readability
+	messagePad = 2  // the column of all text
+	maxText    = 80 // widest message text, for readability
 )
 
 // textWidth is the width messages wrap at inside a list of the given width.
@@ -91,15 +91,15 @@ func (c *Chat) toggleCompact(id string) bool {
 }
 
 // diffTail is `  +12 −3`, the added count green and the removed count red; empty for a call with no change.
-func (c *Chat) diffTail(sum summary, fg painter) string {
+func (c *Chat) diffTail(sum summary) string {
 	var parts []string
 
 	if sum.added > 0 {
-		parts = append(parts, fg(style.Success, "+"+strconv.Itoa(sum.added)))
+		parts = append(parts, c.palette.Fg(style.Success, "+"+strconv.Itoa(sum.added)))
 	}
 
 	if sum.gone > 0 {
-		parts = append(parts, fg(style.Error, style.Minus+strconv.Itoa(sum.gone)))
+		parts = append(parts, c.palette.Fg(style.Danger, style.Minus+strconv.Itoa(sum.gone)))
 	}
 
 	if len(parts) == 0 {
@@ -130,7 +130,7 @@ func (c *Chat) chipLines(lines []string) []string {
 		out[i] = imageToken.ReplaceAllStringFunc(line, func(token string) string {
 			chip := " " + strings.ReplaceAll(token, " ", " ") + " "
 
-			return c.palette.Bg(style.Chip, c.palette.Fg(style.OnPrimary, chip))
+			return c.palette.Fill(style.InfoBg, style.Info, chip)
 		})
 	}
 

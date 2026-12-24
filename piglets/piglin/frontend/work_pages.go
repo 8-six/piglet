@@ -5,7 +5,6 @@ import (
 	"strings"
 	"time"
 
-	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/8-six/piglin/extensions/pig-kit/rowtext"
 	"github.com/charmbracelet/x/ansi"
 
@@ -38,10 +37,7 @@ func (s *session) pickRows(rows []string, plain []string, sel, width int) []stri
 
 	for i := from; i < to; i++ {
 		if i == sel {
-			line := icon.Cursor.Lead() + plain[i]
-			line = ansi.Truncate(line, width, style.Ellipsis)
-			line += strings.Repeat(" ", max(0, width-ansi.StringWidth(line)))
-			out = append(out, p.Fill(style.SelBg, style.SelFg, line))
+			out = append(out, p.Focus(" "+plain[i], width))
 
 			continue
 		}
@@ -81,7 +77,7 @@ func (s *session) listPage(title string, running int, items []workRow, width int
 		spec := style.Status(r.status)
 		name := r.name + strings.Repeat(" ", nameCells-ansi.StringWidth(r.name)+2) //nolint:mnd // a gap
 		left := p.Fg(spec.Token, spec.Glyph) + " " + p.Fg(style.Text, name) + p.Fg(style.TextMuted, r.text)
-		rows[i] = corestate.Pad(left, p.Fg(style.FgMoreSubtle, r.facts), inner)
+		rows[i] = corestate.Pad(left, p.Fg(style.TextSubtle, r.facts), inner)
 		plain[i] = ansi.Strip(corestate.Pad(spec.Glyph+" "+name+r.text, r.facts, inner))
 	}
 

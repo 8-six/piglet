@@ -29,12 +29,14 @@ const (
 type Spec struct {
 	ID, Label, Help string
 	Kind            Kind
-	Choices         []string // Enum
-	Min, Max        int      // Number
-	Step            int      // Number, at least 1
-	Steps           []int    // Number, fixed values Next steps through and wraps around; empty means Step
-	Unit            string   // Number, shown after the value
-	Default         string   // the value the setting has when the file leaves it out
+	Choices         []string           // Enum
+	Min, Max        int                // Number
+	Step            int                // Number, at least 1
+	Steps           []int              // Number, fixed values Next steps through and wraps around; empty means Step
+	Unit            string             // Number, shown after the value
+	Unset           string             // how an empty value shows
+	Default         string             // the value the setting has when the file leaves it out
+	check           func(string) error // Text, nil for any text
 	get             func(Settings) string
 	set             func(*Settings, string) // takes a validated value, the default clearing the key
 }
@@ -47,7 +49,7 @@ func (e valueError) Error() string { return string(e) }
 // Value is the setting's value as shown, without the unit.
 func (sp Spec) Value(cur Settings) string { return sp.get(cur) }
 
-// Shown is Value with its unit.
+// Shown is Value with its unit, or Unset for an empty one.
 func (sp Spec) Shown(cur Settings) string {
 	value := sp.get(cur)
 	if sp.Kind == Bool {
@@ -60,6 +62,10 @@ func (sp Spec) Shown(cur Settings) string {
 
 	if sp.Kind == Number && strings.TrimSpace(sp.Unit) != "" {
 		return value + " " + strings.TrimSpace(sp.Unit)
+	}
+
+	if value == "" {
+		return sp.Unset
 	}
 
 	return value + sp.Unit
@@ -86,6 +92,10 @@ func (sp Spec) Validate(value string) (string, error) {
 	case Text:
 		if value == "" {
 			return sp.Default, nil
+		}
+
+		if sp.check != nil {
+			return value, sp.check(value)
 		}
 	default:
 	}

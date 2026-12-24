@@ -76,7 +76,7 @@ func TestPermission_PromptRows(t *testing.T) {
 		},
 	}
 
-	w := PermissionPrompt(style.Resolve(nil), "selector.1", sel, View{Width: 80, Rows: 30})
+	w := PermissionPrompt(style.Palette{}, "selector.1", sel, View{Width: 80, Rows: 30})
 	plain := ansi.Strip(strings.Join(w.Rows, "\n"))
 
 	for _, want := range []string{"$ git push origin main", "Do you want to proceed?", "1. Yes", "4. No, and tell"} {

@@ -52,7 +52,7 @@ func TodoRow(p style.Palette, status, text, active string) string {
 	}
 }
 
-// mixAnswers is what the user picked for each question: the question muted, the answer under it in the accent.
+// mixAnswers is what the user picked for each question: the question muted, the answer under it in bold.
 func (c *Chat) mixAnswers(card fe.ToolCard, width int) []string {
 	p := c.palette
 	output := strings.TrimSpace(ansi.Strip(card.Output))
@@ -83,7 +83,7 @@ func (c *Chat) mixAnswers(card fe.ToolCard, width int) []string {
 			rows = append(rows, p.Fg(style.TextMuted, ansi.Truncate(question, width, style.Ellipsis)))
 		}
 
-		rows = append(rows, p.Bold(style.Accent, answer))
+		rows = append(rows, p.Bold(style.Text, answer))
 	}
 
 	return rows
@@ -126,8 +126,8 @@ func (c *Chat) mixWelcome(width int) []string {
 	p := c.palette
 	pad := strings.Repeat(" ", messagePad)
 	room := max(1, width-messagePad)
-	dot := p.Fg(style.FgMoreSubtle, " · ")
-	key := func(k, desc string) string { return p.Fg(style.Text, k) + " " + p.Fg(style.TextMuted, desc) }
+	dot := p.Fg(style.TextSubtle, " · ")
+	key := func(k, desc string) string { return p.Bold(style.Text, k) + " " + p.Fg(style.TextMuted, desc) }
 
 	hint := fitParts([]string{key("/", "commands"), key("ctrl+p", "palette"), key("?", "keys")}, dot, room)
 	if c.noModel {
@@ -135,7 +135,7 @@ func (c *Chat) mixWelcome(width int) []string {
 	}
 
 	return []string{
-		pad + p.Bold(style.Primary, "Piglin") + p.Fg(style.TextMuted, "  ready when you are"),
+		pad + p.Bold(style.Text, "Piglin") + p.Fg(style.TextMuted, "  ready when you are"),
 		pad + ansi.Truncate(hint, room, style.Ellipsis),
 	}
 }

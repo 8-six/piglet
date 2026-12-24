@@ -61,7 +61,7 @@ const fixture = {
 
 // openQuota waits for the composer and the live file, then opens the overlay with /quota.
 const openQuota = async () => {
-  await until('the editor', () => screen().includes('│  Ready'), 60_000);
+  await until('the editor', () => screen().includes('> Ready'), 60_000);
   await sleep(1500); // the live file is read every 500 ms
   type('/quota');
   await sleep(300);
@@ -78,7 +78,7 @@ describe('quota (live file fixture)', () => {
     const shown = screen();
     for (const want of ['Quota', 'OpenAI Codex', 'Plus', 'Plan usage', '5h', '23%', 'Weekly', '91%',
       '12.5', 'Models', 'gpt-6-astra', 'History', 'tokens', 'Analytics', 'read 1.5k', 'Local messages', '20 to 30',
-      'Read 5m ago', '↑/↓ choose • enter details • c copy • esc close']) {
+      'Read 5m ago', '↑/↓ choose · enter details · c copy · esc close']) {
       assert.ok(shown.includes(want), `${want} missing\n${shown}`);
     }
     assert.match(shown, /resets in 4h 1[67]m/);
@@ -88,7 +88,7 @@ describe('quota (live file fixture)', () => {
 
   it('opens from ctrl+p, drills into a window with enter and goes back with esc', async () => {
     start(140, 50, fixture);
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     await sleep(1500); // the live file is read every 500 ms
     key('C-p');
     await until('the commands', () => screen().includes('Switch model'));
@@ -129,7 +129,7 @@ describe('quota (live file fixture)', () => {
 
   it('does not show another provider\'s quota block without data', async () => {
     start(140, 50, { updatedAt: 1 });
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     assert.ok(!screen().includes('Plan usage'), screen());
     key('C-p');
     await until('the commands', () => screen().includes('Switch model'));
@@ -145,7 +145,7 @@ describe('quota (live file fixture)', () => {
     const live = (streaming) => writeFileSync(join(dir, 'live.json'),
       JSON.stringify({ updatedAt: Date.now(), streaming }));
     start(140, 50, { updatedAt: 1, streaming: { out: 500, guess: true } });
-    const foot = () => rows().findLast((row) => row.trimStart().startsWith('╰─ mode ')) ?? '';
+    const foot = () => rows().findLast((row) => row.trimStart().startsWith('mode ')) ?? '';
     await until('the predicted figures', () => foot().includes('~500/128k'), 60_000);
     live({ out: 500 });
     await until('the corrected figures', () => foot().includes(' 500/128k') && !foot().includes('~'));

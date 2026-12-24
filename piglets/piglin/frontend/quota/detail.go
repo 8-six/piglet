@@ -17,9 +17,9 @@ func (v *View) titleInfo(palette style.Palette) string {
 		return ""
 	}
 
-	info := palette.Fg(style.FgMostSubtle, name)
+	info := palette.Fg(style.TextSubtle, name)
 	if v.Data.Plan != "" {
-		info += " " + palette.Fg(style.Separator, style.DetailSeparator) + " " + palette.Fg(style.FgBase, v.Data.Plan)
+		info += " " + palette.Fg(style.Border, style.DetailSeparator) + " " + palette.Fg(style.Text, v.Data.Plan)
 	}
 
 	return info
@@ -60,7 +60,7 @@ func (v *View) detailLines(palette style.Palette, _ int) []string {
 	}
 
 	if len(lines) == 0 {
-		lines = []string{palette.Fg(style.FgMostSubtle, "Nothing more to show.")}
+		lines = []string{palette.Fg(style.TextSubtle, "Nothing more to show.")}
 	}
 
 	return lines

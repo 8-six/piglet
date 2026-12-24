@@ -17,7 +17,7 @@ const (
 
 func TestView_PlanUsageBarsUseThresholdTokens(t *testing.T) {
 	palette := style.Palette{
-		style.Accent: "#101010", style.Warning: "#202020", style.Error: "#303030",
+		style.Accent: "#101010", style.Warning: "#202020", style.Danger: "#303030",
 		style.Text: testText, style.TextMuted: testMuted, style.TextSubtle: testSubtle,
 	}
 	v := View{Data: Data{
@@ -39,7 +39,7 @@ func TestView_PlanUsageBarsUseThresholdTokens(t *testing.T) {
 		t.Errorf("96%% window lacks error colour: %q", rows[1].text)
 	}
 
-	if !strings.Contains(rows[1].text, style.BarFill) || !strings.Contains(rows[1].text, style.BarTrack) {
+	if !strings.Contains(rows[1].text, style.Cell) || !strings.Contains(rows[1].text, style.SectionSeparator) {
 		t.Errorf("window lacks progress bar glyphs: %q", rows[1].text)
 	}
 }

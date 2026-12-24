@@ -30,14 +30,17 @@ export const resize = (x, y) => tmux('resize-window', '-t', session, '-x', Strin
 export const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 export const has = (text) => () => screen().includes(text);
 export const rowOf = (text) => rows().findIndex((row) => row.includes(text)) + 1;
-export const composerBottom = (lines = rows()) => lines.findLastIndex((row) => row.trimStart().startsWith('╰─ mode '));
+// composerBottom is the status row, and composerTop the row with the location, over the text.
+export const composerBottom = (lines = rows()) => lines.findLastIndex((row) => /^ *(mode |bash)/.test(row));
 export const composerTop = (lines = rows()) => {
-  const bottom = composerBottom(lines);
-  return lines.slice(0, Math.max(0, bottom)).findLastIndex((row) => row.trimStart().startsWith('╭'));
+  const prompt = lines.slice(0, Math.max(0, composerBottom(lines))).findLastIndex((row) => /^ *(> | ! |::: )/.test(row));
+  let top = prompt;
+  while (top > 0 && /^ *::: /.test(lines[top])) top--;
+  return top - 1;
 };
 
-// primary is the dark theme's primary colour as an SGR truecolor argument.
-export const primary = [0xa7, 0x98, 0xd7].join(';');
+// accent is the design kit's accent as an SGR truecolor argument.
+export const accent = [0x90, 0x88, 0xf0].join(';');
 
 export async function until(what, ready, ms = 20_000) {
   const deadline = Date.now() + ms;
@@ -47,12 +50,12 @@ export async function until(what, ready, ms = 20_000) {
   }
 }
 
-// selBg is the dark theme's band for what is focused or selected: 22% of the accent on the page.
-export const selBg = '62;62;82';
+// selected is the background of what is focused or selected in a dialog, on a terminal that does not tell its own.
+export const selected = [0x44, 0x44, 0x61].join(';');
 
-// overlayOpen reports whether a frame other than the composer and its work pages has a title on its top border.
+// overlayOpen reports whether a frame has a title on its top border.
 export function overlayOpen() {
-  return rows().some((row) => /╭─ (?!To-dos |Subagents? |Background jobs? )[^~/\s]/.test(row));
+  return rows().some((row) => /╭─ \S/.test(row));
 }
 
 // goCaches keeps Go's caches of the host, so an extension built in the pane does not rebuild the world.
@@ -104,7 +107,7 @@ export function stop() {
   rmSync(dir, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
 }
 
-// plainIcons picks the icon set without pictures, unless the settings file names a set. The tests then match the
+// plainIcons picks the icon set that is the default, unless the settings file names a set. The tests then match the
 // layout and the words; icons.test.mjs is about the sets.
 export function plainIcons(agent) {
   const file = join(agent, 'piglin', 'settings.json');

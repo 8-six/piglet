@@ -3,7 +3,6 @@ package frontend
 import (
 	"slices"
 	"strconv"
-	"strings"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
@@ -26,14 +25,13 @@ func (s *session) dialogArea() dialog.Area {
 		return dialog.Area{W: s.columns, Rows: s.rows, Full: true}
 	}
 
-	chatArea := s.geometry(0).Chat
-
 	rows := s.rows
 	if above := s.vgeo.composer.Y; above >= minDialogRows && above < rows { // keep dialogs off the box
 		rows = above
 	}
 
-	return dialog.Area{X: chatArea.X, W: chatArea.W, Rows: rows}
+	// The dialogs of extensions count on this width, whatever the margin of the chat is.
+	return dialog.Area{X: 1, W: max(0, s.columns-2), Rows: rows} //nolint:mnd // a cell on both sides
 }
 
 // minDialogRows is the fewest rows above the box a dialog may be limited to; with less room it covers the box.
@@ -67,7 +65,7 @@ func (s *session) putModals(grid [][]segment) {
 			s.syncFilter(e.id+"/selector", n.Query)
 			s.settle(e.id, n)
 			s.modal.Query = s.filterInput()
-			blocks = append(blocks, s.modal.Selector(s.palette, e.id, n, s.dialogArea()))
+			blocks = append(blocks, s.modal.Selector(s.raised, e.id, n, s.dialogArea()))
 		case fe.Settings:
 			blocks = append(blocks, s.settingsBlock(e.id, n))
 		default:
@@ -89,7 +87,7 @@ func (s *session) overlayBlocks() []dialog.Block {
 
 	for _, e := range s.overlay {
 		if o, ok := e.node.(fe.Overlay); ok && !s.hidesReport(e.id) {
-			block := dialog.Overlay(s.palette, o, s.dialogArea())
+			block := dialog.Overlay(s.raised, s.colors.raised, o, s.dialogArea())
 			if isDocked(o) {
 				o = s.boxDocked(o)
 				gap := boxDockGap()
@@ -115,8 +113,7 @@ func (s *session) overlayBlocks() []dialog.Block {
 	return blocks
 }
 
-// dimBackground makes the page behind a modal fainter than it: lines stay lines, and text and panels lose their
-// colours.
+// dimBackground makes the page behind a modal fainter than it: all of it takes the colour of what is disabled.
 func (s *session) dimBackground(grid [][]segment) {
 	for r := range grid {
 		for i := range grid[r] {
@@ -140,12 +137,8 @@ func (s *session) putBlocks(grid [][]segment, blocks []dialog.Block) {
 	for n := range blocks {
 		block := blocks[n]
 		if !block.Docked {
-			if s.rows >= fullRows { // keep the composer heading visible when the dialog fits above it
-				block.Y = max(1, min(block.Y, s.vgeo.area.Y-len(block.Lines)))
-				blocks[n].Y = block.Y
-			}
-
-			s.clearUnder(grid, block)
+			block.Y = s.floatAt(grid, block)
+			blocks[n].Y = block.Y
 		}
 
 		pane := blockPane(n, block, s.columns)
@@ -164,21 +157,16 @@ func (s *session) putBlocks(grid [][]segment, blocks []dialog.Block) {
 	}
 }
 
-// clearUnder empties the rows a framed dialog covers, so no pieces of cards stay beside it, and on a short terminal the
-// whole screen.
-func (s *session) clearUnder(grid [][]segment, block dialog.Block) {
-	if len(block.Lines) == 0 || !strings.HasPrefix(ansi.Strip(block.Lines[0]), style.FrameTopLeft) {
-		return
-	}
-
-	from, to := block.Y, block.Y+len(block.Lines)
+// floatAt is the row a dialog over grid starts at: the composer stays in view when the dialog fits above it. On a short
+// terminal the dialog takes the screen, and nothing of the page stays around it.
+func (s *session) floatAt(grid [][]segment, block dialog.Block) int {
 	if s.rows < fullRows {
-		from, to = 0, len(grid)
+		clear(grid)
+
+		return block.Y
 	}
 
-	for row := max(0, from); row < min(to, len(grid)); row++ {
-		grid[row] = nil
-	}
+	return max(1, min(block.Y, s.vgeo.area.Y-len(block.Lines)))
 }
 
 // hotBlock registers the clickable rows and tabs of a dialog drawn in area.

@@ -31,7 +31,7 @@ func (a Ask) rows(palette style.Palette, v View, below int) ([]string, Body) {
 	room := max(1, min(most, v.Rows-below-questionRows-len(head)))
 	body := Body{Page: room, Last: max(0, len(lines)-room)}
 	body.Top = min(max(0, v.Top), body.Last)
-	question := palette.Fg(style.FgBase, "Do you want to proceed?")
+	question := palette.Fg(style.Text, "Do you want to proceed?")
 
 	switch {
 	case body.Last == 0:
@@ -73,7 +73,7 @@ func (a Ask) subjectRows(palette style.Palette, width int) []string {
 	lines := strings.Split(ansi.Hardwrap(text, room, true), "\n")
 
 	for i, line := range lines {
-		lines[i] = palette.Panel(style.BgLeastVisible, " "+palette.Fg(style.Text, line)+" ", room+sides)
+		lines[i] = palette.Panel(style.Surface, " "+palette.Fg(style.Text, line)+" ", room+sides)
 	}
 
 	return lines
@@ -89,11 +89,11 @@ func (a Ask) previewRows(palette style.Palette, width int) []string {
 		if a.Tool != "write" {
 			switch {
 			case strings.HasPrefix(line, "- "):
-				token = style.DiffRemoved
+				token = style.Danger
 			case strings.HasPrefix(line, "+ "):
-				token = style.DiffAdded
+				token = style.Success
 			default:
-				token = style.DiffContext
+				token = style.TextMuted
 			}
 		}
 

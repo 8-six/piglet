@@ -6,7 +6,6 @@ import (
 	"strings"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
-	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/chat"
 	"github.com/8-six/piglin/frontend/editor"
@@ -90,7 +89,7 @@ func isDocked(o fe.Overlay) bool {
 func (s *session) dockView(width int) (rows []string) {
 	state := s.editorState()
 	capturing := s.capturingOverlay()
-	noted := false
+	shown := 0 // the rows of the text
 
 	for _, e := range s.dock {
 		switch n := e.node.(type) {
@@ -98,10 +97,12 @@ func (s *session) dockView(width int) (rows []string) {
 			from, to := s.sel.span(n.Text)
 			s.editorRow = len(rows)
 			opt := editor.Options{
+				Rows: s.maxTextRows(),
 				From: from, To: to, Blocks: s.live.cfg.ImageChips(), Hover: s.mouse.hoverBlock - 1,
 				Starting: !n.Sendable && n.Text == "",
 			}
 			rows = append(rows, editor.ViewWith(s.palette, n, width, s.pick, state, opt)...)
+			shown = len(rows) - s.editorRow
 		case fe.Lines:
 			if capturing {
 				continue
@@ -109,18 +110,12 @@ func (s *session) dockView(width int) (rows []string) {
 
 			for _, line := range quietRows(withoutTodoWidget(n.Lines)) {
 				rows = append(rows, strings.Replace(strings.TrimLeft(line, " "), "Alt+Up", "alt+up", 1)) // the box has the margin
-				noted = noted || strings.TrimSpace(ansi.Strip(line)) != ""
 			}
 		default:
 		}
 	}
 
-	rows = s.trimBlankRows(rows)
-	if noted { // beside queued messages the text keeps a blank row over the border
-		rows = append(rows, "")
-	}
-
-	return rows
+	return s.trimBlankRows(rows, shown)
 }
 
 // redoState adds redo, which PiG's editor lacks.

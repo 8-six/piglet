@@ -35,8 +35,8 @@ it('says how to get a model, and keeps a message it cannot send in the editor', 
   await sleep(200);
   enter();
   await until('the reason', () => screen().includes('Not sent: no model yet. /provider login'), 20_000);
-  assert.match(screen(), /│ {2}hello/);
+  assert.match(screen(), /> hello/);
   await sleep(4000);
-  assert.match(screen(), /No model yet\. \/provider login[^]*│ {2}hello/);
+  assert.match(screen(), /No model yet\. \/provider login[^]*> hello/);
   assert.ok(!screen().includes('claude executable'), screen());
 });

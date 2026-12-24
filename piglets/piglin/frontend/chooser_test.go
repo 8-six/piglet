@@ -61,8 +61,8 @@ func TestOpenChooser_WithNothingToListWarns(t *testing.T) {
 	s, _ := testSession(t)
 	s.openChooser(modePick)
 
-	if s.choose.open || s.mouse.toastLevel != fe.ToastError || s.mouse.toast == "" {
-		t.Errorf("toast = %q", s.mouse.toast)
+	if s.choose.open || lastToast(s).level != fe.ToastError || lastToast(s).text == "" {
+		t.Errorf("toast = %q", lastToast(s).text)
 	}
 }
 

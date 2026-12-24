@@ -44,9 +44,10 @@ func TestRow_StarAndNotes(t *testing.T) {
 	}
 
 	for want, got := range map[string]string{
-		"a":        joinNote("", "a"),
-		"n · i":    joinNote("n", "i"),
-		"\x1b[4ma": underline("a", []int{0})[:5],
+		"a":     joinNote("", "a"),
+		"n · i": joinNote("n", "i"),
+		// what the filter matched is underlined, as colour alone does not tell it
+		"\x1b[4m\x1b[1ma\x1b[22m\x1b[24mb": Row{Title: "ab", Match: []int{0}}.title(p, false),
 	} {
 		if got != want {
 			t.Errorf("got %q, want %q", got, want)
@@ -56,23 +57,22 @@ func TestRow_StarAndNotes(t *testing.T) {
 
 func TestRow_HeaderShowsItsFoldAndCount(t *testing.T) {
 	for fold, want := range map[Fold]string{
-		FoldNone: " Acme " + strings.Repeat("─", 10) + " 3  ", FoldOpen: " ▾ Acme " + strings.Repeat("─", 8) + " 3  ",
-		FoldClosed: " ▸ Acme " + strings.Repeat("─", 8) + " 3  ",
+		FoldNone: "  Acme          3  ", FoldOpen: "  ▾ Acme        3  ", FoldClosed: "  ▸ Acme        3  ",
 	} {
 		row := Row{Title: "Acme", Info: "3", Header: true, Fold: fold}
 
-		if got := ansi.Strip(row.paint(style.Palette{}, 20, blurred)); got != want {
+		if got := ansi.Strip(row.paint(style.Palette{}, 19, blurred)); got != want {
 			t.Errorf("fold %d = %q, want %q", fold, got, want)
 		}
 
 		row.Hover = true
-		if got := ansi.Strip(row.paint(style.Palette{}, 20, blurred)); got != want {
+		if got := ansi.Strip(row.paint(style.Palette{}, 19, blurred)); got != want {
 			t.Errorf("hovered fold %d = %q", fold, got)
 		}
 	}
 
 	closed := Row{Title: "Acme", Info: "3", Header: true, Fold: FoldClosed}
-	if got := ansi.Strip(closed.paint(style.Palette{}, 20, focused)); got != " ▸ Acme"+strings.Repeat(" ", 9)+" 3  " {
+	if got := ansi.Strip(closed.paint(style.Palette{}, 19, focused)); got != icon.Cursor.Lead()+"▸ Acme        3  " {
 		t.Errorf("selected = %q", got)
 	}
 }

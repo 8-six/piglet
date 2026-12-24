@@ -34,7 +34,7 @@ func TestHintClick_PressesTheKeyOfTheFooter(t *testing.T) {
 
 func TestHotHints_OnlyInTheFooterOfOwnDialogs(t *testing.T) {
 	s, _ := testSession(t)
-	lines := strings.Split("╭──╮\n│ esc body │\n│          │\n│ x stop • esc close │\n╰──╯", "\n")
+	lines := strings.Split("╭──╮\n│ esc body │\n│          │\n│ x stop · esc close │\n╰──╯", "\n")
 
 	for _, block := range []dialog.Block{{Lines: lines, Docked: true}, {Lines: lines, Node: "n"}} {
 		s.hotHints(block)

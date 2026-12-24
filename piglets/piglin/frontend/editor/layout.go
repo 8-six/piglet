@@ -68,8 +68,11 @@ func WordEnd(text []rune, offset int) int {
 	return i
 }
 
-// MinTextRows bounds the text area's height from below.
-const MinTextRows = 3
+// MinTextRows is the text area's least height, and ShortTextRows its least on a terminal with few rows.
+const (
+	MinTextRows   = 3
+	ShortTextRows = 1
+)
 
 // MaxTextRows is the tallest the text area grows before it scrolls.
 const MaxTextRows = 15
@@ -147,11 +150,14 @@ func (l *Layout) addLine(runes []rune, start, cursor, width int, blocks []Block)
 		w.atoms, w.width, w.start, w.plainS = nil, 0, offset, offset
 	}
 
-	for i := 0; i < len(runes); {
-		c := nextCell(blocks, start, runes, i)
+	cells := lineCells(blocks, start, runes)
+	starts := rowStarts(cells, width)
 
-		if w.width+c.cells > width && w.width > 0 {
+	for i, c := range cells {
+		if len(starts) > 0 && i == starts[0] {
 			flush()
+
+			starts = starts[1:]
 		}
 
 		if offset == cursor || (c.block != nil && cursor > offset && cursor < offset+c.units) {
@@ -161,7 +167,6 @@ func (l *Layout) addLine(runes []rune, start, cursor, width int, blocks []Block)
 		w.put(c, offset)
 
 		offset += c.units
-		i += c.runes
 	}
 
 	if offset == cursor {
@@ -185,6 +190,50 @@ type cell struct {
 	cells        int // display width
 	runes, units int
 	block        *Block
+}
+
+func lineCells(blocks []Block, start int, runes []rune) []cell {
+	cells := make([]cell, 0, len(runes))
+
+	for i := 0; i < len(runes); {
+		c := nextCell(blocks, start, runes, i)
+		cells = append(cells, c)
+		i += c.runes
+	}
+
+	return cells
+}
+
+// rowStarts are the cells that start a further row, by the rule of PiG's editor, whose up and down keys count the same
+// rows: a row ends after the last blank that fits, or anywhere in a word that is wider than a row.
+func rowStarts(cells []cell, width int) []int {
+	var starts []int
+
+	blank := func(c cell) bool { return c.block == nil && strings.TrimSpace(c.text) == "" }
+	from, used := 0, 0
+	after, before := -1, 0 // the cell after the last blank, and the cells up to it
+
+	for i, c := range cells {
+		if used+c.cells > width {
+			if after >= 0 && used-before+c.cells <= width {
+				starts, from = append(starts, after), after
+				used -= before
+			} else if from < i {
+				starts, from = append(starts, i), i
+				used = 0
+			}
+
+			after = -1
+		}
+
+		used += c.cells
+
+		if blank(c) && i+1 < len(cells) && !blank(cells[i+1]) {
+			after, before = i+1, used
+		}
+	}
+
+	return starts
 }
 
 func nextCell(blocks []Block, start int, runes []rune, i int) cell {

@@ -8,8 +8,6 @@ import (
 	"testing"
 
 	"github.com/charmbracelet/x/ansi"
-
-	"github.com/8-six/piglin/frontend/style"
 )
 
 // TestScreens_FollowTheDesignRules checks the golden dialogs against the rules of DESIGN_KIT.md that a screen can show:
@@ -59,7 +57,7 @@ func frameProblems(lines []string) []string {
 	}
 
 	above := strings.Trim(strings.TrimSpace(lines[bottom-2]), "│ ")
-	if strings.Contains(above, " "+style.Bullet+" ") { // the hints took two rows
+	if strings.Contains(above, " · ") { // the hints took two rows
 		above = strings.Trim(strings.TrimSpace(lines[bottom-3]), "│ ")
 	}
 

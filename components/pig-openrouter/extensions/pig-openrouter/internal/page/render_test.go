@@ -73,7 +73,7 @@ func TestRender_MarksTheAccountWithAWarning(t *testing.T) {
 	before := screen(p)
 	view.Credits = &api.Credits{}
 
-	if after := screen(p); !strings.Contains(after, "Account !") || strings.Contains(before, "Account !") {
+	if after := screen(p); !strings.Contains(after, "Account ▲") || strings.Contains(before, "Account ▲") {
 		t.Errorf("no mark in\n%s", after)
 	}
 }

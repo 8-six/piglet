@@ -140,24 +140,25 @@ func (s *session) sessionRenameKey(key keys.Key) {
 	}
 }
 
-// sessionDeleteKey handles the open delete confirmation: y deletes, esc returns to the list.
+// sessionDeleteKey handles the open delete confirmation: enter presses the focused button, y deletes, esc returns to
+// the list.
 func (s *session) sessionDeleteKey(key keys.Key) {
 	c := s.sessions.confirm
 	if c == nil {
 		return
 	}
 
-	if key.Name == keys.Escape || key.Plain() && key.Text == "n" {
+	switch {
+	case switchesButton(key):
+		c.yes = !c.yes
+	case key.Name == keys.Escape, key.Plain() && key.Text == "n", key.Name == keys.Enter && !c.yes:
 		s.sessions.confirm = nil
-
-		return
-	}
-
-	if key.Plain() && key.Text == "y" {
+	case key.Name == keys.Enter, key.Plain() && key.Text == "y":
 		s.sessions.confirm = nil
 		s.closeViewerAndOverlay()
 		s.mouse.clearSelection()
 		s.sendCommand("/sessions delete " + c.id)
+	default:
 	}
 }
 

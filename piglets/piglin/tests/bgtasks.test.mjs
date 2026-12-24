@@ -31,7 +31,7 @@ function start(width, height) {
 
 const open = async () => {
   start(160, 45);
-  await until('the editor', () => rows().some((row) => /│ {2}Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+  await until('the editor', () => rows().some((row) => /> Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
   await sleep(1500);
 };
 
@@ -49,7 +49,7 @@ describe('bash tool and /bg', () => {
   it('runs a foreground command without an exit status line', async () => {
     await open();
     await ask('Run: ext tool bash {"command":"printf hi"}');
-    await until('the card', hasRow(/│ bash {2}\$ printf hi {2}ok · /), 30_000);
+    await until('the card', hasRow(/ bash {2}\$ printf hi {2}ok · /), 30_000);
     await until('the output', has('ext-tool-done: hi'), 30_000);
     await sleep(500);
     assert.ok(!screen().includes('Exit status'), screen());
@@ -62,7 +62,7 @@ describe('bash tool and /bg', () => {
     await until('the job card', has('Started background job'), 30_000);
     assert.match(screen(), /Started background job \S+/, screen());
     await until('the log path', () => screen().includes('Log:'), 30_000);
-    await until('the agent is free', hasRow(/│ {2}Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
+    await until('the agent is free', hasRow(/> Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
   });
 
   it('says so when /bg has nothing to promote or list, and keeps it out of the chat', async () => {
@@ -73,15 +73,15 @@ describe('bash tool and /bg', () => {
     await sleep(500);
     enter();
     await until('the notice', has('No background jobs.'), 10_000);
-    assert.ok(rows().some((row) => row.includes('╭─') && row.includes('No background jobs.')), screen());
+    assert.ok(rows().some((row) => /^ {20,}▌ . No background jobs\./.test(row)), screen());
     await until('the notice to pass', () => !screen().includes('No background jobs.'), 10_000);
   });
 
   it('asks for a second ctrl+d while a job runs', async () => {
     await open();
     await ask('Run: ext tool bash {"command":"sleep 60","background":true}');
-    await until('the job on the border', hasRow(/╰─ mode .*1 job/), 30_000);
-    await until('the agent is free', hasRow(/│ {2}Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
+    await until('the job on the border', hasRow(/mode default .*1 job/), 30_000);
+    await until('the agent is free', hasRow(/> Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
     key('C-d');
     await until('the question', has('ctrl+d again quits and stops 1 job'), 10_000);
     key('C-d');
@@ -93,8 +93,8 @@ describe('bash tool and /bg', () => {
   it('asks for a second ctrl+c while a job runs, and quits on it', async () => {
     await open();
     await ask('Run: ext tool bash {"command":"sleep 60","background":true}');
-    await until('the job on the border', hasRow(/╰─ mode .*1 job/), 30_000);
-    await until('the agent is free', hasRow(/│ {2}Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
+    await until('the job on the border', hasRow(/mode default .*1 job/), 30_000);
+    await until('the agent is free', hasRow(/> Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
     key('C-c');
     await until('the question', has('ctrl+c again quits and stops 1 job'), 10_000);
     key('C-c');
@@ -106,12 +106,12 @@ describe('bash tool and /bg', () => {
   it('shows the output of a job on alt+w and stops it with x', async () => {
     await open();
     await ask('Run: ext tool bash {"command":"echo building; sleep 60","background":true}');
-    await until('the job on the border', hasRow(/╰─ mode .*1 job/), 30_000);
-    await until('the agent is free', hasRow(/│ {2}Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
+    await until('the job on the border', hasRow(/mode default .*1 job/), 30_000);
+    await until('the agent is free', hasRow(/> Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
     key('M-w');
     await until('the jobs', hasRow(/bash {2}echo building; sleep 60/));
     enter();
-    await until('its output', hasRow(/│ {4}building\s/));
+    await until('its output', hasRow(/^ +building\s*$/));
     assert.ok(hasRow(/Log .*\.log/)() && has('x stop')(), screen());
     type('x');
     await until('the job to stop', hasRow(/stopped · <?\d+s/), 20_000);
@@ -134,7 +134,7 @@ describe('bash tool and /bg', () => {
     await ask('Run: ext tool bash {"command":"sleep 30","background":true}');
     await until('the job card', hasRow(/Started background job \S+/), 30_000);
     const id = screen().match(/Started background job (\S+?)\.?(?:\s|$)/m)[1];
-    await until('the agent is free', hasRow(/│ {2}Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
+    await until('the agent is free', hasRow(/> Ready(?:!|\.\.\.|\?| for instructions)/), 30_000);
     const before = screen().split(id).length;
     type('/bg stop ');
     await until('the id in the completion', () => screen().split(id).length > before, 30_000);
@@ -143,6 +143,6 @@ describe('bash tool and /bg', () => {
   it('tells the agent when a short background job finishes', async () => {
     await open();
     await ask('Run: ext tool bash {"command":"sleep 1; echo done-marker","background":true}');
-    await until('the finish notice', has('finished (exit 0)'), 60_000);
+    await until('the finish notice', hasRow(/✓ bash job {2}\w+ {2}finished/), 60_000);
   });
 });

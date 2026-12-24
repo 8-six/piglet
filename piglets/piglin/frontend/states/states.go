@@ -21,45 +21,33 @@ func CleanError(message string) string {
 	return strings.TrimSpace(trimmed)
 }
 
-// Empty is the empty-state block: a title in TextMuted and one hint line in TextSubtle, wrapped to width.
+// Empty is the empty-state block: what is missing, and one line on what to do, wrapped to width.
 func Empty(palette style.Palette, title, hint string, width int) []string {
 	width = max(1, width)
 
-	out := []string{palette.Bold(style.TextMuted, ansi.Truncate(title, width, style.Ellipsis))}
+	out := []string{palette.Bold(style.Text, ansi.Truncate(title, width, style.Ellipsis))}
 	if hint != "" {
 		for line := range strings.SplitSeq(ansi.Wrap(hint, width, ""), "\n") {
-			out = append(out, palette.Fg(style.TextSubtle, line))
+			out = append(out, palette.Fg(style.TextMuted, line))
 		}
 	}
 
 	return out
 }
 
-// Error is the error block: a red bar and title, then the wrapped message with any raw tool-error prefix removed.
+// Error is the error block: the glyph and the title, then the wrapped message with any raw tool-error prefix removed.
 func Error(palette style.Palette, title, message string, width int) []string {
-	width = max(1, width)
-
 	clean := CleanError(message)
 	if clean == "" {
 		clean = "Something went wrong."
 	}
 
-	const errorPad = 2
+	mark := icon.Failed.Lead()
+	pad := ansi.StringWidth(mark)
+	out := []string{palette.Bold(style.Danger, mark+title)}
 
-	bar := palette.Fg(style.Error, style.BorderThin)
-	bodyWidth := max(1, width-errorPad)
-	out := []string{bar + " " + palette.Bold(style.Error, title)}
-
-	for line := range strings.SplitSeq(clean, "\n") {
-		if strings.TrimSpace(line) == "" {
-			out = append(out, bar+" ")
-
-			continue
-		}
-
-		for row := range strings.SplitSeq(ansi.Wrap(line, bodyWidth, ""), "\n") {
-			out = append(out, bar+" "+palette.Fg(style.Error, row))
-		}
+	for line := range strings.SplitSeq(ansi.Wrap(clean, max(1, width-pad), ""), "\n") {
+		out = append(out, strings.Repeat(" ", pad)+palette.Fg(style.Text, line))
 	}
 
 	return out
@@ -67,30 +55,18 @@ func Error(palette style.Palette, title, message string, width int) []string {
 
 // Loading is the one spinner and label for a screen that is waiting.
 func Loading(palette style.Palette, spinner, label string) string {
-	return palette.Fg(style.Info, spinner) + " " + palette.Fg(style.TextMuted, label)
+	return palette.Fg(style.Accent, spinner) + " " + palette.Fg(style.TextMuted, label)
 }
 
-// Toast renders the icon and message of a toast by level: success ✓, warning !, error ×, info ✓, note •.
-func Toast(palette style.Palette, message, level string, width int) string {
-	glyph, token := StatusForToast(level)
-	text := glyph + " " + message
-
-	if width > 0 {
-		text = ansi.Truncate(text, width, style.Ellipsis)
-	}
-
-	return palette.Bold(token, glyph) + " " + palette.Fg(token, strings.TrimPrefix(text, glyph+" "))
-}
-
-// StatusForToast returns the icon and token for a toast level ("info", "note", "warning" or "error").
-func StatusForToast(level string) (string, style.Token) {
+// ToastMark is the glyph and the colour of a notice's level ("info", "note", "warning" or "error").
+func ToastMark(level string) (string, style.Token) {
 	switch level {
 	case "warning":
 		return icon.Warning.String(), style.Warning
 	case "error":
-		return icon.Failed.String(), style.Error
+		return icon.Failed.String(), style.Danger
 	case "note":
-		return style.Bullet, style.TextMuted
+		return icon.Info.String(), style.Info
 	default:
 		return icon.Done.String(), style.Success
 	}

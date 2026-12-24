@@ -11,7 +11,7 @@ const closed = () => !overlayOpen();
 describe('overlay slash commands', () => {
   before(async () => {
     ({ mock: provider } = await startMock());
-    await until('the editor', () => rows().some((row) => /│ {2}Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
+    await until('the editor', () => rows().some((row) => /> Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
       60_000);
     await sleep(1500);
   });
@@ -62,7 +62,7 @@ describe('overlay slash commands', () => {
     await sleep(300);
     enter();
     await until('the warning', () => screen().includes('Unknown command /theme'), 10_000);
-    assert.ok(rows().some((row) => row.includes('│  /theme dark')), `the text is gone\n${screen()}`);
+    assert.ok(rows().some((row) => row.includes('> /theme dark')), `the text is gone\n${screen()}`);
 
     const posts = provider.requests.filter((request) => request.method === 'POST');
     assert.equal(posts.length, 0, JSON.stringify(posts.map((request) => request.body)));

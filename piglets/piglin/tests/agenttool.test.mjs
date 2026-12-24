@@ -31,7 +31,7 @@ function start(width, height) {
 
 const open = async () => {
   start(160, 45);
-  await until('the editor', () => rows().some((row) => /│ {2}Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
+  await until('the editor', () => rows().some((row) => /> Ready(?:!|\.\.\.|\?| for instructions)/.test(row)), 60_000);
   await sleep(1500);
 };
 
@@ -49,7 +49,7 @@ describe('agent tool and /agent', () => {
   it('names a status call with no runs on the rail', async () => {
     await open();
     await ask('Run: ext tool agent {"action":"status"}');
-    await until('the agent card', hasRow(/│ agent {2}status/), 30_000);
+    await until('the agent card', hasRow(/ agent {2}status/), 30_000);
     assert.ok(!screen().includes('unknown agent action'), screen());
   });
 
@@ -58,7 +58,7 @@ describe('agent tool and /agent', () => {
     await ask('Run: ext tool agent {"action":"bogus"}');
     await until('the error', has('Validation failed for tool "agent"'), 30_000);
     assert.ok(screen().includes('expected one of ["run","status","steer","stop"]'), screen());
-    assert.ok(rows().some((row) => /│ agent .*failed/.test(row)), screen());
+    assert.ok(rows().some((row) => / agent .*failed/.test(row)), screen());
   });
 
   it('lists the modes when completing /agent mode', async () => {
@@ -81,10 +81,10 @@ describe('agent tool and /agent', () => {
     await open();
     assert.ok(!screen().includes('shortcut conflict'), screen());
     type('abc');
-    await until('the typed text', hasRow(/│ {2}abc/));
+    await until('the typed text', hasRow(/> abc/));
     tmux('send-keys', '-t', session, 'C-b');
     type('X');
-    await until('the cursor moved left', hasRow(/│ {2}abXc/), 5_000);
+    await until('the cursor moved left', hasRow(/> abXc/), 5_000);
     assert.ok(!screen().includes('No subagent is running'), screen());
   });
 
@@ -93,6 +93,6 @@ describe('agent tool and /agent', () => {
     type('/agent mode plan');
     await sleep(300);
     enter();
-    await until('the mode on the box', hasRow(/╰─ mode plan /), 30_000);
+    await until('the mode on the box', hasRow(/mode ?plan /), 30_000);
   });
 });

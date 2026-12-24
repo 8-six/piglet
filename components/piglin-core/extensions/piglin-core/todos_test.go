@@ -22,7 +22,7 @@ func TestTodoRows_DrawsEachStatus(t *testing.T) {
 				{Content: "Write the parser", Status: "in_progress", ActiveForm: "Writing the parser"},
 				{Content: "Ship it", Status: "pending"},
 			},
-			want: []string{"✓ Read the spec", "⋯ Writing the parser", "◦ Ship it"},
+			want: []string{"✓ Read the spec", "⋯ Writing the parser", "○ Ship it"},
 		},
 		{
 			name:  "in progress without an active form",

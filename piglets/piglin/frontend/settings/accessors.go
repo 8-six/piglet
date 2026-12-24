@@ -8,6 +8,7 @@ import (
 
 	"github.com/8-six/piglin/extensions/pig-kit/icon"
 
+	"github.com/8-six/piglin/frontend/style"
 	"github.com/8-six/piglin/frontend/working"
 )
 
@@ -21,17 +22,23 @@ type Settings struct {
 	GitMarks *bool `json:"gitMarks,omitempty"`
 	// HelpStatus shows extension statuses, such as plan usage, on the top border.
 	HelpStatus *bool `json:"helpStatus,omitempty"`
-	// ToastSeconds is how long a notice stays on the top border.
+	// ToastSeconds is how long a notice stays; a warning stays twice as long.
 	ToastSeconds int `json:"toastSeconds,omitempty"`
 	// GitSeconds is how often piglin-core looks at the working tree; only the extension reads it.
 	GitSeconds int `json:"gitSeconds,omitempty"`
-	// WorkingAnimation is the preset of the indicator shown while PiG works; "" is shimmer.
+	// WorkingAnimation is the preset of the indicator shown while PiG works; "" is dots.
 	WorkingAnimation string `json:"workingAnimation,omitempty"`
 	// WorkingLabel is the indicator's text; "" is "Working".
 	WorkingLabel string `json:"workingLabel,omitempty"`
 	// ImageBlocks collapses a pasted image's path into one block; on unless the file turns it off.
 	ImageBlocks *bool `json:"imageBlocks,omitempty"`
-	// Icons is the icon set of pig-kit/icon: "nerd" (also ""), "ascii" or "none".
+	// Theme is one of [style.Themes]; "" is auto.
+	Theme string `json:"theme,omitempty"`
+	// Accent is the colour of focus and links as "#rrggbb"; "" is the theme's.
+	Accent string `json:"accent,omitempty"`
+	// ReduceMotion stops the animations.
+	ReduceMotion bool `json:"reduceMotion,omitempty"`
+	// Icons is the icon set of pig-kit/icon: "unicode" (also ""), "nerd", "ascii" or "none".
 	Icons string `json:"icons,omitempty"`
 	// ToolBlocks is "compact" (also "") or "full".
 	ToolBlocks string `json:"toolBlocks,omitempty"`
@@ -99,13 +106,22 @@ func (s Settings) Grid() string {
 // ImageChips reports whether a pasted image's path shows as one block.
 func (s Settings) ImageChips() bool { return s.ImageBlocks == nil || *s.ImageBlocks }
 
-// IconSet is Icons, never empty: the Nerd Fonts set unless the file names another one.
+// ThemeName is Theme, never empty or unknown.
+func (s Settings) ThemeName() string {
+	if slices.Contains(style.Themes(), s.Theme) {
+		return s.Theme
+	}
+
+	return style.ThemeAuto
+}
+
+// IconSet is Icons, never empty: Unicode unless the file names another set.
 func (s Settings) IconSet() string {
 	if slices.Contains(icon.Sets(), s.Icons) {
 		return s.Icons
 	}
 
-	return icon.Nerd
+	return icon.Unicode
 }
 
 // Blocks is ToolBlocks, never empty.
@@ -129,8 +145,14 @@ func (s Settings) ShowGit() bool { return s.GitMarks == nil || *s.GitMarks }
 // ShowStatuses reports whether extension statuses show on the top border.
 func (s Settings) ShowStatuses() bool { return s.HelpStatus == nil || *s.HelpStatus }
 
-// Animation is the working indicator's preset, never empty.
-func (s Settings) Animation() string { return working.Normalize(s.WorkingAnimation) }
+// Animation is the working indicator's preset, never empty: the still one with reduced motion.
+func (s Settings) Animation() string {
+	if s.ReduceMotion {
+		return working.None
+	}
+
+	return working.Normalize(s.WorkingAnimation)
+}
 
 // Label is the working indicator's text, never empty.
 func (s Settings) Label() string {

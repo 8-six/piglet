@@ -76,7 +76,7 @@ describe('pruning (live file fixture)', () => {
 
   it('opens the context overlay on the Pruning section from ctrl+p', async () => {
     start(140, 50, live);
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     await sleep(1500); // the live file is read every 500 ms
     key('C-p');
     await until('the commands', () => screen().includes('Switch model'));
@@ -95,7 +95,7 @@ describe('pruning (live file fixture)', () => {
 
   it('lists the pruned results newest first and restores one with enter', async () => {
     start(140, 50, live);
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     await sleep(1500); // the live file is read every 500 ms
     key('C-p');
     await until('the commands', () => screen().includes('Switch model'));
@@ -114,7 +114,7 @@ describe('pruning (live file fixture)', () => {
 
   it('lists the silent prune actions and runs one without opening anything', async () => {
     start(140, 50, live);
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     await sleep(1500); // the live file is read every 500 ms
     key('C-p');
     await until('the commands', () => screen().includes('Switch model'));
@@ -132,7 +132,7 @@ describe('pruning (live file fixture)', () => {
 
   it('draws the Pruning page after Piglin and writes its fields to the file', async () => {
     start(140, 50, live);
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     await sleep(1500); // the live file is read every 500 ms
     type('/settings');
     await sleep(400);

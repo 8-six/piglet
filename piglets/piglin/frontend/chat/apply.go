@@ -1,7 +1,6 @@
 package chat
 
 import (
-	"maps"
 	"slices"
 
 	"github.com/8-six/piglin/extensions/pig-kit/termtext"
@@ -106,14 +105,9 @@ func plainNode(node fe.Node) fe.Node {
 	}
 }
 
-// SetTheme switches colours; renderings made in other colours are dropped.
-func (c *Chat) SetTheme(theme *fe.Theme) {
-	palette := style.Resolve(theme)
-	if maps.Equal(palette, c.palette) {
-		return
-	}
-
-	c.palette, c.theme = palette, theme
+// SetColors switches colours, and what puts an extension's rows into them. Renderings made in others are dropped.
+func (c *Chat) SetColors(palette style.Palette, adopter style.Adopter) {
+	c.palette, c.adopter = palette, adopter
 	c.dropRenderings()
 }
 

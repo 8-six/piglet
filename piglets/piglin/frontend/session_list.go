@@ -49,6 +49,7 @@ type sessionRename struct {
 type sessionConfirm struct {
 	id    string
 	title string
+	yes   bool // the focus is on Delete
 }
 
 // sessionEntry is one row of the session list: the New session action or a session from disk.
@@ -115,7 +116,7 @@ func (s *session) sessionEntries() []sessionEntry {
 // sessionListBlock draws the open session list, or its rename input or delete confirmation while that is open.
 func (s *session) sessionListBlock() dialog.Block {
 	if r := s.sessions.rename; r != nil {
-		return s.modal.Prompt(s.palette, sessionsRenameID, dialog.Prompt{
+		return s.modal.Prompt(s.raised, sessionsRenameID, dialog.Prompt{
 			Title: renameTitle,
 			Input: dialog.Input{Text: r.field.String(), Cursor: r.field.Cursor, Anchor: r.field.Anchor},
 			Hints: []dialog.Hint{{Key: keyEnter, Desc: "rename"}, {Key: keyEsc, Desc: keyCancel}},
@@ -123,9 +124,9 @@ func (s *session) sessionListBlock() dialog.Block {
 	}
 
 	if c := s.sessions.confirm; c != nil {
-		return s.modal.Confirm(s.palette, sessionsConfirmID, dialog.Confirm{
-			Title: deleteTitle, Text: "Delete " + strconv.Quote(c.title) + "? This cannot be undone.",
-			Hints: []dialog.Hint{{Key: "y", Desc: "delete"}, {Key: "n/esc", Desc: keyCancel}},
+		return s.modal.Confirm(s.raised, sessionsConfirmID, dialog.Confirm{
+			Title: "Delete " + strconv.Quote(c.title) + "?", Text: "Its messages are gone for good.",
+			Yes: "Delete", Danger: true, OnYes: c.yes,
 		}, s.dialogArea())
 	}
 
@@ -151,7 +152,7 @@ func (s *session) sessionListBlock() dialog.Block {
 		status = "Reading every folder's sessions" + style.Ellipsis
 	}
 
-	return s.modal.Choose(s.palette, sessionsID, dialog.Choice{
+	return s.modal.Choose(s.raised, sessionsID, dialog.Choice{
 		Title: sessionsTitle, Views: []string{scopeFolder, scopeAll}, View: s.sessions.scope, Status: status,
 		Rows: rows, Selected: min(s.sessions.selected, len(rows)-1),
 		Filter: dialog.Input{Text: f.String(), Cursor: f.Cursor, Anchor: f.Anchor}, Hints: hints,

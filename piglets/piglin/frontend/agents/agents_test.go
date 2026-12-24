@@ -8,6 +8,7 @@ import (
 	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/style"
 )
 
@@ -20,13 +21,16 @@ func TestView_ModeColumnsFitTheLongestName(t *testing.T) {
 		{Name: modePlan, Role: rolePrimary, Description: "Plans without changing files.", Active: true},
 	}}}
 
-	page := v.listLines(style.Palette{}, 78, -1)
+	v.Open()
+	v.Cursor = 1
+
+	block := v.Render(style.Palette{}, dialog.Area{W: 100, Rows: 40}, -1)
 	roles, descs := map[int]bool{}, map[int]bool{}
 
-	for _, line := range page.lines {
+	for _, line := range block.Lines {
 		plain := ansi.Strip(line)
 
-		fields := strings.Fields(strings.TrimLeft(plain, " "+icon.Cursor.String()))
+		fields := strings.Fields(strings.TrimLeft(plain, "│ "+icon.Cursor.String()+icon.Current.String()))
 		if len(fields) == 0 || !slices.Contains([]string{"explore", "investigate", modePlan}, fields[0]) {
 			continue // the headers and the note about subagents
 		}

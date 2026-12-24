@@ -12,12 +12,6 @@ type Scrollbar struct {
 	Track               int
 }
 
-const (
-	quietThumbShare = 30 // how far the resting thumb is from the background toward the subtle text, in percent
-	quietTrackShare = 14
-	activeThumb     = 62
-)
-
 // Visible reports whether the content overflows the window, so a bar is needed.
 func (b Scrollbar) Visible() bool { return b.View > 0 && b.Total > b.View && b.track() > 0 }
 
@@ -40,7 +34,7 @@ func (b Scrollbar) Thumb() (start, size int) {
 }
 
 // Cells are the bar's column, one cell per track row, or nil when nothing overflows.
-func (b Scrollbar) Cells(p Palette, active bool) []string {
+func (b Scrollbar) Cells(p Palette) []string {
 	if !b.Visible() {
 		return nil
 	}
@@ -49,15 +43,10 @@ func (b Scrollbar) Cells(p Palette, active bool) []string {
 	cells := make([]string, b.track())
 
 	for i := range cells {
-		switch {
-		case i >= start && i < start+size && active:
-			cells[i] = p.quiet(activeThumb, ScrollbarThumb)
-		case i >= start && i < start+size:
-			cells[i] = p.quiet(quietThumbShare, ScrollbarThumb)
-		case active:
-			cells[i] = p.quiet(quietTrackShare, ScrollbarTrack)
-		default:
-			cells[i] = " "
+		if i >= start && i < start+size {
+			cells[i] = p.Fg(TextMuted, ScrollbarThumb)
+		} else {
+			cells[i] = p.Fg(Border, ScrollbarTrack)
 		}
 	}
 
@@ -104,5 +93,5 @@ func Sparkline(p Palette, samples []float64, width int) string {
 		out[i] = sparkLevels[level]
 	}
 
-	return p.Track(strings.Repeat(BarTrack, width-len(out))) + p.Fg(Primary, string(out))
+	return strings.Repeat(" ", width-len(out)) + p.Fg(Accent, string(out))
 }

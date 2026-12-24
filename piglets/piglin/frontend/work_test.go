@@ -32,16 +32,12 @@ func TestModelID_FillsInTheProviderPiGLeavesOut(t *testing.T) {
 	}
 }
 
-func TestBoxModel_ModelThinkingAndNames(t *testing.T) {
+func TestBoxModel_ModelAndThinking(t *testing.T) {
 	s, _ := testSession(t)
 	foot := fe.Footer{Model: "p/m", ThinkingLevel: "low"}
 
-	if provider, model := s.boxModelNames(foot); provider != "p" || model != "m" {
-		t.Errorf("names = %q %q", provider, model)
-	}
-
 	chips := s.boxModel(foot, 80)
-	if len(chips) < 2 || ansi.Strip(chips[0].text) != "p / m" || ansi.Strip(chips[1].text) != "Low" {
+	if len(chips) < 2 || ansi.Strip(chips[0].text) != "p/m" || ansi.Strip(chips[1].text) != "Low" {
 		t.Errorf("chips = %+v", chips)
 	}
 }
@@ -63,12 +59,11 @@ func TestLiftHints_TakesTheKeyRow(t *testing.T) {
 
 func TestBoxDockLines_PutsTheBoxAroundIt(t *testing.T) {
 	s, _ := testSession(t)
-	s.mouse.toast = "saved"
 
 	block := s.boxDockLines(fe.Overlay{Lines: []string{"body"}}, 60)
 	text := ansi.Strip(strings.Join(block.Lines, "\n"))
 
-	if !strings.Contains(text, "body") || !strings.Contains(text, "saved") || boxDockGap() != 1 {
+	if !strings.Contains(text, "body") || boxDockGap() != 1 {
 		t.Errorf("box =\n%s", text)
 	}
 

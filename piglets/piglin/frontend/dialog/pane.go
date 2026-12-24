@@ -2,7 +2,8 @@ package dialog
 
 import (
 	"slices"
-	"strings"
+
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
 )
@@ -95,9 +96,10 @@ func (p *Pane) Reveal(itemLine []int, focused int) {
 	p.follow = false
 }
 
-// Visible returns the lines in view, text cells wide, with the scrollbar.
-func (p *Pane) Visible(palette style.Palette, lines []string, text, gutter int) []string {
-	bar := style.Scrollbar{Total: p.total, View: p.rows, Offset: p.offset}.Cells(palette, false)
+// Visible returns the lines in view, text cells wide, with the gutter and the scrollbar. The band of a focused row has
+// the gutter in it.
+func (p *Pane) Visible(palette style.Palette, lines []string, text int) []string {
+	bar := style.Scrollbar{Total: p.total, View: p.rows, Offset: p.offset}.Cells(palette)
 	parts := make([]string, 0, p.rows)
 
 	for i := range p.rows {
@@ -111,7 +113,11 @@ func (p *Pane) Visible(palette style.Palette, lines []string, text, gutter int) 
 			cell = bar[i]
 		}
 
-		parts = append(parts, strings.Repeat(" ", gutter)+style.Scrollbar{}.Append(row, text+1, cell)) // a blank column
+		if ansi.StringWidth(row) != text+Side {
+			row = side + row
+		}
+
+		parts = append(parts, style.Scrollbar{}.Append(row, Side+text+1, cell)) // a blank column
 	}
 
 	return parts

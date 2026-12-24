@@ -11,7 +11,7 @@ import (
 	"charm.land/glamour/v2"
 	gansi "charm.land/glamour/v2/ansi"
 	"charm.land/glamour/v2/styles"
-	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	"github.com/alecthomas/chroma/v2"
 	"github.com/alecthomas/chroma/v2/formatters"
 	"github.com/alecthomas/chroma/v2/lexers"
@@ -20,124 +20,65 @@ import (
 
 const chromaFormatter = "terminal16m"
 
-// config builds glamour's style sheet from the palette and the theme's syntax tokens.
-func config(theme *fe.Theme) gansi.StyleConfig {
-	palette := Resolve(theme)
-	fg := func(token Token) gansi.StylePrimitive {
-		return gansi.StylePrimitive{Color: hexOf(palette.Color(token))}
-	}
+// config builds glamour's style sheet from the palette.
+func config(p Palette) gansi.StyleConfig {
+	fg := func(token Token) gansi.StylePrimitive { return gansi.StylePrimitive{Color: hexOf(p.Color(token))} }
+	line := func(s string) *string { return new(p.Fg(Border, s)) }
+	heading := gansi.StyleBlock{StylePrimitive: bold(fg(Text))}
+	label := gansi.StyleBlock{StylePrimitive: bold(fg(TextMuted))}
 
 	cfg := gansi.StyleConfig{
-		Document: gansi.StyleBlock{StylePrimitive: fg(FgBase)},
+		Document: gansi.StyleBlock{StylePrimitive: fg(Text)},
 		BlockQuote: gansi.StyleBlock{
-			StylePrimitive: fg(FgSubtle), Indent: new(uint(1)), IndentToken: new(BorderThin + " "),
+			StylePrimitive: fg(TextMuted), Indent: new(uint(1)), IndentToken: new(p.Fg(Border, BorderThin) + " "),
 		},
-		List:          gansi.StyleList{StyleBlock: gansi.StyleBlock{StylePrimitive: fg(FgBase)}, LevelIndent: indent},
-		Item:          gansi.StylePrimitive{BlockPrefix: Bullet + " "},
-		Enumeration:   gansi.StylePrimitive{BlockPrefix: ". "},
-		Strong:        gansi.StylePrimitive{Bold: new(true)},
-		Emph:          gansi.StylePrimitive{Italic: new(true)},
-		Strikethrough: gansi.StylePrimitive{CrossedOut: new(true)},
-		HorizontalRule: gansi.StylePrimitive{
-			Color: hexOf(palette.Color(Separator)), Format: "\n" + strings.Repeat(SectionSeparator, ruleWidth) + "\n",
+		Heading: heading, H1: gansi.StyleBlock{StylePrimitive: bold(fg(AccentText))}, H2: heading,
+		H3: label, H4: label, H5: label, H6: label,
+		List: gansi.StyleList{StyleBlock: gansi.StyleBlock{StylePrimitive: fg(Text)}, LevelIndent: indent},
+		// Glamour paints a list's marker in the text's colour; the marker carries its own.
+		Item:        gansi.StylePrimitive{BlockPrefix: p.Fg(TextSubtle, Bullet) + " "},
+		Enumeration: gansi.StylePrimitive{BlockPrefix: ". "},
+		Task: gansi.StyleTask{
+			Ticked:   p.Fg(AccentText, icon.Checked.String()) + " ",
+			Unticked: p.Fg(TextSubtle, icon.Unchecked.String()) + " ",
 		},
-		Link:     gansi.StylePrimitive{Color: hexOf(palette.Color(Info)), Underline: new(true)},
-		LinkText: bold(fg(Info)),
+		Strong:         gansi.StylePrimitive{Bold: new(true)},
+		Emph:           gansi.StylePrimitive{Italic: new(true)},
+		Strikethrough:  gansi.StylePrimitive{CrossedOut: new(true)},
+		HorizontalRule: gansi.StylePrimitive{Color: hexOf(p.Color(Border)), Format: "\n" + MixRule + "\n"},
+		Link:           gansi.StylePrimitive{Color: hexOf(p.Color(TextMuted)), Format: "({{.text}})"},
+		LinkText:       gansi.StylePrimitive{Color: hexOf(p.Color(AccentText)), Underline: new(true)},
 		Code: gansi.StyleBlock{StylePrimitive: gansi.StylePrimitive{
-			Color: hexOf(palette.Color(Secondary)), BackgroundColor: hexOf(palette.Color(BgLeastVisible)),
-			Prefix: codePad, Suffix: codePad,
+			Color: hexOf(p.Color(Text)), BackgroundColor: hexOf(p.Color(Surface)), Prefix: codePad, Suffix: codePad,
 		}},
 		CodeBlock: gansi.StyleCodeBlock{
-			StyleBlock: gansi.StyleBlock{
-				StylePrimitive: gansi.StylePrimitive{
-					Color: hexOf(palette.Color(FgSubtle)), BackgroundColor: hexOf(palette.Color(BgLeastVisible)),
-				},
-				Margin: new(uint(indent)),
-			},
-			Theme: chromaTheme(theme, palette),
+			StyleBlock: gansi.StyleBlock{StylePrimitive: fg(Text), Margin: new(uint(indent))},
+			Theme:      chromaTheme(p),
 		},
 	}
 
-	piMarkdown(&cfg, palette, fg)
+	cfg.Table.ColumnSeparator = line(FrameVertical)
+	cfg.Table.RowSeparator = line(FrameHorizontal)
+	cfg.Table.CenterSeparator = line("┼")
 
 	return cfg
-}
-
-// piMarkdown styles Markdown as Pi does, but for its headings: gold is the colour of what waits for the user.
-func piMarkdown(cfg *gansi.StyleConfig, palette Palette, fg func(Token) gansi.StylePrimitive) {
-	bullet := fg(MdListBullet)
-
-	cfg.Heading = gansi.StyleBlock{StylePrimitive: bold(fg(Text))}
-	cfg.H1 = gansi.StyleBlock{StylePrimitive: bold(fg(Accent))}
-	cfg.H2, cfg.H3, cfg.H4, cfg.H5, cfg.H6 = cfg.Heading, cfg.Heading, cfg.Heading, cfg.Heading, cfg.Heading
-	// Glamour paints a list's marker in the text's colour; the marker carries its own, as Pi paints it.
-	cfg.Item = gansi.StylePrimitive{BlockPrefix: palette.Fg(MdListBullet, "-") + " "}
-	cfg.Enumeration = gansi.StylePrimitive{BlockPrefix: ". "}
-	cfg.Task = gansi.StyleTask{
-		StylePrimitive: bullet,
-		Ticked:         palette.Fg(MdListBullet, "[x]") + " ",
-		Unticked:       palette.Fg(MdListBullet, "[ ]") + " ",
-	}
-	rule := func(s string) *string { return new(palette.Fg(MdHr, s)) }
-	cfg.Table.ColumnSeparator = rule(FrameVertical)
-	cfg.Table.RowSeparator = rule(FrameHorizontal)
-	cfg.Table.CenterSeparator = rule("┼")
-	cfg.Code = gansi.StyleBlock{StylePrimitive: fg(MdCode)}
-	cfg.Link = gansi.StylePrimitive{Color: hexOf(palette.Color(MdLinkURL)), Format: "({{.text}})"}
-	cfg.LinkText = gansi.StylePrimitive{Color: hexOf(palette.Color(MdLink)), Underline: new(true)}
-	cfg.BlockQuote = gansi.StyleBlock{
-		StylePrimitive: gansi.StylePrimitive{Color: hexOf(palette.Color(MdQuote)), Italic: new(true)},
-		Indent:         new(uint(1)), IndentToken: new(BorderThin + " "),
-	}
-	cfg.HorizontalRule = gansi.StylePrimitive{
-		Color: hexOf(palette.Color(MdHr)), Format: "\n" + MixRule + "\n",
-	}
-	cfg.CodeBlock.Color = hexOf(palette.Color(MdCodeBlock))
 }
 
 // MixRule is Markdown's horizontal rule, stretched by the chat.
 var MixRule = strings.Repeat(SectionSeparator, ruleWidth) //nolint:gochecknoglobals // a constant string
 
-// chromaTheme registers the syntax colours of the theme with chroma and returns the style's name.
-func chromaTheme(theme *fe.Theme, palette Palette) string {
-	background := palette.Color(BgLeastVisible)
-
-	entry := func(colour string) string {
-		var parts []string
-
-		if colour != "" {
-			parts = append(parts, colour)
-		}
-
-		if background != "" {
-			parts = append(parts, "bg:"+background)
-		}
-
-		return strings.Join(parts, " ")
-	}
-
-	syntax := func(token string) string {
-		if theme == nil {
-			return entry("")
-		}
-
-		if theme.Dark {
-			return entry(theme.Colors[token])
-		}
-
-		return entry(palette.readable(theme.Colors[token]))
-	}
-
+// chromaTheme registers the colours of code with chroma and returns the style's name.
+func chromaTheme(p Palette) string {
 	entries := chroma.StyleEntries{
-		chroma.Background: entry(""), chroma.Text: entry(palette.Color(FgBase)),
-		chroma.Comment: syntax("syntaxComment"), chroma.CommentPreproc: syntax("syntaxComment"),
-		chroma.Keyword: syntax("syntaxKeyword"), chroma.KeywordReserved: syntax("syntaxKeyword"),
-		chroma.KeywordNamespace: syntax("syntaxKeyword"), chroma.KeywordType: syntax("syntaxType"),
-		chroma.Operator: syntax("syntaxOperator"), chroma.Punctuation: syntax("syntaxPunctuation"),
-		chroma.Name: syntax("syntaxVariable"), chroma.NameBuiltin: syntax("syntaxFunction"),
-		chroma.NameClass: syntax("syntaxType"), chroma.NameFunction: syntax("syntaxFunction"),
-		chroma.LiteralNumber: syntax("syntaxNumber"), chroma.LiteralString: syntax("syntaxString"),
-		chroma.GenericDeleted: syntax("toolDiffRemoved"), chroma.GenericInserted: syntax("toolDiffAdded"),
+		chroma.Text: p.Color(Text), chroma.Name: p.Color(Text),
+		chroma.Comment: p.Color(TextMuted), chroma.CommentPreproc: p.Color(TextMuted),
+		chroma.Keyword: p.Color(SyntaxKeyword), chroma.KeywordReserved: p.Color(SyntaxKeyword),
+		chroma.KeywordNamespace: p.Color(SyntaxKeyword), chroma.KeywordType: p.Color(SyntaxType),
+		chroma.Operator: p.Color(TextMuted), chroma.Punctuation: p.Color(TextMuted),
+		chroma.NameBuiltin: p.Color(SyntaxFunction), chroma.NameFunction: p.Color(SyntaxFunction),
+		chroma.NameClass:     p.Color(SyntaxType),
+		chroma.LiteralNumber: p.Color(SyntaxNumber), chroma.LiteralString: p.Color(SyntaxString),
+		chroma.GenericDeleted: p.Color(Danger), chroma.GenericInserted: p.Color(Success),
 	}
 
 	return registerStyle(entries)
@@ -184,32 +125,27 @@ func hexOf(hex string) *string {
 	return &hex
 }
 
-// Markdown renders Markdown in the theme's colours.
+// Markdown renders Markdown in the screen's colours.
 type Markdown struct {
 	mu        sync.Mutex // guards colors and renderers; chroma's style registry is shared, so renders are serialised
-	colors    map[string]string
+	colors    Palette
 	renderers map[int]*glamour.TermRenderer
 	plain     map[int]*glamour.TermRenderer // RenderPlain's, which use no colours and survive theme changes
 	lexers    map[string]chroma.Lexer       // by the language of a fence, nil for one chroma does not know
 }
 
 // Render returns src as styled lines wrapped at width, with surrounding blank lines trimmed.
-func (m *Markdown) Render(theme *fe.Theme, width int, src string) (string, error) {
+func (m *Markdown) Render(p Palette, width int, src string) (string, error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
-	var colors map[string]string
-	if theme != nil {
-		colors = theme.Colors
-	}
-
-	if m.renderers == nil || !maps.Equal(m.colors, colors) {
-		m.colors = maps.Clone(colors)
+	if m.renderers == nil || !maps.Equal(m.colors, p) {
+		m.colors = maps.Clone(p)
 		m.renderers = map[int]*glamour.TermRenderer{}
 	}
 
 	// Laid out without a width, a table is as wide as its content and each item is one row to wrap under its text.
-	free, err := m.renderAt(theme, 0, src)
+	free, err := m.renderAt(p, 0, src)
 	if err != nil {
 		return "", err
 	}
@@ -217,7 +153,7 @@ func (m *Markdown) Render(theme *fe.Theme, width int, src string) (string, error
 	rows := strings.Split(free, "\n")
 
 	if hasWideTable(rows, width) {
-		fitted, err := m.renderAt(theme, width, src)
+		fitted, err := m.renderAt(p, width, src)
 		if err != nil {
 			return "", err
 		}
@@ -229,7 +165,7 @@ func (m *Markdown) Render(theme *fe.Theme, width int, src string) (string, error
 }
 
 // Code returns source in the syntax colours of lang, one line per line of source. An unknown language stays plain.
-func (m *Markdown) Code(theme *fe.Theme, lang, source string) string {
+func (m *Markdown) Code(p Palette, lang, source string) string {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 
@@ -249,7 +185,7 @@ func (m *Markdown) Code(theme *fe.Theme, lang, source string) string {
 
 	var out strings.Builder
 
-	colours := chromastyles.Get(chromaTheme(theme, Resolve(theme)))
+	colours := chromastyles.Get(chromaTheme(p))
 
 	err = formatters.Get(chromaFormatter).Format(&out, colours, tokens)
 	if err != nil {
@@ -303,13 +239,13 @@ func (m *Markdown) lexer(lang string) chroma.Lexer {
 }
 
 // renderAt is src as glamour lays it out at width, 0 for no width.
-func (m *Markdown) renderAt(theme *fe.Theme, width int, src string) (string, error) {
+func (m *Markdown) renderAt(p Palette, width int, src string) (string, error) {
 	renderer, ok := m.renderers[width]
 	if !ok {
 		var err error
 
 		renderer, err = glamour.NewTermRenderer(
-			glamour.WithStyles(config(theme)),
+			glamour.WithStyles(config(p)),
 			glamour.WithWordWrap(width),
 			glamour.WithChromaFormatter(chromaFormatter),
 		)

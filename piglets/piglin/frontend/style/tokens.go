@@ -1,64 +1,44 @@
 package style
 
-// Token is a Crush colour name.
+// Token is a colour of the design kit, named for its use.
 type Token string
 
-// Crush color tokens. The design names are canonical; old names are aliases.
+// The tokens. A layer is the page or an overlay on it.
 const (
-	Text        Token = "text"
-	TextMuted   Token = "textMuted"
-	TextSubtle  Token = "textSubtle"
-	Accent      Token = "accent"
-	Info        Token = "info"
-	Success     Token = "success"
-	Warning     Token = "warning"
-	Error       Token = "error"
-	Border      Token = "border"
-	BorderFocus Token = "borderFocus"
-	Surface     Token = "surface"
-	SelBg       Token = "selBg"
-	themeSelBg  Token = "~themeSelBg" // the band of the theme itself, which extensions paint with
-	SelFg       Token = "selFg"
-	Chip        Token = "chip"
+	Base         Token = "base"         // the layer's background; on the page it is the terminal's and never painted
+	Surface      Token = "surface"      // a field, code, a card
+	Hover        Token = "hover"        // the row under the pointer, the cursor of a list without focus
+	Overlay      Token = "overlay"      // a dialog, a menu, a notice
+	Border       Token = "border"       // rules and borders between areas
+	BorderStrong Token = "borderStrong" // the border of an overlay
 
-	Primary              = Accent
-	Secondary            = Border
-	FgBase               = Text
-	FgSubtle             = TextMuted
-	FgMoreSubtle         = TextSubtle
-	FgMostSubtle   Token = "fgMostSubtle"
-	OnPrimary      Token = "onPrimary"
-	BgBase         Token = "bgBase"
-	BgLessVisible  Token = "bgLessVisible"
-	BgLeastVisible       = Surface
-	Separator      Token = "separator"
-	BashMode       Token = "bashMode"
+	Text         Token = "text"
+	TextMuted    Token = "textMuted"
+	TextSubtle   Token = "textSubtle"   // a placeholder, a hint
+	TextDisabled Token = "textDisabled" // what cannot be used now
 
-	SuccessMoreSubtle Token = "successMoreSubtle"
-	SuccessMostSubtle Token = "successMostSubtle"
-	DestructiveSubtle Token = "destructiveSubtle"
-	WarningSubtle     Token = "warningSubtle"
-	InfoMoreSubtle    Token = "infoMoreSubtle"
-	InfoMostSubtle    Token = "infoMostSubtle"
+	Accent     Token = "accent"     // the focus bar, the cursor, the spinner, the focused button
+	AccentText Token = "accentText" // what is active or can be opened
+	OnAccent   Token = "onAccent"
+	Selected   Token = "selected" // the cursor of the focused list, selected text
 
-	// DiffAdded, DiffRemoved and DiffContext color diff lines, as in PiG's cards.
-	DiffAdded   Token = "diffAdded"
-	DiffRemoved Token = "diffRemoved"
-	DiffContext Token = "diffContext"
+	Success   Token = "success"
+	Warning   Token = "warning"
+	Danger    Token = "danger"
+	Info      Token = "info"
+	SuccessBg Token = "successBg"
+	WarningBg Token = "warningBg"
+	DangerBg  Token = "dangerBg"
+	InfoBg    Token = "infoBg"
 
-	// ToolPendingBg and the tokens below are Pi's tool card and Markdown roles.
-	ToolPendingBg     Token = "toolPendingBg"
-	ToolSuccessBg     Token = "toolSuccessBg"
-	ToolErrorBg       Token = "toolErrorBg"
-	ToolTitle         Token = "toolTitle"
-	ToolOutput        Token = "toolOutput"
-	MdLink            Token = "mdLink"
-	MdLinkURL         Token = "mdLinkUrl"
-	MdCode            Token = "mdCode"
-	MdCodeBlock       Token = "mdCodeBlock"
-	MdCodeBlockBorder Token = "mdCodeBlockBorder"
-	MdQuote           Token = "mdQuote"
-	MdQuoteBorder     Token = "mdQuoteBorder"
-	MdHr              Token = "mdHr"
-	MdListBullet      Token = "mdListBullet"
+	SyntaxKeyword  Token = "syntaxKeyword"
+	SyntaxFunction Token = "syntaxFunction"
+	SyntaxType     Token = "syntaxType"
+	SyntaxString   Token = "syntaxString"
+	SyntaxNumber   Token = "syntaxNumber"
 )
+
+// Series are the colours of the categories of a chart, in the order to use them.
+func Series() [8]Token {
+	return [8]Token{"series1", "series2", "series3", "series4", "series5", "series6", "series7", "series8"}
+}

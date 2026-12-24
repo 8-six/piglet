@@ -29,7 +29,7 @@ type Chat struct {
 	startupOver            bool            // FinishStartup ran; notices mounted from now on draw
 	banners                map[string]bool // ids of the notices mounted during startup, which stay hidden
 	palette                style.Palette
-	theme                  *fe.Theme
+	adopter                style.Adopter
 	md                     style.Markdown
 	footer                 fe.Footer
 	models                 map[string]Model // the model of each turn, by entry id

@@ -13,8 +13,8 @@ func TestRender_WrapsUnderTheText(t *testing.T) {
 	tests := []struct {
 		name, src, want string
 	}{
-		{"item", "- " + words, "- one two three\n  four five six"},
-		{"nested", "- a\n  - " + words, "- a\n  - one two three\n    four five six"},
+		{"item", "- " + words, "• one two three\n  four five six"},
+		{"nested", "- a\n  - " + words, "• a\n  • one two three\n    four five six"},
 		{"number", "12. " + words, "12. one two three\n    four five six"},
 		{"quote", "> " + words, "│ one two three\n│ four five six"},
 		{"paragraph", words, "one two three four\nfive six"},

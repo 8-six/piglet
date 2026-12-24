@@ -29,13 +29,13 @@ func TestBox_ControlsHitVisibleLabelsAtNarrowWidth(t *testing.T) {
 	line := s.boxControls(foot, area, true)
 	context := hotID(kindContext, contextTarget)
 
-	if ansi.StringWidth(line) != area.W || !strings.HasSuffix(line, style.SectionSeparator+style.RoundBottomRight) {
-		t.Fatalf("bottom border does not fit its area: %q", line)
+	if ansi.StringWidth(line) != area.W-boxInset {
+		t.Fatalf("the status row does not fit its area: %q", line)
 	}
 
 	for _, check := range []struct{ label, target string }{
 		{"mode default", modePick},
-		{style.Ellipsis, modelpicker.PickModel},
+		{"long-model", modelpicker.PickModel},
 		{"0%", context},
 	} {
 		at := strings.Index(line, check.label)
@@ -50,7 +50,7 @@ func TestBox_ControlsHitVisibleLabelsAtNarrowWidth(t *testing.T) {
 	}
 
 	if got := s.hot.At(area.Y, area.Right()-boxInset); got != "" {
-		t.Errorf("border padding has a target: %q", got)
+		t.Errorf("the padding has a target: %q", got)
 	}
 }
 
@@ -61,12 +61,10 @@ func TestBox_HeadingPutsPathBeforeGit(t *testing.T) {
 
 	var s session
 
-	s.mouse.toast = "Could not save settings"
 	line := s.boxHeading(fe.Footer{Cwd: "/some/work", GitBranch: "main"}, width, "")
 
-	if !strings.Contains(line, "/some/work  main") || !strings.Contains(line, s.mouse.toast) ||
-		ansi.StringWidth(line) != width {
-		t.Errorf("expected path, Git branch and inline notice on the top border, got %q", line)
+	if !strings.Contains(line, "/some/work  main") || ansi.StringWidth(line) > width {
+		t.Errorf("expected the path and the Git branch over the composer, got %q", line)
 	}
 }
 
@@ -88,10 +86,12 @@ func TestBoxControls_DropWholePartsAndNeverCutTheMode(t *testing.T) {
 	}
 
 	for width, want := range map[int]string{
-		80: "p / opus · Medium · 0% 0/128k", 48: "p / opus · 0% 0/128k", 37: "opus · 0%", 24: "mode default",
+		80: "p/opus · Medium · 0% 0/128k", 42: "p/opus · 0% 0/128k", 37: "opus · 0% 0/128k",
+		24: "0%",
 	} {
 		line := ansi.Strip(s.boxControls(foot, layout.Rect{W: width}, false))
-		if !strings.Contains(line, "mode default ") || !strings.Contains(line, want) || ansi.StringWidth(line) != width {
+		if !strings.Contains(line, "mode default ") || !strings.HasSuffix(line, want) ||
+			ansi.StringWidth(line) != width-boxInset {
 			t.Errorf("%d = %q, want %q", width, line, want)
 		}
 	}
@@ -116,7 +116,7 @@ func TestBox_CountsAndKeysWinOverNamesWhenNarrow(t *testing.T) {
 	}
 
 	got = ansi.Strip(s.boxHeading(foot, 58, "Edit file"))
-	if !strings.Contains(got, "1-4 answer • esc no") || strings.Contains(got, style.Ellipsis) {
+	if !strings.Contains(got, "1-4 answer · esc no") || strings.Contains(got, style.Ellipsis) {
 		t.Errorf("border = %q", got)
 	}
 }
@@ -129,12 +129,8 @@ func TestShellText_NamesWhereTheTextGoes(t *testing.T) {
 		s.dock.apply(fe.Op{Kind: fe.Insert, ID: "editor", Node: fe.Editor{Text: text}})
 
 		line := ansi.Strip(s.boxControls(fe.Footer{}, layout.Rect{W: 80}, false))
-		if got := s.shellText(); got != want || want != "" && !strings.Contains(line, "╰─ "+want+" ─") {
+		if got := s.shellText(); got != want || want != "" && !strings.Contains(line, want+" ") {
 			t.Errorf("%q = %q in %q", text, got, line)
-		}
-
-		if (s.edgeToken() == style.BashMode) != (want != "") {
-			t.Errorf("%q has the wrong border", text)
 		}
 	}
 }

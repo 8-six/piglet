@@ -1,6 +1,6 @@
-[1m›[22m Show me main.go
+│ Show me main.go
 
   Here is the file:
   
-    go                                                                                        
-    package main                                                                              
+    [2mgo[22m                                                                                                            
+    package main                                                                                                  

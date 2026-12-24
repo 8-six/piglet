@@ -16,7 +16,7 @@ func TestPicker_LoadingAndNoMatches(t *testing.T) {
 
 	area := Area{W: 60, Rows: 20}
 
-	for want, p := range map[string]picker{"Loading": {loading: true}, "No matches.": {searchable: true}} {
+	for want, p := range map[string]picker{"Loading": {loading: true}, "No matches": {searchable: true}} {
 		if got := screen(m.picker(style.Palette{}, want, p, area)); !strings.Contains(got, want) {
 			t.Errorf("no %q in:\n%s", want, got)
 		}
@@ -47,7 +47,7 @@ func TestPicker_HeadingsAndHits(t *testing.T) {
 	}
 
 	got := notes(style.Palette{}, fe.Selector{Description: "d", Status: "s", Confirm: "c"}, 20)
-	if !slices.Equal(got, []string{" d", " s", " c (y/n)"}) {
+	if !slices.Equal(got, []string{"  d", "  s", "  c (y/n)"}) {
 		t.Errorf("notes = %q", got)
 	}
 
@@ -64,8 +64,8 @@ func TestPicker_HeadingsAndHits(t *testing.T) {
 }
 
 func TestNotes_WrapWithAMargin(t *testing.T) {
-	got := notes(style.Palette{}, fe.Selector{Description: "one two three\nfour"}, 10)
-	if !slices.Equal(got, []string{" one two", " three", " four"}) {
+	got := notes(style.Palette{}, fe.Selector{Description: "one two three\nfour"}, 11)
+	if !slices.Equal(got, []string{"  one two", "  three", "  four"}) {
 		t.Errorf("notes = %q", got)
 	}
 }

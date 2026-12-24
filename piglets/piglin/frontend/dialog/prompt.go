@@ -8,6 +8,7 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -134,7 +135,7 @@ func permissionChoices(ask Ask, label string, width int) string {
 // maxNamed is the widest subject the second choice names.
 const maxNamed = 40
 
-// choiceLead is the cells before a choice's text: "→ 4. ".
+// choiceLead is the cells before a choice's text: "▌ 4. ".
 const choiceLead = 5
 
 // PermissionPrompt draws the permission selector in place of the composer.
@@ -160,7 +161,7 @@ func PermissionPrompt(palette style.Palette, id string, sel fe.Selector, v View)
 	}
 
 	top := len(rows)
-	rows = append(rows, choiceRows(palette, list, selected, v.Width)...)
+	rows = append(rows, choiceRows(palette, list, cursor{at: selected}, v.Width)...)
 
 	hints := []Hint{{"1-" + strconv.Itoa(len(list)), hintAnswer}, HintChoose, {KeyEnter, hintSelect}, {keyEsc, "no"}}
 	if body.Last > 0 {
@@ -187,14 +188,14 @@ func ReasonPrompt(palette style.Palette, ask Ask, field Input, v View) Waiting {
 		{Title: "3. " + permissionChoices(ask, "Deny", width)},
 		{Title: "4. " + permissionChoices(ask, "Deny with a reason", width)},
 	}
-	rows = append(rows, choiceRows(palette.Recede(), list, len(list)-1, width)...)
+	rows = append(rows, choiceRows(palette, list, cursor{at: len(list) - 1, away: true}, width)...)
 
-	indent := "     " // under the choice's text, past "→ 4. "
-	prompt := palette.Fg(style.Primary, ">") + " "
+	indent := "     " // under the choice's text, past "▌ 4. "
+	prompt := palette.Fg(style.AccentText, icon.Prompt.String()) + " "
 
-	text := field.view(palette, max(1, width-ansi.StringWidth(indent)-2)) //nolint:mnd // "> "
+	text := field.view(palette, max(1, width-ansi.StringWidth(indent)-2)) //nolint:mnd // "› "
 	if field.Text == "" {
-		text = style.Reverse(" ") + palette.Fg(style.FgMostSubtle, "Tell the agent what to do instead")
+		text = style.Reverse(" ") + palette.Fg(style.TextSubtle, "Tell the agent what to do instead")
 	}
 
 	rows = append(rows, indent+prompt+text)
@@ -206,11 +207,6 @@ func ReasonPrompt(palette style.Palette, ask Ask, field Input, v View) Waiting {
 }
 
 // choiceRows draws the choices as list rows.
-func choiceRows(palette style.Palette, list []Row, selected, width int) []string {
-	rows := List(palette, list, selected, 0, len(list), width+1)
-	for i, row := range rows {
-		rows[i] = ansi.TruncateLeft(row, 1, "")
-	}
-
-	return rows
+func choiceRows(palette style.Palette, choices []Row, sel cursor, width int) []string {
+	return list(palette, choices, sel, 0, len(choices), width, false)
 }

@@ -39,7 +39,7 @@ func TestSessionsInput_KeepsTheCurrentSession(t *testing.T) {
 
 	s.sessionsInput("\x04")
 
-	if s.sessions.confirm != nil || s.mouse.toast == "" || len(h.sent) != 0 {
+	if s.sessions.confirm != nil || lastToast(s).text == "" || len(h.sent) != 0 {
 		t.Error("the current session can be deleted")
 	}
 

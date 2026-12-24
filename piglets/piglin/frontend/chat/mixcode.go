@@ -110,19 +110,19 @@ func (c *Chat) codeLines(b codeBlock, width int) []string {
 	var rows []string
 
 	if b.lang != "" {
-		rows = append(rows, c.palette.Fg(style.MdCodeBlockBorder, b.lang))
+		rows = append(rows, c.palette.Fg(style.TextSubtle, b.lang))
 	}
 
 	room := max(1, width-2*len(codePad))
 
-	return append(rows, style.Hardwrap(c.md.Code(c.theme, b.lang, b.source), room)...)
+	return append(rows, style.Hardwrap(c.md.Code(c.palette, b.lang, b.source), room)...)
 }
 
 // stretchRules draws each horizontal rule across the text's width.
 func (c *Chat) stretchRules(rows []string, width int) []string {
 	for i, row := range rows {
 		if strings.TrimSpace(ansi.Strip(row)) == style.MixRule {
-			rows[i] = c.palette.Fg(style.MdHr, strings.Repeat(style.SectionSeparator, width))
+			rows[i] = c.palette.Fg(style.Border, strings.Repeat(style.SectionSeparator, width))
 		}
 	}
 
@@ -131,5 +131,5 @@ func (c *Chat) stretchRules(rows []string, width int) []string {
 
 // codeRow is a code row as a panel width cells wide, set off from the text around it.
 func (c *Chat) codeRow(row string, width int) string {
-	return c.palette.Panel(style.ToolPendingBg, codePad+row, width)
+	return c.palette.Panel(style.Surface, codePad+row, width)
 }

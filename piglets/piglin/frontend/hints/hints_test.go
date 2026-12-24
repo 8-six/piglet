@@ -9,12 +9,12 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-func TestRenderTokens_AndFit(t *testing.T) {
+func TestRender_AndFit(t *testing.T) {
 	palette := style.Palette{style.TextMuted: "#b9b7c4", style.TextSubtle: "#9693a3"}
-	rendered := RenderTokens(palette, []Item{{"enter", "send"}, {keyEsc, "close"}}, nil)
+	rendered := Render(palette, []Item{{"enter", "send"}, {keyEsc, "close"}})
 	plain := ansi.Strip(rendered)
 
-	if !strings.Contains(plain, "enter send • esc close") {
+	if !strings.Contains(plain, "enter send · esc close") {
 		t.Fatalf("rendered = %q", plain)
 	}
 

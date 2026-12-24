@@ -22,7 +22,7 @@ const (
 	detailSep = " " + style.DetailSeparator + " "
 	minParts  = 2
 
-	promptCells = 3 // " > "
+	promptCells = 3 // " › "
 	cursorCells = 1
 	minTabs     = 2 // a single view needs no tab strip
 )
@@ -39,6 +39,9 @@ type Modal struct {
 
 	// Query, when set, is the filter row's text with its cursor and selection; PiG's own query is then ignored.
 	Query *Input
+
+	// Refuse is set while the focus of a question is on Cancel.
+	Refuse bool
 }
 
 // Reset forgets the dialog drawn before, for one that opens under the same id.
@@ -123,7 +126,7 @@ func (m *Modal) Prompt(palette style.Palette, id string, p Prompt, area Area) Bl
 
 	width := frameWidth(area)
 	inner := max(0, width-BorderCells)
-	row := " " + palette.Fg(style.Primary, ">") + " " + p.Input.view(palette, max(0, inner-promptCells))
+	row := field(palette, p.Input, "", inner)
 	lines := Render(palette, width, Frame{
 		Title: p.Title, Parts: []string{"", row, ""}, Help: HelpLine(palette, p.Hints, inner),
 	})
@@ -131,6 +134,15 @@ func (m *Modal) Prompt(palette style.Palette, id string, p Prompt, area Area) Bl
 	x, y := Place("", area, width, len(lines))
 
 	return Block{Lines: lines, X: x, Y: y}
+}
+
+// withoutSpare is rows without the blank ones at the end, as every row counts on a short terminal.
+func withoutSpare(rows []string) []string {
+	for len(rows) > 1 && strings.TrimSpace(ansi.Strip(rows[len(rows)-1])) == "" {
+		rows = rows[:len(rows)-1]
+	}
+
+	return rows
 }
 
 // Tabs draws t as Crush's picker dialog with a tab strip under the title, centred in area.
@@ -145,10 +157,13 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, area Area) Block 
 
 	var heading []string
 	if len(t.Names) > 0 {
-		heading = []string{strip}
+		heading = []string{strip, TabTrack(palette, spans[min(max(t.Current, 0), len(spans)-1)], width)}
+		if area.Full {
+			heading = heading[:1]
+		}
 	}
 
-	statusToken := style.FgMostSubtle
+	statusToken := style.TextSubtle
 	description := t.Note
 
 	if t.Status != "" {
@@ -156,10 +171,8 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, area Area) Block 
 	}
 
 	below := descriptionBox(palette, description, width, statusToken)
-	if area.Full { // every row counts on a short terminal
-		for len(below) > 1 && strings.TrimSpace(ansi.Strip(below[len(below)-1])) == "" {
-			below = below[:len(below)-1]
-		}
+	if area.Full {
+		below = withoutSpare(below)
 	}
 
 	query := ""
@@ -171,7 +184,7 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, area Area) Block 
 
 	block := m.picker(palette, id, picker{
 		ids: ids, title: t.Title, heading: heading, searchable: t.Filter != nil, query: query, rows: t.Rows,
-		selected: t.Selected, hints: t.Hints, dim: t.OnTabs, settings: true, below: below, tallest: t.Tallest,
+		selected: t.Selected, hints: t.Hints, away: t.OnTabs, settings: true, below: below, tallest: t.Tallest,
 	}, area)
 
 	// The tab strip follows the title and the filter.
@@ -223,10 +236,9 @@ func (m *Modal) confirmSelector(palette style.Palette, id string, sel fe.Selecto
 		title = "Confirm"
 	}
 
-	return m.Confirm(palette, id, Confirm{
-		Title: title, Text: strings.Join(parts, "\n\n"),
-		Hints: []Hint{{Key: "y", Desc: "confirm"}, {Key: "n", Desc: "cancel"}},
-	}, area)
+	c := Confirm{Title: title, Text: strings.Join(parts, "\n\n"), Yes: "Confirm", OnYes: !m.Refuse}
+
+	return m.Confirm(palette, id, c, area)
 }
 
 // titles are PiG's titles as this frontend writes one: a capital on the first word only, and no colon.

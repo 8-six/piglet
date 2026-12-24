@@ -32,8 +32,8 @@ type diffRow struct {
 	cells  int // the width of the line number column
 }
 
-// paint draws the row as Pi colours a diff: a removed or added line in red or green, the context muted.
-func (r diffRow) paint(p style.Palette) string {
+// paint draws the row: a removed or added line on a band as wide as the card, the context muted.
+func (r diffRow) paint(p style.Palette, width int) string {
 	num := strings.Repeat(" ", r.cells)
 	if r.number > 0 {
 		num = strconv.Itoa(r.number)
@@ -42,22 +42,22 @@ func (r diffRow) paint(p style.Palette) string {
 
 	switch r.kind {
 	case diffRemoved:
-		return p.Fg(style.DiffRemoved, num+" - "+r.text)
+		return p.Panel(style.DangerBg, p.Fg(style.TextSubtle, num)+p.Fg(style.Danger, " - "+r.text), width)
 	case diffAdded:
-		return p.Fg(style.DiffAdded, num+" + "+r.text)
+		return p.Panel(style.SuccessBg, p.Fg(style.TextSubtle, num)+p.Fg(style.Success, " + "+r.text), width)
 	case diffGap:
 		return p.Fg(style.TextSubtle, strings.Repeat(" ", max(0, r.cells-1))+"  "+style.Ellipsis)
 	case diffHint:
 		return p.Fg(style.TextSubtle, r.text)
 	case diffContext:
-		return p.Fg(style.TextSubtle, num+"   ") + p.Fg(style.DiffContext, r.text)
+		return p.Fg(style.TextSubtle, num+"   ") + p.Fg(style.TextMuted, r.text)
 	default:
 		return ""
 	}
 }
 
 // mixDiff is the diff rows of a finished edit, nil without one.
-func (c *Chat) mixDiff(id string, card fe.ToolCard, width int, _ painter) []diffRow {
+func (c *Chat) mixDiff(id string, card fe.ToolCard, width int) []diffRow {
 	if card.Diff == nil || card.Status != fe.ToolDone {
 		return nil
 	}

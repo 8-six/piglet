@@ -26,8 +26,8 @@ func TestQuitKey_AsksOnceWhileJobsRun(t *testing.T) {
 		t.Error("took a key that does not quit")
 	}
 
-	if !s.quitKey("\x04", ed) || s.mouse.toast != "ctrl+d again quits and stops 2 jobs" {
-		t.Errorf("toast = %q", s.mouse.toast)
+	if !s.quitKey("\x04", ed) || lastToast(s).text != "ctrl+d again quits and stops 2 jobs" {
+		t.Errorf("toast = %q", lastToast(s).text)
 	}
 
 	if s.quitKey("\x04", ed) {
@@ -46,8 +46,8 @@ func TestQuitKey_TheSecondCtrlCQuits(t *testing.T) {
 	withEditor(s, "")
 	s.foot = fe.Footer{ExtensionStatuses: []string{"bg: 1 job · make"}}
 
-	if !s.quitKey("\x03", fe.Editor{}) || s.mouse.toast != "ctrl+c again quits and stops 1 job" || len(h.sent) != 0 {
-		t.Errorf("toast = %q, sent = %q", s.mouse.toast, h.sent)
+	if !s.quitKey("\x03", fe.Editor{}) || lastToast(s).text != "ctrl+c again quits and stops 1 job" || len(h.sent) != 0 {
+		t.Errorf("toast = %q, sent = %q", lastToast(s).text, h.sent)
 	}
 
 	if !s.quitKey("\x03", fe.Editor{}) || !slices.Equal(h.sent, []string{quitCommand}) {
@@ -67,8 +67,8 @@ func TestAsksToQuit_OnlyBeforeItStopsWork(t *testing.T) {
 		t.Error("asked for a command that does not quit")
 	}
 
-	if !s.asksToQuit("quit") || s.mouse.toast != "enter again quits and stops 1 job" {
-		t.Errorf("toast = %q", s.mouse.toast)
+	if !s.asksToQuit("quit") || lastToast(s).text != "enter again quits and stops 1 job" {
+		t.Errorf("toast = %q", lastToast(s).text)
 	}
 
 	if s.asksToQuit("quit") {

@@ -6,6 +6,8 @@ import (
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/piglin/frontend/style"
 )
 
 func TestNodes_ApplyKeepsOneEntryPerID(t *testing.T) {
@@ -51,7 +53,7 @@ func TestCompose_DrawsChatEditorAndPopup(t *testing.T) {
 	withCompletion(s, "/mo", 0, fe.SelectorItem{ID: "0", Label: "model"})
 
 	screen := ansi.Strip(strings.Join(s.compose(), "\n"))
-	for _, want := range []string{"/mo", "model", "Piglin"} {
+	for _, want := range []string{"/mo", "model", style.PromptMark + " "} {
 		if !strings.Contains(screen, want) {
 			t.Errorf("screen lacks %q", want)
 		}

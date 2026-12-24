@@ -15,7 +15,7 @@ type hint struct {
 // help is the last row. Hints that do not fit go, the last ones first, and enter and esc stay.
 func (p *Page) help(width int) string {
 	hints, esc := p.hints()
-	sep := " " + rowtext.GlyphBullet + " "
+	sep := " " + rowtext.GlyphSeparator + " "
 	left := width - esc.cells()
 	hints = withEnter(hints, left, rowtext.Visible(sep))
 

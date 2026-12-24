@@ -32,7 +32,7 @@ func TestSendCommand_NeedsAnEditorThatTakesInput(t *testing.T) {
 	s.sendCommand("/x")
 	s.stepModel(1)
 
-	if len(h.sent) != 0 || s.mouse.toastLevel != fe.ToastError {
+	if len(h.sent) != 0 || lastToast(s).level != fe.ToastError {
 		t.Errorf("sent = %q", h.sent)
 	}
 }
@@ -44,8 +44,8 @@ func TestStepModel_WaitsForTheList(t *testing.T) {
 	s.live.state.Models = &modelpicker.List{Current: "p/b", Partial: true}
 	s.stepModel(1)
 
-	if len(h.sent) != 0 || s.mouse.toast != "" {
-		t.Errorf("sent = %q, toast = %q; want to wait", h.sent, s.mouse.toast)
+	if len(h.sent) != 0 || lastToast(s).text != "" {
+		t.Errorf("sent = %q, toast = %q; want to wait", h.sent, lastToast(s).text)
 	}
 
 	withModels(s)

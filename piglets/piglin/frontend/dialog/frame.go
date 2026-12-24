@@ -1,7 +1,6 @@
 package dialog
 
 import (
-	"slices"
 	"strconv"
 	"strings"
 
@@ -22,9 +21,16 @@ const (
 
 	frameInset = 4 // cells a dialog keeps free on both sides of its area
 
+	// Side is the cells of padding between the border and the text, on each side.
+	Side = 2
+
 	halves   = 2 // centring divides the free room by this
-	padCells = 2 // one cell of padding on each side of a title, row or help line
+	thirds   = 3 // a dialog floats one third down
+	padCells = 2 * Side
 )
+
+// side is the padding before the text of a row.
+const side = "  "
 
 // Area is the column dialogs draw in: its left cell X, its width W, and the terminal rows Rows they centre against.
 // Full marks a terminal so short that a dialog takes all of it.
@@ -35,14 +41,11 @@ type Area struct {
 
 // Frame is the content of one dialog; every part is already painted and no wider than the inner width.
 type Frame struct {
-	Title      string
-	TitleToken style.Token // title colour; Primary when empty
-	// Meta sits right-aligned in the title row after the diagonal hatch, such as scroll percent or progress.
-	Meta string
-	// TitleInfo is the older name for Meta, kept for callers not yet moved.
-	TitleInfo string
-	Parts     []string
-	Help      string
+	Title string
+	// Meta sits at the right end of the title's border, such as the rows in view.
+	Meta  string
+	Parts []string
+	Help  string
 }
 
 // Render draws f in a frame width cells wide, border included, and returns its rows.
@@ -70,7 +73,7 @@ func Render(palette style.Palette, width int, f Frame) []string {
 		body = append(body, strings.Split(f.Help, "\n")...)
 	}
 
-	return mixFrame(palette, f, body, inner)
+	return bordered(palette, f, body, inner)
 }
 
 // PadTo pads row to exactly width cells, or cuts it with an ellipsis.
@@ -84,9 +87,9 @@ func PadTo(row string, width int) string {
 	return row
 }
 
-// Place positions a w x h block in area at one of Pi's anchors, centered by default.
+// Place positions a w x h block in area at one of Pi's anchors, by default centred across and one third down.
 func Place(anchor string, area Area, w, h int) (x, y int) {
-	x, y = area.X+max(0, (area.W-w)/halves), max(0, (area.Rows-h)/halves)
+	x, y = area.X+max(0, (area.W-w)/halves), max(0, (area.Rows-h)/thirds)
 
 	if strings.HasPrefix(anchor, "top") {
 		y = 0
@@ -170,17 +173,21 @@ func capWidth(area Area, most int) int {
 // FitView is how many rows of a body the screen shows.
 func FitView(total, height int) int { return max(1, min(total, height-viewerChrome)) }
 
-// ScrollInfo is the "NN%" of a scrolled overlay, "" when all fits.
+// ScrollInfo is the "41-60 of 312" of a scrolled overlay, "" when all fits.
 func ScrollInfo(palette style.Palette, offset, view, total int) string {
 	if total <= view {
 		return ""
 	}
 
-	return palette.Fg(style.FgMostSubtle, strconv.Itoa((offset+view)*percent/total)+"%")
+	last := min(offset+view, total)
+
+	return palette.Fg(style.TextSubtle, strconv.Itoa(offset+1)+"-"+strconv.Itoa(last)+" of "+strconv.Itoa(total))
 }
 
 // Overlay draws an extension's component in area.
-func Overlay(palette style.Palette, o fe.Overlay, area Area) Block {
+func Overlay(palette style.Palette, adopter style.Adopter, o fe.Overlay, area Area) Block {
+	o.Lines = adopter.Rows(o.Lines)
+
 	if o.Fullscreen {
 		return Block{Lines: o.Lines}
 	}
@@ -198,33 +205,43 @@ func Overlay(palette style.Palette, o fe.Overlay, area Area) Block {
 	return Block{Lines: lines, X: x, Y: y, Source: source}
 }
 
-// Docked frames an extension component at the editor's width.
-func Docked(palette style.Palette, o fe.Overlay, width int) Block {
-	width = max(BorderCells, width)
-	lines, source := framed(palette, o.Lines, width)
+// Docked puts an extension component on the overlay's background, width cells wide. A short first title is left out:
+// see [LiftedTitle].
+func Docked(palette style.Palette, adopter style.Adopter, o fe.Overlay, width int) Block {
+	_, body, lifted := liftTitle(adopter.Rows(o.Lines))
+	rows, source := Fit(body, max(0, width-BorderCells))
 
-	return Block{Lines: lines, Source: source}
+	if lifted {
+		source = liftedSource(len(rows), source)
+		rows = append([]string{""}, rows...)
+	}
+
+	for i, row := range rows {
+		rows[i] = palette.Panel(style.Overlay, " "+row, width)
+	}
+
+	return Block{Lines: rows, Source: source}
 }
 
 // framed frames extension lines, lifting a short first title into the border.
 func framed(palette style.Palette, lines []string, width int) ([]string, []int) {
 	title, body, lifted := liftTitle(lines)
-	body = slices.Clone(body)
-
-	for i, row := range body {
-		body[i] = palette.Reband(row)
-	}
-
 	parts, source := Fit(body, width-BorderCells)
 
 	if !lifted {
 		return Render(palette, width, Frame{Parts: parts}), source
 	}
 
-	shifted := make([]int, 0, len(parts)+1)
-	shifted = append(shifted, 1) // the blank row under the border stands for the component's own blank row
+	return Render(palette, width, Frame{Title: title, Parts: parts}), liftedSource(len(parts), source)
+}
 
-	for i := range parts {
+// liftedSource is source for rows whose title moved to the border: the blank row under it stands for the component's
+// own blank row.
+func liftedSource(rows int, source []int) []int {
+	shifted := make([]int, 0, rows+1)
+	shifted = append(shifted, 1)
+
+	for i := range rows {
 		row := i
 		if source != nil {
 			row = source[i]
@@ -233,7 +250,7 @@ func framed(palette style.Palette, lines []string, width int) ([]string, []int) 
 		shifted = append(shifted, row+liftedRows)
 	}
 
-	return Render(palette, width, Frame{Title: title, Parts: parts}), shifted
+	return shifted
 }
 
 // LiftedTitle is the title Docked lifts into a component's top border, if it lifts one.
@@ -302,4 +319,42 @@ func widest(lines []string) int {
 	}
 
 	return most
+}
+
+// bordered draws body in a rounded frame with the title in its top edge, all on the overlay's own background.
+func bordered(p style.Palette, f Frame, body []string, inner int) []string {
+	edge := func(s string) string { return p.Fg(style.BorderStrong, s) }
+	fill := func(row string) string { return p.Panel(style.Overlay, row, inner+BorderCells) }
+
+	top := edge(style.FrameTopLeft + style.FrameHorizontal)
+	used := 1
+
+	if f.Title != "" {
+		title := " " + ansi.Truncate(f.Title, max(0, inner-4), style.Ellipsis) + " " //nolint:mnd // room for the ends
+		top += p.Bold(style.Text, title)
+		used += ansi.StringWidth(title)
+	}
+
+	tail := ""
+	if f.Meta != "" && used+ansi.StringWidth(f.Meta)+3 <= inner {
+		tail = " " + f.Meta + " " + edge(style.FrameHorizontal)
+	}
+
+	top += edge(strings.Repeat(style.FrameHorizontal, max(0, inner-used-ansi.StringWidth(tail)))) + tail +
+		edge(style.FrameTopRight)
+
+	out := make([]string, 0, len(body)+3) //nolint:mnd // the borders and the blank row
+	out = append(out, fill(top))
+
+	if f.Title != "" { // the blank row a titled frame keeps under its title, as FrameTop counts
+		body = append([]string{""}, body...)
+	}
+
+	for _, row := range body {
+		out = append(out, fill(edge(style.FrameVertical)+PadTo(row, inner)+edge(style.FrameVertical)))
+	}
+
+	bottom := style.FrameBottomLeft + strings.Repeat(style.FrameHorizontal, inner) + style.FrameBottomRight
+
+	return append(out, fill(edge(bottom)))
 }

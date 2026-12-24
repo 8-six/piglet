@@ -106,6 +106,6 @@ func pill(p rowtext.Paint, l list, width int) string {
 		return line
 	}
 
-	return line + "  " + p.Do(rowtext.TokenAccent, icon.Cursor.String()) + " " +
+	return line + "  " + p.Do(rowtext.TokenAccent, icon.Running.String()) + " " +
 		p.Do(rowtext.TokenText, rowtext.Cut(it.label(), room))
 }

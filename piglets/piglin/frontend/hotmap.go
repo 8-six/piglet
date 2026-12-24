@@ -89,10 +89,10 @@ func (m *hotMap) HoverOf(kind string) string {
 // Hovered reports whether id is the target under the pointer.
 func (m *hotMap) Hovered(id string) bool { return id != "" && m.hover == id }
 
-// Paint is text in the colour of token for the target id, shifted toward the foreground while the pointer is over it.
+// Paint is text in the colour of token for the target id, on a band while the pointer is over it.
 func (m *hotMap) Paint(p style.Palette, id string, token style.Token, text string) string {
 	if m.Hovered(id) {
-		return p.FgHover(token, text)
+		return p.Hovered(token, text)
 	}
 
 	return p.Fg(token, text)

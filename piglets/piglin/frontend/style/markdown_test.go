@@ -4,14 +4,13 @@ import (
 	"strings"
 	"testing"
 
-	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 )
 
 func TestMarkdownRender_Lists(t *testing.T) {
 	t.Parallel()
 
-	const marker = "-" // Pi's list marker
+	const marker = Bullet
 
 	tests := []struct {
 		name string
@@ -46,15 +45,15 @@ func TestMarkdownRender_Lists(t *testing.T) {
 func TestMarkdownCode_GuessesAnUnnamedLanguage(t *testing.T) {
 	var m Markdown
 
-	theme := &fe.Theme{Dark: true, Colors: map[string]string{"text": "#f0f0f0", "syntaxString": "#00ff00"}}
+	p := Palette{Text: "#f0f0f0", SyntaxString: "#00ff00"}
 	source := "SELECT id FROM `users`"
 
 	for _, lang := range []string{"", "no-such-language"} {
-		if m.Code(theme, lang, source) != m.Code(theme, "mysql", source) {
+		if m.Code(p, lang, source) != m.Code(p, "mysql", source) {
 			t.Errorf("%q is not read as MySQL", lang)
 		}
 
-		if got := ansi.Strip(m.Code(theme, lang, "plain words")); got != "plain words" {
+		if got := ansi.Strip(m.Code(p, lang, "plain words")); got != "plain words" {
 			t.Errorf("%q = %q", lang, got)
 		}
 	}

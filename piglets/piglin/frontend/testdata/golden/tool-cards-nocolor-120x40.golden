@@ -1,4 +1,4 @@
-│ [1mread[22m  main.go  3 lines
+✓ [1mread[22m  main.go  [2m3 lines[22m
 
-│ [1mbash[22m  $ false  failed
-│ failed
+✗ [1mbash[22m  [2m$ [22mfalse  failed
+    [2mfailed[22m

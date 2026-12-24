@@ -6,7 +6,6 @@ import (
 
 	"github.com/charmbracelet/x/ansi"
 
-	"github.com/8-six/piglin/frontend/hints"
 	"github.com/8-six/piglin/frontend/style"
 )
 
@@ -53,37 +52,27 @@ func StatusItems(statuses []string) []Item {
 	return items
 }
 
-// StatusRow paints extension status chips as long as they fit in width cells.
+// StatusRow paints extension statuses as long as they fit in width cells.
 func StatusRow(palette style.Palette, width int, statuses []string) string {
-	dot := hints.Separator(palette)
-	dotWidth := ansi.StringWidth(" " + style.DetailSeparator + " ")
+	var out strings.Builder
 
-	var statusParts []string
-
-	used := 0
-
-	const (
-		chipPad   = " "
-		chipSides = 2
-	)
+	room := width
 
 	for _, item := range StatusItems(statuses) {
-		plain := strings.TrimSpace(item.Key + " " + item.Value)
-		need := ansi.StringWidth(plain) + chipSides*ansi.StringWidth(chipPad)
+		text := strings.TrimSpace(item.Key + " " + item.Value)
+		gap := ""
 
-		if len(statusParts) > 0 {
-			need += dotWidth
+		if out.Len() > 0 {
+			gap = " " + style.DetailSeparator + " "
 		}
 
-		if used+need > width {
+		if room -= ansi.StringWidth(gap + text); room < 0 {
 			break
 		}
 
-		painted := palette.Fill(style.Chip, style.OnPrimary, chipPad+plain+chipPad)
-
-		statusParts = append(statusParts, painted)
-		used += need
+		// Writes to a [strings.Builder] cannot fail.
+		_, _ = out.WriteString(palette.Fg(style.TextSubtle, gap) + palette.Fg(style.TextMuted, text))
 	}
 
-	return strings.Join(statusParts, dot)
+	return out.String()
 }

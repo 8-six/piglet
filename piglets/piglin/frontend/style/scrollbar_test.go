@@ -15,23 +15,17 @@ func TestScrollbar_ThumbFollowsTheOffset(t *testing.T) {
 		}
 	}
 
-	if (Scrollbar{Total: 5, View: 10}).Visible() || (Scrollbar{Total: 5, View: 10}).Cells(Palette{}, true) != nil {
+	if (Scrollbar{Total: 5, View: 10}).Visible() || (Scrollbar{Total: 5, View: 10}).Cells(Palette{}) != nil {
 		t.Error("a list that fits has a scrollbar")
 	}
 }
 
-func TestScrollbar_CellsHideTheTrackAtRest(t *testing.T) {
+func TestScrollbar_CellsShowThumbAndTrack(t *testing.T) {
 	b := Scrollbar{Total: 20, View: 10, Track: 4}
 
-	rest := ansi.Strip(strings.Join(b.Cells(Palette{}, false), ""))
-	active := ansi.Strip(strings.Join(b.Cells(Palette{}, true), ""))
-
-	if !strings.Contains(rest, ScrollbarThumb) || strings.Contains(rest, ScrollbarTrack) || ansi.StringWidth(rest) != 4 {
-		t.Errorf("rest = %q", rest)
-	}
-
-	if !strings.Contains(active, ScrollbarTrack) {
-		t.Errorf("active = %q", active)
+	want := strings.Repeat(ScrollbarThumb, 2) + strings.Repeat(ScrollbarTrack, 2)
+	if got := strings.Join(b.Cells(Palette{}), ""); got != want {
+		t.Errorf("cells = %q, want %q", got, want)
 	}
 
 	if got := ansi.Strip(b.Append("ab", 4, "|")); got != "ab  |" {
@@ -40,7 +34,7 @@ func TestScrollbar_CellsHideTheTrackAtRest(t *testing.T) {
 }
 
 func TestSparkline_PadsAndKeepsTheNewest(t *testing.T) {
-	if got := ansi.Strip(Sparkline(Palette{}, []float64{1, 2}, 4)); got != "░░▅█" {
+	if got := ansi.Strip(Sparkline(Palette{}, []float64{1, 2}, 4)); got != "  ▅█" {
 		t.Errorf("padded = %q", got)
 	}
 

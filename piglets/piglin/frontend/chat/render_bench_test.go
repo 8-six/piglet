@@ -13,7 +13,7 @@ import (
 
 // A frame of the working animation in a session of 500 prompts, each with a tool call of 4 KB, when no message changed.
 func BenchmarkChat_AnimationFrame(b *testing.B) {
-	c := &Chat{palette: style.Palette{style.FgMoreSubtle: "#808080", style.Text: "#f0f0f0", style.TextMuted: "#a0a0a0"}}
+	c := &Chat{palette: style.Palette{style.TextSubtle: "#808080", style.Text: "#f0f0f0", style.TextMuted: "#a0a0a0"}}
 	output := strings.Repeat("a line of tool output\n", 180)
 
 	add := func(id string, node fe.Node) {

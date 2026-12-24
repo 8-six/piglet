@@ -47,7 +47,7 @@ function clickText(text) {
 describe('own session list', () => {
   before(async () => {
     ({ mock: provider } = await startMock());
-    await until('the editor', () => rows().some((row) => /│ {2}Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
+    await until('the editor', () => rows().some((row) => /> Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
       60_000);
     await sleep(1500);
   });
@@ -99,7 +99,7 @@ describe('own session list', () => {
     await until('both fixture sessions', () => screen().includes('Alpha plan') && screen().includes('Beta fix') &&
       screen().includes('● (empty session)'), 10_000);
     type('alp');
-    await until('the filtered list', () => screen().includes('> alp') && screen().includes('Alpha plan') &&
+    await until('the filtered list', () => screen().includes('› alp') && screen().includes('Alpha plan') &&
       !screen().includes('Beta fix') && !screen().includes('New session'), 10_000);
     assert.ok(!screen().includes('● (empty session)'), screen());
     key('Escape');
@@ -151,7 +151,7 @@ describe('own session list', () => {
     await until('all again', () => screen().includes('Gamma elsewhere'), 5_000);
     clickText('Gamma elsewhere');
     await until('the session of the other folder', () => screen().includes('Gamma elsewhere prompt'), 30_000);
-    await until('its folder on the border', () => /╭─ .*\/other ─/.test(screen()), 10_000);
+    await until('its folder on the border', () => /^ +\S*\/other( |$)/m.test(screen()), 10_000);
     type('/resume');
     await sleep(300);
     enter();
@@ -168,7 +168,7 @@ describe('own session list', () => {
     await until('the list before the rename', () => screen().includes('● Alpha plan') &&
       screen().includes('Beta fix'), 10_000);
     type('Beta');
-    await until('the filtered list', () => screen().includes('> Beta') && screen().includes('Beta fix'),
+    await until('the filtered list', () => screen().includes('› Beta') && screen().includes('Beta fix'),
       10_000);
     key('C-r');
     await until('the rename input', () => screen().includes('Rename session') &&
@@ -192,7 +192,7 @@ describe('own session list', () => {
       screen().includes('Renamed beta'), 10_000);
     key('C-d');
     await until('the current-session refusal', () => screen().includes('Cannot delete the current session') &&
-      !screen().includes('Delete session'), 10_000);
+      !screen().includes('Delete "'), 10_000);
     assert.ok(existsSync(fixturePaths['alpha-id']), 'the current session file was removed');
     key('Escape');
     await until('the list to close', closed, 10_000);
@@ -204,20 +204,18 @@ describe('own session list', () => {
     await until('the list before deleting', () => screen().includes('● Alpha plan') &&
       screen().includes('Renamed beta'), 10_000);
     type('Renamed');
-    await until('the filtered delete row', () => screen().includes('> Renamed') &&
+    await until('the filtered delete row', () => screen().includes('› Renamed') &&
       screen().includes('Renamed beta'), 10_000);
     key('C-d');
-    await until('the delete confirmation', () => screen().includes('Delete session') &&
-      screen().includes('"Renamed beta"?') && screen().includes('y delete') &&
-      screen().includes('n/esc cancel'), 10_000);
+    await until('the delete confirmation', () => screen().includes('Delete "Renamed beta"?') &&
+      screen().includes('y delete') && screen().includes('esc cancel'), 10_000);
     key('Escape');
     await until('the declined delete', () => screen().includes('─ Sessions ─') &&
-      !screen().includes('Delete session') && screen().includes('Renamed beta'), 10_000);
+      !screen().includes('Delete "') && screen().includes('Renamed beta'), 10_000);
     assert.ok(existsSync(path), 'declining removed the session file');
 
     key('C-d');
-    await until('the second delete confirmation', () => screen().includes('Delete session') &&
-      screen().includes('"Renamed beta"?'), 10_000);
+    await until('the second delete confirmation', () => screen().includes('Delete "Renamed beta"?'), 10_000);
     type('y');
     await until('the list to close', closed, 10_000);
     await until('the deleted session file', () => !existsSync(path), 20_000);

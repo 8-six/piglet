@@ -32,6 +32,7 @@ type session struct {
 	live              liveState
 	foot              fe.Footer // the last footer PiG sent; an extension overlay replaces the dock that carries it
 	mouse             mouseState
+	toasts            []*toast // the oldest first
 	modal             dialog.Modal
 	keysView          keybinds.View
 	ctx               ctxwindow.View
@@ -56,9 +57,11 @@ type session struct {
 	hideNative        string     // PiG selector closed by our overlay, undrawn until its frame goes
 	editorRow         int        // the dock row where the editor starts, as of the last frame
 	theme             *fe.Theme
-	pick              int // selects Crush's placeholder text; fixed for the run
-	palette           style.Palette
-	colorless         bool // the terminal shows no colours; the palette stays empty
+	pick              int           // selects Crush's placeholder text; fixed for the run
+	palette           style.Palette // the page
+	raised            style.Palette // what floats over it
+	colors            colors
+	background        string // of the terminal, "" until it says
 	columns, rows     int
 	painted           []string // rows as last written; nil forces a full redraw
 	suspended, closed bool
@@ -98,10 +101,7 @@ func newSession(env fe.Env) *session {
 	s.refreshSize()
 
 	if env.Out != nil {
-		var colored bool
-
-		s.env.Out, colored = style.Screen(env.Out, env.Getenv)
-		s.colorless = !colored
+		s.env.Out = style.NewScreen(env.Out, env.Getenv)
 		_, _ = io.WriteString(env.Out, enterScreen) // writes to a [strings.Builder] cannot fail
 	}
 
@@ -136,13 +136,11 @@ func (s *session) Apply(frame fe.Frame) error {
 		s.live.refresh()
 	}
 
-	s.applySettings()
-
-	if frame.Theme != nil && !s.colorless {
-		s.palette = style.Resolve(frame.Theme)
-		s.chat.SetTheme(frame.Theme)
+	if frame.Theme != nil {
 		s.theme = frame.Theme
 	}
+
+	s.applySettings()
 
 	for _, op := range frame.Ops {
 		switch op.Region {

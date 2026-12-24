@@ -31,7 +31,7 @@ type Row struct {
 	Hover bool
 	// Slide scrolls overflow inside the text columns when positive, in animation steps starting at one.
 	Slide int
-	// Edit, when set, replaces Info with a text input and paints the row in the primary colour.
+	// Edit, when set, replaces Info with a text input.
 	Edit *Input
 
 	// dotColumn aligns rows when another row is current.
@@ -61,49 +61,37 @@ const (
 // PinCells is the width of the star column of a pinnable row: the star and a space.
 const PinCells = 2
 
-// star is the pin marker of a row.
+// star is the pin marker of a row, which one that could be pinned shows while it is the one looked at.
 func (r Row) star(palette style.Palette, state rowState) string {
-	lit := state == focused || r.Hover
-
 	switch {
 	case r.Pin == PinNone:
 		return ""
-	case r.Pin == PinOn && state == focused:
-		return icon.Pinned.Lead()
 	case r.Pin == PinOn:
-		return palette.Fg(style.Warning, icon.Pinned.String()) + " "
-	case lit && state == focused:
-		return icon.Unpinned.Lead()
-	case lit:
-		return palette.Fg(style.FgMostSubtle, icon.Unpinned.String()) + " "
+		return palette.Fg(style.AccentText, icon.Pinned.String()) + " "
+	case state != blurred || r.Hover:
+		return palette.Fg(style.TextSubtle, icon.Unpinned.String()) + " "
 	default:
 		return strings.Repeat(" ", PinCells)
 	}
 }
 
-// split fits title and info into a row.
-func split(title, info string, width, slide int) (cutTitle, cutInfo string, gap int) {
-	line := max(0, width-padCells)
+// split fits title and info into room cells, and returns the gap between them.
+func split(title, info string, room, slide int) (cutTitle, cutInfo string, gap int) {
+	const apart = 2 // the least cells between the two
 
-	infoWidth := 0
+	if info == "" {
+		cutTitle = slideText(title, room, slide)
 
-	if info != "" {
-		if limit := line / halves; ansi.StringWidth(info)+2 > limit {
-			info = slideText(info, max(0, limit-padCells), slide)
-		}
-
-		cutInfo = " " + info + " "
-		infoWidth = ansi.StringWidth(cutInfo)
+		return cutTitle, "", max(0, room-ansi.StringWidth(cutTitle))
 	}
 
-	room := line - infoWidth
-	if slide > 0 && info != "" {
-		room-- // a scrolling title keeps one cell clear of the info column
+	if limit := max(0, room/halves-apart); ansi.StringWidth(info) > limit {
+		info = slideText(info, limit, slide)
 	}
 
-	cutTitle = slideText(title, max(0, room), slide)
+	cutTitle = slideText(title, max(0, room-ansi.StringWidth(info)-apart), slide)
 
-	return cutTitle, cutInfo, max(0, line-ansi.StringWidth(cutTitle)-infoWidth)
+	return cutTitle, info, max(0, room-ansi.StringWidth(cutTitle)-ansi.StringWidth(info))
 }
 
 // slideText moves the window to the end and back, pausing at both ends.
@@ -130,105 +118,117 @@ type rowState int
 const (
 	blurred rowState = iota
 	focused
+	resting // the cursor of a list whose keys are elsewhere
 )
 
-// paint draws a row exactly width cells wide; the selected one is primary with onPrimary text.
+// RowGutter is the cells before a row's title: the focus bar and a blank.
+const RowGutter = 2
+
+// paint draws a row exactly width cells wide.
 func (r Row) paint(palette style.Palette, width int, state rowState) string {
 	if r.Header && r.Title == "" { // a blank row between sections
 		return strings.Repeat(" ", width)
 	}
 
 	if r.Header {
-		return r.paintHeader(palette, width, state)
+		return r.framed(palette, r.headerText(palette, max(0, width-RowGutter-Side)), width, state)
 	}
 
 	if r.Edit != nil {
 		return r.paintEdit(palette, width)
 	}
 
-	title, info := underline(r.Title, r.Match), r.Info
-	info = r.taggedInfo(palette, info, width, state)
-	tag, note := r.Tag, r.Note
+	lead := r.dot(palette) + r.star(palette, state)
+	room := max(0, width-RowGutter-Side-ansi.StringWidth(lead))
+	info := joinNote(r.Note, r.taggedInfo(palette, room))
+	title := r.title(palette, state == focused)
 
-	if state != focused {
-		title, info = r.base(palette, title), r.subtle(palette, info)
-		tag, note = palette.Fg(style.FgMostSubtle, tag), r.subtle(palette, note)
+	if r.Tag != "" {
+		title += " " + palette.Fg(style.TextSubtle, r.Tag)
 	}
-
-	if tag != "" {
-		title += " " + tag
-	}
-
-	info = joinNote(note, info)
-
-	star := r.star(palette, state)
-	width -= ansi.StringWidth(star)
 
 	if r.Modified {
-		marker := r.subtle(palette, " *")
-		_, cutInfo, _ := split("", info, width, 0)
-		room := max(0, width-padCells-ansi.StringWidth(cutInfo)-ansi.StringWidth(" *"))
-		title = ansi.Truncate(title, room, style.Ellipsis) + marker
+		const mark = " *"
+
+		_, cutInfo, _ := split("", info, room, 0)
+		left := max(0, room-ansi.StringWidth(cutInfo)-ansi.StringWidth(mark))
+		title = ansi.Truncate(title, left, style.Ellipsis) + palette.Fg(style.TextMuted, mark)
 	}
 
-	lead := r.lead(palette, state)
+	title, info, gap := split(title, info, room, r.Slide)
 
-	title, info, gap := split(title, info, max(0, width-ansi.StringWidth(lead)+1), r.Slide)
-	title = star + title
-
-	if state == focused {
-		return palette.Fill(style.SelBg, style.SelFg, lead+title+strings.Repeat(" ", gap)+info+" ")
+	infoToken := style.TextMuted
+	if state == focused { // muted text does not read well enough on the selection
+		infoToken = style.Text
 	}
 
-	return lead + title + strings.Repeat(" ", gap) + info + " "
+	return r.framed(palette, lead+title+strings.Repeat(" ", gap)+palette.Fg(infoToken, info), width, state)
 }
 
-// RowGutter is the cells before a row's title.
-const RowGutter = 3
-
-// lead is the gutter, the same width on every row so titles never shift.
-func (r Row) lead(palette style.Palette, state rowState) string {
-	cursor := " "
-	if state == focused {
-		cursor = icon.Cursor.String()
-	}
-
-	lead := " " + cursor + " "
-
+// framed puts a row's text after the gutter, on the band of the state. No state changes a size.
+func (r Row) framed(palette style.Palette, text string, width int, state rowState) string {
 	switch {
-	case r.Current && state == focused:
-		lead += icon.Current.Lead()
-	case r.Current:
-		lead += palette.Fg(style.Primary, icon.Current.String()) + " "
-	case r.dotColumn:
-		lead += "  "
+	case state == focused:
+		return palette.FocusRow(" "+text, width)
+	case state == resting, r.Hover:
+		return palette.HoverRow(PadTo("  "+text, width), width)
 	default:
+		return PadTo("  "+text, width)
+	}
+}
+
+// dot marks the row in use, in a column all rows of its list have.
+func (r Row) dot(palette style.Palette) string {
+	switch {
+	case r.Current:
+		return palette.Fg(style.AccentText, icon.Current.String()) + " "
+	case r.dotColumn:
+		return "  "
+	default:
+		return ""
+	}
+}
+
+// title paints the title, with the runes that the filter matched set off.
+func (r Row) title(palette style.Palette, bold bool) string { //nolint:revive // the weight of the focused row
+	paint := func(text string) string {
+		if bold {
+			return palette.Bold(style.Text, text)
+		}
+
+		return palette.Fg(style.Text, text)
 	}
 
-	return lead
+	if len(r.Match) == 0 {
+		return paint(r.Title)
+	}
+
+	var out, run strings.Builder
+
+	for i, char := range []rune(r.Title) {
+		if !slices.Contains(r.Match, i) {
+			_, _ = run.WriteRune(char) // writes to a [strings.Builder] cannot fail
+
+			continue
+		}
+
+		// Writes to a [strings.Builder] cannot fail.
+		_, _ = out.WriteString(paint(run.String()) + style.Underline(palette.Bold(style.Warning, string(char))))
+		run.Reset()
+	}
+
+	return out.String() + paint(run.String())
 }
 
 // taggedInfo inserts the marker only when the entire detail still fits.
-func (r Row) taggedInfo(palette style.Palette, info string, width int, state rowState) string {
-	if r.InfoTag == "" {
-		return info
+func (r Row) taggedInfo(palette style.Palette, room int) string {
+	if r.InfoTag == "" || ansi.StringWidth(joinNote(r.Note, r.Info)+r.InfoTag)+1 > room/halves-RowGutter {
+		return r.Info
 	}
 
-	if ansi.StringWidth(joinNote(r.Note, info))+ansi.StringWidth(r.InfoTag)+1 > max(0, width-padCells)/halves-padCells {
-		return info
-	}
+	first, rest, _ := strings.Cut(r.Info, " ")
 
-	tag := r.InfoTag
-	if state != focused {
-		tag = palette.Fg(style.FgMostSubtle, tag)
-	}
-
-	first, rest, found := strings.Cut(info, " ")
-	if !found {
-		return strings.TrimSpace(info + " " + tag)
-	}
-
-	return strings.TrimSpace(first + " " + tag + " " + rest)
+	return strings.TrimSpace(strings.TrimSpace(first+" "+palette.Fg(style.TextSubtle, r.InfoTag)) + " " + rest)
 }
 
 // joinNote puts the note before the info, a dot between them.
@@ -241,85 +241,37 @@ func joinNote(note, info string) string {
 	}
 }
 
-// paintEdit draws a row whose value is being typed: the title in primary, the input in the right half.
+// paintEdit draws a row whose value is being typed: the focus bar, the title and the input in the right half.
 func (r Row) paintEdit(palette style.Palette, width int) string {
-	line := max(0, width-padCells)
-	field := r.Edit.view(palette, max(1, line/halves))
-	title := ansi.Truncate(r.Title, max(0, line-ansi.StringWidth(field)-1), style.Ellipsis)
-	gap := max(1, line-ansi.StringWidth(title)-ansi.StringWidth(field))
+	room := max(0, width-RowGutter-Side)
+	cells := max(1, room/halves)
+	field := palette.Panel(style.Surface, r.Edit.view(palette, cells), cells)
+	title := ansi.Truncate(r.Title, max(0, room-cells-1), style.Ellipsis)
+	gap := max(1, room-ansi.StringWidth(title)-cells)
 
-	return " " + palette.Fg(style.Primary, title) + strings.Repeat(" ", gap) + field + " "
+	return palette.Fg(style.Accent, icon.Cursor.String()) + " " + palette.Bold(style.AccentText, title) +
+		strings.Repeat(" ", gap) + field + side
 }
 
-// paintHeader draws a section label: its fold marker, its title, a rule and its info.
-func (r Row) paintHeader(palette style.Palette, width int, state rowState) string {
-	title := r.Title
+// headerText is a section label: its fold marker, its title and its info.
+func (r Row) headerText(palette style.Palette, room int) string {
+	lead := ""
 
 	switch r.Fold { //nolint:exhaustive // a section that cannot close has no marker
 	case FoldOpen:
-		title = icon.Open.Lead() + title
+		lead = palette.Fg(style.TextSubtle, icon.Open.String()) + " "
 	case FoldClosed:
-		title = icon.Closed.Lead() + title
+		lead = palette.Fg(style.TextSubtle, icon.Closed.String()) + " "
 	default:
 	}
 
-	info := joinNote(r.Note, r.Info)
+	info := palette.Fg(style.TextMuted, joinNote(r.Note, r.Info))
 	if r.Current {
-		info = icon.Current.Lead() + info
+		info = palette.Fg(style.AccentText, icon.Current.String()) + " " + info
 	}
 
-	if info != "" {
-		info = " " + info + " " // ends in the info column of the rows
-	}
+	room = max(0, room-ansi.StringWidth(lead)-ansi.StringWidth(info))
+	title := ansi.Truncate(r.Title, max(0, room-1), style.Ellipsis)
 
-	room := max(0, width-padCells-ansi.StringWidth(info))
-	title = ansi.Truncate(title, max(0, room-1), style.Ellipsis)
-
-	switch {
-	case state == focused:
-		return palette.Fill(style.SelBg, style.SelFg, " "+PadRight(title, room)+info+" ")
-	case r.Hover:
-		rest := strings.TrimPrefix(ansi.Strip(SectionHeader(palette, title, room)), title)
-
-		return " " + palette.FgHover(style.FgBase, title) + palette.Fg(style.Separator, rest) + r.subtle(palette, info) + " "
-	default:
-		return " " + SectionHeader(palette, title, room) + palette.Fg(style.TextMuted, info) + " "
-	}
-}
-
-func (r Row) base(palette style.Palette, s string) string {
-	if r.Hover {
-		return palette.FgHover(style.FgBase, s)
-	}
-
-	return palette.Fg(style.FgBase, s)
-}
-
-func (r Row) subtle(palette style.Palette, s string) string {
-	if r.Hover {
-		return palette.FgHover(style.FgMostSubtle, s)
-	}
-
-	return palette.Fg(style.TextMuted, s)
-}
-
-// underline marks the runes at the given indexes; indexes cut off by truncation are ignored.
-func underline(text string, indexes []int) string {
-	if len(indexes) == 0 {
-		return text
-	}
-
-	var out strings.Builder
-
-	for i, r := range []rune(text) {
-		if slices.Contains(indexes, i) {
-			_, _ = out.WriteString(style.Underline(string(r))) // writes to a [strings.Builder] cannot fail
-
-			continue
-		}
-
-		_, _ = out.WriteRune(r) // writes to a [strings.Builder] cannot fail
-	}
-
-	return out.String()
+	return lead + PadRight(palette.Bold(style.TextMuted, title), room) + info
 }

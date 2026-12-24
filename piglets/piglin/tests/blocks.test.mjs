@@ -100,8 +100,8 @@ describe('image blocks in the composer', () => {
     type(`look ${imagePath}`);
     await sleep(200);
     enter();
-    await until('the sent chip', () => rows().some((row) => row.includes('› look') && row.includes('image #1')), 30_000);
-    assert.ok(!rows().some((row) => row.includes('› look') && row.includes('pi-clipboard')), screen());
+    await until('the sent chip', () => rows().some((row) => row.includes('│ look') && row.includes('image #1')), 30_000);
+    assert.ok(!rows().some((row) => row.includes('│ look') && row.includes('pi-clipboard')), screen());
     stop();
     await open({ settings: { imageBlocks: false } });
     type(`see ${imagePath}`);
@@ -119,7 +119,7 @@ describe('tool blocks', () => {
     type('Run: read parity-read-target.txt');
     await sleep(150);
     enter();
-    await until('the read row', () => /│ read {2}parity-read-target\.txt/.test(screen()), 30_000);
+    await until('the read row', () => / read {2}parity-read-target\.txt/.test(screen()), 30_000);
     await until('the lines', () => /1 {2}alpha/.test(screen()) && /3 {2}gamma/.test(screen()), 10_000);
   });
 
@@ -128,7 +128,7 @@ describe('tool blocks', () => {
     type('Run: ext tool agent {"action":"status","id":"missing"}');
     await sleep(150);
     enter();
-    await until('the agent card', () => rows().some((row) => /│ agent {2}status missing {2}failed/.test(row)), 30_000);
+    await until('the agent card', () => rows().some((row) => / agent {2}status missing {2}failed/.test(row)), 30_000);
   });
 
   it('steps the settings rows of both blocks and writes the file', async () => {
@@ -174,7 +174,7 @@ describe('model overlay', () => {
   for (const [level, label] of [['medium', 'Medium'], ['off', 'Thinking Off']]) {
     it(`shows ${label} on the box`, async () => {
       await open({ thinking: level });
-      const foot = () => rows().findLast((row) => row.trimStart().startsWith('╰─ mode ')) ?? '';
+      const foot = () => rows().findLast((row) => row.trimStart().startsWith('mode ')) ?? '';
       await until(`the ${label} label`, () => foot().includes(label));
       assert.match(foot(), /\bfaux\b/i, screen());
     });
@@ -182,32 +182,30 @@ describe('model overlay', () => {
 
   it('opens from the model on the box, filters, marks the current model and closes on esc', async () => {
     await open({ live: models });
-    await until('the display names', has('Test Provider / Faux Model'));
-    click('Faux Model');
+    await until('the ids', has('test-faux/faux-1'));
+    click('faux-1');
     await until('the overlay', has('Select model'));
-    assert.ok(/Test Provider ─/.test(screen()) && /● ✧ Faux Model +faux-1 128k/.test(screen()) && /big 272k/.test(screen()) &&
-      screen().includes('Zeta Big'), screen());
+    assert.ok(/▾ test-faux +1 /.test(screen()) && /● ✧ faux-1 +128k/.test(screen()) && /✧? big +272k/.test(screen()), screen());
     type('zeta');
-    await until('the filter', () => !screen().includes('Test Provider ─') && screen().includes('Zeta Big'));
+    await until('the filter', () => !screen().includes('▾ test-faux') && screen().includes('big'));
     csi('\x1b[27;1:1u');
     await until('esc closes', () => !screen().includes('Select model'), 5_000);
   });
 
   it('opens the same overlay from ctrl+l as from a click on the model', async () => {
     await open({ live: models });
-    await until('the model on the box', has('Test Provider / Faux Model'));
+    await until('the model on the box', has('test-faux/faux-1'));
     key('C-l');
     await until('the overlay', has('Select model'));
-    assert.ok(/Test Provider ─/.test(screen()) && /● ✧ Faux Model +faux-1 128k/.test(screen()) && /big 272k/.test(screen()) &&
-      screen().includes('Zeta Big'), screen());
+    assert.ok(/▾ test-faux +1 /.test(screen()) && /● ✧ faux-1 +128k/.test(screen()) && /✧? big +272k/.test(screen()), screen());
     csi('\x1b[27;1:1u');
     await until('esc closes', () => !screen().includes('Select model'), 5_000);
   });
 
   it('applies a choice with a silent command that opens nothing and leaves the composer usable', async () => {
     await open({ live: models });
-    await until('the display name', has('Faux Model'));
-    click('Faux Model');
+    await until('the id', has('faux-1'));
+    click('faux-1');
     await until('the overlay', has('Select model'));
     key('Enter');
     await until('the overlay closes', () => !screen().includes('Select model'), 10_000);
@@ -229,7 +227,7 @@ describe('model overlay', () => {
 
   it('draws a bare /model as our overlay, with groups and the current mark, and esc gives the editor back', async () => {
     await slash('/model', 'Select model');
-    await until('our groups', () => /Test Provider ─/.test(screen()) && /● ✧ Faux Model +faux-1 128k/.test(screen()));
+    await until('our groups', () => /▾ test-faux +1 /.test(screen()) && /● ✧ faux-1 +128k/.test(screen()));
     assert.ok(!screen().includes('scoped'), `PiG's own selector shows\n${screen()}`);
     csi('\x1b[27;1:1u');
     await until('esc closes', () => !screen().includes('Select model'), 5_000);

@@ -2,10 +2,19 @@
 package layout
 
 const (
-	// EditorRows is the editor's default height: three text rows and the blank row below them.
+	// EditorRows is the least height of a dialog in the composer's place.
 	EditorRows = 4
 
-	margins = 2 // one cell on each side
+	// Compact is the width under which the screen is one narrow column.
+	Compact = 60
+
+	// Short is the height under which the composer gives up its spare rows.
+	Short = 20
+
+	// MinWidth is the narrowest terminal the screen fits in.
+	MinWidth = 40
+	// MinHeight is the shortest one.
+	MinHeight = 10
 )
 
 // Rect is a block of cells; X and Y count from the top-left corner of the terminal.
@@ -32,7 +41,12 @@ func Compute(width, height, editorRows int) Geometry {
 
 	var geo Geometry
 
-	body := Rect{X: 1, Y: 1, W: max(0, width-margins), H: max(0, height-1)}
+	margin := 2
+	if width < Compact {
+		margin = 1
+	}
+
+	body := Rect{X: margin, Y: 1, W: max(0, width-2*margin), H: max(0, height-1)}
 	editor := min(editorRows, body.H)
 	geo.Editor = Rect{X: body.X, Y: body.Bottom() - editor, W: body.W, H: editor}
 	geo.Chat = Rect{X: body.X, Y: body.Y, W: body.W, H: body.H - editor}
@@ -43,12 +57,14 @@ func Compute(width, height, editorRows int) Geometry {
 // PopupRows is the tallest the autocomplete list over the chat grows.
 const PopupRows = 8
 
-// Popup places a list above the editor.
+// Popup places a framed list above the editor, its two borders counted in.
 func Popup(geo Geometry, rows int) Rect {
+	const borders = 2
+
 	top := geo.Editor.Y
 
-	height := min(rows, PopupRows, top-geo.Chat.Y)
-	if geo.Editor.W <= 0 || height <= 0 {
+	height := min(min(rows, PopupRows)+borders, top-geo.Chat.Y)
+	if geo.Editor.W <= 0 || height <= borders {
 		return Rect{}
 	}
 

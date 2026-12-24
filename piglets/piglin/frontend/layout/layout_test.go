@@ -14,8 +14,17 @@ func TestCompute_StacksThePanes(t *testing.T) {
 		t.Fatalf("editor %+v does not reach the terminal bottom", geo.Editor)
 	}
 
-	if geo.Chat.W != geo.Editor.W || geo.Chat.W != 120-2 {
+	if geo.Chat.W != geo.Editor.W || geo.Chat.W != 120-2*2 {
 		t.Fatalf("chat %+v and editor %+v differ in width", geo.Chat, geo.Editor)
+	}
+}
+
+// TestCompute_ANarrowTerminalHasASmallerMargin checks the margins at the compact breakpoint.
+func TestCompute_ANarrowTerminalHasASmallerMargin(t *testing.T) {
+	for width, want := range map[int]int{Compact: 2, Compact - 1: 1} {
+		if geo := Compute(width, 24, EditorRows); geo.Chat.X != want || geo.Chat.W != width-2*want {
+			t.Errorf("at %d columns the chat is %+v", width, geo.Chat)
+		}
 	}
 }
 
@@ -34,7 +43,7 @@ func TestCompute_NeverGoesNegative(t *testing.T) {
 func TestCompute_PopupStaysAboveTheEditor(t *testing.T) {
 	geo := Compute(120, 40, EditorRows)
 
-	if p := Popup(geo, PopupRows); p.Bottom() != geo.Editor.Y || p.H != PopupRows {
+	if p := Popup(geo, PopupRows); p.Bottom() != geo.Editor.Y || p.H != PopupRows+2 { // with its frame
 		t.Fatalf("popup %+v, editor at %d", p, geo.Editor.Y)
 	}
 }

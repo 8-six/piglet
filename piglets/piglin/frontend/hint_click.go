@@ -14,7 +14,7 @@ import (
 //
 //nolint:gochecknoglobals // a fixed table
 var hintKeys = map[string]string{
-	keyEsc: "\x1b", "n/esc": "\x1b", keyEnter: "\r", "tab": "\t", "space": " ", "ctrl+n": "\x0e", "ctrl+o": "\x0f",
+	keyEsc: "\x1b", keyEnter: "\r", "tab": "\t", "space": " ", "ctrl+n": "\x0e", "ctrl+o": "\x0f",
 	"p": "\x1bp", // pins while a filter is typed too
 	"c": "c", "d": "d", "m": "m", "n": "n", "r": "r", "w": "w", "y": "y", "z": "z",
 }

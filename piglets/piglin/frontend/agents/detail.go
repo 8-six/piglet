@@ -18,7 +18,7 @@ func (v *View) titleInfo(palette style.Palette) string {
 		return ""
 	}
 
-	return " " + palette.Fg(style.FgMostSubtle, "mode "+v.Data.Mode)
+	return " " + palette.Fg(style.TextSubtle, "mode "+v.Data.Mode)
 }
 
 func modePage(palette style.Palette, m Mode, text int) []string {
@@ -39,7 +39,7 @@ func modePage(palette style.Palette, m Mode, text int) []string {
 		"", dialog.SectionHeader(palette, "About", text),
 	)
 
-	return append(lines, wrapped(palette, style.FgBase, firstText(m.Description, "No description."), text)...)
+	return append(lines, wrapped(palette, style.Text, firstText(m.Description, "No description."), text)...)
 }
 
 // wrapped is s wrapped to width cells at word ends, one row per line, in the colour of token.

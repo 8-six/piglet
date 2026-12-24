@@ -9,17 +9,44 @@ import (
 	"github.com/charmbracelet/colorprofile"
 )
 
-// Screen writes to out in the colours the terminal has: as they are, as 256 or 16 colours, or none for NO_COLOR and a
-// dumb terminal. It reports whether colours show at all.
-func Screen(out io.Writer, getenv func(string) string) (screen io.Writer, colored bool) {
-	switch p := profile(getenv); p { //nolint:exhaustive // every profile without colours is the default
+// Screen writes to a terminal in no more colours than the screen's theme and the terminal have.
+type Screen struct {
+	out      io.Writer
+	terminal colorprofile.Profile
+	writer   io.Writer
+}
+
+// NewScreen reads from the environment how many colours the terminal has.
+func NewScreen(out io.Writer, getenv func(string) string) *Screen {
+	s := &Screen{out: out, terminal: profile(getenv)}
+	s.Limit(s.terminal)
+
+	return s
+}
+
+// Profile is what the terminal can show.
+func (s *Screen) Profile() colorprofile.Profile { return s.terminal }
+
+// Limit picks the colours to write in: as they are, as 256 or 16 colours, or none.
+func (s *Screen) Limit(p colorprofile.Profile) {
+	switch p { //nolint:exhaustive // every profile without colours is the default
 	case colorprofile.TrueColor:
-		return out, true
+		s.writer = s.out
 	case colorprofile.ANSI256, colorprofile.ANSI:
-		return &colorprofile.Writer{Forward: out, Profile: p}, true
+		s.writer = &colorprofile.Writer{Forward: s.out, Profile: p}
 	default:
-		return plainWriter{out}, false
+		s.writer = plainWriter{s.out}
 	}
+}
+
+// Write writes text in the colours of the limit.
+func (s *Screen) Write(text []byte) (int, error) {
+	n, err := s.writer.Write(text)
+	if err != nil {
+		return n, fmt.Errorf("write to the terminal: %w", err)
+	}
+
+	return n, nil
 }
 
 // profile is what the environment says of the terminal's colours. The output itself is not asked: PiG may wrap it.
@@ -67,7 +94,7 @@ func dropColors(text string) string {
 			switch {
 			case slices.Contains([]string{"38", "48", "58"}, params[i]) && i+1 < len(params):
 				i += extendedColor(params[i+1])
-			case isColor(params[i]):
+			case setsColor(params[i]):
 			default:
 				kept = append(kept, params[i])
 			}
@@ -90,8 +117,8 @@ func extendedColor(kind string) int {
 	return 2 //nolint:mnd // the kind and an index
 }
 
-// isColor reports a basic colour parameter, or one that resets a colour or carries it after colons.
-func isColor(param string) bool {
+// setsColor reports a basic colour parameter, or one that resets a colour or carries it after colons.
+func setsColor(param string) bool {
 	switch len(param) {
 	case 0, 1:
 		return false

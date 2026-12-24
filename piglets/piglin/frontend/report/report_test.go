@@ -13,7 +13,7 @@ import (
 func testPalette() style.Palette {
 	return style.Palette{
 		style.Text: "#e2e0e8", style.TextMuted: "#b9b7c4", style.TextSubtle: "#9693a3",
-		style.Accent: "#b9a8f5", style.Separator: "#56546a", style.Secondary: "#8b87a1",
+		style.AccentText: "#b9a8f5", style.Border: "#8b87a1",
 	}
 }
 
@@ -37,7 +37,7 @@ func TestReport_CostTotalDashWithoutPrice(t *testing.T) {
 	}
 }
 
-func TestReport_TitleShowsScrollPercent(t *testing.T) {
+func TestReport_TitleShowsTheRowsInView(t *testing.T) {
 	lines := make([]string, 80)
 	for i := range lines {
 		lines[i] = "line"
@@ -46,9 +46,9 @@ func TestReport_TitleShowsScrollPercent(t *testing.T) {
 	v := View{Title: TitlePrompts, Prompt: strings.Join(lines, "\n")}
 	block := v.Render(testPalette(), dialogArea(76, 24))
 
-	title := ansi.Strip(block.Lines[0] + block.Lines[1]) // the top border holds the title in Pi's look
-	if !strings.Contains(title, "%") {
-		t.Fatalf("title lacks scroll percent: %q", title)
+	title := ansi.Strip(block.Lines[0])
+	if !strings.Contains(title, " 1-14 of 80 ") {
+		t.Fatalf("title lacks the rows in view: %q", title)
 	}
 }
 

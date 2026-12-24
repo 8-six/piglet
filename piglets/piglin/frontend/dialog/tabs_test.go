@@ -37,7 +37,7 @@ func TestDescriptionBox_ShowsTheWholeText(t *testing.T) {
 	long := strings.Repeat("word ", 40) + "/a/very/long/path/that/does/not/fit/at/all " + strings.Repeat("y", 40)
 
 	for _, text := range []string{"", "one\ntwo", long} {
-		got := descriptionBox(style.Palette{}, text, 30, style.FgBase)
+		got := descriptionBox(style.Palette{}, text, 30, style.Text)
 		if len(got) <= DescriptionLines || strings.Count(strings.Join(got, " "), "word") != strings.Count(text, "word") {
 			t.Fatalf("%q =\n%s", text, strings.Join(got, "\n"))
 		}

@@ -9,8 +9,8 @@ import (
 func TestTokens_StatusIcons(t *testing.T) {
 	cases := map[string]StatusSpec{
 		"done":      {icon.Done.String(), Success},
-		"failed":    {icon.Failed.String(), Error},
-		"denied":    {icon.Failed.String(), Error},
+		"failed":    {icon.Failed.String(), Danger},
+		"denied":    {icon.Failed.String(), Danger},
 		"paused":    {icon.Warning.String(), Warning},
 		"running":   {icon.Running.String(), Accent},
 		"active":    {icon.Current.String(), Accent},

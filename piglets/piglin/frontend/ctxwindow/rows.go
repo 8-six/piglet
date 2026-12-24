@@ -25,38 +25,40 @@ func (v *View) itemLine(palette style.Palette, it entry, text int, mark rowMark)
 	return v.swatchLine(palette, it.row.ID, it.row.Label, it.row.Tokens, text, mark)
 }
 
-// swatchLine is a focus gutter, a swatch and the label with figures aligned to the column headings.
+// swatchLine is a swatch and the label with figures aligned to the column headings.
 func (v *View) swatchLine(palette style.Palette, id, label string, tokens, text int, mark rowMark) string {
 	swatch := categoryCell(palette, id) + " "
 	rest := max(text-ansi.StringWidth(swatch), 1)
-	line := v.figures(palette, palette.Fg(style.FgBase, label), tokens, rest, style.FgSubtle)
+	line := v.figures(palette, palette.Fg(style.Text, label), tokens, rest, style.TextMuted)
 
-	return swatch + v.markLine(palette, line, mark)
+	return v.markLine(palette, swatch, line, mark)
 }
 
-func (v *View) markLine(palette style.Palette, line string, mark rowMark) string {
-	if mark == markFocus {
-		return palette.Fill(style.SelBg, style.SelFg, ansi.Strip(line))
-	}
+// markLine is a row of the pane: the lead, which keeps its colours, and the line.
+func (v *View) markLine(palette style.Palette, lead, line string, mark rowMark) string {
+	width := dialog.Side + ansi.StringWidth(lead+line)
 
-	if mark == markHover {
-		return palette.FgHover(style.FgBase, ansi.Strip(line))
+	switch mark { //nolint:exhaustive // the rest is a plain row
+	case markFocus:
+		return palette.FocusRow(" "+lead+palette.Bold(style.Text, ansi.Strip(line)), width)
+	case markHover:
+		return palette.HoverRow(strings.Repeat(" ", dialog.Side)+lead+line, width)
+	default:
+		return lead + line
 	}
-
-	return line
 }
 
 func (v *View) childLine(palette style.Palette, child Child, text int, mark rowMark) string {
-	left := strings.Repeat(" ", childIndent) + palette.Fg(style.FgMostSubtle, child.Label)
+	left := strings.Repeat(" ", childIndent) + palette.Fg(style.TextSubtle, child.Label)
 
-	return v.markLine(palette, v.figures(palette, left, child.Tokens, text, style.FgMostSubtle), mark)
+	return v.markLine(palette, "", v.figures(palette, left, child.Tokens, text, style.TextSubtle), mark)
 }
 
 // figures separates the label from the token and percentage columns with whitespace.
 func (v *View) figures(palette style.Palette, left string, tokens, text int, figures style.Token) string {
 	percent := style.Percent(v.Data.Percent(tokens, v.Basis))
 	right := palette.Fg(figures, fmt.Sprintf("%*s", tokenWidth, style.Short(tokens))) +
-		palette.Fg(style.FgMostSubtle, fmt.Sprintf("%*s", percentWidth, percent))
+		palette.Fg(style.TextSubtle, fmt.Sprintf("%*s", percentWidth, percent))
 
 	room := max(text-ansi.StringWidth(right), 0)
 	left = ansi.Truncate(left, max(room-1, 0), style.Ellipsis)

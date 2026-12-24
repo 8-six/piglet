@@ -30,7 +30,7 @@ func TestChat_GoalPromptDrawsAsACard(t *testing.T) {
 	c := &Chat{}
 	text := ansi.Strip(strings.Join(c.userLines(continuation, 80), "\n"))
 
-	for _, want := range []string{"│ goal  Ship it", "1/20 turns", "1.5k/200k tokens"} {
+	for _, want := range []string{"◆ goal  Ship it", "1/20 turns", "1.5k/200k tokens"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("card lacks %q:\n%s", want, text)
 		}

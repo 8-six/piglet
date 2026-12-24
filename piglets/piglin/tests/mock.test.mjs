@@ -58,8 +58,8 @@ describe('mock provider', () => {
     };
     click('read  main.go');
     const numbered = (n) => rows().map((row) => row.slice(0, 80).trimEnd())
-      .find((row) => new RegExp(`^\\s*│\\s+${n}(?:  |$)`).test(row))
-      ?.replace(/^\s*│\s+/, '');
+      .find((row) => new RegExp(`^ {4,}${n}(?:  |$)`).test(row))
+      ?.trimStart();
     await until('the expanded body', () => numbered(5)?.endsWith('func main() { fmt.Println("hi") }'), 10_000);
     assert.equal(numbered(1), '1  package main', screen());
     assert.equal(numbered(2), '2', screen());
@@ -74,7 +74,7 @@ describe('mock provider', () => {
     enter();
     await until('the job to start', () => screen().includes('Started background job'), 30_000);
     await until('the finished job card', () => rows().some((row) =>
-      /│ bash job {2}\w+ {2}finished/.test(row)), 30_000);
+      / bash job {2}\w+ {2}finished/.test(row)), 30_000);
     await until('the job output in the card', () => screen().includes('bg-done'), 10_000);
     assert.ok(!screen().includes('[pig-background]'), `raw message tag shows\n${screen()}`);
   });
@@ -85,7 +85,7 @@ describe('PiG commands on an empty chat', () => {
 
   before(async () => {
     ({ mock: provider } = await startMock());
-    await until('the editor', () => rows().some((row) => /│ {2}Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
+    await until('the editor', () => rows().some((row) => /> Ready(?:!|\.\.\.|\?| for instructions)/.test(row)),
       60_000);
     await sleep(1500);
   });

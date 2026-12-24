@@ -36,13 +36,13 @@ func TestSkillBlock_ReadsTheClosedAndTheOpenForm(t *testing.T) {
 	}
 }
 
-func TestSkillCard_HasTheRailOfACard(t *testing.T) {
+func TestSkillCard_LooksLikeACard(t *testing.T) {
 	t.Parallel()
 
 	c := Chat{}
 	got := plainText(c.skillCard("deploy", []string{" Do it."}, 40))
 
-	if got != "│ skill  deploy\n│ Do it." {
+	if got != "✓ skill  deploy\n    Do it." {
 		t.Errorf("card = %q", got)
 	}
 }

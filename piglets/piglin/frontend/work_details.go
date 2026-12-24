@@ -70,8 +70,8 @@ func (s *session) agentDetails(r agents.Run, now time.Time, width int) []string 
 	out = append(out, s.field("ID", p.Fg(style.TextMuted, r.ID), width))
 
 	if r.Error != "" {
-		out = append(out, "", p.Fg(style.Error, "Error"))
-		out = append(out, s.section(r.Error, style.Error, width)...)
+		out = append(out, "", p.Fg(style.Danger, "Error"))
+		out = append(out, s.section(r.Error, style.Danger, width)...)
 	}
 
 	if r.Report != "" {

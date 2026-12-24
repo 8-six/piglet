@@ -18,10 +18,10 @@ func TestParsePatch_NumbersRowsAndMarksGaps(t *testing.T) {
 
 	for i, r := range rows {
 		r.cells = 2
-		got[i] = ansi.Strip(r.paint(style.Palette{}))
+		got[i] = ansi.Strip(r.paint(style.Palette{}, 13))
 	}
 
-	want := " 2   same| 3 - old| 3 + new|   …|10 + more"
+	want := " 2   same| 3 - old     | 3 + new     |   …|10 + more    "
 	if strings.Join(got, "|") != want {
 		t.Errorf("rows = %q", strings.Join(got, "|"))
 	}
@@ -31,18 +31,18 @@ func TestMixDiff_CutsLongDiffsUntilExpanded(t *testing.T) {
 	c := Chat{toolRows: 1}
 	card := fe.ToolCard{Status: fe.ToolDone, Diff: &fe.Diff{Text: patch}}
 
-	rows := c.mixDiff("a", card, 40, nil)
+	rows := c.mixDiff("a", card, 40)
 	if len(rows) != 3 || rows[2].kind != diffHint {
 		t.Errorf("cut = %+v", rows)
 	}
 
 	card.Expanded = true
-	if got := c.mixDiff("a", card, 40, nil); len(got) != 5 {
+	if got := c.mixDiff("a", card, 40); len(got) != 5 {
 		t.Errorf("expanded = %d rows", len(got))
 	}
 
 	card.Status = fe.ToolRunning
-	if c.mixDiff("a", card, 40, nil) != nil {
+	if c.mixDiff("a", card, 40) != nil {
 		t.Error("a running call has a diff")
 	}
 }

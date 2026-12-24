@@ -1,10 +1,12 @@
 package chat
 
-// Tool cards: a rail colored by status. Status is said in words.
+// Tool cards: a glyph for the status, the call, and its result indented under it.
 
 import (
 	"cmp"
+	"strings"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
@@ -24,9 +26,6 @@ const (
 	stateNote // a message for the agent, which has no outcome
 )
 
-// railCells is the width of a rail card's left edge, the rail and a blank: a card's text starts with a message's.
-const railCells = mixPad
-
 // mixState is how the call went, read from the card and the background work it started.
 func (c *Chat) mixState(card fe.ToolCard) cardState {
 	if c.waits(card) {
@@ -41,7 +40,7 @@ func (c *Chat) mixState(card fe.ToolCard) cardState {
 	switch style.Status(c.mixCardStatus(card)).Token {
 	case style.Success:
 		return stateDone
-	case style.Error:
+	case style.Danger:
 		return stateFailed
 	case style.Warning:
 		return stateWarned
@@ -55,13 +54,13 @@ func (c *Chat) stateWord(card fe.ToolCard, state cardState) (word string, token 
 	//exhaustive:ignore
 	switch state {
 	case stateRunning:
-		return "running", style.Accent
+		return "running", style.TextMuted
 	case stateWaiting:
 		return "waiting for you", style.Warning
 	case stateDenied:
-		return "denied", style.Error
+		return "denied", style.Danger
 	case stateFailed:
-		return cmp.Or(c.backgroundStatus(card), statusFailed), style.Error
+		return cmp.Or(c.backgroundStatus(card), statusFailed), style.Danger
 	case stateWarned:
 		return c.mixCardStatus(card), style.Warning
 	default: // a call that worked needs no word
@@ -70,37 +69,55 @@ func (c *Chat) stateWord(card fe.ToolCard, state cardState) (word string, token 
 	return "", style.TextMuted
 }
 
-// cardFrame lays a card's rows out behind a rail in the colour of the call's status.
+// cardFrame lays a card's rows out: the header after the status glyph, on the column of all text, and the body
+// indented.
 type cardFrame struct {
-	p     style.Palette
-	state cardState
-	width int
+	p       style.Palette
+	state   cardState
+	spinner string // the glyph of a running call, painted
+	width   int
 }
 
-// inner is the cells a row's content gets.
-func (f cardFrame) inner() int {
-	return max(1, f.width-railCells-mixPad)
-}
+// bodyIndent is the cells before a card's body.
+const bodyIndent = 2 * mixPad
 
-// rail is the rail's colour: the status of the call.
-func (f cardFrame) rail() style.Token {
+// inner is the cells the header gets.
+func (f cardFrame) inner() int { return max(1, f.width-2*mixPad) }
+
+// body is the cells a row of the body gets.
+func (f cardFrame) body() int { return max(1, f.width-bodyIndent-mixPad) }
+
+// mark is the glyph and the colour of the call's status.
+func (f cardFrame) mark() (glyph string, token style.Token) {
 	//exhaustive:ignore
 	switch f.state {
 	case stateDone:
-		return style.Success
+		return icon.Done.String(), style.Success
 	case stateFailed, stateDenied:
-		return style.Error
+		return icon.Failed.String(), style.Danger
 	case stateWaiting, stateWarned:
-		return style.Warning
+		return icon.Warning.String(), style.Warning
 	case stateNote:
-		return style.TextSubtle
+		return icon.Info.String(), style.Info
 	default: // running
 	}
 
-	return style.Accent
+	return icon.Running.String(), style.Accent
 }
 
-// row is one row of content on the card behind the rail, cut to the room it has.
+// head is the card's first row.
+func (f cardFrame) head(content string) string {
+	glyph, token := f.mark()
+
+	mark := f.p.Fg(token, glyph)
+	if f.state == stateRunning && f.spinner != "" {
+		mark = f.spinner
+	}
+
+	return mark + " " + ansi.Truncate(content, f.inner(), style.Ellipsis)
+}
+
+// row is one row of the body, cut to the room it has.
 func (f cardFrame) row(content string) string {
-	return f.p.Fg(f.rail(), style.FrameVertical) + " " + ansi.Truncate(content, f.inner(), style.Ellipsis)
+	return strings.Repeat(" ", bodyIndent) + ansi.Truncate(content, f.body(), style.Ellipsis)
 }

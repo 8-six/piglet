@@ -29,22 +29,22 @@ function start(width, height) {
 describe('default look', () => {
   before(async () => {
     start(100, 40);
-    await until('the composer', () => screen().includes('│  Ready'), 90_000);
+    await until('the composer', () => screen().includes('> Ready'), 90_000);
   });
   after(stop);
 
-  it('draws the composer with a model label on its bottom border', async () => {
-    await until('the model on the border', () => rows().some((row) => row.includes('╰') && /\bfaux\b/i.test(row)));
-    assert.ok(rows().some((row) => row.includes('╭')), screen());
+  it('draws the composer with the model on its last row', async () => {
+    await until('the model on the border', () => rows().some((row) => row.includes('mode default') && /\bfaux\b/i.test(row)));
+    assert.ok(!/[╭╰]/.test(screen()), `the composer has no frame\n${screen()}`);
     assert.ok(!/CONTEXT/.test(screen()), `no sidebar expected:\n${screen()}`);
   });
 
-  it('draws a tool card as its lower-case name and target, with no status glyph', async () => {
+  it('draws a tool card as its lower-case name and target, after the glyph of its state', async () => {
     type('Run: ext tool read {"path":"notes.txt"}');
     await sleep(150);
     enter();
-    await until('the read card', () => rows().some((row) => /│ read {2}notes\.txt/.test(row)), 90_000);
-    const card = rows().find((row) => /│ read {2}notes\.txt/.test(row));
-    assert.ok(!/[✓✔✗✘●○◦◇]/.test(card), card);
+    await until('the read card', () => rows().some((row) => / read {2}notes\.txt/.test(row)), 90_000);
+    const card = rows().find((row) => / read {2}notes\.txt/.test(row));
+    assert.match(card, /^ *✓ read/);
   });
 });

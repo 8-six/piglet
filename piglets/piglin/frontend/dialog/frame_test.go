@@ -15,7 +15,7 @@ func TestPlace_Anchors(t *testing.T) {
 	area := Area{X: 2, W: 20, Rows: 10}
 
 	for anchor, want := range map[string][2]int{
-		"": {7, 3}, "top-left": {2, 0}, "bottom-right": {12, 6}, "top-center": {7, 0},
+		"": {7, 2}, "top-left": {2, 0}, "bottom-right": {12, 6}, "top-center": {7, 0},
 	} {
 		if x, y := Place(anchor, area, 10, 4); x != want[0] || y != want[1] {
 			t.Errorf("%q = %d,%d", anchor, x, y)
@@ -36,7 +36,7 @@ func TestSizes_PadViewAndScrollInfo(t *testing.T) {
 		t.Error("FitView is wrong")
 	}
 
-	if ScrollInfo(style.Palette{}, 0, 10, 5) != "" || ScrollInfo(style.Palette{}, 10, 10, 40) != "50%" {
+	if ScrollInfo(style.Palette{}, 0, 10, 5) != "" || ScrollInfo(style.Palette{}, 10, 10, 40) != "11-20 of 40" {
 		t.Error("scroll info is wrong")
 	}
 }
@@ -46,17 +46,18 @@ func TestOverlay_FramesWhatCapturesInput(t *testing.T) {
 	lines := []string{"Title", "", "a longer body row"}
 
 	for _, o := range []fe.Overlay{{Lines: lines, Fullscreen: true}, {Lines: lines, NonCapturing: true, Width: 10}} {
-		if got := Overlay(style.Palette{}, o, area); !slices.Equal(got.Lines, lines) {
+		if got := Overlay(style.Palette{}, style.Adopter{}, o, area); !slices.Equal(got.Lines, lines) {
 			t.Errorf("unframed = %q", got.Lines)
 		}
 	}
 
-	framed := Overlay(style.Palette{}, fe.Overlay{Lines: lines}, area)
+	framed := Overlay(style.Palette{}, style.Adopter{}, fe.Overlay{Lines: lines}, area)
 	if got := screen(framed); !strings.Contains(got, "╭─ Title ") || !slices.Equal(framed.Source, []int{1, 2}) {
 		t.Errorf("framed = %v\n%s", framed.Source, got)
 	}
 
-	if docked := Docked(style.Palette{}, fe.Overlay{Lines: []string{"x"}}, 30); ansi.StringWidth(docked.Lines[0]) != 30 {
+	docked := Docked(style.Palette{}, style.Adopter{}, fe.Overlay{Lines: []string{"x"}}, 30)
+	if ansi.StringWidth(docked.Lines[0]) != 30 {
 		t.Errorf("docked = %q", docked.Lines)
 	}
 }

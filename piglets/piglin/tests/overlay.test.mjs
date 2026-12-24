@@ -29,8 +29,8 @@ function start(width, height) {
 }
 
 const styled = () => tmux('capture-pane', '-e', '-p', '-t', session).split('\n');
-// The row painted with a background inside a dialog is the picked one.
-const pickedRow = () => styled().findIndex((row) => /│(?:\x1b\[[0-9;:]*m| )*\x1b\[(?:[0-9;:]*;)?48;2;/.test(row));
+// The row with the focus bar inside a dialog is the picked one.
+const pickedRow = () => rows().findIndex((row) => /│▌/.test(row));
 const settingsFile = () => join(dir, 'agent', 'piglin', 'settings.json');
 
 async function open(width = 140, height = 40) {
@@ -52,7 +52,7 @@ const overlays = [
 ];
 
 // pickedText is the picked row's text: the list may have scrolled under it.
-const pickedText = () => rows()[pickedRow()]?.replaceAll(/[│┃]/g, '').trim();
+const pickedText = () => rows()[pickedRow()]?.replaceAll(/[│┃▌]/g, '').trim();
 
 describe('one key script in every overlay', () => {
   afterEach(stop);
@@ -276,12 +276,12 @@ describe("PiG's lists", () => {
     await until('the tree to close', () => !overlayOpen(), 5_000);
     await command('/settings', 'Settings');
     type('them');
-    await until('the filter', has('> them'));
+    await until('the filter', has('› them'));
     press(2, 2);
     await sleep(400);
     assert.ok(overlayOpen(), screen());
     key('Escape');
-    await until('no filter', () => !has('> them')(), 5_000);
+    await until('no filter', () => !has('› them')(), 5_000);
     await sleep(300);
     press(2, 2);
     await until('the settings to close', () => !overlayOpen(), 5_000);

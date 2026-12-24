@@ -46,7 +46,7 @@ async function launch(flags = '') {
   use(session, home);
   tmux('new-session', '-d', '-s', session, '-x', '120', '-y', '40', '-c', home,
     `env ${unset} ${exports} '${binary}' ${flags} --model mock/mock-1`);
-  await until('the composer', has('╰─ mode '), 60_000);
+  await until('the composer', has('mode default'), 60_000);
   await sleep(1500);
 }
 
@@ -83,7 +83,7 @@ describe('the files of piglin', () => {
     await launch('--continue');
     await until('the question about the cut job', has('Resume 1 bash job?'), 30_000);
     key('Escape');
-    await until('the old message', has('› background'), 30_000);
+    await until('the old message', has('│ background'), 30_000);
     await until('the to-dos', has('0/2 to-dos'), 10_000);
     assert.ok(!existsSync(join(home, '.pig')), '~/.pig exists');
   });
@@ -106,7 +106,7 @@ describe('the first opening', () => {
     assert.match(screen(), /This allows piglin to load \.pig/);
     assert.match(screen(), /↑\/↓ choose • enter select • esc cancel/);
     enter();
-    await until('the composer', has('╰─ mode '), 60_000);
+    await until('the composer', has('mode default'), 60_000);
     assert.doesNotMatch(screen(), /PiG|Welcome/);
     assert.ok(!existsSync(join(home, '.pig')), '~/.pig exists');
   });

@@ -134,7 +134,7 @@ func (s *session) boxWork(chips []workChip) []boxChip {
 		text := s.hot.Paint(p, id, style.TextMuted, c.text)
 
 		if c.page == open {
-			text = style.Strong(s.hot.Paint(p, id, style.Accent, c.text))
+			text = style.Strong(s.hot.Paint(p, id, style.AccentText, c.text))
 		}
 
 		out = append(out, boxChip{id: id, text: text, gap: boxChipSep})

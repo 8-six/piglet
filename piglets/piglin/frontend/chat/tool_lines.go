@@ -25,15 +25,6 @@ const (
 	agentTitle      = "Agent"
 )
 
-// fgFor is the painter for a card's text: shifted while the pointer is on the card.
-func (c *Chat) fgFor(id string) painter {
-	if c.hover == id {
-		return c.palette.FgHover
-	}
-
-	return c.palette.Fg
-}
-
 // clickRows are the rows of a drawn entry that toggle it: a tool card's header, and any expand hint.
 func clickRows(node fe.Node, lines []string) []int {
 	var rows []int

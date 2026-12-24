@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, stop, overlayOpen, selBg, composerBottom, plainIcons } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, accent, until, goCaches, stop, overlayOpen, composerBottom, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -32,8 +32,10 @@ const colored = () => tmux('capture-pane', '-p', '-e', '-t', session).split('\n'
 const sgr = (code, column, row, end = 'M') => type(`\x1b[<${code};${column};${row}${end}`);
 const wheel = (up, column, row) => sgr(up ? 64 : 65, column, row);
 
-// The text painted on the primary background in a row, joined.
-const highlighted = (row) => [...row.matchAll(new RegExp(`48;2;${selBg}[;0-9]*m([^\\x1b]*)`, 'g'))].map((m) => m[1]).join('');
+// band is the background of a selection in the chat.
+const band = [0x32, 0x31, 0x4d].join(';');
+// The text painted on the band in a row, joined.
+const highlighted = (row) => [...row.matchAll(new RegExp(`48;2;${band}[;0-9]*m([^\\x1b]*)`, 'g'))].map((m) => m[1]).join('');
 const highlightedText = () => colored().map(highlighted).filter(Boolean).join('\n');
 
 // Drags across `length` cells of row (1-based) from 0-based `column`, then lets go.
@@ -110,8 +112,8 @@ describe('mouse', () => {
 
   it('expands a tool card on click and shifts its colour on hover', async () => {
     await submit('Run: bash long output');
-    await until('the header', () => /│ bash {2}\$ seq 1 30 {2}ok · /.test(screen()), 30_000);
-    const row = rows().findIndex((line) => line.includes('│ bash')) + 1;
+    await until('the header', () => / bash {2}\$ seq 1 30 {2}ok · /.test(screen()), 30_000);
+    const row = rows().findIndex((line) => line.includes('✓ bash ')) + 1;
     const column = rows()[row - 1].indexOf('bash');
     const before = colored()[row - 1];
     sgr(35, column + 1, row);
@@ -119,17 +121,17 @@ describe('mouse', () => {
     sgr(0, column + 1, row);
     sgr(0, column + 1, row, 'm');
     await until('the card to expand', () => !screen().includes('lines · ctrl+o to expand'));
-    assert.ok(rows().some((line) => /^\s*│ 2\s*$/.test(line)), `line 2 is visible\n${screen()}`);
+    assert.ok(rows().some((line) => /^ {4,}10\s*[│┃]?\s*$/.test(line)), `line 10 is visible\n${screen()}`);
   });
 
   it('shifts the colour of the mode, model and context figures on hover', async () => {
     const row = composerBottom() + 1;
     const line = rows()[row - 1];
     // Ignore counts that can be refreshed between motion reports.
-    const paint = () => colored()[row - 1].replace(/\d+%|\d+(?:\.\d+)?k?(?=\/128k)/g, '').replace(/─+/g, '─');
+    const paint = () => colored()[row - 1].replace(/\d+%|\d+(?:\.\d+)?k?(?=\/128k)/g, '');
     const before = paint();
 
-    for (const [label, pattern] of [['mode', /mode default/], ['model', / \/ /], ['context', /\d+% \S+\/\S+/]]) {
+    for (const [label, pattern] of [['mode', /mode default/], ['model', /test-faux\//], ['context', /\d+% \S+\/\S+/]]) {
       const column = line.search(pattern);
       assert.ok(column > 0, `${label} missing\n${screen()}`);
       sgr(35, column + 2, row);
@@ -179,12 +181,12 @@ describe('mouse selection without theme colours', () => {
   });
   after(stop);
 
-  it('still shows the selection with the fallback dark band', async () => {
+  it('still shows the selection on an unknown background', async () => {
     await submit('reply with exactly: hello-top');
     await until('the answer', () => rows().filter((row) => row.includes('hello-top')).length >= 2);
     const row = rows().findLastIndex((line) => line.includes('hello-top')) + 1;
     const column = rows()[row - 1].indexOf('hello-top');
     await drag(column, row, 'hello-top'.length);
-    await until('the selection band', () => colored()[row - 1].includes('\x1b[48;2;65;61;82mhello-top'));
+    await until('the selection band', () => colored()[row - 1].includes(`\x1b[48;2;${band}mhello-top`));
   });
 });

@@ -31,7 +31,7 @@ func Lines(palette style.Palette, d Data, now time.Time, width int) []string {
 
 	lines := []string{dialog.SectionHeader(palette, "Pruning", width)}
 	row := func(label, value string) {
-		lines = append(lines, dialog.Fields(palette, label, value, labelWidth, width, style.FgBase)...)
+		lines = append(lines, dialog.Fields(palette, label, value, labelWidth, width, style.Text)...)
 	}
 
 	row("Status", d.Status())
@@ -41,7 +41,7 @@ func Lines(palette style.Palette, d Data, now time.Time, width int) []string {
 		if tokens := d.Saved(kind.ID); tokens > 0 {
 			value := style.Short(tokens) + " tokens"
 
-			for _, line := range dialog.Fields(palette, kind.Label, value, labelWidth-indent, width-indent, style.FgSubtle) {
+			for _, line := range dialog.Fields(palette, kind.Label, value, labelWidth-indent, width-indent, style.TextMuted) {
 				lines = append(lines, strings.Repeat(" ", indent)+line)
 			}
 		}
@@ -158,7 +158,7 @@ func capLines(palette style.Palette, d Data, width int) []string {
 	}
 
 	room := max(width-labelWidth-ansi.StringWidth(style.Percent(c.Percent))-barGaps, 0)
-	lines := dialog.Fields(palette, "Cap", figures, labelWidth, width, style.FgBase)
+	lines := dialog.Fields(palette, "Cap", figures, labelWidth, width, style.Text)
 
 	if room < minCapBar {
 		return lines
@@ -167,5 +167,5 @@ func capLines(palette style.Palette, d Data, width int) []string {
 	bar := style.Bar(palette, c.Percent, room, style.LimitToken(c.Percent))
 
 	return append(lines, strings.Repeat(" ", labelWidth+1)+bar+
-		" "+palette.Bold(style.FgBase, style.Percent(c.Percent)))
+		" "+palette.Bold(style.Text, style.Percent(c.Percent)))
 }

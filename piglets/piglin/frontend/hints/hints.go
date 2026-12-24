@@ -5,8 +5,6 @@ import (
 	"slices"
 	"strings"
 
-	"charm.land/bubbles/v2/help"
-	"charm.land/bubbles/v2/key"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
@@ -23,56 +21,14 @@ type Item struct {
 // Width is the cells `key desc` takes.
 func (i Item) Width() int { return ansi.StringWidth(i.Key + " " + i.Desc) }
 
-// RenderTokens draws items in Crush's colors, with a key color per item; an item without one takes the muted color.
-func RenderTokens(palette style.Palette, items []Item, tokens []style.Token) string {
-	if len(items) == 0 {
-		return ""
+// Render draws items: the key in bold, what it does muted.
+func Render(p style.Palette, items []Item) string {
+	parts := make([]string, len(items))
+	for i, item := range items {
+		parts[i] = p.Bold(style.Text, item.Key) + " " + p.Fg(style.TextMuted, item.Desc)
 	}
 
-	var out []string
-
-	for start := 0; start < len(items); {
-		token := tokenAt(tokens, start)
-
-		end := start + 1
-		for end < len(items) && tokenAt(tokens, end) == token {
-			end++
-		}
-
-		out = append(out, renderGroup(palette, items[start:end], token))
-		start = end
-	}
-
-	return strings.Join(out, " "+style.TokenStyle(palette, style.TextSubtle, false).Render(style.Bullet)+" ")
-}
-
-func tokenAt(tokens []style.Token, i int) style.Token {
-	if i < len(tokens) {
-		return tokens[i]
-	}
-
-	return ""
-}
-
-func renderGroup(palette style.Palette, items []Item, token style.Token) string {
-	model := help.New()
-	model.ShortSeparator = " " + style.Bullet + " "
-	model.Styles = styles(palette)
-
-	if token != "" {
-		model.Styles.ShortKey = style.TokenStyle(palette, token, true)
-	}
-
-	bindings := make([]key.Binding, 0, len(items))
-
-	for _, item := range items {
-		bindings = append(bindings, key.NewBinding(
-			key.WithKeys(item.Key),
-			key.WithHelp(item.Key, item.Desc),
-		))
-	}
-
-	return model.ShortHelpView(bindings)
+	return strings.Join(parts, Separator(p))
 }
 
 // Separator paints the ` · ` fact separator in the subtle decoration colour.
@@ -80,24 +36,11 @@ func Separator(palette style.Palette) string {
 	return " " + palette.Fg(style.TextSubtle, style.DetailSeparator) + " "
 }
 
-func styles(palette style.Palette) help.Styles {
-	base := help.New().Styles
-	base.ShortKey = style.TokenStyle(palette, style.TextMuted, true)
-	base.ShortDesc = style.TokenStyle(palette, style.TextMuted, false)
-	base.ShortSeparator = style.TokenStyle(palette, style.TextSubtle, false)
-	base.FullKey = base.ShortKey
-	base.FullDesc = base.ShortDesc
-	base.FullSeparator = base.ShortSeparator
-	base.Ellipsis = base.ShortSeparator
-
-	return base
-}
-
 // Fit keeps the first items that fit whole, and with keepEsc the esc item after them.
 //
 //nolint:revive // keepEsc preserves the close key
 func Fit(items []Item, width int, keepEsc bool) []Item {
-	sep := ansi.StringWidth(" " + style.Bullet + " ")
+	sep := ansi.StringWidth(" " + style.DetailSeparator + " ")
 	chosen := selectItems(items, width, sep)
 
 	if at := slices.IndexFunc(items, func(i Item) bool { return i.Key == keyEsc }); keepEsc && at >= len(chosen) {

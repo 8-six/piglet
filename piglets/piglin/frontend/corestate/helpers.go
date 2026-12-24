@@ -89,7 +89,7 @@ func Meter(p style.Palette, f fe.Footer, live Live, barCells int, label bool) st
 		text += bar(p, fill, barCells) + " "
 	}
 
-	return text + p.Fg(style.LimitToken(fill), percent) + " " + p.Fg(style.FgMoreSubtle, figures)
+	return text + p.Fg(style.LimitText(fill), percent) + " " + p.Fg(style.TextSubtle, figures)
 }
 
 // DefaultMode is the session's own configuration without an active primary mode.

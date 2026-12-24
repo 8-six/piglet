@@ -70,10 +70,10 @@ func snap(blocks []Block, at, dir int) int {
 	return at
 }
 
-// BlockAtCell is the image block at a cell of the editor.
-func BlockAtCell(text string, cursor, width, row, col int) (Block, bool) {
+// BlockAtCell is the image block at a cell of an editor that shows up to rows of text.
+func BlockAtCell(text string, cursor, width, rows, row, col int) (Block, bool) {
 	lay := WrapBlocks(text, cursor, width)
-	top, _ := window(len(lay.Rows), lay.CursorRow, MaxTextRows)
+	top, _ := window(len(lay.Rows), lay.CursorRow, textRowsOf(rows))
 
 	row += top
 	if row < 0 || row >= len(lay.Atoms) {

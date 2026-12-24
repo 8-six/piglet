@@ -47,19 +47,26 @@ func testSession(tb testing.TB) (*session, *host) {
 	}
 
 	tb.Cleanup(func() {
-		icon.Use(icon.None) // the settings of the session picked a set
+		icon.Use(icon.Unicode) // the settings of the session picked a set
 
 		s.mu.Lock()
 		defer s.mu.Unlock()
 
 		s.closed = true
 
-		if s.mouse.toastTimer != nil {
-			s.mouse.toastTimer.Stop()
-		}
+		s.dropToasts(func(*toast) bool { return true })
 	})
 
 	return s, h
+}
+
+// lastToast is the newest notice, an empty one when none shows.
+func lastToast(s *session) toast {
+	if len(s.toasts) == 0 {
+		return toast{}
+	}
+
+	return *s.toasts[len(s.toasts)-1]
 }
 
 // withEditor docks an editor that takes input.

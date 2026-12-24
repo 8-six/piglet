@@ -42,11 +42,11 @@ func TestExitCode_ReadsDecodedNumbers(t *testing.T) {
 }
 
 func TestCompletionRows_SayTheOutcome(t *testing.T) {
-	for exit, want := range map[int]string{0: "finished", 2: "exit 2", -1: "stopped"} {
+	for exit, want := range map[int][2]string{0: {"✓", "finished"}, 2: {"✗", "exit 2"}, -1: {"▲", "stopped"}} {
 		details := map[string]any{"id": "242d810cff", "exit": exit, "log": "/l", "output": "done"}
 
 		rows := completionRows(nil, details, 60, false)
-		if got := strings.Join(rows, "\n"); got != "│ bash job  242d810c  "+want+"\n│ /l\n│ done" {
+		if got := strings.Join(rows, "\n"); got != want[0]+" bash job  242d810c  "+want[1]+"\n    /l\n    done" {
 			t.Errorf("exit %d =\n%s", exit, got)
 		}
 	}

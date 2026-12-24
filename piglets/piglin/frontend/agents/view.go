@@ -20,10 +20,6 @@ type View struct {
 	focus string       // the name of the mode whose page shows
 }
 
-const (
-	pad = 1
-)
-
 // Open starts on the list page with the first item focused.
 func (v *View) Open() {
 	*v = View{Data: v.Data}
@@ -43,7 +39,7 @@ func (v *View) Target() string {
 // Render draws the overlay centred in area; hover is the index of the row under the pointer, -1 for none.
 func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog.Block {
 	width, height := dialog.Size(area)
-	text := dialog.PaneText(width, pad)
+	text := dialog.PaneText(width)
 
 	var page layout
 	if v.Detailed() {
@@ -56,7 +52,7 @@ func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog
 	v.Reveal(page.itemLine, v.Cursor)
 
 	lines := dialog.Render(palette, width, dialog.Frame{
-		Title: "Agents", Meta: v.titleInfo(palette), Parts: v.Visible(palette, page.lines, text, pad),
+		Title: "Agents", Meta: v.titleInfo(palette), Parts: v.Visible(palette, page.lines, text),
 		Help: dialog.HelpLine(palette, v.hints(), width-dialog.BorderCells),
 	})
 	x, y := dialog.Place("", area, width, len(lines))

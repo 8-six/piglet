@@ -3,8 +3,6 @@ package frontend
 import (
 	"time"
 
-	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
-
 	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/modelpicker"
 )
@@ -36,13 +34,9 @@ type mouseState struct {
 	clicks      mouseClicks
 	wheel       mouseCoalescer
 	wheelAt     mousePoint
-	toast       string
-	toastLevel  fe.ToastLevel
 	seenToasts  map[string]string // the text of each transcript notice already shown
-	toastSeq    int
-	toastTimer  *time.Timer // the clock of the toast showing
-	focusedCard string      // the card last clicked: space toggles it while the editor is empty
-	hoverBlock  int         // 1 + the UTF-16 start of the hovered image block; 0 for none
+	focusedCard string            // the card last clicked: space toggles it while the editor is empty
+	hoverBlock  int               // 1 + the UTF-16 start of the hovered image block; 0 for none
 }
 
 func (m *mouseState) clearSelection() bool {

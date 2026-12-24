@@ -117,20 +117,23 @@ piglin follows the [XDG base directories](https://specifications.freedesktop.org
 
 The Piglin tab is `<agent dir>/piglin/settings.json`, reread every half second. A missing key or zero is the default.
 
-| Key                | Default   | Meaning                                                              |
-| ------------------ | --------- | -------------------------------------------------------------------- |
-| `toolLines`        | 10        | rows of a tool card before it collapses                              |
-| `thinkingLines`    | 10        | rows of a thinking box before it collapses                           |
-| `gitMarks`         | `true`    | Git status on the top border                                         |
-| `gitSeconds`       | 3         | how often Git is read                                                |
-| `helpStatus`       | `true`    | extension statuses on the top border                                 |
-| `toastSeconds`     | 3         | how long a notice stays                                              |
-| `workingAnimation` | `shimmer` | `shimmer`, `waves`, `dna`, `cylon`, `snake`, `dots`, `pulse`, `none` |
-| `workingLabel`     | `Working` | text of the busy indicator                                           |
-| `icons`            | `nerd`    | `nerd`: needs a Nerd Font in the terminal; `ascii`; `none`           |
-| `imageBlocks`      | `true`    | pasted images show as `image #1`                                     |
-| `toolBlocks`       | `compact` | `compact`: one row per call; `full`: card with body                  |
-| `contextGrid`      | `blocks`  | `blocks`, `compact` or `off`                                         |
+| Key                | Default   | Meaning                                                                |
+| ------------------ | --------- | ---------------------------------------------------------------------- |
+| `toolLines`        | 10        | rows of a tool card before it collapses                                |
+| `thinkingLines`    | 10        | rows of a thinking box before it collapses                             |
+| `gitMarks`         | `true`    | Git status on the top border                                           |
+| `gitSeconds`       | 3         | how often Git is read                                                  |
+| `helpStatus`       | `true`    | extension statuses on the top border                                   |
+| `toastSeconds`     | 4         | how long a notice stays; a warning twice as long, an error until a key |
+| `workingAnimation` | `shimmer` | `shimmer`, `waves`, `dna`, `cylon`, `snake`, `dots`, `pulse`, `none`   |
+| `workingLabel`     | `Working` | text of the busy indicator                                             |
+| `theme`            | `auto`    | `derived`, `high-contrast`, `ansi`, `mono` or `pig` (PiG's theme)      |
+| `accent`           | none      | the one accent colour, as `#rrggbb`                                    |
+| `reduceMotion`     | `false`   | still signs in place of the moving ones                                |
+| `icons`            | `unicode` | `unicode`; `nerd`: needs a Nerd Font in the terminal; `ascii`; `none`  |
+| `imageBlocks`      | `true`    | pasted images show as `image #1`                                       |
+| `toolBlocks`       | `compact` | `compact`: one row per call; `full`: card with body                    |
+| `contextGrid`      | `blocks`  | `blocks`, `compact` or `off`                                           |
 
 Left out on purpose: turning off mouse capture, a native clipboard fallback and scrollbar auto-hide.
 

@@ -35,6 +35,19 @@ func TestWrap_PlacesTheCursorAcrossRows(t *testing.T) {
 	}
 }
 
+func TestWrap_BreaksBetweenWords(t *testing.T) {
+	for text, want := range map[string][]string{
+		"one two three":  {"one two ", "three"},
+		"one abcdefghij": {"one ", "abcdefgh", "ij"},
+		"a  bb cccc dd":  {"a  bb ", "cccc dd"},
+	} {
+		lay := Wrap(text, len(text), 8)
+		if !slices.Equal(lay.Rows, want) || lay.CursorRow != len(want)-1 {
+			t.Errorf("%q = %q with the cursor in row %d, want %q", text, lay.Rows, lay.CursorRow, want)
+		}
+	}
+}
+
 func TestWrapBlocks_KeepsAnImageInOneAtom(t *testing.T) {
 	lay := WrapBlocks("a "+imageFile, 0, 40)
 
@@ -43,13 +56,13 @@ func TestWrapBlocks_KeepsAnImageInOneAtom(t *testing.T) {
 		t.Fatalf("atoms = %+v", atoms)
 	}
 
-	block, ok := BlockAtCell("a "+imageFile, 0, 40, 0, 3)
+	block, ok := BlockAtCell("a "+imageFile, 0, 40, 0, 0, 3)
 	if !ok || block.N != 1 || block.Path != imageFile {
 		t.Errorf("block = %+v, %v", block, ok)
 	}
 
 	for _, at := range [][2]int{{0, 0}, {5, 0}, {-1, 0}} {
-		if _, ok = BlockAtCell("a "+imageFile, 0, 40, at[0], at[1]); ok {
+		if _, ok = BlockAtCell("a "+imageFile, 0, 40, 0, at[0], at[1]); ok {
 			t.Errorf("a block at %v", at)
 		}
 	}

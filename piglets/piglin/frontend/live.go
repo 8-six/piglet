@@ -76,6 +76,7 @@ func (s *session) applySettings() bool {
 	s.chat.SetLook(chat.Look{
 		ImageBlocks: s.live.cfg.ImageChips(), Full: s.live.cfg.Blocks() == settings.BlocksFull, Icons: icon.Set(),
 	})
+	s.recolor()
 
 	return changed
 }

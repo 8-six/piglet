@@ -28,7 +28,7 @@ func TestList_EntriesPutPinnedFirstAndFilter(t *testing.T) {
 	}
 
 	got = list().Entries("alph")
-	if len(got) != 1 || got[0].Title != "Alpha" || got[0].Info != "a 200k" {
+	if len(got) != 1 || got[0].Title != "a" || got[0].Info != "200k" {
 		t.Errorf("filtered = %+v", got)
 	}
 

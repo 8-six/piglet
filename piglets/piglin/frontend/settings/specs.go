@@ -7,6 +7,7 @@ import (
 
 	"github.com/8-six/piglin/extensions/pig-kit/icon"
 
+	"github.com/8-six/piglin/frontend/style"
 	"github.com/8-six/piglin/frontend/working"
 )
 
@@ -33,6 +34,9 @@ func shown(section string) func(Settings) bool {
 	return func(s Settings) bool { return !s.HiddenQuotaSections()[section] }
 }
 
+// themeID is the setting of the colours. PiG has one of that name, which this one stands in for.
+const themeID = "theme"
+
 // Specs lists the settings in the order they show.
 func Specs() []Spec {
 	specs := slices.Concat(baseSpecs(), appearanceSpecs(), quotaSpecs())
@@ -45,10 +49,14 @@ func Specs() []Spec {
 
 //nolint:gochecknoglobals // descriptions for the settings table
 var specHelp = map[string]string{
-	"icons":     "Nerd needs a Nerd Font in the terminal. ASCII and none work with any font.",
-	"toolLines": "Maximum visible lines in a tool card.", "thinkingLines": "Maximum visible lines in the thinking box.",
+	themeID: "Auto follows the terminal's background, or a theme you picked in PiG. A terminal with fewer colors gets " +
+		"ANSI or mono.",
+	"accent":       "The color of focus and links, as #rrggbb. Empty is the theme's own.",
+	"reduceMotion": "Stop spinners and other animations.",
+	"icons":        "Nerd needs a Nerd Font in the terminal. ASCII is for one without Unicode.",
+	"toolLines":    "Maximum visible lines in a tool card.", "thinkingLines": "Maximum visible lines in the thinking box.",
 	"gitMarks": "Show Git status marks after the branch.", "helpStatus": "Show extension statuses on the top border.",
-	"toastSeconds":     "Time notices stay visible, in seconds.",
+	"toastSeconds":     "Time a notice stays, in seconds. A warning stays twice as long, an error until a key.",
 	"gitSeconds":       "Interval between Git status refreshes, in seconds.",
 	"workingAnimation": "Choose the animation shown while working.",
 	"workingLabel":     "Text shown alongside the working animation.",
@@ -74,7 +82,7 @@ func baseSpecs() []Spec {
 		boolSpec("gitMarks", "Git status marks", Settings.ShowGit, func(s *Settings, v *bool) { s.GitMarks = v }),
 		boolSpec("helpStatus", "Extension statuses", Settings.ShowStatuses,
 			func(s *Settings, v *bool) { s.HelpStatus = v }),
-		numberSpec("toastSeconds", "Notice seconds", "s", DefaultToastSeconds, maxSeconds, []int{2, 3, 5, 10, 30},
+		numberSpec("toastSeconds", "Notice seconds", "s", DefaultToastSeconds, maxSeconds, []int{2, 4, 8, 15, 30},
 			func(s Settings) int { return int(s.ToastLife().Seconds()) }, func(s *Settings, n int) { s.ToastSeconds = n }),
 		numberSpec("gitSeconds", "Git refresh seconds", "s", DefaultGitSeconds, maxGitSeconds, []int{1, 3, 5, 10, 30},
 			func(s Settings) int { return cmp.Or(s.GitSeconds, DefaultGitSeconds) },
@@ -82,7 +90,7 @@ func baseSpecs() []Spec {
 		{
 			ID: "workingAnimation", Label: "Working animation", Kind: Enum, Choices: working.Presets(),
 			Default: working.Normalize(""),
-			get:     func(s Settings) string { return s.Animation() },
+			get:     func(s Settings) string { return working.Normalize(s.WorkingAnimation) },
 			set: func(s *Settings, v string) {
 				s.WorkingAnimation = v
 				if v == working.Normalize("") {
@@ -107,11 +115,31 @@ func baseSpecs() []Spec {
 func appearanceSpecs() []Spec {
 	return []Spec{
 		{
-			ID: "icons", Label: "Icons", Kind: Enum, Choices: icon.Sets(), Default: icon.Nerd,
+			ID: themeID, Label: "Colors", Kind: Enum, Choices: style.Themes(), Default: style.ThemeAuto,
+			get: Settings.ThemeName,
+			set: func(s *Settings, v string) {
+				s.Theme = v
+				if v == style.ThemeAuto {
+					s.Theme = ""
+				}
+			},
+		},
+		{
+			ID: "accent", Label: "Accent color", Kind: Text, Unset: "of the theme", check: checkAccent,
+			get: func(s Settings) string { return s.Accent },
+			set: func(s *Settings, v string) { s.Accent = v },
+		},
+		{
+			ID: "reduceMotion", Label: "Reduce motion", Kind: Bool, Default: valueFalse,
+			get: func(s Settings) string { return strconv.FormatBool(s.ReduceMotion) },
+			set: func(s *Settings, v string) { s.ReduceMotion = v == valueTrue },
+		},
+		{
+			ID: "icons", Label: "Icons", Kind: Enum, Choices: icon.Sets(), Default: icon.Unicode,
 			get: Settings.IconSet,
 			set: func(s *Settings, v string) {
 				s.Icons = v
-				if v == icon.Nerd {
+				if v == icon.Unicode {
 					s.Icons = ""
 				}
 			},
@@ -140,6 +168,15 @@ func appearanceSpecs() []Spec {
 			},
 		},
 	}
+}
+
+// checkAccent reports a value that is no colour.
+func checkAccent(value string) error {
+	if !style.IsColor(value) {
+		return valueError("Write the color as #rrggbb, such as #7d56f4")
+	}
+
+	return nil
 }
 
 func numberSpec(
@@ -194,7 +231,7 @@ const (
 //nolint:gochecknoglobals // PiG 0.9.5's setting ids by tab; an id that is not listed is General
 var tabOf = map[string]string{
 	"show-images": TabImages, "image-width-cells": TabImages, "auto-resize-images": TabImages,
-	"block-images": TabImages, "theme": TabDisplay, "hide-thinking": TabDisplay, "mermaid-rendering": TabDisplay,
+	"block-images": TabImages, themeID: TabDisplay, "hide-thinking": TabDisplay, "mermaid-rendering": TabDisplay,
 	"show-hardware-cursor": TabDisplay, "clear-on-shrink": TabDisplay, "terminal-progress": TabDisplay,
 	"light-theme": TabDisplay, "dark-theme": TabDisplay,
 }

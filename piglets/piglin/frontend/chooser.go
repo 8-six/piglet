@@ -282,7 +282,7 @@ func (s *session) chooserBlock() dialog.Block {
 		s.slideModel(entries, rows, choice.Selected)
 	}
 
-	return s.modal.Choose(s.palette, chooserID, choice, s.dialogArea())
+	return s.modal.Choose(s.raised, chooserID, choice, s.dialogArea())
 }
 
 // slideModel animates the hovered model, or the keyboard selection when the pointer is elsewhere.

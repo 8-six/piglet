@@ -16,7 +16,7 @@ func Status(status string) StatusSpec {
 	case "done", "completed", "success", "ready", "available", "pass", "passed":
 		spec = StatusSpec{icon.Done.String(), Success}
 	case "failed", "error", "denied", "rejected", "budget-exhausted":
-		spec = StatusSpec{icon.Failed.String(), Error}
+		spec = StatusSpec{icon.Failed.String(), Danger}
 	case "cancelled", "canceled", "interrupted", "stopped", "warning", "blocked", "dismissed", "paused", "queued":
 		spec = StatusSpec{icon.Warning.String(), Warning}
 	case "running", "in_progress", "starting", "working", "loading":

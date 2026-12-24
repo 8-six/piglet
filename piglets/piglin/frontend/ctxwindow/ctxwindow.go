@@ -65,7 +65,6 @@ func (v *View) Text() string {
 }
 
 const (
-	pad          = 1
 	tokenWidth   = 7 // width of the token column
 	percentWidth = 6
 	minGrid      = 8 // narrower than this cells and the grid is left out
@@ -102,7 +101,7 @@ type pageLayout struct {
 // Render draws the overlay centred in area; hover is the index of the item under the pointer, -1 for none.
 func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog.Block {
 	width, height := dialog.Size(area)
-	text := dialog.PaneText(width, pad)
+	text := dialog.PaneText(width)
 
 	var layout pageLayout
 
@@ -132,8 +131,8 @@ func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog
 	v.Reveal(layout.itemLine, focused)
 
 	lines := dialog.Render(palette, width, dialog.Frame{
-		Title: "Context", Meta: palette.Fg(style.FgSubtle, v.Data.Model),
-		Parts: v.Visible(palette, layout.lines, text, pad),
+		Title: "Context", Meta: palette.Fg(style.TextMuted, v.Data.Model),
+		Parts: v.Visible(palette, layout.lines, text),
 		Help:  strings.Join(help, "\n"),
 	})
 	x, y := dialog.Place("", area, width, len(lines))

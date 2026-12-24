@@ -37,8 +37,6 @@ function start(width, height, { settings, live } = {}) {
     `env ${exports} '${binary}' --model test-faux/faux-1`);
 }
 
-const colored = () => tmux('capture-pane', '-p', '-e', '-t', session).split('\n');
-const strip = (row) => row.replace(/\x1b\[[0-9;:]*[A-Za-z]/g, '');
 const open = async (options) => {
   start(140, 40, options);
   await until('the editor', () => screen().trim().length > 0, 60_000);
@@ -51,10 +49,10 @@ const click = (text) => {
   type(`\x1b[<0;${column};${row}M`);
   type(`\x1b[<0;${column};${row}m`);
 };
-// The highlighted row of the open dialog: the one painted on a background.
+// The highlighted row of the open dialog: the one with the focus bar.
 const highlighted = () => {
-  const row = colored().find((line) => line.includes('│') && line.includes('48;2;'));
-  return row ? strip(row).replace(/[│\s]+/g, ' ').trim().replace(/^[→ ]+/, '').replace(/^[✦✧] /, '') : '';
+  const row = rows().find((line) => /│▌/.test(line));
+  return row ? row.replace(/[│┃\s]+/g, ' ').trim().replace(/^[▌ ]+/, '').replace(/^[✦✧] /, '') : '';
 };
 
 const count = 200;
@@ -74,19 +72,19 @@ describe('list navigation', () => {
     await open({ live: catalog });
     click('faux-1');
     await until('the overlay', has('Select model'));
-    await until('the first row', () => highlighted().startsWith('Model 000'));
+    await until('the first row', () => highlighted().startsWith('m000'));
     tmux('send-keys', '-t', session, ...Array(300).fill('Down'));
-    await until('300 downs from the top', () => highlighted().startsWith('Model 099')); // the providers row is a stop too
+    await until('300 downs from the top', () => highlighted().startsWith('m099')); // the providers row is a stop too
     await sleep(1000);
-    assert.ok(highlighted().startsWith('Model 099'), `the highlight moved on its own\n${highlighted()}`);
+    assert.ok(highlighted().startsWith('m099'), `the highlight moved on its own\n${highlighted()}`);
     tmux('send-keys', '-t', session, ...Array(99).fill('Up'));
-    await until('back at the top', () => highlighted().startsWith('Model 000'));
+    await until('back at the top', () => highlighted().startsWith('m000'));
     key('Up');
     await until('up at the top wraps to the last', () => highlighted().startsWith('Connect or manage providers'));
     await sleep(1000);
     assert.ok(highlighted().startsWith('Connect or manage providers'), highlighted());
     key('Down');
-    await until('down at the end wraps to the first', () => highlighted().startsWith('Model 000'));
+    await until('down at the end wraps to the first', () => highlighted().startsWith('m000'));
   });
 
   it('keeps the scrollbar thumb in the dialog and the highlight in view while scrolling', async () => {
@@ -94,7 +92,7 @@ describe('list navigation', () => {
     click('faux-1');
     await until('the overlay', has('Select model'));
     tmux('send-keys', '-t', session, ...Array(60).fill('Down'));
-    await until('row 60', () => highlighted().startsWith('Model 060'));
+    await until('row 60', () => highlighted().startsWith('m060'));
     const frame = rows().filter((row) => row.includes('│'));
     assert.ok(frame.some((row) => row.includes('┃')), `no thumb in the dialog\n${frame.join('\n')}`);
   });

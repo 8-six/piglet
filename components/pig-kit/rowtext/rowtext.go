@@ -79,16 +79,12 @@ func Plural(n int, word string) string {
 
 // Typography that is the same in every icon set. What a set changes is in the icon package.
 const (
-	GlyphSeparator = "·"   // between parts of one line
-	GlyphBullet    = "•"   // between footer hints
-	GlyphRule      = "─"   // a section rule
-	GlyphEllipsis  = "…"   // text cut short
-	GlyphTimes     = "×"   // a multiplication in the cost report
-	GlyphDiagonal  = "╱"   // a dialog title's fill
-	GlyphThumb     = "┃"   // where a list that scrolls is
-	GlyphRail      = "│"   // the left edge of a card
-	GlyphTicked    = "[x]" // an option that is chosen, one of several that can be
-	GlyphUnticked  = "[ ]" // an option that is not
+	GlyphSeparator = "·" // between parts of one line, and footer hints
+	GlyphRule      = "─" // a section rule
+	GlyphEllipsis  = "…" // text cut short
+	GlyphTimes     = "×" // a multiplication in the cost report
+	GlyphDiagonal  = "╱" // a dialog title's fill
+	GlyphThumb     = "┃" // where a list that scrolls is
 )
 
 // Paint colours text with a theme token; the nil Paint leaves text plain, as when there is no UI to draw on.

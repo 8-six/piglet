@@ -12,7 +12,7 @@ import (
 
 func TestViewWith_MarksAPasteOnce(t *testing.T) {
 	text := "a [paste #1 +3 lines] b"
-	rows := ViewWith(style.Palette{style.Accent: "#ff0000"}, fe.Editor{Text: text}, 40, 0, Drafting, Options{})
+	rows := ViewWith(style.Palette{style.AccentText: "#ff0000"}, fe.Editor{Text: text}, 40, 0, Drafting, Options{})
 
 	if ansi.Strip(rows[0]) != text+" " && ansi.Strip(rows[0]) != text {
 		t.Errorf("row = %q", rows[0])

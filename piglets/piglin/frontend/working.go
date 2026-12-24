@@ -38,23 +38,33 @@ func (s *session) workingRow() string {
 		s.workingSince = time.Now()
 	}
 
+	preset := s.live.cfg.Animation()
+	spent := time.Since(s.workingSince)
+
+	if spent < workingDelay && working.Animated(preset) { // the next frame draws it, if there is still work then
+		return ""
+	}
+
 	label := s.live.cfg.Label()
 	if node.Kind != fe.WorkingAgent {
 		label = workingLabel(node.Message)
 	}
 
-	preset := s.live.cfg.Animation()
 	row := working.Frame(s.palette, preset, label, s.tick)
 
 	after := boxChipSep + "esc to cancel"
 
-	spent := time.Since(s.workingSince)
-	if spent >= time.Second && working.Animated(preset) { // a still row would show an old time
+	if spent >= elapsedAfter && working.Animated(preset) { // a still row would show an old time
 		after = boxChipSep + format.Duration(spent) + after
 	}
 
 	return row + s.palette.Fg(style.TextSubtle, after)
 }
+
+const (
+	workingDelay = 150 * time.Millisecond // work shorter than this shows no indicator
+	elapsedAfter = 5 * time.Second
+)
 
 // workingLabel is PiG's message on one row, without its own words for the key that cancels.
 func workingLabel(message string) string {

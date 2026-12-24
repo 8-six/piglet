@@ -20,7 +20,7 @@ func TestReport_Card(t *testing.T) {
 	rows := reportCard(nil, details, sdk.MessageRenderOptions{}, 80)
 	head := rows[0]
 
-	if !strings.Contains(head, "│ subagent  explore  explore-MQM3…-1 · done · 3s · 1 turn") {
+	if !strings.Contains(head, "✓ subagent  explore  explore-MQM3…-1 · done · 3s · 1 turn") {
 		t.Fatalf("head = %q", head)
 	}
 

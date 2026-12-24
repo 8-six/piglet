@@ -24,10 +24,6 @@ const (
 	TitlePrompts = "Prompts"
 )
 
-const (
-	pad = 1
-)
-
 // View is one report screen: the Tools, Cost or Prompts page.
 type View struct {
 	dialog.Pane
@@ -85,7 +81,7 @@ func (v *View) Key(input string) (closes, taken bool) {
 // Render draws the screen centred in area, as tall as the body needs.
 func (v *View) Render(palette style.Palette, area dialog.Area) dialog.Block {
 	width, height := dialog.Size(area)
-	text := dialog.PaneText(width, pad)
+	text := dialog.PaneText(width)
 
 	var lines []string
 
@@ -104,7 +100,7 @@ func (v *View) Render(palette style.Palette, area dialog.Area) dialog.Block {
 
 	block := dialog.Render(palette, width, dialog.Frame{
 		Title: v.Title, Meta: dialog.ScrollInfo(palette, v.Offset(), v.Rows(), v.Total()),
-		Parts: v.Visible(palette, lines, text, pad),
+		Parts: v.Visible(palette, lines, text),
 		Help:  dialog.HelpLine(palette, viewHints, width-dialog.BorderCells),
 	})
 	x, y := dialog.Place("", area, width, len(block))
@@ -123,7 +119,7 @@ func pair(left, right string, width int) string {
 func heading(palette style.Palette, label string, width int) string {
 	rule := strings.Repeat(style.SectionSeparator, max(width-ansi.StringWidth(label)-1, 0))
 
-	return palette.Fg(style.FgMoreSubtle, label) + " " + palette.Fg(style.Separator, rule)
+	return palette.Fg(style.TextSubtle, label) + " " + palette.Fg(style.Border, rule)
 }
 
 // Cost is the Cost screen's data: the branch's token totals and the current model's prices per million tokens.
@@ -217,18 +213,18 @@ func costLines(palette style.Palette, c *Cost, width int) []string {
 	}
 
 	for i, k := range kinds {
-		rows = append(rows, pair(palette.Fg(style.FgSubtle, k.label), palette.Fg(style.FgBase, figures[i]), width))
+		rows = append(rows, pair(palette.Fg(style.TextMuted, k.label), palette.Fg(style.Text, figures[i]), width))
 	}
 
 	for _, e := range c.Extra {
-		label := palette.Fg(style.FgSubtle, extraLabel(e.Kind))
-		rows = append(rows, pair(label, palette.Fg(style.FgBase, extraText(e)), width))
+		label := palette.Fg(style.TextMuted, extraLabel(e.Kind))
+		rows = append(rows, pair(label, palette.Fg(style.Text, extraText(e)), width))
 	}
 
-	rows = append(rows, "", pair(palette.Fg(style.FgBase, "Total"), costText(palette, c), width), "")
+	rows = append(rows, "", pair(palette.Fg(style.Text, "Total"), costText(palette, c), width), "")
 
 	for _, row := range rowtext.Wrap(rowtext.Plural(c.Messages, "assistant message")+" on this branch.", width) {
-		rows = append(rows, palette.Fg(style.FgMoreSubtle, row))
+		rows = append(rows, palette.Fg(style.TextSubtle, row))
 	}
 
 	if !c.rated() {
@@ -286,7 +282,7 @@ func costText(palette style.Palette, c *Cost) string {
 		return palette.Fg(style.TextMuted, style.EmDash)
 	}
 
-	return palette.Fg(style.Primary, fmt.Sprintf("$%.2f", c.cost()))
+	return palette.Fg(style.AccentText, fmt.Sprintf("$%.2f", c.cost()))
 }
 
 // promptLines is the Prompts page: the system prompt, wrapped, blank lines kept.
@@ -301,7 +297,7 @@ func promptLines(palette style.Palette, text string, width int) []string {
 		}
 
 		for wrapped := range strings.SplitSeq(ansi.Wrap(line, max(width, 1), ""), "\n") {
-			rows = append(rows, palette.Fg(style.FgBase, wrapped))
+			rows = append(rows, palette.Fg(style.Text, wrapped))
 		}
 	}
 
@@ -327,11 +323,11 @@ func toolsLines(palette style.Palette, tools []Tool, width int) []string {
 	}
 
 	if len(bySource) == 0 {
-		return []string{palette.Fg(style.FgSubtle, "No tools.")}
+		return []string{palette.Fg(style.TextMuted, "No tools.")}
 	}
 
-	legend := palette.Fg(style.Success, icon.Current.String()) + " " + palette.Fg(style.FgMoreSubtle, "active") +
-		"  " + palette.Fg(style.FgMoreSubtle, icon.Pending.String()) + " " + palette.Fg(style.FgMoreSubtle, "inactive")
+	legend := palette.Fg(style.Success, icon.Current.String()) + " " + palette.Fg(style.TextSubtle, "active") +
+		"  " + palette.Fg(style.TextSubtle, icon.Pending.String()) + " " + palette.Fg(style.TextSubtle, "inactive")
 	rows := []string{legend, ""}
 
 	for i, source := range slices.Sorted(maps.Keys(bySource)) {
@@ -345,9 +341,9 @@ func toolsLines(palette style.Palette, tools []Tool, width int) []string {
 		slices.SortFunc(group, func(a, b Tool) int { return cmp.Compare(a.Name, b.Name) })
 
 		for _, t := range group {
-			mark, name := palette.Fg(style.Success, icon.Current.String()), palette.Fg(style.FgBase, t.Name)
+			mark, name := palette.Fg(style.Success, icon.Current.String()), palette.Fg(style.Text, t.Name)
 			if !t.Active {
-				mark, name = palette.Fg(style.FgMoreSubtle, icon.Pending.String()), palette.Fg(style.FgMoreSubtle, t.Name)
+				mark, name = palette.Fg(style.TextSubtle, icon.Pending.String()), palette.Fg(style.TextSubtle, t.Name)
 			}
 
 			right := style.Short(t.Tokens)
@@ -355,7 +351,7 @@ func toolsLines(palette style.Palette, tools []Tool, width int) []string {
 				right = callCount(t.Calls) + "  " + right
 			}
 
-			rows = append(rows, pair(mark+" "+name, palette.Fg(style.FgSubtle, right), width))
+			rows = append(rows, pair(mark+" "+name, palette.Fg(style.TextMuted, right), width))
 		}
 	}
 

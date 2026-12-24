@@ -40,20 +40,20 @@ func (c *Chat) turnErrorLines(lines []string, attempts, width int) []string {
 
 	f := cardFrame{p: p, state: stateFailed, width: width}
 
-	head := p.Bold(style.Error, "Error")
+	head := p.Bold(style.Danger, "Error")
 	if attempts > 1 {
 		head += "  " + p.Fg(style.TextMuted, "attempt "+strconv.Itoa(attempts))
 	}
 
-	out := []string{f.row(head)}
+	out := []string{f.head(head)}
 	add := func(token style.Token, text string) {
-		for row := range strings.SplitSeq(ansi.Wrap(text, min(f.inner(), maxText), ""), "\n") {
+		for row := range strings.SplitSeq(ansi.Wrap(text, min(f.body(), maxText), ""), "\n") {
 			out = append(out, f.row(p.Fg(token, row)))
 		}
 	}
 
 	message, next := readError(text)
-	add(style.Error, message)
+	add(style.Text, message)
 
 	if c.idle { // while PiG tries again there is nothing to do
 		add(style.TextMuted, next)

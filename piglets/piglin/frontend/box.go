@@ -1,6 +1,7 @@
 package frontend
 
-// The composer in a box: location on top, controls on the bottom and the work card inside.
+// The composer: the location above it, the status row below, and between them the text after
+// its prompt, or the work card on a surface.
 
 import (
 	"slices"
@@ -10,6 +11,7 @@ import (
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/corestate"
+	"github.com/8-six/piglin/frontend/editor"
 	"github.com/8-six/piglin/frontend/layout"
 	"github.com/8-six/piglin/frontend/style"
 )
@@ -25,14 +27,17 @@ const (
 
 // boxGeo is where the box puts the composer and the work card inside geo.Editor.
 type boxGeo struct {
-	composer layout.Rect
+	composer layout.Rect // the text, or the card
 	area     layout.Rect // the editor area minus the gap above it
-	frame    bool        // false while a docked dialog has the editor's place
-	card     []string    // the work card the box shows in the composer's place
+	shown    bool        // false while a docked dialog has the editor's place
+	card     []string    // the work card that shows in the composer's place
 }
 
 // boxWidth is the width the composer's text gets inside a chat column width cells wide.
-func boxWidth(width int) int { return max(0, width-6) } //nolint:mnd // "│  " and "  │"
+func boxWidth(width int) int { return max(0, width-editor.PromptCells-boxInset) }
+
+// cardWidth is boxWidth for the work card, which has no prompt.
+func cardWidth(width int) int { return max(0, width-2*boxInset) }
 
 // boxExtra is the rows the box adds to the editor area.
 func (s *session) boxExtra(chatW, rows int, docked bool) int { //nolint:revive // docked or floating
@@ -40,28 +45,54 @@ func (s *session) boxExtra(chatW, rows int, docked bool) int { //nolint:revive /
 		return 0
 	}
 
-	extra := 3
+	const around = 3 // the gap above, the location and the status row
+
+	extra := around + s.boxGap()
 	if s.workOpen {
-		extra += max(0, len(s.workCard(boxWidth(chatW)))+1-rows) // a blank row above the bottom border
+		extra += max(0, len(s.workCard(cardWidth(chatW)))+1-rows-s.boxGap()) // a blank row under the card
 	}
 
 	return extra
 }
 
+// boxGap is the blank row between the text and the status row, which a short terminal does without.
+func (s *session) boxGap() int {
+	if s.rows < layout.Short {
+		return 0
+	}
+
+	return 1
+}
+
+// minTextRows is the least rows of the text.
+func (s *session) minTextRows() int {
+	if s.rows < layout.Short {
+		return editor.ShortTextRows
+	}
+
+	return editor.MinTextRows
+}
+
+// maxTextRows is the most rows of the text, which leaves the chat at least half of the screen.
+func (s *session) maxTextRows() int {
+	return min(editor.MaxTextRows, max(s.minTextRows(), s.rows/2-3)) //nolint:mnd // the rows around the text
+}
+
 // boxGeometry places the composer inside the box.
 func (s *session) boxGeometry(geo layout.Geometry, docked bool) (layout.Geometry, boxGeo) { //nolint:revive // as above
-	geo = boxChat(geo)
-
 	if docked {
-		return geo, boxGeo{composer: geo.Editor, area: geo.Editor} // the docked dialog's box, for the row under it
+		return geo, boxGeo{composer: geo.Editor, area: geo.Editor} // for the row under the dialog
 	}
 
 	e := geo.Editor
 	e = layout.Rect{X: e.X, Y: e.Y + 1, W: e.W, H: e.H - 1}
-	v := boxGeo{area: e, frame: true}
-	v.composer = layout.Rect{X: e.X + boxInset, Y: e.Y + 1, W: boxWidth(e.W), H: e.H - 2} //nolint:mnd // the borders
+	v := boxGeo{area: e, shown: true}
+	v.composer = layout.Rect{
+		X: e.X + editor.PromptCells, Y: e.Y + 1, W: boxWidth(e.W), H: e.H - 2 - s.boxGap(),
+	}
 
 	if s.workOpen {
+		v.composer = layout.Rect{X: e.X + boxInset, Y: e.Y + 1, W: cardWidth(e.W), H: e.H - 2} //nolint:mnd // as above
 		s.workTitle = ""
 		v.card = s.workCard(v.composer.W)
 	}
@@ -69,9 +100,9 @@ func (s *session) boxGeometry(geo layout.Geometry, docked bool) (layout.Geometry
 	return geo, v
 }
 
-// putBox draws the composer's frame.
+// putBox draws the rows and the surface around the composer's text.
 func (s *session) putBox(v boxGeo, foot fe.Footer, put func(layout.Rect, []string, bool)) {
-	if !v.frame { // a docked dialog has the editor's place
+	if !v.shown { // a docked dialog has the editor's place
 		return
 	}
 
@@ -80,18 +111,66 @@ func (s *session) putBox(v boxGeo, foot fe.Footer, put func(layout.Rect, []strin
 	title := ""
 
 	if s.workOpen && s.workTitle != "" {
-		title = s.palette.Bold(style.Primary, s.workTitle)
+		title = s.palette.Bold(style.AccentText, s.workTitle)
 	}
 
 	put(layout.Rect{X: e.X, Y: e.Y, W: e.W, H: 1}, []string{s.boxHeading(foot, e.W, title)}, false)
-	s.sides(e.Y+1, e.Bottom()-1, e, put)
+
+	if s.workOpen {
+		s.sides(v, put)
+	} else {
+		s.prompts(v, put)
+	}
+
 	bottom := layout.Rect{X: e.X, Y: e.Bottom() - 1, W: e.W, H: 1}
 	put(bottom, []string{s.boxControls(foot, bottom, true)}, false)
 }
 
+// prompts draws the column before the text. The queued messages above the text have none.
+func (s *session) prompts(v boxGeo, put func(layout.Rect, []string, bool)) {
+	ed, _ := editorNode(s.dock)
+	prompt := editor.Prompt{Shell: s.shellText() != "", Focused: !s.floatingOpen()}
+	first := s.editorRow
+
+	opt := editor.Options{Blocks: s.live.cfg.ImageChips(), Rows: s.maxTextRows()}
+	if v.composer.H-first >= opt.Rows && editor.Scrolled(ed.Text, ed.Cursor, v.composer.W, opt) {
+		first = -1
+	}
+
+	for i := s.editorRow; i < v.composer.H; i++ {
+		at := layout.Rect{X: v.area.X, Y: v.composer.Y + i, W: editor.PromptCells, H: 1}
+		put(at, []string{prompt.Row(s.palette, i == first)}, false)
+	}
+}
+
+// sides draws the cells of the work card's surface beside its text.
+func (s *session) sides(v boxGeo, put func(layout.Rect, []string, bool)) {
+	side := s.palette.Panel(style.Surface, "", boxInset)
+
+	for y := v.composer.Y; y < v.composer.Bottom(); y++ {
+		put(layout.Rect{X: v.area.X, Y: y, W: boxInset, H: 1}, []string{side}, false)
+		put(layout.Rect{X: v.composer.Right(), Y: y, W: boxInset, H: 1}, []string{side}, false)
+	}
+}
+
+// onSurface paints the rows of the work card, and the empty rows under them, on the surface.
+func (s *session) onSurface(rows []string, r layout.Rect) []string {
+	out := make([]string, max(0, r.H))
+	for i := range out {
+		row := ""
+		if i < len(rows) {
+			row = rows[i]
+		}
+
+		out[i] = s.palette.Panel(style.Surface, row, r.W)
+	}
+
+	return out
+}
+
 const (
-	boxInset     = 3 // a corner, a dash and a space before each label, and as much before the text
-	boxLabelRoom = 9 // two corners, four label spaces and at least three dashes
+	boxInset     = 2 // before all text of the chat
+	boxLabelRoom = 6 // the insets and the least gap between the two ends of a row
 	minModelRoom = 4 // the context's percentage
 	boxChipSep   = " " + style.DetailSeparator + " "
 )
@@ -102,14 +181,18 @@ type boxChip struct{ id, text, gap string }
 func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string {
 	p := s.palette
 	live := s.live.view()
-	mode := boxChip{id: modePick, text: p.Fg(style.TextMuted, "mode ") + p.Fg(style.Accent, corestate.Mode(live))}
+	mode := boxChip{id: modePick, text: p.Fg(style.TextMuted, "mode "+corestate.DefaultMode)}
+
+	if name := corestate.Mode(live); name != corestate.DefaultMode { // a badge, as it changes what the agent may do
+		mode.text = p.Fg(style.TextMuted, "mode") + style.Strong(p.Fill(style.Accent, style.OnAccent, " "+name+" "))
+	}
 
 	if s.hot.Hovered(modePick) {
-		mode.text = p.FgHover(style.TextMuted, ansi.Strip(mode.text))
+		mode.text = p.Hovered(style.TextMuted, ansi.Strip(mode.text))
 	}
 
 	if text := s.shellText(); text != "" {
-		mode = boxChip{text: p.Fg(style.BashMode, text)}
+		mode = boxChip{text: p.Fg(style.AccentText, text)}
 	}
 
 	const workOverhead = 3 // the separator
@@ -147,7 +230,7 @@ func (s *session) boxControls(foot fe.Footer, e layout.Rect, active bool) string
 	start := e.X + boxInset
 	end := e.Right() - boxInset
 
-	return s.boxBorder(e.W, style.RoundBottomLeft, style.RoundBottomRight,
+	return boxRow(e.W,
 		s.fitBoxChips(left, e.Y, start, start+leftRoom, false, active),
 		s.fitBoxChips(right, e.Y, end-rightWidth, end, true, active))
 }
@@ -166,15 +249,6 @@ func (s *session) shellText() string {
 	default:
 		return ""
 	}
-}
-
-// edgeToken is the colour of the box.
-func (s *session) edgeToken() style.Token {
-	if s.shellText() != "" {
-		return style.BashMode
-	}
-
-	return style.Separator
 }
 
 // chipText joins the painted chips with room for the separator.
@@ -239,25 +313,12 @@ func fitRightChips(chips []boxChip, room int) []boxChip {
 	return chips
 }
 
-// boxBorder is "╭─ left ──────── right ─╮". Callers budget the labels.
-func (s *session) boxBorder(width int, open, end, left, right string) string {
-	token := s.edgeToken()
-	edge := func(text string) string { return s.palette.Fg(token, text) }
-	room := max(0, width-4) //nolint:mnd // the corner and a dash at each end
+// boxRow is a row with left at the text's column and right at the other end. Callers budget the labels.
+func boxRow(width int, left, right string) string {
+	inset := strings.Repeat(" ", boxInset)
+	gap := max(0, width-2*boxInset-ansi.StringWidth(left)-ansi.StringWidth(right))
 
-	if right != "" {
-		right = " " + right + " "
-	}
-
-	if left != "" {
-		left = " " + left + " "
-	}
-
-	fill := max(0, room-ansi.StringWidth(left)-ansi.StringWidth(right))
-
-	rule := style.SectionSeparator
-
-	return ansi.Truncate(edge(open+rule)+left+edge(strings.Repeat(rule, fill))+right+edge(rule+end), width, "")
+	return ansi.Truncate(inset+left+strings.Repeat(" ", gap)+right, width, "")
 }
 
 // withoutTodoWidget drops the to-do widget, which the box's work card replaces, with the rows it wraps to on a narrow

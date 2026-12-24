@@ -11,7 +11,7 @@ import (
 )
 
 const (
-	markCell    = 4 // the cursor and the dot of the mode in use
+	markCell    = 2 // the dot of the mode in use
 	nameMin     = 8
 	roleMin     = 7 // "primary"
 	columnShare = 4 // a measured column takes at most a quarter of the row
@@ -20,7 +20,7 @@ const (
 const (
 	runsNote = "The subagents that run, and those that ended, are in alt+w."
 	noModes  = "pig-durable did not report. It lists the modes it reads from ~/.config/piglin/agents and .pi/agents."
-	emptyDim = style.FgMostSubtle
+	emptyDim = style.TextSubtle
 )
 
 // listLines is the list page: the modes, then where the subagents are.
@@ -76,10 +76,10 @@ func (v *View) columns(room int) columns {
 	return columns{name: min(c.name, limit), role: min(c.role, limit)}
 }
 
-// modeMark is the cells before a mode: room for the cursor, then the dot of the mode in use.
+// modeMark is the cells before a mode: the dot of the mode in use.
 func modeMark(palette style.Palette, m Mode) string {
 	if m.Active {
-		return "  " + palette.Fg(style.Accent, icon.Current.String()) + " "
+		return palette.Fg(style.AccentText, icon.Current.String()) + " "
 	}
 
 	return strings.Repeat(" ", markCell)
@@ -87,11 +87,11 @@ func modeMark(palette style.Palette, m Mode) string {
 
 // modeRow is "name  role  description".
 func modeRow(palette style.Palette, m Mode, room int, cols columns) string {
-	name := palette.Fg(style.FgBase, dialog.PadRight(dialog.Cut(m.Name, cols.name), cols.name))
-	role := palette.Fg(style.FgMoreSubtle, dialog.PadRight(dialog.Cut(m.Role, cols.role), cols.role))
+	name := palette.Fg(style.Text, dialog.PadRight(dialog.Cut(m.Name, cols.name), cols.name))
+	role := palette.Fg(style.TextSubtle, dialog.PadRight(dialog.Cut(m.Role, cols.role), cols.role))
 	desc := dialog.Cut(m.Description, max(room-cols.name-1-cols.role-1, 0))
 
-	return name + " " + role + " " + palette.Fg(style.FgMoreSubtle, desc)
+	return name + " " + role + " " + palette.Fg(style.TextSubtle, desc)
 }
 
 // hits names the mode rows in view; a detail page has none.

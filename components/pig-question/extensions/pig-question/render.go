@@ -214,11 +214,11 @@ func (m *model) optionRows(p paint, i, width int) []string {
 
 	token := tokenMuted
 	if chosen {
-		token = tokenSuccess
+		token = tokenAccent
 	}
 
 	number := strconv.Itoa(i+1) + ". "
-	indent := strings.Repeat(" ", cursorCells+len(box)+len(number))
+	indent := strings.Repeat(" ", cursorCells+utf8.RuneCountInString(box)+len(number))
 	labels := labelLines(label, width-len(indent)-utf8.RuneCountInString(done))
 	line := strings.Repeat(" ", cursorCells) + p.fg(token, box) + p.fg(tokenText, number+labels[0]) + p.fg(token, done)
 
@@ -246,9 +246,9 @@ func (m *model) optionRows(p paint, i, width int) []string {
 func marks(multiple, chosen bool) (box, done string) {
 	switch {
 	case multiple && chosen:
-		return rowtext.GlyphTicked + " ", ""
+		return icon.Checked.Lead(), ""
 	case multiple:
-		return rowtext.GlyphUnticked + " ", ""
+		return icon.Unchecked.Lead(), ""
 	case chosen:
 		return "", " " + icon.Done.String()
 	default:
@@ -322,7 +322,7 @@ type hint struct{ key, label string }
 
 // footer draws key hints like the frontend's dialogs, wrapping between pairs.
 func footer(p paint, hints []hint, width int) []string {
-	sep := " " + rowtext.GlyphBullet + " "
+	sep := " " + rowtext.GlyphSeparator + " "
 
 	var rows []string
 

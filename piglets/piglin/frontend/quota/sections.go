@@ -78,19 +78,19 @@ func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 		rows := v.sectionRows(palette, section, text, labelWidth)
 		for _, row := range rows {
 			if row.focusable {
-				put(dialog.HighlightRow(palette, "  "+row.text, text, next == v.Cursor, next == hover), next)
+				put(dialog.HighlightRow(palette, row.text, text, next == v.Cursor, next == hover), next)
 				next++
 
 				continue
 			}
 
-			put("  "+row.text, -1)
+			put(row.text, -1)
 		}
 	}
 
 	if v.Data.UpdatedAt > 0 {
 		put("", -1)
-		put(palette.Fg(style.FgMostSubtle, "Read "+Elapsed(v.Data.UpdatedAt, v.Now)), -1)
+		put(palette.Fg(style.TextSubtle, "Read "+Elapsed(v.Data.UpdatedAt, v.Now)), -1)
 	}
 
 	return layout
@@ -140,12 +140,12 @@ func (v *View) windowRows(
 	rows := make([]pageRow, 0, len(windows))
 
 	for _, w := range windows {
-		label := palette.Fg(style.FgBase, pad(w.Label, labelWidth))
-		percent := palette.Bold(style.LimitToken(w.Used), dialog.PadLeft(strconv.Itoa(w.Percent())+"%", percentWidth))
-		reset := palette.Fg(style.FgMoreSubtle, v.resetText(w))
+		label := palette.Fg(style.Text, pad(w.Label, labelWidth))
+		percent := palette.Bold(style.LimitText(w.Used), dialog.PadLeft(strconv.Itoa(w.Percent())+"%", percentWidth))
+		reset := palette.Fg(style.TextSubtle, v.resetText(w))
 
 		// The bar takes what label, percent and reset leave.
-		room := text - focusMarkWidth - indent - labelWidth - 2 - percentWidth - resetCells
+		room := text - indent - labelWidth - 2 - percentWidth - resetCells
 
 		line := label + " " + percent
 		if room >= minBar {
@@ -209,18 +209,18 @@ func (v *View) modelRows(palette style.Palette, text int) []pageRow {
 			token = style.Warning
 		}
 
-		line := palette.Fg(token, icon.Current.String()) + " " + palette.Fg(style.FgBase, pad(m.Model, nameWidth))
+		line := palette.Fg(token, icon.Current.String()) + " " + palette.Fg(style.Text, pad(m.Model, nameWidth))
 		if m.Status != "" {
-			line += " " + palette.Fg(style.FgMoreSubtle, m.Status)
+			line += " " + palette.Fg(style.TextSubtle, m.Status)
 		}
 
 		if m.AvailableAt > 0 {
-			line += " " + palette.Fg(style.FgMostSubtle, "until "+time.Unix(m.AvailableAt, 0).Format("Mon 15:04"))
+			line += " " + palette.Fg(style.TextSubtle, "until "+time.Unix(m.AvailableAt, 0).Format("Mon 15:04"))
 		}
 
 		rows = append(rows, pageRow{text: line, focusable: true})
 
-		rows = append(rows, v.windowRows(palette, m.Windows, text, windowLabelWidth(m.Windows), focusMarkWidth, false)...)
+		rows = append(rows, v.windowRows(palette, m.Windows, text, windowLabelWidth(m.Windows), dialog.Side, false)...)
 	}
 
 	return rows
@@ -253,9 +253,9 @@ func (v *View) historyRows(palette style.Palette, text int) []pageRow {
 			last = formatValue(values[n-1], s.Unit)
 		}
 
-		width := min(sparkMax, max(1, text-focusMarkWidth-kvWidth-len(last)-2)) //nolint:mnd // the gaps
+		width := min(sparkMax, max(1, text-kvWidth-len(last)-2)) //nolint:mnd // the gaps
 		line := palette.Fg(style.TextMuted, pad(s.Label, kvWidth)) + " " + style.Sparkline(palette, values, width) +
-			" " + palette.Fg(style.FgBase, last)
+			" " + palette.Fg(style.Text, last)
 
 		rows = append(rows, pageRow{text: line, focusable: true})
 	}
@@ -362,5 +362,3 @@ func pad(s string, width int) string {
 
 	return s + strings.Repeat(" ", max(0, width-ansi.StringWidth(s)))
 }
-
-const focusMarkWidth = 2 // the focus glyph and a space, or two spaces

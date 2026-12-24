@@ -19,14 +19,24 @@ const nextModeCommand = "/agent mode"
 const backgroundCommand = "/agent bg"
 
 // HandleInput takes mouse, scroll keys and card focus. Other keys stay with PiG.
+//
+//nolint:cyclop // one branch per layer that may take a key, the topmost first
 func (s *session) HandleInput(input string) bool {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 
 	s.noteKeyboard(input)
 
+	if s.backgroundReply(input) {
+		return false
+	}
+
 	if !keys.IsTerminalReply(input) && !s.starting() {
 		s.chat.FinishStartup()
+	}
+
+	if key, isKey := keys.Parse(input); isKey && !key.Release {
+		s.readToasts()
 	}
 
 	if events, ok := mouseParse(input); ok {

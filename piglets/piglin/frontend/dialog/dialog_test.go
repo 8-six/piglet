@@ -34,7 +34,7 @@ func TestFrame_TitleMetaAndWidth(t *testing.T) {
 		t.Fatalf("narrow frameWidth = %d, want 56", w)
 	}
 
-	palette := style.Palette{style.Primary: testAccent, style.Border: testBorder, style.TextMuted: testMuted}
+	palette := style.Palette{style.AccentText: testAccent, style.Border: testBorder, style.TextMuted: testMuted}
 	lines := Render(palette, frameWidth(area), Frame{
 		Title: "Commands", Meta: palette.Fg(style.TextMuted, "12%"), Parts: []string{""}, Help: "hint",
 	})
@@ -60,7 +60,7 @@ func TestFrame_TitleMetaAndWidth(t *testing.T) {
 func TestList_SelectionAndHeaders(t *testing.T) {
 	palette := style.Palette{
 		style.Text: testText, style.TextMuted: testMuted, style.TextSubtle: testSubtle,
-		style.SelBg: "#3b3750", style.SelFg: "#ffffff", style.Separator: "#56546a",
+		style.Selected: "#3b3750", style.Border: "#56546a",
 	}
 	rows := []Row{
 		{Title: rowOne}, {Title: rowTwo, Info: "2k"}, {Title: "Group", Header: true}, {Title: "Current", Current: true},
@@ -73,7 +73,7 @@ func TestList_SelectionAndHeaders(t *testing.T) {
 	}
 
 	if !strings.Contains(lines[0], "48;2;59;55;80") {
-		t.Fatalf("selected row missing SelBg band: %q", lines[0])
+		t.Fatalf("selected row lacks the selection: %q", lines[0])
 	}
 
 	if got := ansi.Strip(lines[3]); !strings.Contains(got, "●") || !strings.Contains(got, "Current") {
@@ -82,14 +82,14 @@ func TestList_SelectionAndHeaders(t *testing.T) {
 
 	header := ansi.Strip(lines[2])
 
-	if !strings.Contains(header, "Group") || !strings.Contains(header, "─") {
+	if strings.TrimSpace(header) != "Group" || !strings.Contains(lines[2], "\x1b[1m") {
 		t.Fatalf("header = %q", header)
 	}
 }
 
 func TestTabs_Component(t *testing.T) {
 	palette := style.Palette{
-		style.Text: testText, style.TextMuted: "#b9b7c4", style.Accent: testAccent,
+		style.Text: testText, style.TextMuted: "#b9b7c4", style.AccentText: testAccent,
 		style.Success: "#7bc48a", style.Border: testBorder,
 	}
 	line, spans := TabStrip(palette, []string{rowOne, rowTwo, rowThree}, 1, map[int]bool{0: true}, true, 80, "")
@@ -99,8 +99,8 @@ func TestTabs_Component(t *testing.T) {
 		t.Fatalf("tabs = %q spans=%v", plain, spans)
 	}
 
-	if !strings.Contains(line, "38;2;167;152;215") || !strings.Contains(line, "\x1b[4m") {
-		t.Fatalf("active tab lacks Accent+underline: %q", line)
+	if !strings.Contains(line, "38;2;167;152;215") || strings.Contains(line, "\x1b[4m") {
+		t.Fatalf("active tab = %q", line)
 	}
 
 	narrow, _ := TabStrip(palette, []string{rowOne, rowTwo, rowThree, "Four"}, 2, nil, false, 14, "")
@@ -112,8 +112,8 @@ func TestTabs_Component(t *testing.T) {
 
 func TestPermissionDialog_UsesListSelection(t *testing.T) {
 	palette := style.Palette{
-		style.Primary: testAccent, style.Border: testBorder, style.Text: testText, style.TextMuted: testMuted,
-		style.TextSubtle: testSubtle, style.SelBg: "#3b3750", style.SelFg: "#ffffff", style.Separator: "#56546a",
+		style.AccentText: testAccent, style.Border: testBorder, style.Text: testText, style.TextMuted: testMuted,
+		style.TextSubtle: testSubtle, style.Selected: "#3b3750",
 	}
 	sel := fe.Selector{
 		Title: "Allow todo? (no arguments) (rule todo)",
@@ -146,7 +146,7 @@ func TestPermissionDialog_UsesListSelection(t *testing.T) {
 	}
 
 	if !strings.Contains(selected, "48;2;59;55;80") {
-		t.Fatalf("selected permission row lacks SelBg band: %q", selected)
+		t.Fatalf("selected permission row lacks the selection: %q", selected)
 	}
 }
 
@@ -220,7 +220,7 @@ func TestRow_KeepsTitlesInLine(t *testing.T) {
 
 // TestDocked_SpansTheEditor checks that a docked overlay is framed at the editor's width, not the dialog's MaxWidth.
 func TestDocked_SpansTheEditor(t *testing.T) {
-	block := Docked(style.Palette{}, fe.Overlay{Lines: []string{"Questions"}}, 110)
+	block := Docked(style.Palette{}, style.Adopter{}, fe.Overlay{Lines: []string{"Questions"}}, 110)
 
 	if w := ansi.StringWidth(block.Lines[0]); w != 110 {
 		t.Fatalf("docked frame is %d cells, want 110", w)

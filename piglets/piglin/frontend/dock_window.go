@@ -13,10 +13,10 @@ import (
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// dockWindow cuts a docked component's block to height rows: it keeps the borders, scrolls the rows between them to the
-// one with the cursor, and counts the hidden ones on the last row.
+// dockWindow cuts a docked component's block to height rows: it keeps the rows of the composer, scrolls the
+// ones between them to the one with the cursor, and counts the hidden ones on the last row.
 func (s *session) dockWindow(block dialog.Block, height int) dialog.Block {
-	const around = 3 // the borders and the blank row over the bottom one
+	const around = 3 // the rows of the composer and the blank one
 
 	hidden := len(block.Lines) - height
 	if hidden <= 0 || height <= around {
@@ -55,14 +55,14 @@ func (s *session) dockWindow(block dialog.Block, height int) dialog.Block {
 	return block
 }
 
-// hasCursor reports a framed row whose text starts with the list cursor.
+// hasCursor reports a docked row whose text starts with the list cursor.
 func hasCursor(row string) bool {
-	text := strings.TrimPrefix(ansi.Strip(row), style.FrameVertical)
+	text := strings.TrimLeft(ansi.Strip(row), " ")
 
-	return strings.HasPrefix(text, " "+icon.Cursor.String()) || strings.HasPrefix(text, " "+style.PiCursor)
+	return strings.HasPrefix(text, icon.Cursor.String()) || strings.HasPrefix(text, style.PiCursor)
 }
 
-// hiddenRow is a framed row that counts the rows over and under a window.
+// hiddenRow is a docked row that counts the rows over and under a window.
 func (s *session) hiddenRow(above, below, width int) string {
 	var counts []string
 
@@ -74,10 +74,7 @@ func (s *session) hiddenRow(above, below, width int) string {
 		counts = append(counts, style.ArrowDown+" "+strconv.Itoa(below)+" more")
 	}
 
-	edge := s.palette.Fg(style.Separator, style.FrameVertical)
-	text := " " + s.palette.Fg(style.FgMoreSubtle, strings.Join(counts, "  "))
-
-	return edge + dialog.PadTo(text, max(0, width-dialog.BorderCells)) + edge
+	return s.raised.Panel(style.Overlay, "  "+s.raised.Fg(style.TextSubtle, strings.Join(counts, "  ")), width)
 }
 
 // dockKey scrolls a docked component that does not fit with pgup and pgdn; every other key is the component's.

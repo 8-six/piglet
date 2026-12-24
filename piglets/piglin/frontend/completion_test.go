@@ -7,8 +7,11 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
+
+	"github.com/8-six/piglin/frontend/style"
 )
 
 // withCompletion opens a completion list for query with item number selected highlighted.
@@ -45,17 +48,17 @@ func TestCompletion_DrawsAWindowAroundTheHighlight(t *testing.T) {
 	withCompletion(s, "/", 10, commandItems(20)...)
 
 	rows := popupRows(s)
-	if len(rows) != 7 || !strings.Contains(rows[3], "→ command10  what") {
+	if len(rows) != 7 || !strings.Contains(rows[3], icon.Cursor.String()+"command10  what") {
 		t.Fatalf("rows = %q", rows)
 	}
 
 	for _, row := range rows {
-		if !strings.HasSuffix(row, "…") || ansi.StringWidth(row) > s.columns-1 {
+		if !strings.HasSuffix(row, "… "+style.FrameVertical) || ansi.StringWidth(row) > s.columns-1 {
 			t.Errorf("the description leaves the box or lacks the ellipsis: %q", row)
 		}
 	}
 
-	if screen := ansi.Strip(strings.Join(s.compose(), "\n")); !strings.Contains(screen, "11/20") {
+	if screen := ansi.Strip(strings.Join(s.compose(), "\n")); !strings.Contains(screen, "11 of 20") {
 		t.Errorf("no counter in\n%s", screen)
 	}
 }
@@ -121,7 +124,7 @@ func TestCompletionRow_SaysPiglinAndTheWordsOfTheKit(t *testing.T) {
 		"Quit pig": "Quit piglin", "<level> — Set thinking level": "Set the reasoning effort", "Show it": "Show it",
 	} {
 		row := ansi.Strip(s.completionRow(completion{}, fe.SelectorItem{ID: "a", Label: "a", Detail: detail}, 4, 60))
-		if !strings.Contains(row, "  "+want+" ") {
+		if !strings.Contains(row, "  "+want) {
 			t.Errorf("%q = %q", detail, row)
 		}
 	}

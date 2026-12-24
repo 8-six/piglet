@@ -1,4 +1,4 @@
-// Package style maps Crush's colour tokens onto the active PiG theme and renders Markdown in them.
+// Package style computes the colours of the screen, has its glyphs, and renders Markdown in them.
 package style
 
 import (
@@ -7,35 +7,51 @@ import (
 	"github.com/8-six/piglin/frontend/format"
 )
 
-// Percent thresholds at which a limit turns to the warning and the error colour; Crush flags context use above 80.
+// The percentages above which a limit warns, and above which it is nearly used up.
 const (
-	WarnPercent = 80
-	HotPercent  = 95
+	WarnPercent = 70
+	HotPercent  = 90
 )
 
-// LimitToken is the colour of a limit that is percent used: Accent below 80%, Warning from 80%, Error from 95%.
+// LimitToken is the colour of the bar of a limit that is percent used.
 func LimitToken(percent float64) Token {
 	switch {
-	case percent >= HotPercent:
-		return Error
-	case percent >= WarnPercent:
+	case percent > HotPercent:
+		return Danger
+	case percent > WarnPercent:
 		return Warning
 	default:
 		return Accent
 	}
 }
 
-// Bar is width cells filled to percent in the token's colour over a dim track.
-func Bar(p Palette, percent float64, width int, token Token) string {
-	filled := min(width, max(0, int(percent/percentOf*float64(width)+rounding)))
+// LimitText is the colour of the number of a limit, which stands out only once it matters.
+func LimitText(percent float64) Token {
+	if percent > WarnPercent {
+		return LimitToken(percent)
+	}
 
-	return p.Fg(token, strings.Repeat(BarFill, filled)) + p.Track(strings.Repeat(BarTrack, width-filled))
+	return TextMuted
 }
 
-const (
-	percentOf = 100
-	rounding  = 0.5
-)
+// Bar is width cells filled to percent in the token's colour, to an eighth of a cell, over a track.
+func Bar(p Palette, percent float64, width int, token Token) string {
+	const (
+		whole  = 100
+		eighth = 8
+		half   = 0.5
+	)
+
+	parts := []rune(" ▏▎▍▌▋▊▉")
+	eighths := min(max(int(percent/whole*float64(width*eighth)+half), 0), width*eighth)
+
+	fill := strings.Repeat(Cell, eighths/eighth)
+	if rest := eighths % eighth; rest > 0 {
+		fill += string(parts[rest])
+	}
+
+	return p.Fg(token, fill) + p.Fg(Border, strings.Repeat(SectionSeparator, width-(eighths+eighth-1)/eighth))
+}
 
 // Short writes a token count with format.Tokens: 842, 1.1k, 127.1k, 272k, 1.2M.
 func Short(n int) string { return format.Tokens(n) }
@@ -56,12 +72,16 @@ const PiCursor = "→"
 // Glyphs of the frontend's typography, the same in every icon set. What a set changes is in pig-kit/icon.
 const (
 	FocusMarker    = "›"
+	PromptMark     = ">"   // before the first row of the composer
+	PromptDots     = ":::" // before its other rows
+	PromptShell    = "!"
 	PreviousMarker = "‹"
 
 	Times = "×" // the multiplication sign in the cost report
 	Arrow = "→"
 
 	SectionSeparator = "─"
+	TabUnderline     = "━"
 	Bullet           = "•"
 	DetailSeparator  = "·"
 
@@ -85,18 +105,14 @@ const (
 	// Cell is the one glyph of the Context map and its legend; without colours each category has its own.
 	Cell = "█"
 
-	// BarTrack is the glyph of the empty part of a bar and of a sparkline's padding.
-	BarTrack = "░"
-
-	// BarFill is the glyph of the filled part of a bar.
-	BarFill = "█"
+	// EmptyCell is the glyph of the Context map's free space.
+	EmptyCell = "░"
 
 	// SparkLevels are the eight heights of a sparkline cell, lowest first.
 	SparkLevels = "▁▂▃▄▅▆▇█"
 
-	// SpinnerBars, SpinnerDots and SpinnerPulse are the frame sets of the working indicator's presets.
+	// SpinnerBars and SpinnerPulse are the frame sets of the working indicator's presets.
 	SpinnerBars  = "▁▂▃▄▅▆▇"
-	SpinnerDots  = "⠋⠙⠹⠸⠼⠴⠦⠧⠇⠏"
 	SpinnerPulse = "⠋⠉⠙⠚⠒⠂⠂⠒⠲⠴⠤⠄⠄⠤⠠⠠⠤⠦⠖⠒⠐⠐⠒⠓⠋"
 
 	// CylonHead is the bright cell of the working indicator's scanner.

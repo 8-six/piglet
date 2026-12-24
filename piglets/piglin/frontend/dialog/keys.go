@@ -47,18 +47,29 @@ var (
 	HintTabs   = Hint{"tab", "tabs"}
 )
 
-// HelpLine is the footer of every overlay. esc stays visible when narrow.
+// HelpLine is the footer of every overlay: whole keys as long as they fit. esc stays visible when narrow.
 func HelpLine(palette style.Palette, list []Hint, width int) string {
-	return helpLineWithKey(palette, list, width, "", "")
+	return side + HintRow(palette, list, max(0, width-padCells))
+}
+
+// HintRow is HelpLine without the padding of an overlay.
+func HintRow(palette style.Palette, list []Hint, room int) string {
+	items := make([]hints.Item, len(list))
+	for i, hint := range list {
+		items[i] = hints.Item(hint)
+	}
+
+	return hints.Render(palette, hints.Fit(items, room, true))
 }
 
 // HelpRows is HelpLine on two rows when one is too narrow for every key.
 func HelpRows(palette style.Palette, list []Hint, width int) []string {
-	whole, used := 0, 0
+	gap := ansi.StringWidth(" " + style.DetailSeparator + " ")
+	whole, used := 0, -gap
 
 	for i, h := range list {
-		used += ansi.StringWidth(h.Key+" "+h.Desc) + ansi.StringWidth(" "+style.Bullet+" ")
-		if used <= width-padCells+ansi.StringWidth(" "+style.Bullet+" ") {
+		used += ansi.StringWidth(h.Key+" "+h.Desc) + gap
+		if used <= width-padCells {
 			whole = i + 1
 		}
 	}
@@ -68,26 +79,6 @@ func HelpRows(palette style.Palette, list []Hint, width int) []string {
 	}
 
 	return []string{HelpLine(palette, list[:whole], width), HelpLine(palette, list[whole:], width)}
-}
-
-// helpLineWithKey is HelpLine with an optional key painted in token, used by the destructive confirm's yes key.
-func helpLineWithKey(palette style.Palette, list []Hint, width int, key string, token style.Token) string {
-	items := make([]hints.Item, len(list))
-
-	for i, hint := range list {
-		items[i] = hints.Item{Key: hint.Key, Desc: hint.Desc}
-	}
-
-	kept := hints.Fit(items, max(0, width-padCells), true)
-	keyTokens := make([]style.Token, len(kept))
-
-	for i, hint := range kept {
-		if key != "" && hint.Key == key {
-			keyTokens[i] = token
-		}
-	}
-
-	return " " + hints.RenderTokens(palette, kept, keyTokens)
 }
 
 // Input is the text of an input row with its cursor and selection, in runes.
@@ -121,9 +112,9 @@ func (in Input) view(palette style.Palette, width int) string {
 			_, _ = out.WriteString(style.Reverse(cell)) // writes to a [strings.Builder] cannot fail
 		case i >= from && i < to:
 			// Writes to a [strings.Builder] cannot fail.
-			_, _ = out.WriteString(palette.Fill(style.SelBg, style.SelFg, cell))
+			_, _ = out.WriteString(palette.Fill(style.Selected, style.Text, cell))
 		case i < len(runes):
-			_, _ = out.WriteString(palette.Fg(style.FgBase, cell)) // writes to a [strings.Builder] cannot fail
+			_, _ = out.WriteString(palette.Fg(style.Text, cell)) // writes to a [strings.Builder] cannot fail
 		default:
 		}
 	}

@@ -315,9 +315,9 @@ describe('goal', () => {
     key('C-p');
     await until('the commands', () => screen().includes('Switch model'));
     type('goal');
-    await until('no Goal palette row', () => !screen().includes('Switch model') && screen().includes('No matches.'));
+    await until('no Goal palette row', () => !screen().includes('Switch model') && screen().includes('No matches'));
     key('Escape');
-    await until('the commands to close', () => !screen().includes('No matches.'));
+    await until('the commands to close', () => !screen().includes('No matches'));
 
     type('?');
     await until('the keybinds', () => screen().includes('Keybinds'));
@@ -377,7 +377,7 @@ describe('goal', () => {
     writeFileSync(permissionsFile(), JSON.stringify({ enabled: true, permission: { write: 'ask' } }));
     await submit('/goal Permission task');
     await until('the permission prompt', () => screen().includes('Do you want to proceed?') &&
-      screen().includes('╭─ Write file ') && screen().includes('denied-by-goal.txt'), 30_000);
+      screen().includes('  Write file ') && screen().includes('denied-by-goal.txt'), 30_000);
     key('Escape');
     await until('the blocked goal after denial', () => goal()?.status === 'paused' &&
       goal()?.stopReason === 'blocked', 30_000);
@@ -523,7 +523,7 @@ describe('goal persistence', () => {
     launch('--continue');
     await until('the reopened goal', () => goal()?.text === 'Reopen task' && goal()?.status === 'paused' &&
       goal()?.stopReason === 'blocked' && goal()?.reason === 'needs the user', 60_000);
-    await until('the reopened editor', () => screen().includes('╰─ mode '), 60_000);
+    await until('the reopened editor', () => screen().includes('mode default'), 60_000);
     await sleep(1000);
     assert.equal(posts(mock).length, postsBefore, 'reopening a paused goal started a run');
 

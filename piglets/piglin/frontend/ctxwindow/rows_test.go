@@ -12,16 +12,17 @@ func TestView_RowsAlignTheFigures(t *testing.T) {
 	v := opened(t)
 	palette := style.Palette{}
 
-	for _, line := range []string{
-		v.swatchLine(palette, catSystem, "System prompt", 100, 40, markNone),
-		v.childLine(palette, Child{Label: "a very long tool name that does not fit", Tokens: 200}, 40, markFocus),
+	for line, want := range map[string]int{
+		v.swatchLine(palette, catSystem, "System prompt", 100, 40, markNone):                                      40,
+		v.childLine(palette, Child{Label: "a very long tool name that does not fit", Tokens: 200}, 40, markFocus): 42,
 	} {
-		if got := ansi.StringWidth(line); got != 40 {
-			t.Errorf("%q is %d cells", ansi.Strip(line), got)
+		if got := ansi.StringWidth(line); got != want { // the band of a focused row has the gutter in it
+			t.Errorf("%q is %d cells, want %d", ansi.Strip(line), got, want)
 		}
 	}
 
-	if v.markLine(palette, "x", markHover) != "x" || v.markLine(palette, "x", markFocus) != "\x1b[7mx\x1b[27m" {
+	if v.markLine(palette, "", "x", markHover) != style.Strong("  x") ||
+		v.markLine(palette, "", "x", markFocus) != palette.Focus(" x", 3) {
 		t.Error("marks are wrong")
 	}
 }

@@ -5,7 +5,7 @@ package settings
 const (
 	DefaultToolLines     = 10 // Crush's responseContextHeight
 	DefaultThinkingLines = 10
-	DefaultToastSeconds  = 3 // auto-dismiss 3s
+	DefaultToastSeconds  = 4
 
 	maxLines   = 200
 	maxSeconds = 600

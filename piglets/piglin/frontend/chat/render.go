@@ -21,9 +21,6 @@ func blankLines(n fe.Lines) bool {
 	return true
 }
 
-// painter paints text in a token: the palette's Fg, or its hover shift.
-type painter func(style.Token, string) string
-
 // Levels of a compact tool card: the header alone, the body cut to the row limit, the whole body.
 const (
 	levelHeader = iota
@@ -218,7 +215,7 @@ func (c *Chat) draw(id string, node fe.Node, width int) []string {
 
 // withScrollbar pads rows to width and appends the scrollbar cell of each row.
 func (c *Chat) withScrollbar(rows []string, width, top int) []string {
-	cells := style.Scrollbar{Total: c.total, View: c.height, Offset: top, Track: len(rows)}.Cells(c.palette, false)
+	cells := style.Scrollbar{Total: c.total, View: c.height, Offset: top, Track: len(rows)}.Cells(c.palette)
 	if top+c.height >= c.total { // the bar shows only once the view leaves the bottom
 		cells = nil
 	}

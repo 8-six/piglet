@@ -109,7 +109,7 @@ func gitMarks(p style.Palette, g *Git) string {
 		{icon.Behind.String(), g.Behind, style.Info},
 		{icon.Ahead.String(), g.Ahead, style.Info},
 		{"*", g.Stashes, style.TextMuted},
-		{"~", g.Conflicts, style.Error},
+		{"~", g.Conflicts, style.Danger},
 		{"+", g.Staged, style.Success},
 		{"!", g.Unstaged, style.Warning},
 		{"?", g.Untracked, style.TextMuted},

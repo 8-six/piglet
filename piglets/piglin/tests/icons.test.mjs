@@ -15,13 +15,13 @@ describe('icon sets', () => {
 
   const start = async (icons) => {
     ({ mock } = await startMock({ settings: { icons } }));
-    await until('the box', has('╰─ mode'), 60_000);
+    await until('the box', has('mode default'), 60_000);
     await sleep(1000); // PiG takes no commands while it starts
   };
 
-  it('draws Nerd Fonts icons unless the settings name another set', async () => {
-    await start('');
-    assert.match(rows()[composerTop()], new RegExp(`╭─ ${folder} `, 'u'));
+  it('draws Nerd Fonts icons when the settings name them', async () => {
+    await start('nerd');
+    assert.match(rows()[composerTop()], new RegExp(`^ +${folder} `, 'u'));
   });
 
   it('draws no picture with ascii, and its marks are ASCII', async () => {
@@ -34,7 +34,7 @@ describe('icon sets', () => {
 
   it('draws no picture and leaves no hole with none', async () => {
     await start('none');
-    assert.match(rows()[composerTop()], /╭─ [/~]/u);
+    assert.match(rows()[composerTop()], /^ +[/~]/u);
     assert.doesNotMatch(screen(), nerdFont);
   });
 
@@ -44,10 +44,12 @@ describe('icon sets', () => {
     enter();
     await until('the settings', has('Type to filter'));
     type('icons');
-    await until('the setting', () => /→ Icons .*none/.test(screen()));
+    await until('the setting', () => /▌ Icons .*none/.test(screen()));
+    enter();
+    await until('the default', () => /▌ Icons .*unicode/.test(screen()));
     enter();
     await until('the Nerd Fonts icons', () => rows().some((row) => row.includes(folder)));
     enter();
-    await until('ASCII', () => !nerdFont.test(screen()));
+    await until('ASCII', () => !nerdFont.test(screen()) && /\| Icons .*ascii/.test(screen()));
   });
 });

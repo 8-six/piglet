@@ -235,14 +235,24 @@ func (s *session) confirmKey(id string, key keys.Key) bool {
 	switch {
 	case key.Char("c"):
 		return false
-	case key.Name == keys.Enter, key.Plain() && key.Text == "y":
+	case switchesButton(key):
+		s.modal.Refuse = !s.modal.Refuse
+		_ = s.paint() // a failed repaint is retried by the next one
+	case key.Name == keys.Enter && !s.modal.Refuse, key.Plain() && key.Text == "y":
+		s.modal.Refuse = false
 		s.act(fe.Action{Node: id, Kind: fe.Choose})
-	case key.Name == keys.Escape, key.Plain() && key.Text == "n":
+	case key.Name == keys.Enter, key.Name == keys.Escape, key.Plain() && key.Text == "n":
+		s.modal.Refuse = false
 		s.act(fe.Action{Node: id, Kind: fe.Dismiss})
 	default:
 	}
 
 	return true
+}
+
+// switchesButton reports the keys that move between the two buttons of a question.
+func switchesButton(key keys.Key) bool {
+	return key.Name == keys.Tab || key.Name == keys.Left || key.Name == keys.Right
 }
 
 // moveSelection highlights the item an arrow, page, home or end command leads to.

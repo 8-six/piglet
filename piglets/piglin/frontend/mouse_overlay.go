@@ -18,7 +18,7 @@ func (s *session) blockAt(p pane, at mousePoint) (editor.Block, bool) {
 
 	row := at.Row - p.area.Y - s.editorRow
 
-	return editor.BlockAtCell(ed.Text, ed.Cursor, p.area.W, row, at.Col-p.area.X)
+	return editor.BlockAtCell(ed.Text, ed.Cursor, p.area.W, s.maxTextRows(), row, at.Col-p.area.X)
 }
 
 // hoverBlockAt sets the hovered block from the pointer and reports a change.

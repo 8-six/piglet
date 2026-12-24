@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, overlayOpen, plainIcons } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, until, goCaches, stop, overlayOpen, composerTop, composerBottom, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -28,12 +28,12 @@ function start(width, height) {
     `env ${exports} '${binary}' --model test-faux/faux-1`);
 }
 
-// box is the composer's frame: the rows of its borders and the text between "│  " and "  │" on each row inside.
+// box is the composer: the rows over and under the text, and the text after the prompts.
 const box = () => {
   const lines = rows();
-  const bottom = lines.findLastIndex((row) => row.trimStart().startsWith('╰'));
-  const top = lines.slice(0, Math.max(0, bottom)).findLastIndex((row) => row.trimStart().startsWith('╭'));
-  const inner = lines.slice(top + 1, bottom).map((row) => row.replace(/^\s*│ {0,2}/, '').replace(/\s*│\s*$/, ''));
+  const bottom = composerBottom(lines);
+  const top = composerTop(lines);
+  const inner = lines.slice(top + 1, bottom - 1).map((row) => row.slice(6).trimEnd());
   return { top, bottom, inner };
 };
 const editorTop = () => box().top + 1;
@@ -53,9 +53,9 @@ describe('editor', () => {
 
   it('has three text rows, with the path on top and the mode on the last terminal row', () => {
     const { top, bottom } = box();
-    assert.equal(bottom - top - 1, 3, screen());
+    assert.equal(bottom - top - 2, 3, screen());
     assert.ok(rows()[top].includes(join(dir, 'work')), screen());
-    assert.match(rows()[bottom], /mode default.*─╯/, screen());
+    assert.match(rows()[bottom], /mode default/, screen());
     assert.equal(bottom, 39, screen());
   });
 
@@ -161,7 +161,7 @@ describe('autocomplete', () => {
     assert.equal(editorTop(), promptRow, screen());
     assert.equal(box().bottom, bottom, screen());
     assert.ok(rows().slice(editorTop() + 1).every((row) => !row.includes('settings')), screen());
-    assert.ok(rows().slice(editorTop() - 9, editorTop()).filter((row) => /^\s+[→ ] ?\s*\w/.test(row)).length <= 9);
+    assert.ok(rows().slice(editorTop() - 9, editorTop()).filter((row) => /^\s+[▌ ]?\s*\w/.test(row)).length <= 9);
   });
 });
 
@@ -245,7 +245,7 @@ describe('editing keys in an overlay input', () => {
   afterEach(stop);
 
   const csi = (sequence) => tmux('send-keys', '-t', session, '-l', sequence);
-  const query = () => (rows().find((row) => /│ > /.test(row)) ?? '').replace(/^.*?│ > /, '').replace(/│.*$/, '').trim();
+  const query = () => (rows().find((row) => /│ {3}› /.test(row)) ?? '').replace(/^.*?│ {3}› /, '').replace(/│.*$/, '').trim();
 
   for (const [name, sequence, want] of [
     ['alt+left moves a word in the filter', '\x1b[1;3D', 'foo bar.baz Xqux'],

@@ -12,8 +12,9 @@ import (
 
 // Model is one model PiG can use. Reasoning reports a model that thinks, so the thinking levels apply to it.
 type Model struct {
-	Provider      string `json:"provider"`
-	ID            string `json:"id"`
+	Provider string `json:"provider"`
+	ID       string `json:"id"`
+	// Name and ProviderName are the display names, which a filter finds too. The screens show the IDs.
 	Name          string `json:"name,omitempty"`
 	ProviderName  string `json:"providerName,omitempty"`
 	ContextWindow int    `json:"contextWindow,omitempty"`
@@ -22,9 +23,6 @@ type Model struct {
 
 // Spec is `provider/id`, the form the model command takes.
 func (m Model) Spec() string { return m.Provider + "/" + m.ID }
-
-// Title is the name shown for the model: its display name, else its id.
-func (m Model) Title() string { return cmp.Or(m.Name, m.ID) }
 
 // List is what the `piglin-core` extension publishes about models. Every field may be missing.
 type List struct {
@@ -71,7 +69,7 @@ func (l List) Entries(query string) []Entry {
 	found := make([]scored, 0, len(l.Available))
 
 	for _, m := range l.Available {
-		score, ok := bestScore(query, m.Title(), m.ID, m.ProviderName+" "+m.Title(), m.Provider+" "+m.ID)
+		score, ok := bestScore(query, m.ID, m.Name, m.ProviderName+" "+m.Name, m.Spec())
 		if ok {
 			found = append(found, scored{l.entry(m), score})
 		}
@@ -153,15 +151,16 @@ func (l List) LevelEntries(query string) []Entry {
 
 func (l List) entry(m Model) Entry {
 	e := Entry{
-		Value: m.Spec(), Title: m.Title(), Detail: cmp.Or(m.ProviderName, m.Provider),
-		Info: m.ID, Current: m.Spec() == l.Current, Default: m.Spec() == l.Default,
+		Value: m.Spec(), Title: m.ID, Detail: m.Provider,
+		Current: m.Spec() == l.Current, Default: m.Spec() == l.Default,
 	}
 	if m.ContextWindow > 0 {
-		e.Info += " " + style.Short(m.ContextWindow)
+		e.Info = style.Short(m.ContextWindow)
 	}
 
 	if slices.Contains(l.Pinned, m.Spec()) {
 		e.Tag = PinnedTag
+		e.Info = strings.TrimSpace(m.Provider + " " + e.Info) // no provider's header is above it
 	}
 
 	return e

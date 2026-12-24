@@ -14,7 +14,7 @@ func view(ed fe.Editor, opt Options) []string {
 	return ViewWith(style.Palette{}, ed, 40, 0, Ready, opt)
 }
 
-func TestViewWith_PadsTheEmptyEditor(t *testing.T) {
+func TestViewWith_ShowsAPlaceholder(t *testing.T) {
 	for _, tt := range []struct {
 		ed   fe.Editor
 		opt  Options
@@ -25,7 +25,7 @@ func TestViewWith_PadsTheEmptyEditor(t *testing.T) {
 		{fe.Editor{Placeholder: "Say"}, Options{Starting: true}, startingPlaceholder},
 	} {
 		rows := view(tt.ed, tt.opt)
-		if len(rows) != MinTextRows+1 || ansi.Strip(rows[0]) != tt.want {
+		if len(rows) != 1 || ansi.Strip(rows[0]) != tt.want {
 			t.Errorf("rows = %q", rows)
 		}
 	}

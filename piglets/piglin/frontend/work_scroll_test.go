@@ -76,7 +76,7 @@ func TestWorkRoom_FitsAShortTerminal(t *testing.T) {
 	_ = s.paint()
 
 	text := ansi.Strip(strings.Join(s.painted, "\n"))
-	for _, want := range []string{"To-dos", "more", "step 15.", "╰"} {
+	for _, want := range []string{"To-dos", "more", "step 15.", "mode default"} {
 		if !strings.Contains(text, want) {
 			t.Errorf("the screen lacks %q:\n%s", want, text)
 		}

@@ -26,7 +26,7 @@ func (c *Chat) toastLines(n fe.Toast, width int) []string {
 
 	lines := strings.Split(ansi.Wrap(n.Text, inner, ""), "\n")
 	for i := range lines {
-		lines[i] = c.palette.Fg(style.FgSubtle, lines[i])
+		lines[i] = c.palette.Fg(style.TextMuted, lines[i])
 	}
 
 	return prefixed(lines, strings.Repeat(" ", messagePad))
@@ -38,7 +38,7 @@ const compactionFailed = "Compaction failed: "
 // thinkingLines draws reasoning collapsed behind a bar.
 func (c *Chat) thinkingLines(id string, t fe.Thinking, width int, duration time.Duration) []string {
 	inner := max(1, textWidth(width)-messagePad)
-	bar := c.palette.Fg(style.TextSubtle, style.BorderThin)
+	bar := c.palette.Fg(style.Border, style.BorderThin)
 
 	label := thinkingLabel(t, duration)
 

@@ -1,39 +1,32 @@
 package chat
 
-// User prompts after "›", replies as plain text.
+// User prompts behind a bar, replies as plain text.
 
 import (
 	"strconv"
 	"strings"
 
-	"github.com/8-six/piglin/extensions/pig-kit/icon"
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/style"
 )
 
-// mixUser is the user's message: "› " in the accent before the first row, the rest lined up under it, no background.
+// mixUser is the user's message behind a thin bar in the accent. The bar of what has the focus is a thick one.
 func (c *Chat) mixUser(text string, width int) []string {
 	panel := max(1, width-2*mixPad)
 	body, code := c.typedRows(min(panel, maxText), panel, strings.TrimRight(c.chipText(text), " \n"))
 	body = c.chipLines(body)
-	prompt := c.palette.Bold(style.Accent, icon.Prompt.String()) + " "
-	pad := strings.Repeat(" ", mixPad)
+	bar := c.palette.Fg(style.Accent, style.BorderThin) + " "
 
 	out := make([]string, 0, len(body))
 
 	for i, row := range body {
-		lead := pad
-		if i == 0 {
-			lead = prompt
-		}
-
 		if code[i] {
 			row = c.codeRow(row, panel)
 		}
 
-		out = append(out, lead+c.palette.Fg(style.Text, row))
+		out = append(out, bar+c.palette.Fg(style.Text, row))
 	}
 
 	return out
@@ -89,7 +82,7 @@ func (c *Chat) typedRows(width, panel int, text string) (rows []string, code []b
 // mixTurnFooter is the model, when known, and the figures, muted, after the turn's last reply.
 func (c *Chat) mixTurnFooter(model Model, usage *fe.TurnUsage, width int) []string {
 	p := c.palette
-	sep := p.Fg(style.FgMoreSubtle, " "+style.DetailSeparator+" ")
+	sep := p.Fg(style.TextSubtle, " "+style.DetailSeparator+" ")
 
 	var parts []string
 	if model.Name != "" {
@@ -97,7 +90,7 @@ func (c *Chat) mixTurnFooter(model Model, usage *fe.TurnUsage, width int) []stri
 	}
 
 	for _, figure := range turnFigures(usage) {
-		parts = append(parts, p.Fg(style.FgMoreSubtle, figure))
+		parts = append(parts, p.Fg(style.TextSubtle, figure))
 	}
 
 	return []string{strings.Repeat(" ", mixPad) + fitParts(parts, sep, textWidth(width))}
@@ -118,11 +111,11 @@ func fitParts(parts []string, sep string, room int) string {
 	return text
 }
 
-// ModelSpec is "provider / model", the provider muted.
+// ModelSpec is "provider/model", the provider muted.
 func ModelSpec(p style.Palette, provider, model string) string {
 	if provider == "" {
 		return p.Fg(style.Text, model)
 	}
 
-	return p.Fg(style.TextMuted, provider+" / ") + p.Fg(style.Text, model)
+	return p.Fg(style.TextMuted, provider+"/") + p.Fg(style.Text, model)
 }

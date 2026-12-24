@@ -5,7 +5,7 @@ import { execFileSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { dirname, join } from 'node:path';
-import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, primary, until, goCaches, stop, overlayOpen, selBg, composerTop, plainIcons } from './tmux.mjs';
+import { binary, use, tmux, type, enter, key, screen, rows, resize, sleep, has, rowOf, accent, until, goCaches, stop, overlayOpen, selected, composerTop, plainIcons } from './tmux.mjs';
 
 let session = '';
 let dir = '';
@@ -28,36 +28,37 @@ function start(width, height) {
     `env ${exports} '${binary}' --model test-faux/faux-1`);
 }
 
-// The dark theme's accent: dark.json colors.accent = violet = okhsl(295 50% 67%), as "r;g;b" for capture-pane -e.
 const colored = () => tmux('capture-pane', '-p', '-e', '-t', session).split('\n');
 
 // The dialog's border row, the one holding the top-left corner.
+// strongBorder is the colour of a dialog's frame.
+const strongBorder = [0x78, 0x78, 0x80].join(';');
 const topRow = () => colored().find((row) => /╭─ \S/.test(row.replace(/\x1b\[[0-9;:]*m/g, '')));
 
 // modelsListed waits for piglin-core, which gives the box its context figures: ctrl+l has nothing to open before it.
 const modelsListed = async () => {
-  await until('the box', () => /╰─ mode .* Test Faux/.test(screen()), 30_000);
+  await until('the box', () => /mode default.* test-faux\/faux-1/.test(screen()), 30_000);
   await sleep(300);
 };
 
 describe('dialogs', () => {
   afterEach(stop);
 
-  it('draws the model selector in a rounded frame in the theme primary', async () => {
+  it('draws the model selector in a rounded frame in the strong border colour', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
     const top = topRow();
-    assert.ok(top.includes(`38;2;${primary}m`), `border is not the theme primary ${primary}\n${JSON.stringify(top)}`);
+    assert.ok(top.includes(`38;2;${strongBorder}m`), `border is not ${strongBorder}\n${JSON.stringify(top)}`);
     assert.ok(!/38;2;(0;0;255|0;95;255)/.test(top), 'border is a fixed blue');
     for (const corner of ['╮', '╰', '╯', '│']) assert.ok(screen().includes(corner), `${corner} missing\n${screen()}`);
   });
 
   it('has its title on the border rule and a help line below the list', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
@@ -68,35 +69,35 @@ describe('dialogs', () => {
     assert.ok(help > 0 && help === bottom - 1, `help line not just above the bottom border\n${screen()}`);
   });
 
-  it('paints the selected row on the SelBg band with SelFg text', async () => {
+  it('paints the selected row on the selection with the focus bar', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
-    const selected = colored().filter((row) => row.includes(`48;2;${selBg}m`));
-    assert.equal(selected.length, 1, `want one selected row\n${colored().join('\n')}`);
-    assert.ok(selected[0].includes('38;2;222;224;225m') && selected[0].includes('→'), `no SelFg text colour or cursor\n${selected[0]}`);
+    const picked = colored().filter((row) => row.includes(`48;2;${selected}m`));
+    assert.equal(picked.length, 1, `want one selected row\n${colored().join('\n')}`);
+    assert.ok(picked[0].includes(`38;2;${accent}m`) && picked[0].includes('▌') && picked[0].includes('\x1b[1m'), `no focus bar or bold text\n${picked[0]}`);
   });
 
   it('stays usable through PiG: keys reach the selector and esc closes it', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);
     type('faux');
-    await until('the typed filter in the input row', () => rows().some((row) => row.includes('│') && row.includes('> faux')), 10_000);
+    await until('the typed filter in the input row', () => rows().some((row) => row.includes('│') && row.includes('› faux')), 10_000);
     key('Escape');
     await until('the dialog to close', () => !overlayOpen(), 10_000);
-    assert.ok(screen().includes('│  Ready'), screen());
+    assert.ok(screen().includes('> Ready'), screen());
   });
 
   it('keeps Commands, Model and Settings inside the terminal and above the box, which stays as it was', async () => {
     start(140, 40);
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     await modelsListed();
-    await until('the name of the model', has('Test Faux'));
+    await until('the name of the model', has('test-faux/faux-1'));
     const baseline = rows();
     const box = composerTop(baseline);
     const boxEnd = baseline.findIndex((row, i) => i > box && row.trimStart().startsWith('╰'));
@@ -135,7 +136,7 @@ describe('dialogs', () => {
 
   it('keeps the dialog inside a small terminal', async () => {
     start(60, 16);
-    await until('the editor', () => screen().includes('│  Ready'), 60_000);
+    await until('the editor', () => screen().includes('> Ready'), 60_000);
     await modelsListed();
     key('C-l');
     await until('the selector frame', () => overlayOpen(), 20_000);

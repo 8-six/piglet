@@ -21,6 +21,8 @@ func utf16Units(s string) []uint16 { return units16([]rune(s)) }
 
 // Options are the parts of the editor's look that the session decides.
 type Options struct {
+	// Rows is the most rows of text, at most [MaxTextRows]; 0 is that many.
+	Rows int
 	// From and To are the selected UTF-16 range; empty for no selection.
 	From, To int
 	// Blocks draws a pasted image's path as one block.
@@ -50,11 +52,7 @@ func ViewWith(palette style.Palette, ed fe.Editor, width, pick int, state State,
 		lines = append(lines, textRows(palette, ed, width, opt)...)
 	}
 
-	for len(lines) < MinTextRows {
-		lines = append(lines, "")
-	}
-
-	return append(lines, "")
+	return lines
 }
 
 // withCursor draws a block cursor on the cell at col of s, or after it.
@@ -80,7 +78,7 @@ func paintRow(palette style.Palette, atoms []Atom, opt Options) string {
 			text := paintSpan(palette, a.Text, a.Start, opt.From, opt.To)
 			if opt.From >= opt.To {
 				text = pasteMarker.ReplaceAllStringFunc(text, func(mark string) string {
-					return palette.Fg(style.Accent, mark)
+					return palette.Fg(style.AccentText, mark)
 				})
 			}
 
@@ -95,15 +93,15 @@ func paintRow(palette style.Palette, atoms []Atom, opt Options) string {
 	return out.String()
 }
 
-// paintBlock draws an image block like an attachment chip; hovered and selected blocks shift colour.
+// paintBlock draws an image block as a badge.
 func paintBlock(palette style.Palette, a Atom, opt Options) string {
 	switch {
 	case opt.From < opt.To && a.Start >= opt.From && a.Block.To <= opt.To:
-		return palette.Fill(style.Accent, style.OnPrimary, a.Text)
+		return palette.Fill(style.Selected, style.Text, a.Text)
 	case opt.Hover == a.Start:
-		return palette.Bg(style.Chip, palette.Fg(style.OnPrimary, a.Text))
+		return style.Strong(palette.Fill(style.InfoBg, style.Info, a.Text))
 	default:
-		return palette.Bg(style.Chip, palette.Fg(style.OnPrimary, a.Text))
+		return palette.Fill(style.InfoBg, style.Info, a.Text)
 	}
 }
 
@@ -113,7 +111,7 @@ func paintSpan(palette style.Palette, row string, start, from, to int) string {
 
 	flush := func() {
 		if run.Len() > 0 {
-			_, _ = out.WriteString(palette.Fill(style.SelBg, style.SelFg, run.String()))
+			_, _ = out.WriteString(palette.Fill(style.Selected, style.Text, run.String()))
 			run.Reset()
 		}
 	}
@@ -141,7 +139,16 @@ func paintSpan(palette style.Palette, row string, start, from, to int) string {
 
 // emptyRow is the first row of an empty editor: the prompt, the cursor and the placeholder.
 func emptyRow(palette style.Palette, placeholder string) string {
-	return withCursor(palette.Fg(style.FgMoreSubtle, placeholder), 0)
+	return withCursor(palette.Fg(style.TextSubtle, placeholder), 0)
+}
+
+// textRowsOf is the most rows of text, as [Options.Rows] says.
+func textRowsOf(rows int) int {
+	if rows <= 0 {
+		return MaxTextRows
+	}
+
+	return min(rows, MaxTextRows)
 }
 
 // textRows are the rows of the text that show: the window around the cursor, each with its prompt.
@@ -151,7 +158,7 @@ func textRows(palette style.Palette, ed fe.Editor, width int, opt Options) []str
 		lay = WrapBlocks(ed.Text, ed.Cursor, width)
 	}
 
-	top, bottom := window(len(lay.Rows), lay.CursorRow, MaxTextRows)
+	top, bottom := window(len(lay.Rows), lay.CursorRow, textRowsOf(opt.Rows))
 	rows := make([]string, 0, bottom-top)
 
 	for i := top; i < bottom; i++ {

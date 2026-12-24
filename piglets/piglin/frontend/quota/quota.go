@@ -50,7 +50,6 @@ const (
 	kindModel  = "model"
 	kindSeries = "series"
 
-	gutter       = 1
 	labelMax     = 14
 	minBar       = 6
 	percentWidth = 4 // "100%"
@@ -81,7 +80,7 @@ func (v *View) Text() string { return strings.Join(v.text, "\n") }
 // Render draws the overlay centred in area; hover is the index of the item under the pointer, -1 for none.
 func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog.Block {
 	width, height := dialog.Size(area)
-	text := dialog.PaneText(width, gutter)
+	text := dialog.PaneText(width)
 
 	var layout pageLayout
 	if v.Detailed() {
@@ -108,7 +107,7 @@ func (v *View) Render(palette style.Palette, area dialog.Area, hover int) dialog
 	}
 
 	lines := dialog.Render(palette, width, dialog.Frame{
-		Title: "Quota", Meta: v.titleInfo(palette), Parts: v.Visible(palette, layout.lines, text, gutter),
+		Title: "Quota", Meta: v.titleInfo(palette), Parts: v.Visible(palette, layout.lines, text),
 		Help: dialog.HelpLine(palette, hints, width-dialog.BorderCells),
 	})
 	x, y := dialog.Place("", area, width, len(lines))
@@ -131,9 +130,9 @@ func (v *View) SummaryLines(palette style.Palette, width int) []string {
 	labelWidth := v.labelWidth()
 
 	for _, section := range v.sections() {
-		lines = append(lines, palette.Fg(style.FgSubtle, sectionTitle(section)))
+		lines = append(lines, palette.Fg(style.TextMuted, sectionTitle(section)))
 
-		for _, row := range v.sectionRows(palette, section, width, labelWidth) {
+		for _, row := range v.sectionRows(palette, section, width-dialog.Side, labelWidth) {
 			lines = append(lines, "  "+row.text)
 		}
 	}

@@ -3,6 +3,7 @@ package frontend
 import (
 	"strings"
 	"testing"
+	"time"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
 	"github.com/charmbracelet/x/ansi"
@@ -17,6 +18,12 @@ func TestWorkingRow_LabelOrPiGsMessage(t *testing.T) {
 
 	node := fe.Working{Kind: fe.WorkingKind("other"), Message: " a \n b... (escape to cancel)"}
 	s.dock.apply(fe.Op{Kind: fe.Insert, ID: "w", Node: node})
+
+	if got := s.workingRow(); got != "" {
+		t.Errorf("work that just started shows %q", got)
+	}
+
+	s.workingSince = time.Now().Add(-workingDelay)
 
 	if got := ansi.Strip(s.workingRow()); !strings.Contains(got, "a b… · esc to cancel") {
 		t.Errorf("row = %q", got)

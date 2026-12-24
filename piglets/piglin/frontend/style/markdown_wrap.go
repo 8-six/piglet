@@ -12,7 +12,7 @@ import (
 
 var (
 	// rowLead is what comes before a row's text: its quote bars, then its indent and list marker.
-	rowLead = regexp.MustCompile(`^((?:` + BorderThin + ` )*)\s*(?:- (?:\[[x ]\] )?|\d+\. |\[[x ]\] )?`)
+	rowLead = regexp.MustCompile(`^((?:` + BorderThin + ` )*)\s*(?:` + Bullet + ` |\d+\. |(?:[■□]|\[[x ]\]) )?`)
 	// tableRule is the row under a table's header.
 	tableRule = regexp.MustCompile(`^[\s` + BorderThin + `]*` + FrameHorizontal + `+(?:┼` + FrameHorizontal + `+)+\s*$`)
 )

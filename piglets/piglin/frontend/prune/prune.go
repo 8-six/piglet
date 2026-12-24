@@ -4,6 +4,7 @@ package prune
 import (
 	"slices"
 	"strconv"
+	"strings"
 
 	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/keys"
@@ -36,7 +37,7 @@ func (r *Restore) Target() string {
 // Render draws the overlay centred in area; hover is the index of the row under the pointer, -1 for none.
 func (r *Restore) Render(palette style.Palette, area dialog.Area, hover int) dialog.Block {
 	width, height := dialog.Size(area)
-	inner := width - dialog.BorderCells - 2 //nolint:mnd // one cell of padding on each side
+	inner := width - dialog.BorderCells
 
 	calls := r.rows()
 	r.Cursor = min(max(r.Cursor, 0), max(len(calls)-1, 0))
@@ -48,8 +49,8 @@ func (r *Restore) Render(palette style.Palette, area dialog.Area, hover int) dia
 	if len(calls) == 0 {
 		r.view = 1
 
-		for _, line := range states.Empty(palette, "Nothing is pruned", emptyHint, inner) {
-			parts = append(parts, " "+line)
+		for _, line := range states.Empty(palette, "Nothing is pruned", emptyHint, inner-dialog.Side-dialog.Side) {
+			parts = append(parts, strings.Repeat(" ", dialog.Side)+line)
 		}
 	} else {
 		list := make([]dialog.Row, len(calls))
@@ -60,9 +61,7 @@ func (r *Restore) Render(palette style.Palette, area dialog.Area, hover int) dia
 		r.view = dialog.FitView(len(list), height)
 		offset := r.scroll.Follow(len(list), r.Cursor, r.view)
 
-		for _, line := range dialog.List(palette, list, r.Cursor, offset, r.view, inner) {
-			parts = append(parts, " "+line)
-		}
+		parts = dialog.List(palette, list, r.Cursor, offset, r.view, inner)
 
 		hit = &dialog.ListHit{Top: dialog.FrameTop, Rows: rowIDs(offset, min(len(list), offset+r.view)), Selected: -1}
 	}
