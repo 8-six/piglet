@@ -17,3 +17,4 @@ startup/framed-question.patch
 extensions/provider-request.patch
 tui/overlay-height.patch
 extensions/provider-request-block.patch
+commands/bug-report-link.patch

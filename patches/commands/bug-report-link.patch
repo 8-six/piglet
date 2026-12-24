@@ -1,0 +1,125 @@
+From 0000000000000000000000000000000000000000 Mon Sep 17 00:00:00 2001
+From: Mauricio Braz <165234226+8-six@users.noreply.github.com>
+Date: Thu, 24 Dec 2026 18:30:46 +0000
+Subject: [PATCH] bug: link /bug to the issues of piglin
+
+What a user reports is mostly the frontend or an extension of piglin, which PiG's maintainers cannot fix.
+
+Patch: commands/bug-report-link.patch
+---
+ internal/codingagent/bug_report.go            | 10 +++----
+ .../codingagent/bug_report_piglin_test.go     | 29 +++++++++++++++++++
+ internal/codingagent/slash_bug.go             |  8 ++---
+ 3 files changed, 38 insertions(+), 9 deletions(-)
+ create mode 100644 internal/codingagent/bug_report_piglin_test.go
+
+diff --git a/internal/codingagent/bug_report.go b/internal/codingagent/bug_report.go
+index 24904b29ceefb2f1e20975142deaa1e4aa5b2120..0ab3540523a9c77bf4259908f89250f36f75098a 100644
+--- a/internal/codingagent/bug_report.go
++++ b/internal/codingagent/bug_report.go
+@@ -35,9 +35,9 @@ const BugReportCustomEntryType = "pi.bug-report"
+ const (
+ 	bugReportSchemaVersion = 1
+ 	bugReportRedacted      = "<redacted>"
+-	// BugReportIssueURL is the PiG issue form that /bug links to. PiG
+-	// reports go to the PiG repository, never to Pi's report gateway (D62).
+-	BugReportIssueURL = "https://github.com/Pi-in-Go/PiG/issues/new"
++	// BugReportIssueURL is the piglin issue form that /bug links to. PiG
++	// reports never go to Pi's report gateway (D62).
++	BugReportIssueURL = "https://github.com/8-six/piglet/issues/new"
+ 	// bugReportIssueTemplate is .github/ISSUE_TEMPLATE/bug.yml.
+ 	bugReportIssueTemplate = "bug.yml"
+ 	// bugReportIssueTitleRunes bounds the title taken from the description.
+@@ -710,7 +710,7 @@ func BugReportArchiveFileName(id string) string {
+ 	return AppName + "-bug-report-" + id + ".zip"
+ }
+ 
+-// BugReportIssueLink returns a prefilled PiG bug-form URL. It carries only the
++// BugReportIssueLink returns a prefilled piglin bug-form URL. It carries only the
+ // form's own fields: a title from the first line of the description (bounded),
+ // the PiG and Pi versions, the platform, and the archive name to attach. It
+ // never carries session content, settings, or paths.
+@@ -729,7 +729,7 @@ func BugReportIssueLink(metadata BugReportMetadata, archiveName, upstreamVersion
+ 	fields := []struct{ key, value string }{
+ 		{"template", bugReportIssueTemplate},
+ 		{"title", title},
+-		{"version", fmt.Sprintf("%s %s (Pi %s)", AppName, metadata.Environment.Version, upstreamVersion)},
++		{"version", fmt.Sprintf("piglin on %s %s (Pi %s)", AppName, metadata.Environment.Version, upstreamVersion)},
+ 		{"platform", platform},
+ 		{"actual", fmt.Sprintf("Report ID %s. The report archive %s is attached.", metadata.ID, archiveName)},
+ 	}
+diff --git a/internal/codingagent/bug_report_piglin_test.go b/internal/codingagent/bug_report_piglin_test.go
+new file mode 100644
+index 0000000000000000000000000000000000000000..7506426757842cda06c03a52b2b21170deadbfff
+--- /dev/null
++++ b/internal/codingagent/bug_report_piglin_test.go
+@@ -0,0 +1,29 @@
++package codingagent
++
++import (
++	"net/url"
++	"strings"
++	"testing"
++)
++
++func TestBugReportIssueLink_OpensTheFormOfPiglin(t *testing.T) {
++	metadata := BugReportMetadata{ID: "r1"}
++	metadata.Environment.Version = "0.9.5"
++
++	link, err := url.Parse(BugReportIssueLink(metadata, "report.zip", "1.0.0"))
++	if err != nil {
++		t.Fatal(err)
++	}
++
++	if got := link.Host + link.Path; got != "github.com/8-six/piglet/issues/new" {
++		t.Errorf("the link opens %s", got)
++	}
++
++	if got := link.Query().Get("version"); got != "piglin on pig 0.9.5 (Pi 1.0.0)" {
++		t.Errorf("the version is %q", got)
++	}
++
++	if strings.Contains(bugReportDisclaimer, "PiG issue") {
++		t.Error("the form sends the user to PiG")
++	}
++}
+diff --git a/internal/codingagent/slash_bug.go b/internal/codingagent/slash_bug.go
+index f06eb441e7a34135833ecc9e6e52f7081bcb1490..97e9403b5f9953556c360d3e9497b8a63bf932df 100644
+--- a/internal/codingagent/slash_bug.go
++++ b/internal/codingagent/slash_bug.go
+@@ -15,7 +15,7 @@ import (
+ )
+ 
+ const (
+-	bugReportDisclaimer     = "PiG writes this report as a zip archive in the current directory and never uploads it. It includes your pig version, operating system, the current model and provider configuration (without API keys), loaded extensions, settings, and provider error diagnostics from this session. You decide whether to attach it to a PiG issue on GitHub."
++	bugReportDisclaimer     = "piglin writes this report as a zip archive in the current directory and never uploads it. It includes your pig version, operating system, the current model and provider configuration (without API keys), loaded extensions, settings, and provider error diagnostics from this session. You decide whether to attach it to a piglin issue on GitHub."
+ 	bugReportTranscriptNote = "The transcript contains your messages, model output, tool calls and their results, including file contents and command output read during this session."
+ 	bugReportCancelled      = "Bug report cancelled"
+ 	bugReportExport         = "Export as Zip"
+@@ -130,7 +130,7 @@ func promptBugReportChoices(sc *SlashContext) (bugReportChoices, bool) {
+ 	}
+ 	// pig divergence (D62): export is the only delivery; PiG never uploads.
+ 	delivery, ok := sc.ShowBugReportSelector("Bug report", []string{bugReportExport, "Cancel"}, fmt.Sprintf(
+-		"Description: %s\nTranscript: %s\nSummary: %s\n\nExport writes a zip archive to the current directory. Nothing is uploaded; you can attach the archive to a PiG issue.",
++		"Description: %s\nTranscript: %s\nSummary: %s\n\nExport writes a zip archive to the current directory. Nothing is uploaded; you can attach the archive to a piglin issue.",
+ 		description, transcriptState, summaryState,
+ 	))
+ 	if !ok || delivery != bugReportExport {
+@@ -186,7 +186,7 @@ func buildBugReportBundle(sc *SlashContext, choices bugReportChoices, summary *s
+ }
+ 
+ // exportBugReport writes the archive to the working directory, records the
+-// report in the session, and prints the PiG issue link.
++// report in the session, and prints the piglin issue link.
+ func exportBugReport(sc *SlashContext, bundle BugReportBundle) error {
+ 	dir, err := nodepath.Cwd() // bug-report.ts:202 process.cwd()
+ 	if err != nil {
+@@ -209,7 +209,7 @@ func exportBugReport(sc *SlashContext, bundle BugReportBundle) error {
+ 	if sc.UpstreamVersion != nil {
+ 		upstreamVersion = sc.UpstreamVersion()
+ 	}
+-	// pig divergence (D62): link to the PiG issue form; the user attaches the archive.
++	// pig divergence (D62): link to the piglin issue form; the user attaches the archive.
+ 	sc.Append(fmt.Sprintf("To report it, open this link, drag `%s` into the issue and submit. The link fills in your versions and report ID, and \"What happened\" is the only field you need:\n\n%s", archiveName, BugReportIssueLink(bundle.Metadata, archiveName, upstreamVersion)))
+ 	return nil
+ }

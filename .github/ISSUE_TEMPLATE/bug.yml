@@ -1,0 +1,37 @@
+name: Bug report
+description: Something piglin or one of its extensions got wrong
+title: "bug: "
+
+labels:
+  - bug
+
+body:
+  - type: markdown
+    attributes:
+      value: |
+        `/bug` in piglin fills in this form and writes an archive to attach. Leave out credentials and private data.
+
+  - type: textarea
+    id: actual
+    attributes:
+      label: What happened
+      description: The error message or a sentence is enough.
+    validations:
+      required: true
+
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The one `/bug` fills in, or the output of `piglin version`.
+
+  - type: input
+    id: platform
+    attributes:
+      label: Platform
+      description: Operating system, architecture and terminal.
+
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
