@@ -17,8 +17,7 @@ describe('the list of models', () => {
 
   it('is read when the overlay opens, with the current model selected', async () => {
     ({ mock } = await startMock({ models: twoModels }));
-    await until('the box', has('╰─ mode'), 60_000);
-    await sleep(1000);
+    await until('the editor', has('│  Ready'), 60_000);
 
     key('C-l');
     await until('the overlay', has('Select model'));
@@ -28,6 +27,15 @@ describe('the list of models', () => {
     key('Down');
     enter();
     await until('the switch', () => boxFoot().includes('mock / Mock Model mock-2'));
+  });
+
+  it('leaves the startup lines of PiG out when a key comes before it is ready', async () => {
+    ({ mock } = await startMock({ models: twoModels }));
+    await until('the box', has('╰─ mode'), 60_000);
+    type('x');
+    await sleep(2000);
+    assert.match(screen(), /ready when you are/);
+    assert.doesNotMatch(screen(), /explain its own features/);
   });
 
   it('is read for the next model', async () => {

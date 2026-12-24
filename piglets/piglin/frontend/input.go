@@ -25,7 +25,7 @@ func (s *session) HandleInput(input string) bool {
 
 	s.noteKeyboard(input)
 
-	if !keys.IsTerminalReply(input) {
+	if !keys.IsTerminalReply(input) && !s.starting() {
 		s.chat.FinishStartup()
 	}
 
@@ -60,6 +60,13 @@ func (s *session) HandleInput(input string) bool {
 	s.sel = composerSel{}
 
 	return s.editOrScroll(input)
+}
+
+// starting reports whether PiG still starts. A key pressed then must not end the startup, or its later lines show.
+func (s *session) starting() bool {
+	ed, ok := editorNode(s.dock)
+
+	return ok && !ed.Sendable
 }
 
 // openDialogInput gives a key to what is open over the chat; open is false when nothing is. An extension's overlay gets

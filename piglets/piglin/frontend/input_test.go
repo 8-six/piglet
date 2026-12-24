@@ -54,3 +54,32 @@ func TestFocusedCardKey_SpaceTogglesOnlyRightAfterTheClick(t *testing.T) {
 		t.Errorf("edits = %+v", h.edits)
 	}
 }
+
+func TestHandleInput_KeepsStartupLinesOutUntilPiGIsReady(t *testing.T) {
+	s, _ := testSession(t)
+	banner := func(id string) {
+		s.chat.Apply(fe.Op{Kind: fe.Insert, ID: id, Node: fe.Lines{Lines: []string{"PiG can explain its own features"}}})
+	}
+
+	s.dock.apply(fe.Op{Kind: fe.Insert, Region: fe.RegionDock, ID: "e", Node: fe.Editor{}})
+	banner("a")
+	s.HandleInput("x")
+	banner("b")
+
+	if s.chat.Started() {
+		t.Error("a startup line shows after an early key")
+	}
+
+	s.dock.apply(fe.Op{Kind: fe.Update, Region: fe.RegionDock, ID: "e", Node: fe.Editor{Sendable: true}})
+	s.HandleInput("x")
+
+	if s.chat.Started() {
+		t.Error("the startup lines show once PiG is ready")
+	}
+
+	banner("c")
+
+	if !s.chat.Started() {
+		t.Error("a later line is hidden")
+	}
+}
