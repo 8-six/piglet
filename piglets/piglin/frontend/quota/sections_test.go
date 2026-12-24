@@ -4,8 +4,10 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/charmbracelet/colorprofile"
 	"github.com/charmbracelet/x/ansi"
 
+	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/style"
 )
 
@@ -85,4 +87,25 @@ func TestCreditAndSpendText(t *testing.T) {
 	if formatValue(12000, "tok") != "12k tok" || formatValue(2, "") != "2" {
 		t.Error("values are formatted wrong")
 	}
+}
+
+func TestView_CursorKeepsTheColorOfTheLevel(t *testing.T) {
+	palette := style.Resolve(style.Request{Background: "#17181a", Profile: colorprofile.TrueColor}).Raised
+	v := &View{Data: Data{Provider: "openai", Windows: []Window{{Label: "5h", Used: 95}}}}
+	v.Open()
+
+	block := v.Render(palette, dialog.Area{W: 80, Rows: 20}, -1)
+	color, _, _ := strings.Cut(palette.Fg(style.Danger, style.Cell), style.Cell)
+
+	for _, line := range block.Lines {
+		if strings.Contains(ansi.Strip(line), "95%") {
+			if !strings.Contains(line, color+style.Cell) {
+				t.Errorf("the bar under the cursor lost its colour: %q", line)
+			}
+
+			return
+		}
+	}
+
+	t.Fatal("no row shows the window")
 }

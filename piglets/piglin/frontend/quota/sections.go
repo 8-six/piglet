@@ -24,7 +24,27 @@ type pageLayout struct {
 // pageRow is one line of a section; focusable rows are items.
 type pageRow struct {
 	text      string
+	bar       string // the part of text that keeps its colour under the cursor
+	used      float64
 	focusable bool
+}
+
+// item paints the row of the item at index, given where the cursor and the pointer are.
+func (r pageRow) item(palette style.Palette, width, index, cursor, hover int) string {
+	if index == cursor && r.bar != "" {
+		return r.underCursor(palette, width)
+	}
+
+	return dialog.HighlightRow(palette, r.text, width, index == cursor, index == hover)
+}
+
+// underCursor is the row with a bar under the cursor: the text turns bold, and the bar keeps the colour of its level.
+func (r pageRow) underCursor(palette style.Palette, width int) string {
+	before, after, _ := strings.Cut(ansi.Strip(r.text), ansi.Strip(r.bar))
+	bar := style.BarOver(palette, r.used, ansi.StringWidth(r.bar), style.LimitToken(r.used), style.BorderStrong)
+	row := palette.Fg(style.Text, " "+before) + bar + palette.Fg(style.Text, after)
+
+	return palette.FocusRow(style.Strong(row), width+dialog.Side)
 }
 
 func sectionTitle(section string) string {
@@ -78,7 +98,7 @@ func (v *View) listLines(palette style.Palette, text, hover int) pageLayout {
 		rows := v.sectionRows(palette, section, text, labelWidth)
 		for _, row := range rows {
 			if row.focusable {
-				put(dialog.HighlightRow(palette, row.text, text, next == v.Cursor, next == hover), next)
+				put(row.item(palette, text, next, v.Cursor, hover), next)
 				next++
 
 				continue
@@ -147,16 +167,17 @@ func (v *View) windowRows(
 		// The bar takes what label, percent and reset leave.
 		room := text - indent - labelWidth - 2 - percentWidth - resetCells
 
-		line := label + " " + percent
+		line, bar := label+" "+percent, ""
 		if room >= minBar {
-			line = label + " " + style.Bar(palette, w.Used, room, style.LimitToken(w.Used)) + " " + percent
+			bar = style.Bar(palette, w.Used, room, style.LimitToken(w.Used))
+			line = label + " " + bar + " " + percent
 		}
 
 		if resets > 0 && text-ansi.StringWidth(line) >= resets+2 {
 			line += "  " + reset
 		}
 
-		rows = append(rows, pageRow{text: strings.Repeat(" ", indent) + line, focusable: focusable})
+		rows = append(rows, pageRow{text: strings.Repeat(" ", indent) + line, bar: bar, used: w.Used, focusable: focusable})
 	}
 
 	return rows

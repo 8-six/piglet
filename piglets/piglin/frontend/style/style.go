@@ -36,6 +36,11 @@ func LimitText(percent float64) Token {
 
 // Bar is width cells filled to percent in the token's colour, to an eighth of a cell, over a track.
 func Bar(p Palette, percent float64, width int, token Token) string {
+	return BarOver(p, percent, width, token, Border)
+}
+
+// BarOver is [Bar] with the track in another colour, for a fill that the border colour does not stand out from.
+func BarOver(p Palette, percent float64, width int, token, track Token) string {
 	const (
 		whole  = 100
 		eighth = 8
@@ -50,7 +55,7 @@ func Bar(p Palette, percent float64, width int, token Token) string {
 		fill += string(parts[rest])
 	}
 
-	return p.Fg(token, fill) + p.Fg(Border, strings.Repeat(SectionSeparator, width-(eighths+eighth-1)/eighth))
+	return p.Fg(token, fill) + p.Fg(track, strings.Repeat(SectionSeparator, width-(eighths+eighth-1)/eighth))
 }
 
 // Short writes a token count with format.Tokens: 842, 1.1k, 127.1k, 272k, 1.2M.
