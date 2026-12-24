@@ -229,7 +229,7 @@ func (p *Page) nothing(filtered bool, width int) []string {
 		return []string{p.Paint.Do(rowtext.TokenMuted, "Reading the providers"+rowtext.GlyphEllipsis)}
 	case !p.Settings.Reads():
 		return p.empty("Reading is off", readOff, width)
-	case errors.Is(view.Err, api.ErrNotFound):
+	case errors.Is(view.Err, api.ErrNotFound) && p.Model != "":
 		return p.empty("No providers for this model", "OpenRouter does not list "+p.Model+".", width)
 	case view.Err != nil:
 		return p.empty("The providers could not be read", why(view.Err), width)

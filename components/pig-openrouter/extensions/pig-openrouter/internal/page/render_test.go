@@ -52,6 +52,20 @@ func TestRender_SaysWhyThereIsNothing(t *testing.T) {
 	}
 }
 
+func TestRender_NamesNoModelWhenNoneIsInUse(t *testing.T) {
+	t.Parallel()
+
+	p, view := testPage(t)
+	p.Model, view.Providers, view.Err = "", nil, api.ErrNotFound
+
+	text := screen(p)
+	contains(t, text, "The providers could not be")
+
+	if strings.Contains(text, "does not list") {
+		t.Errorf("a model without a name is called unlisted:\n%s", text)
+	}
+}
+
 func TestRender_ExplainsAnErrorInWords(t *testing.T) {
 	t.Parallel()
 
