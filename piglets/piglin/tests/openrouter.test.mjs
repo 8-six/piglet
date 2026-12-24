@@ -29,7 +29,7 @@ describe('openrouter', () => {
     assert.deepEqual(mock.requests, [], 'the start asked OpenRouter');
 
     await send('/openrouter');
-    await until('the providers', has('5 of 6 providers may answer'));
+    await until('the providers', has('5 of 7 providers may answer'));
     type('zdr');
     await until('the filter', () => screen().includes('Fireworks') && !screen().includes('Novita'));
     enter();
@@ -43,6 +43,24 @@ describe('openrouter', () => {
     await send('hello');
     await until('the reply', has('OK from mock model.'));
     assert.deepEqual(chats().at(-1).body.provider, { order: ['fireworks'] });
+  });
+
+  it('explains a tier to ask for and a provider that keeps prompts against abuse', async () => {
+    await start();
+    await send('/openrouter');
+    await until('the providers', has('5 of 7 providers may answer'));
+    type('fast');
+    await until('the tier', () => !screen().includes('Novita'));
+    enter();
+    await until('how to use the tier', has('left out: OpenRouter uses the priority tier only when'));
+    key('Escape');
+    await until('the list', has('esc clear the filter'));
+    key('Escape');
+    await until('all providers', has('Novita'));
+    type('novita');
+    await until('Novita alone', () => !screen().includes('DeepInfra'));
+    enter();
+    await until('its privacy', has('may keep prompts to detect abuse'));
   });
 
   it('sends the rule with the summary of a compaction', async () => {

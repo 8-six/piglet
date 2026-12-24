@@ -14,6 +14,7 @@ const endpoints = [
   endpoint('Google', 'google-vertex/global', '0.0000006', '0.0000017', { context_length: 1048576 }),
   endpoint('SiliconFlow', 'siliconflow', '0.00000027', '0.00000041', { uptime_last_30m: 61 }),
   endpoint('Parasail', 'parasail', '0.0000003', '0.0000005', { supported_parameters: [] }),
+  endpoint('Fireworks', 'fireworks/fast', '0.00000112', '0.00000336', { service_tier: 'priority' }),
 ];
 
 const providers = [
@@ -36,7 +37,8 @@ const key = {
 export const openRouter = ({ credits = 25 } = {}) => (path) => {
   switch (path) {
     case `/models/${model}/endpoints`: return { id: model, endpoints };
-    case '/endpoints/zdr': return [endpoints[2], endpoints[3]];
+    case '/endpoints/zdr': return [endpoints[2], endpoints[3], { ...endpoints[1], safety_retention: true }];
+    case `/model/${model}`: return { is_open_weight: false };
     case '/providers': return providers;
     case '/key': return key;
     case '/credits': return { total_credits: credits, total_usage: 21.4 };
