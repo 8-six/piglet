@@ -22,6 +22,9 @@ Needs [`pig-kit`](../pig-kit/README.md) beside it, as in a checkout, and OpenRou
 - **Providers** has the price in and out per million tokens, the context and the uptime of the last 30 minutes, and says
   why one is left out. `●` is the one that answered last. Type to filter: a name, `zdr`, `tools`, `cache`, `fp8`, a
   country, or an input price such as `<0.5`. `enter` opens a provider to prefer, allow or block it.
+- A `fast` or `flex` offer is left out until you prefer or allow it for that model; it has its own price.
+- Some providers keep prompts only to detect abuse. They pass the rule for zero data retention unless your account
+  forbids them at openrouter.ai/settings/privacy, which OpenRouter does not report.
 - **Routing** has the other rules: fallback, zero data retention, data collection, sort, highest prices, precision and
   parameters. A bright value is set here; a dim one is OpenRouter's own, or says that it comes from the rules for all
   models or from your account.

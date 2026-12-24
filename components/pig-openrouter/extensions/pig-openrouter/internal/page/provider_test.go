@@ -5,6 +5,7 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/8-six/piglin/extensions/pig-openrouter/internal/api"
 	"github.com/8-six/piglin/extensions/pig-openrouter/internal/routing"
 )
 
@@ -80,5 +81,25 @@ func TestTurnProvider_CannotUndoTheRulesForAll(t *testing.T) {
 		if p.problem != inheritedProblem {
 			t.Errorf("action %d says %q", action, p.problem)
 		}
+	}
+}
+
+func TestVerdict_SaysHowToUseATier(t *testing.T) {
+	t.Parallel()
+
+	r := routing.Route{Out: routing.OutTier}
+	r.Tag, r.Tier = "openai/fast", api.TierPriority
+
+	contains(t, verdict(&r), "priority tier", "prefer or allow openai/fast", "its own price")
+}
+
+func TestPrivacy_TellsSafetyRetentionFromNone(t *testing.T) {
+	t.Parallel()
+
+	p, _ := testPage(t)
+	safe := routing.Route{Safety: true}
+
+	if got := p.privacy(&safe); got != "may keep prompts to detect abuse" {
+		t.Errorf("privacy = %q", got)
 	}
 }

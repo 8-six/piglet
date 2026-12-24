@@ -75,7 +75,7 @@ func (p *Page) ruleRows() [ruleCount]ruleRow {
 		},
 		ruleZDR: {
 			label: "Zero data retention", value: word(yes(now.ZDR, false), "required", "not required"),
-			help: "Use only providers that keep no prompts.",
+			help: "Prompts are not kept, except to detect abuse.",
 		},
 		ruleData: {
 			label: "Data collection", value: word(now.DataCollection != routing.Deny, "allowed", "not allowed"),

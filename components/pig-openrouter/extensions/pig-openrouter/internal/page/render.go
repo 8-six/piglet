@@ -32,14 +32,14 @@ func (p *Page) Render(width int) []string {
 	inner := max(width-2*sideCells, 1)
 	p.hits, p.width = map[int]int{}, inner
 
-	out := []string{p.Paint.Do(rowtext.TokenAccent, Title), "", p.tabLine(), ""}
+	out := []string{p.Paint.Do(rowtext.TokenAccent, Title), "", p.tabLine(), p.tabTrack(inner)}
 	last := len(out) + p.bodyRows()
 
 	var note string
 
 	switch {
 	case p.opened != "":
-		out[tabsRow] = p.providerTitle(inner)
+		out[tabsRow], out[tabsRow+1] = p.providerTitle(inner), ""
 		out, note = p.drawProvider(out, inner)
 	case p.tab == tabProviders:
 		out, note = p.drawProviders(out, inner)
@@ -122,7 +122,7 @@ func (p *Page) tabLine() string {
 		}
 
 		if i == p.tab {
-			_, _ = line.WriteString("\x1b[4m" + p.Paint.Strong(rowtext.TokenAccent, name) + "\x1b[24m")
+			_, _ = line.WriteString(p.Paint.Strong(rowtext.TokenAccent, name))
 		} else {
 			_, _ = line.WriteString(p.Paint.Do(rowtext.TokenMuted, name))
 		}
@@ -133,6 +133,15 @@ func (p *Page) tabLine() string {
 	}
 
 	return line.String()
+}
+
+// tabTrack is the row under the tabs: a rule, with the open tab's part of it in the accent. Call it after tabLine.
+func (p *Page) tabTrack(width int) string {
+	from, to := p.spans[p.tab][0]-sideCells, p.spans[p.tab][1]-sideCells
+
+	return p.Paint.Do(rowtext.TokenBorder, strings.Repeat(rowtext.GlyphRule, from)) +
+		p.Paint.Do(rowtext.TokenAccent, strings.Repeat(rowtext.GlyphOpenTab, to-from)) +
+		p.Paint.Do(rowtext.TokenBorder, strings.Repeat(rowtext.GlyphRule, max(0, width-to)))
 }
 
 func (p *Page) drawProviders(out []string, width int) (rows []string, note string) {
@@ -165,7 +174,7 @@ func (p *Page) drawProviders(out []string, width int) (rows []string, note strin
 
 // filterField is the filter with its cursor, or what may be typed there.
 func (p *Page) filterField(width int) string {
-	prompt, room := p.Paint.Do(rowtext.TokenAccent, "> "), width-cursorCells-1
+	prompt, room := p.Paint.Do(rowtext.TokenAccent, icon.Prompt.Lead()), width-cursorCells-1
 
 	if p.filter != "" {
 		return prompt + p.field(rowtext.Cut(p.filter, room))
@@ -185,7 +194,7 @@ func (p *Page) filterField(width int) string {
 
 // summary says what the list is about and how many providers may answer.
 func (p *Page) summary(all []routing.Route, width int) string {
-	name, text := p.Name, ""
+	name, text := p.Model, ""
 	open := len(routing.Open(all))
 
 	switch {

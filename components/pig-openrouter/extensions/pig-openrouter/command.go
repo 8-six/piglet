@@ -70,11 +70,11 @@ func (a *app) command(ctx sdk.Context, args string) error {
 	a.load(ctx)
 	a.take(ctx)
 
-	model, title := a.about(ctx, rest)
+	model := a.about(ctx, rest)
 	a.read(ctx, model)
 
 	p := &page.Page{
-		Paint: cards.Painter(ctx), Band: band(ctx), Model: model, Name: title, Settings: a.config(), Save: a.save,
+		Paint: cards.Painter(ctx), Band: band(ctx), Model: model, Settings: a.config(), Save: a.save,
 		View: func() api.View { return a.store.View(model) }, Height: ctx.Height,
 	}
 	p.Show(name)
@@ -104,15 +104,15 @@ const width = 74
 // margin is free on each side, as a frontend draws its frame in from the edges: a wider row would wrap in it.
 const margin = 4
 
-// about is the model the screen is about and its name: the one asked for, else the one in use. The client becomes the
+// about is the model the screen is about: the one asked for, else the one in use, "" for none. The client becomes the
 // one of that model; without a model it is the one of the first that OpenRouter has.
-func (a *app) about(ctx sdk.Context, asked string) (model, name string) {
+func (a *app) about(ctx sdk.Context, asked string) string {
 	a.mu.Lock()
-	model, name = a.model, a.name
+	model := a.model
 	a.mu.Unlock()
 
 	if asked == "" && model != "" {
-		return model, name
+		return model
 	}
 
 	from := asked
@@ -123,17 +123,13 @@ func (a *app) about(ctx sdk.Context, asked string) (model, name string) {
 		}
 	}
 
-	name, client := known(ctx.ModelRegistry(), from)
+	client := known(ctx.ModelRegistry(), from)
 
 	a.mu.Lock()
 	a.client = client
 	a.mu.Unlock()
 
-	if asked == "" {
-		return "", ""
-	}
-
-	return asked, name
+	return asked
 }
 
 // read asks for all the screen shows, unless the settings forbid it.

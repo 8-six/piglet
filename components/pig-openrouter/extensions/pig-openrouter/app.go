@@ -1,7 +1,6 @@
 package pigopenrouter
 
 import (
-	"cmp"
 	"path/filepath"
 	"sync"
 	"time"
@@ -32,7 +31,6 @@ type app struct {
 	broken   error // why the rules are unknown, which blocks every request to OpenRouter
 	client   api.Client
 	model    string // the OpenRouter id in use, "" for another provider's model
-	name     string // how the model reads
 	reply    string // the id of the last reply
 	said     map[string]bool
 	quota    time.Time // when the figures last published were read
@@ -114,31 +112,31 @@ func (a *app) used(ctx sdk.Context, _ map[string]any) (any, error) {
 // take keeps the client and the model in use, and reports whether it is OpenRouter's.
 func (a *app) take(ctx sdk.Context) bool {
 	var (
-		client      api.Client
-		model, name string
+		client api.Client
+		model  string
 	)
 
 	if ctx.ModelProvider() == providerID {
 		model = ctx.Model()
-		name, client = known(ctx.ModelRegistry(), model)
+		client = known(ctx.ModelRegistry(), model)
 	}
 
 	a.mu.Lock()
 	defer a.mu.Unlock()
 
-	a.client, a.model, a.name = client, model, name
+	a.client, a.model = client, model
 
 	return model != ""
 }
 
-// known is how the model with id reads, and the client for its address. The key is the one of that address, so without
+// known is the client for the address of the model with id. The key is the one of that address, so without
 // an address there is no key either.
-func known(models sdk.ModelRegistry, id string) (string, api.Client) {
+func known(models sdk.ModelRegistry, id string) api.Client {
 	model, err := models.Find(providerID, id)
 	base, _ := model["baseUrl"].(string)
 
 	if err != nil || base == "" {
-		return id, api.Client{}
+		return api.Client{}
 	}
 
 	client := api.Client{Base: base}
@@ -146,9 +144,7 @@ func known(models sdk.ModelRegistry, id string) (string, api.Client) {
 		client.Key = *key
 	}
 
-	name, _ := model["name"].(string)
-
-	return cmp.Or(name, id), client
+	return client
 }
 
 // load puts the rules of the settings file in force and tells the user when it could not.
@@ -234,7 +230,7 @@ func (a *app) changed(ctx sdk.Context) {
 	defer func() { _ = recover() }() // the session of ctx may be gone by the time the network answers
 
 	a.mu.Lock()
-	redraw, settings, model, name := a.redraw, a.settings, a.model, a.name
+	redraw, settings, model := a.redraw, a.settings, a.model
 	a.mu.Unlock()
 
 	if redraw != nil {
@@ -252,7 +248,7 @@ func (a *app) changed(ctx sdk.Context) {
 	texts := advice.Account(view.Key, view.Credits, settings.Low(), model, time.Now())
 
 	if rule.ZDR == nil || !*rule.ZDR || view.ZDR != nil { // until the list is here nobody is known to break the rule
-		texts = append(advice.Routes(name, &rule, routing.Routes(model, &rule, view.Endpoints, view.ZDR)), texts...)
+		texts = append(advice.Routes(model, &rule, routing.Routes(model, &rule, view.Endpoints, view.ZDR)), texts...)
 	}
 
 	for _, text := range texts {

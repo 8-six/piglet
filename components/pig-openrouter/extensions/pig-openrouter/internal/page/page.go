@@ -17,8 +17,8 @@ type Page struct {
 	// Paint colours text, and Band draws the focused row. Both may be nil.
 	Paint rowtext.Paint
 	Band  func(text string) string
-	// Model is the OpenRouter id the screen is about and Name how it reads. Without a model it is about every provider.
-	Model, Name string
+	// Model is the OpenRouter id the screen is about. Without a model it is about every provider.
+	Model string
 	// Settings are the rules, and Save edits the saved rule of a model, or of all for "", and returns them as saved.
 	Settings routing.Settings
 	Save     func(model string, edit func(*routing.Rule)) (routing.Settings, error)

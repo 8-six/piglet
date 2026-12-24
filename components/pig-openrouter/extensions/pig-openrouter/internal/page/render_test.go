@@ -27,7 +27,7 @@ func TestRender_ListsProvidersWithReasons(t *testing.T) {
 	p.Settings.Routing = routing.Rule{Ignore: []string{"beta/turbo"}, Order: []string{"alpha"}}
 	view.Last = &api.Generation{Provider: "Alpha", Model: "a/m"}
 
-	contains(t, screen(p), "Model M  2 of 3 providers may answer", "Alpha", "preferred 1", "blocked", "$0.3/$1", "99%",
+	contains(t, screen(p), "a/m  2 of 3 providers may answer", "Alpha", "preferred 1", "blocked", "$0.3/$1", "99%",
 		"zero data retention", "based in US")
 }
 

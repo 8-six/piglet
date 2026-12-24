@@ -38,7 +38,7 @@ func testPage(t *testing.T) (*Page, *api.View) {
 		Providers: []api.Provider{{Name: "Alpha", Slug: "alpha", Headquarters: "US"}, {Name: "Beta", Slug: "beta"}},
 	}
 
-	p := &Page{Model: "a/m", Name: "Model M", View: func() api.View { return *view }}
+	p := &Page{Model: "a/m", View: func() api.View { return *view }}
 	p.Save = func(model string, edit func(*routing.Rule)) (routing.Settings, error) {
 		saved := routing.Settings{Routing: p.Settings.Routing, Models: map[string]routing.Rule{}}
 		maps.Copy(saved.Models, p.Settings.Models)

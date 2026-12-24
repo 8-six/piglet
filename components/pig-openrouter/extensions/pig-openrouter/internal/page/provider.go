@@ -128,7 +128,7 @@ func (p *Page) providerTitle(width int) string {
 
 	name = rowtext.Cut(name, width)
 	left := width - rowtext.Visible(name)
-	model := rowtext.Cut(" for "+p.Name, max(left, 0))
+	model := rowtext.Cut(" for "+p.Model, max(left, 0))
 
 	if p.Model == "" {
 		model = ""
@@ -244,11 +244,19 @@ func verdict(r *routing.Route) string {
 		return "left out: it costs more than your highest price"
 	case routing.OutQuantization:
 		return "left out: its precision is too low or not known"
+	case routing.OutTier:
+		return tierVerdict(r)
 	case routing.OutTools:
 		return "left out by OpenRouter: it cannot call tools"
 	default:
 		return "left out: " + r.Out
 	}
+}
+
+// tierVerdict explains an offer that OpenRouter leaves out until it is asked for by its whole tag.
+func tierVerdict(r *routing.Route) string {
+	return "left out: OpenRouter uses the " + r.Tier + " tier only when you prefer or allow " + r.Tag +
+		" for this model; it has its own price"
 }
 
 func (p *Page) privacy(r *routing.Route) string {
@@ -257,6 +265,8 @@ func (p *Page) privacy(r *routing.Route) string {
 		return ""
 	case r.ZDR:
 		return "zero data retention"
+	case r.Safety:
+		return "may keep prompts to detect abuse"
 	default:
 		return "may keep prompts"
 	}
