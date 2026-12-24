@@ -115,6 +115,8 @@ type Block struct {
 	// Tabs are the row and cell range of each tab label, for clicks.
 	TabRow int
 	Tabs   [][2]int
+	// TabRows are the rows of the tabs in a side list, nil when all are on TabRow.
+	TabRows []int
 	// Node is the extension overlay that takes clicks and the wheel, "" otherwise.
 	Node string
 	// Source maps wrapped rows to the component's rows, nil when unchanged.

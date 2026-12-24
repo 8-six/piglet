@@ -28,8 +28,12 @@ type Tabs struct {
 	// Done marks tabs already completed, such as answered ask questions; they carry a ✓ prefix.
 	Done  map[int]bool
 	Hints []Hint
+	// Side is the width of the names in a list left of the rows, 0 for a strip over them.
+	Side int
 	// Tallest is the rows of the longest tab, so the dialog keeps its height from tab to tab.
 	Tallest int
+	// Most is the widest the dialog gets, 0 for the width dialogs share.
+	Most int
 }
 
 // TabStrip is the tab component. It returns the line and each tab's cells. While the keys are on it,

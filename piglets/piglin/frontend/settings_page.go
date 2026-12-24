@@ -6,10 +6,12 @@ import (
 	"time"
 
 	fe "github.com/Pi-in-Go/PiG/extensions/sdk/frontend"
+	"github.com/charmbracelet/x/ansi"
 
 	"github.com/8-six/piglin/frontend/dialog"
 	"github.com/8-six/piglin/frontend/editor"
 	"github.com/8-six/piglin/frontend/keybinds"
+	"github.com/8-six/piglin/frontend/layout"
 	"github.com/8-six/piglin/frontend/settings"
 	"github.com/8-six/piglin/frontend/style"
 )
@@ -27,6 +29,7 @@ func (s *session) settingsBlock(id string, n fe.Settings) dialog.Block {
 
 	tabs := s.settingsTabs(n)
 	st := s.settingsState(id, tabs)
+	st.onTabs = st.onTabs && !s.settingsBeside()
 	tab, at := st.view(tabs)
 
 	rows := make([]dialog.Row, len(tab.rows))
@@ -66,14 +69,26 @@ func (s *session) settingsBlock(id string, n fe.Settings) dialog.Block {
 
 	for _, t := range tabs {
 		st.tallest = max(st.tallest, len(t.rows)) // a filter hides rows, which must not shrink the dialog
+		st.widest = max(st.widest, ansi.StringWidth(t.name))
+	}
+
+	beside := 0
+	if s.settingsBeside() {
+		beside = st.widest
 	}
 
 	return s.modal.Tabs(s.raised, id, dialog.Tabs{
 		Title: title, Names: names, Current: slices.Index(names, tab.name), Rows: rows, Selected: selected,
 		Filter: filter, Status: st.status, Note: s.fieldHelp(tab, at), Hints: s.settingsHints(st, tab, at), OnTabs: st.onTabs,
-		Tallest: st.tallest,
+		Tallest: st.tallest, Side: beside, Most: settingsWidth,
 	}, s.dialogArea())
 }
+
+// settingsWidth is the widest the settings get: the sections and the rows beside them.
+const settingsWidth = 100
+
+// settingsBeside reports that the sections are a list beside the rows, which a narrow terminal has no room for.
+func (s *session) settingsBeside() bool { return s.columns >= layout.Compact }
 
 func (s *session) fieldHelp(tab setTab, at int) string {
 	if at >= len(tab.rows) || s.picker.set.onTabs {
@@ -117,7 +132,7 @@ func (s *session) settingsHints(st *settingsUI, tab setTab, at int) []dialog.Hin
 
 	hints := []dialog.Hint{dialog.HintChoose}
 	if !st.single {
-		hints = append(hints, dialog.HintTabs)
+		hints = append(hints, dialog.Hint{Key: dialog.HintTabs.Key, Desc: "next section"})
 	}
 
 	if !st.onTabs && at < len(tab.rows) {

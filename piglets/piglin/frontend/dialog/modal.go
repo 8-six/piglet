@@ -152,11 +152,12 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, area Area) Block 
 		ids[i] = strconv.Itoa(i)
 	}
 
-	width := max(0, frameWidth(area)-BorderCells)
+	side := t.sideList(m.TabHover)
+	width := max(0, capWidth(area, cmp.Or(t.Most, MaxWidth))-BorderCells-side.cells())
 	strip, spans := TabStrip(palette, t.Names, t.Current, t.Done, t.OnTabs, width, m.TabHover)
 
 	var heading []string
-	if len(t.Names) > 0 {
+	if len(t.Names) > 0 && side == nil {
 		heading = []string{strip, TabTrack(palette, spans[min(max(t.Current, 0), len(spans)-1)], width)}
 		if area.Full {
 			heading = heading[:1]
@@ -185,6 +186,7 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, area Area) Block 
 	block := m.picker(palette, id, picker{
 		ids: ids, title: t.Title, heading: heading, searchable: t.Filter != nil, query: query, rows: t.Rows,
 		selected: t.Selected, hints: t.Hints, away: t.OnTabs, settings: true, below: below, tallest: t.Tallest,
+		most: t.Most, side: side,
 	}, area)
 
 	// The tab strip follows the title and the filter.
@@ -197,16 +199,27 @@ func (m *Modal) Tabs(palette style.Palette, id string, t Tabs, area Area) Block 
 		block.TabRow += 2
 	}
 
+	if side != nil {
+		block.TabRows, block.Tabs = side.hits(block.TabRow)
+
+		return block
+	}
+
+	block.Tabs = pastBorder(spans)
+
+	return block
+}
+
+// pastBorder moves the cells of a tab strip right of the dialog's border; a hidden tab has none.
+func pastBorder(spans [][2]int) [][2]int {
 	for i := range spans {
 		if spans[i][1] > spans[i][0] {
-			spans[i][0]++ // the left border
+			spans[i][0]++
 			spans[i][1]++
 		}
 	}
 
-	block.Tabs = spans
-
-	return block
+	return spans
 }
 
 // blankRows are n empty rows, padding a settings list to its steady height.

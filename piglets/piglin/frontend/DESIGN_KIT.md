@@ -24,7 +24,6 @@ what piglin adds to it or does in another way, why, and where the code is. For w
 | the form of `/bug`, the changelog     | as PiG draws them, in our colours and margins                   | they are text PiG lays out; a patch would only change looks  |
 
 Two marks are added to the glyph set: `⋯` for work in progress where nothing moves, and `✦` `✧` for a pinned model.
-`Icons` can also be `none`, for no pictures; it has the marks of `unicode`.
 
 ## Screen
 
@@ -38,6 +37,9 @@ Two marks are added to the glyph set: `⋯` for work in progress where nothing m
   the terminal. Under 40x10 only the size message shows.
 - 210x56 is the size to design for, 80x24 and 40x24 the limits to check.
 - The list of `/` and `@` is at most 100 cells wide.
+- Settings are at most 100 cells wide, with their sections in a list on the left; Compact has a strip of tabs instead.
+- A list keeps the name of a scrolled group on its first row.
+- A code block is as wide as the text, or as its longest line; a diff and output take the whole width.
 - A floating dialog is at most 76 cells wide, as extensions draw for that width (`dialog.MaxWidth`).
 
 ## Parts of a harness

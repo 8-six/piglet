@@ -170,15 +170,16 @@ describe('settings dialog', () => {
       }
 
       const help = lines[bottom - 1];
-      assert.ok(help.includes('tab tabs'), `${name}: footer lacks the tab hint\n${screen()}`);
+      assert.ok(help.includes('tab next section'), `${name}: footer lacks the tab hint\n${screen()}`);
 
       if (name === 'Permissions') {
         const wanted = 'Check each tool call against the rules. Write the rules in pig-agents/permissions.json, under ' +
           '"permission": allow, ask or deny. The last rule that matches wins. This is not a sandbox.';
         const compact = (s) => s.replaceAll(/\s+/g, '');
-        assert.ok(compact(dialogText()).includes(compact(wanted)),
+        const beside = lines.map((row) => row.split('│').slice(2).join('')).join(''); // right of the sections
+        assert.ok(compact(beside).includes(compact(wanted)),
           `Permissions help is not shown in full\n${screen()}`);
-        assert.ok(!dialogText().includes('…'), `Permissions help is cut\n${screen()}`);
+        assert.ok(!beside.includes('…'), `Permissions help is cut\n${screen()}`);
       }
 
       if (i < tabs.length - 1) {

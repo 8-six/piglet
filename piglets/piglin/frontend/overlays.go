@@ -189,8 +189,13 @@ func (s *session) hotBlock(block dialog.Block, area layout.Rect) {
 			continue
 		}
 
+		row := block.TabRow
+		if block.TabRows != nil {
+			row = block.TabRows[i]
+		}
+
 		s.hot.Add(hotTarget{
-			ID: hotID(kindTab, strconv.Itoa(i)), Row: block.Y + block.TabRow, From: block.X + span[0], To: block.X + span[1],
+			ID: hotID(kindTab, strconv.Itoa(i)), Row: block.Y + row, From: block.X + span[0], To: block.X + span[1],
 		})
 	}
 }

@@ -2,6 +2,7 @@ package dialog
 
 import (
 	"slices"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -37,12 +38,12 @@ func TestList_DrawsAScrollbarOnlyWhenItOverflows(t *testing.T) {
 }
 
 func TestPicker_HeadingsAndHits(t *testing.T) {
-	hit := picker{ids: []string{"h", "a"}, rows: []Row{{Header: true}, {}}, title: "t"}.hit(3, 0, 5)
+	hit := picker{ids: []string{"h", "a"}, rows: []Row{{Header: true}, {}}, title: "t"}.hit(3, 0, 5, -1)
 	if !slices.Equal(hit.Rows, []string{"", "a"}) || hit.Top != 4 {
 		t.Errorf("hit = %+v", hit)
 	}
 
-	if (picker{}).hit(-1, 0, 1) != nil {
+	if (picker{}).hit(-1, 0, 1, -1) != nil {
 		t.Error("a list that is not drawn has hits")
 	}
 
@@ -79,6 +80,34 @@ func TestPicker_SaysWhatEscDoes(t *testing.T) {
 		p := picker{searchable: true, query: query, hints: []Hint{HintChoose, HintClose}}
 		if got := screen(m.picker(style.Palette{}, "p", p, area)); !strings.Contains(got, want) {
 			t.Errorf("no %q in:\n%s", want, got)
+		}
+	}
+}
+
+func TestPicker_KeepsTheNameOfAScrolledGroup(t *testing.T) {
+	t.Parallel()
+
+	rows, ids := make([]Row, 41), make([]string, 41)
+	rows[0], ids[0] = Row{Title: "acme", Header: true, Fold: FoldOpen}, "acme"
+
+	for i := 1; i < len(rows); i++ {
+		ids[i] = "model" + strconv.Itoa(i)
+		rows[i] = Row{Title: ids[i]}
+	}
+
+	modal, area := Modal{}, Area{W: 80, Rows: 24}
+	draw := func(selected int) Block {
+		return modal.picker(style.Palette{}, "p", picker{title: "Pick", ids: ids, rows: rows, selected: selected}, area)
+	}
+
+	block := draw(30)
+	if block.List.Rows[0] != "acme" || !strings.Contains(ansi.Strip(block.Lines[FrameTop]), "acme") {
+		t.Fatalf("the first row is %q of %q", ansi.Strip(block.Lines[FrameTop]), block.List.Rows)
+	}
+
+	for selected := 29; selected > 0; selected-- {
+		if block = draw(selected); !slices.Contains(block.List.Rows, ids[selected]) || block.List.Rows[0] != "acme" {
+			t.Fatalf("row %d is not in view under its group: %q", selected, block.List.Rows)
 		}
 	}
 }

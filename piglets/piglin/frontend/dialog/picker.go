@@ -1,6 +1,7 @@
 package dialog
 
 import (
+	"cmp"
 	"slices"
 	"strings"
 
@@ -27,12 +28,15 @@ type picker struct {
 	away        bool // the keys are elsewhere, so the cursor rests
 	settings    bool
 	below       []string
-	tallest     int  // the rows of the longest settings tab, so the dialog keeps its height
+	tallest     int // the rows of the longest settings tab, so the dialog keeps its height
+	most        int // the widest the dialog gets, 0 for the shared width
+	side        *sideList
 	steady      bool // the list is as tall as it can be from the start: its rows are still being read
 }
 
-// hit describes the drawn rows for clicks; listTop is the first row among the parts, -1 when no list shows.
-func (p picker) hit(listTop, offset, height int) *ListHit {
+// hit describes the drawn rows for clicks; listTop is the first row among the parts, -1 when no list shows, and group
+// the header on the first row.
+func (p picker) hit(listTop, offset, height, group int) *ListHit {
 	if listTop < 0 {
 		return nil
 	}
@@ -49,9 +53,12 @@ func (p picker) hit(listTop, offset, height int) *ListHit {
 		}
 	}
 
-	return &ListHit{
-		Node: p.node, Top: top, Items: ids, Selected: p.selected, Rows: ids[offset:min(len(ids), offset+height)],
+	rows := slices.Clone(ids[offset:min(len(ids), offset+height)])
+	if group >= 0 {
+		rows[0] = ids[group]
 	}
+
+	return &ListHit{Node: p.node, Top: top, Items: ids, Selected: p.selected, Rows: rows}
 }
 
 // providerLast moves the first part of a detail, the provider, to its end.
@@ -129,8 +136,9 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 		p.hints = append(slices.Clone(p.hints[:last]), HintClear)
 	}
 
-	width := frameWidth(area)
+	width := capWidth(area, cmp.Or(p.most, MaxWidth))
 	inner := max(0, width-BorderCells)
+	column := max(0, inner-p.side.cells()) // of the list
 
 	space := chromeNoInput
 	if p.searchable {
@@ -174,7 +182,7 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 		m.tallest = min(max(m.tallest, height), most)
 	}
 
-	offset := m.scroll.Follow(len(p.rows), p.selected, height)
+	offset, group := m.follow(p.rows, p.selected, height)
 
 	for i := range p.rows {
 		p.rows[i].Hover = m.Hover != "" && p.ids[i] == m.Hover
@@ -191,6 +199,7 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 	}
 
 	parts = append(parts, p.heading...)
+	body := len(parts)
 
 	switch {
 	case p.loading && len(p.rows) == 0:
@@ -204,7 +213,13 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 	default:
 		listTop = len(parts)
 
-		list := list(palette, p.rows, cursor{at: p.selected, away: p.away}, offset, height, inner, p.settings || p.searchable)
+		shown := p.rows
+		if group >= 0 {
+			shown = slices.Clone(p.rows)
+			shown[offset] = p.rows[group]
+		}
+
+		list := list(palette, shown, cursor{at: p.selected, away: p.away}, offset, height, column, p.settings || p.searchable)
 		if p.settings || p.searchable {
 			list = append(list, blankRows(max(height, m.tallest)-len(list))...)
 		}
@@ -213,6 +228,7 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 	}
 
 	parts = append(parts, below...)
+	p.side.beside(palette, parts[body:], column)
 
 	if !compact {
 		parts = append(parts, "")
@@ -225,7 +241,47 @@ func (m *Modal) picker(palette style.Palette, id string, p picker, area Area) Bl
 
 	x, y := Place("", area, width, len(lines))
 
-	return Block{Lines: lines, X: x, Y: y, List: p.hit(listTop, offset, height)}
+	return Block{Lines: lines, X: x, Y: y, List: p.hit(listTop, offset, height, group)}
+}
+
+// follow moves the window of height rows to the selected one. It returns the first row, and the header to show in its
+// place when that row is in a group whose name has scrolled away, else -1.
+func (m *Modal) follow(rows []Row, selected, height int) (offset, group int) {
+	offset = m.scroll.Follow(len(rows), selected, height)
+
+	group = groupAbove(rows, offset)
+	if group < 0 || height < minStickyRows {
+		return offset, -1
+	}
+
+	if selected == offset { // the name would cover the cursor
+		m.scroll.Offset--
+		offset--
+	}
+
+	if group == offset {
+		return offset, -1
+	}
+
+	return offset, group
+}
+
+// minStickyRows is the least height of a list that keeps the name of a scrolled group on its first row.
+const minStickyRows = 3
+
+// groupAbove is the header of the group that the row at offset is in, -1 when that row is a header or has none.
+func groupAbove(rows []Row, offset int) int {
+	if offset >= len(rows) || rows[offset].Header {
+		return -1
+	}
+
+	for i := offset - 1; i >= 0; i-- {
+		if rows[i].Header && rows[i].Title != "" {
+			return i
+		}
+	}
+
+	return -1
 }
 
 // Matches returns the rune indexes of text that spell query as a case-insensitive subsequence, or nil when it does not.

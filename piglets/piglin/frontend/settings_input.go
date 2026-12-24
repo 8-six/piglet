@@ -136,7 +136,7 @@ func (s *session) settingsMove(st *settingsUI, tab setTab, at int, cmd dialog.Co
 		return
 	}
 
-	if cmd == dialog.CmdUp && at == tab.first() && !st.single {
+	if cmd == dialog.CmdUp && at == tab.first() && !st.single && !s.settingsBeside() {
 		st.onTabs = true
 
 		return
