@@ -41,8 +41,14 @@ func TestSettingsTabs_AFilterMakesOneList(t *testing.T) {
 
 	s.picker.filter.Text = []rune("switch")
 
-	if got := s.settingsTabs(node); len(got) != 1 || got[0].rows[0].label != "Switch" {
-		t.Errorf("results = %+v", got)
+	if got := s.settingsTabs(node); len(got) != 1 || len(got[0].rows) != 1 || got[0].rows[0].label != "Switch" {
+		t.Errorf("results before PiG has filtered its own = %+v", got)
+	}
+
+	node.Query = "switch"
+
+	if got := s.settingsTabs(node); len(got[0].rows) != 2 {
+		t.Errorf("PiG's own results = %+v", got)
 	}
 }
 

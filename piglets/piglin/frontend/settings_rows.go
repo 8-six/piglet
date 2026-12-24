@@ -89,6 +89,12 @@ func (s *session) settingsTabs(n fe.Settings) []setTab {
 		})
 	}
 
+	if query != "" && query != n.Query { // PiG has yet to filter its rows, and a key may pick one that does not match
+		n.Items = slices.DeleteFunc(slices.Clone(n.Items), func(item fe.Setting) bool {
+			return dialog.Matches(item.Label, query) == nil
+		})
+	}
+
 	tabs := append(s.hostTabs(n), core)
 	tabs = append(tabs, s.pageTabs(query)...)
 
